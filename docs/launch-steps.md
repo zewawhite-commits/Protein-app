@@ -100,3 +100,9 @@ Change credits, costs and limits there; they apply within a minute, no new relea
 4. Weekly housekeeping: `delete from public.food_search_cache where expires_at < now();`
 
 Details, costs and licensing: `docs/food-database-architecture.md`.
+
+## High-quality food photos (Pexels and Pixabay)
+The owner photo picker (Profile → Owner dashboard → Food photos) shows Unsplash, Pexels and Pixabay photos side by side.
+1. Get free keys: https://www.pexels.com/api/ (sign up → your API key) and https://pixabay.com/api/docs/ (sign up → your key is shown on that page).
+2. Vercel → your project → Settings → Environment Variables → add `PEXELS_API_KEY` and `PIXABAY_API_KEY` (Production) → Save → Create Deployment.
+3. Open the Owner dashboard → Food photos and tap the photo that clearly shows each food. A picked photo replaces the built-in one.

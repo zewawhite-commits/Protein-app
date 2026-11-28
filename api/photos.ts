@@ -20,6 +20,8 @@ const json = (d: unknown, s = 200, cache = 'public, max-age=300, s-maxage=3600')
 
 const out = (r: Row) => (r.url ? { url: r.url, author: r.author, authorUrl: r.author_url, page: r.photo_page, color: r.blur_color, licence: r.licence ?? null, licenceUrl: r.licence_url ?? null } : null);
 
+type PexelsPhoto = { id: number; url: string; photographer: string; photographer_url: string; avg_color?: string; alt?: string; src: { medium: string; large2x: string } };
+type PixabayPhoto = { id: number; pageURL: string; tags: string; webformatURL: string; largeImageURL: string; user: string; user_id: number };
 type UnsplashPhoto = { urls: { raw: string }; user: { name: string; links: { html: string } }; links: { html: string; download_location: string }; color?: string; alt_description?: string | null };
 
 /**
@@ -38,12 +40,36 @@ async function review(request: Request, db: NonNullable<ReturnType<typeof admin>
   const mode = params.get('review');
   if (mode === 'candidates') {
     const q = params.get('q') || PHOTO_QUERIES[key];
-    const res = await fetch(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(q)}&per_page=20&page=${Number(params.get('page')) || 1}&content_filter=high`, { headers });
-    if (!res.ok) return json({ error: `unsplash ${res.status}` }, 502, 'no-store');
-    const data = (await res.json()) as { results?: (UnsplashPhoto & { id: string })[] };
-    return json({ results: (data.results ?? []).map((p) => ({ id: p.id, thumb: `${p.urls.raw}&w=300&h=300&fit=crop`, alt: p.alt_description, author: p.user.name, photo: p })) }, 200, 'no-store');
+    const page = Number(params.get('page')) || 1;
+    // High-quality free photo libraries, side by side: Unsplash, Pexels and Pixabay (each needs its own free key).
+    const [u, px, pb] = await Promise.all([
+      process.env.UNSPLASH_ACCESS_KEY ? fetch(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(q)}&per_page=16&page=${page}&content_filter=high`, { headers }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null,
+      process.env.PEXELS_API_KEY ? fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=12&page=${page}`, { headers: { authorization: process.env.PEXELS_API_KEY } }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null,
+      process.env.PIXABAY_API_KEY ? fetch(`https://pixabay.com/api/?key=${encodeURIComponent(process.env.PIXABAY_API_KEY)}&q=${encodeURIComponent(q)}&image_type=photo&category=food&min_width=1200&safesearch=true&per_page=12&page=${page}`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null,
+    ]);
+    const results = [
+      ...(((u as { results?: (UnsplashPhoto & { id: string })[] } | null)?.results ?? []).map((p) => ({ id: p.id, source: 'unsplash', thumb: `${p.urls.raw}&w=300&h=300&fit=crop`, alt: p.alt_description, author: p.user.name, photo: p }))),
+      ...(((px as { photos?: PexelsPhoto[] } | null)?.photos ?? []).map((p) => ({ id: `pexels-${p.id}`, source: 'pexels', thumb: p.src.medium, alt: p.alt, author: p.photographer, photo: p }))),
+      ...(((pb as { hits?: PixabayPhoto[] } | null)?.hits ?? []).map((p) => ({ id: `pixabay-${p.id}`, source: 'pixabay', thumb: p.webformatURL, alt: p.tags, author: p.user, photo: p }))),
+    ];
+    if (!u && !px && !pb) return json({ error: 'No photo library answered. Add UNSPLASH_ACCESS_KEY, PEXELS_API_KEY or PIXABAY_API_KEY in Vercel.' }, 502, 'no-store');
+    return json({ results }, 200, 'no-store');
   }
   if (mode === 'pick') {
+    // Pexels and Pixabay: free for commercial use; we still credit the photographer.
+    const id = params.get('id') ?? '';
+    if (/^(pexels|pixabay)-\d+$/.test(id)) {
+      let x: (PexelsPhoto & PixabayPhoto) | null = null;
+      try { x = JSON.parse(params.get('photo') ?? 'null'); } catch { /* invalid */ }
+      const row = id.startsWith('pexels')
+        ? x && /^https:\/\/images\.pexels\.com\//.test(x.src?.large2x ?? '') && /^https:\/\/www\.pexels\.com\//.test(x.url ?? '') ? { url: x.src.large2x, author: x.photographer, author_url: x.photographer_url, photo_page: x.url, blur_color: x.avg_color ?? null, licence: 'Pexels License', licence_url: 'https://www.pexels.com/license/' } : null
+        : x && /^https:\/\/(cdn\.)?pixabay\.com\//.test(x.largeImageURL ?? '') && /^https:\/\/pixabay\.com\//.test(x.pageURL ?? '') ? { url: x.largeImageURL, author: x.user, author_url: `https://pixabay.com/users/${x.user}-${x.user_id}/`, photo_page: x.pageURL, blur_color: null, licence: 'Pixabay Content License', licence_url: 'https://pixabay.com/service/license-summary/' } : null;
+      if (!row) return json({ error: 'bad photo' }, 400, 'no-store');
+      let { error } = await db.from('food_photos').upsert({ key, ...row, tried_at: new Date().toISOString(), verified: true });
+      // Older databases have no licence columns: save without them (the credits page names the library).
+      if (error && /licence/.test(error.message)) { const { licence: _l, licence_url: _u, ...rest } = row; void _l; void _u; ({ error } = await db.from('food_photos').upsert({ key, ...rest, tried_at: new Date().toISOString(), verified: true })); }
+      return json(error ? { error: error.message } : { ok: true, key }, error ? 500 : 200, 'no-store');
+    }
     // The photo's details from the candidates list (saves an Unsplash request), or looked up by id.
     let p: UnsplashPhoto | null = null;
     try { const x = JSON.parse(params.get('photo') ?? 'null') as UnsplashPhoto | null; if (x && /^https:\/\/images\.unsplash\.com\//.test(x.urls.raw) && /^https:\/\/api\.unsplash\.com\//.test(x.links.download_location) && /^https:\/\/unsplash\.com\//.test(x.links.html) && /^https:\/\/unsplash\.com\//.test(x.user.links.html)) p = x; } catch { /* use the id */ }
