@@ -10,6 +10,7 @@ import { admin, userFromToken } from './_lib/accounts.js';
 import { isAdmin } from './_lib/quota.js';
 import { PHOTO_QUERIES } from '../src/data/photoQueries.js';
 import { foodsHandler } from './_lib/foodSearch.js';
+import { FREE_PHOTOS } from './_lib/freePhotos.js';
 
 interface Row { key: string; url: string | null; author: string | null; author_url: string | null; photo_page: string | null; blur_color: string | null; licence?: string | null; licence_url?: string | null; tried_at: string }
 const UTM = 'utm_source=nutivili_ai&utm_medium=referral';
@@ -67,19 +68,20 @@ export async function GET(request: Request): Promise<Response> {
   // /api/foods is served here (vercel.json rewrite): the plan allows 12 functions.
   if (new URL(request.url).searchParams.get('route') === 'foods') return foodsHandler(request);
   const db = admin();
-  if (!db) return json({ photos: {} });
   const params = new URL(request.url).searchParams;
-  if (params.get('review')) return review(request, db, params);
-  // Only photos a person has checked show the right food. Everything else gets a plain tile.
+  if (db && params.get('review')) return review(request, db, params);
+  // Only photos a person has checked show the right food: ones picked in the Owner dashboard (database),
+  // else the checked free-licence photos bundled with the app. Everything else gets a plain tile.
+  const free = (k: string) => (FREE_PHOTOS[k] ? { url: FREE_PHOTOS[k].url, author: FREE_PHOTOS[k].author, authorUrl: FREE_PHOTOS[k].authorUrl ?? null, page: FREE_PHOTOS[k].page ?? null, color: null, licence: FREE_PHOTOS[k].licence, licenceUrl: FREE_PHOTOS[k].licenceUrl ?? null } : null);
   if (params.get('all')) {
-    const { data } = await db.from('food_photos').select('*').eq('verified', true).not('url', 'is', null).order('key');
-    return json({ photos: Object.fromEntries(((data ?? []) as Row[]).map((r) => [r.key, out(r)])) });
+    const { data } = db ? await db.from('food_photos').select('*').eq('verified', true).not('url', 'is', null).order('key') : { data: [] };
+    return json({ photos: { ...Object.fromEntries(Object.keys(FREE_PHOTOS).map((k) => [k, free(k)])), ...Object.fromEntries(((data ?? []) as Row[]).map((r) => [r.key, out(r)])) } });
   }
   const keys = [...new Set((params.get('keys') ?? '').split(',').map((k) => k.trim()).filter((k) => PHOTO_QUERIES[k]))].slice(0, 40);
   if (!keys.length) return json({ photos: {} });
-  const { data } = await db.from('food_photos').select('*').in('key', keys).eq('verified', true);
+  const { data } = db ? await db.from('food_photos').select('*').in('key', keys).eq('verified', true) : { data: [] };
   const have = new Map(((data ?? []) as Row[]).map((r) => [r.key, r]));
   const photos: Record<string, ReturnType<typeof out>> = {};
-  for (const k of keys) { const r = have.get(k); photos[k] = r ? out(r) : null; }
+  for (const k of keys) { const r = have.get(k); photos[k] = r ? out(r) : free(k); }
   return json({ photos }, 200, 'public, max-age=300, s-maxage=600');
 }
