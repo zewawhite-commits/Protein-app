@@ -1,4 +1,5 @@
 import { InstallRow } from '@/components/InstallApp';
+import { DIET_INFO, DIETS_ORDER } from '@/lib/goals';
 import { PLUS_SHORT } from '@/lib/plans';
 import { AutoBackups, ShareReportRow } from '@/components/DataTools';
 import { SignInButtons } from '@/components/SignIn';
@@ -131,7 +132,8 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
 
       <Group title="Food preference">
         <div id="diet" className="px-4 py-3">
-          <Segmented<'all' | 'vegetarian' | 'vegan'> full value={profile.diet === 'vegetarian' || profile.diet === 'vegan' ? profile.diet : 'all'} onChange={(d) => { useStore.getState().saveProfile({ ...profile, diet: d }); toast(d === 'all' ? 'No dietary restriction' : `${d === 'vegan' ? 'Vegan' : 'Vegetarian'}: suggestions, plans and search now fit this`); }} options={[{ value: 'all', label: 'No restriction' }, { value: 'vegetarian', label: 'Vegetarian' }, { value: 'vegan', label: 'Vegan' }]} />
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Dietary preference">{DIETS_ORDER.map((d) => <button key={d} role="radio" aria-checked={(profile.diet ?? 'all') === d} onClick={() => { useStore.getState().saveProfile({ ...profile, diet: d }); toast(d === 'all' ? 'No dietary restriction' : `${DIET_INFO[d].label}: search, suggestions, recipes and plans now fit this`); }} className={cx('chip !h-9', (profile.diet ?? 'all') === d && 'chip-on')}>{d === 'all' ? 'No restriction' : DIET_INFO[d].label}</button>)}</div>
+          <Link to="/plants" className="mt-3 flex items-center justify-between rounded-2xl bg-raised px-4 py-3 text-[14px] font-semibold" data-testid="plants-link">Plant-based: protein finder, world dishes and guide<ChevronRight size={16} className="text-dim" /></Link>
           <p className="mt-2 text-[13px] text-silver">Used for food suggestions, meal plans, recipes and search filters. You can change your dietary preference anytime here.</p>
         </div>
       </Group>
@@ -428,7 +430,7 @@ function SubscriptionGroup() {
   );
 }
 
-const DIET_LABEL: Record<string, string> = { all: 'Eats everything', pescatarian: 'Pescatarian', vegetarian: 'Vegetarian', vegan: 'Vegan' };
+const DIET_LABEL: Record<string, string> = Object.fromEntries(Object.entries(DIET_INFO).map(([k, v]) => [k, k === 'all' ? 'Eats everything' : v.label]));
 const ACTIVITY_LABEL: Record<string, string> = { sedentary: '0 workouts a week', light: '1–2 workouts a week', active: '3–5 workouts a week', athlete: '6+ workouts a week' };
 
 /** Everything they picked in onboarding, visible and editable. */

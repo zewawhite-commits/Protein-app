@@ -13,7 +13,7 @@ import { searchExternal } from '@/lib/foodSearch';
 import { plateParts } from '@/lib/plate';
 import { varietiesFor } from '@/lib/varieties';
 import { deletePhoto } from '@/lib/photos';
-import { dietLabel, fitsDiet } from '@/lib/goals';
+import { dietLabel, fitsDiet, plantLevel } from '@/lib/goals';
 import { addDays, mealForNow, relativeDay, todayKey } from '@/lib/dates';
 import { useStore } from '@/store/useStore';
 import type { CustomFood, Food, PrepState, Meal } from '@/lib/types';
@@ -99,7 +99,7 @@ export default function AddFood() {
   const [completeOnly, setCompleteOnly] = useState(() => { try { return localStorage.getItem('provora-complete-only') === '1'; } catch { return false; } });
   const methodRe = METHODS.find((m) => m.value === method)?.re;
   // Vegetarian / vegan filter: starts from the person's own diet, can be switched off any time.
-  const [plantOnly, setPlantOnly] = useState<'all' | 'vegetarian' | 'vegan'>(() => (diet === 'vegan' || diet === 'vegetarian' ? diet : 'all'));
+  const [plantOnly, setPlantOnly] = useState<'all' | 'vegetarian' | 'vegan'>(() => plantLevel(diet) ?? 'all');
   const list = (searching ? results : browse).filter((f) => (!completeOnly || hasCoreNutrition(f)) && (!methodRe || methodRe.test(f.name)) && (plantOnly === 'all' || fitsDiet(f, plantOnly)));
   const groups = useMemo(() => (searching ? groupDuplicates(list) : list.map((food) => ({ food, others: [] as Food[], conflict: false }))), [list, searching]);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
@@ -248,6 +248,12 @@ export default function AddFood() {
         </p>
       )}
 
+      {!searching && plantOnly !== 'all' && (
+        <Link to="/plants" className="card mt-4 flex items-center gap-3 p-4 transition active:scale-[.99]" data-testid="plants-card">
+          <span className="min-w-0 flex-1"><span className="block font-bold">Plant protein finder</span><span className="block text-sm text-silver">Beans, tofu, seitan, nuts and {plantOnly} dishes from every region, ranked by protein</span></span>
+          <ChevronRight size={18} className="text-dim" />
+        </Link>
+      )}
       {searching && plateParts(dq).length > 1 && (
         <Link to={`/recipe?plate=${encodeURIComponent(dq)}`} className="card mt-4 flex items-center gap-3 p-4 transition active:scale-[.99]">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary"><Plus size={20} /></span>

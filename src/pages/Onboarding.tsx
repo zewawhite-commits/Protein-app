@@ -44,10 +44,14 @@ const ACTIVITY: Option<ActivityLevel>[] = [
   { value: 'athlete', label: '6+ a week', sub: 'Dedicated athlete', icon: Trophy },
 ];
 const DIETS: Option<Diet>[] = [
-  { value: 'all', label: 'I eat everything', sub: 'Meat, fish, dairy, plants', icon: Utensils },
-  { value: 'pescatarian', label: 'Pescatarian', sub: 'Fish, no meat', icon: Fish },
-  { value: 'vegetarian', label: 'Vegetarian', sub: 'No meat or fish', icon: Salad },
-  { value: 'vegan', label: 'Vegan', sub: 'Plants only', icon: Leaf },
+  { value: 'all', label: 'No dietary restrictions', sub: 'Meat, fish, dairy, eggs and plants', icon: Utensils },
+  { value: 'flexitarian', label: 'Flexitarian', sub: 'Mostly plants, sometimes meat or fish', icon: Salad },
+  { value: 'pescatarian', label: 'Pescatarian', sub: 'Fish and seafood, no meat', icon: Fish },
+  { value: 'vegetarian', label: 'Vegetarian', sub: 'No meat or fish; dairy and eggs fine', icon: Salad },
+  { value: 'lacto-vegetarian', label: 'Lacto-vegetarian', sub: 'Vegetarian with dairy, no eggs', icon: Salad },
+  { value: 'ovo-vegetarian', label: 'Ovo-vegetarian', sub: 'Vegetarian with eggs, no dairy', icon: Salad },
+  { value: 'vegan', label: 'Vegan', sub: 'No animal foods at all', icon: Leaf },
+  { value: 'plant-based', label: 'Plant-based', sub: 'Whole plant foods, no animal foods', icon: Leaf },
 ];
 
 const OBSTACLES: [string, typeof Dumbbell][] = [['Lack of consistency', BarChart3], ['Busy schedule', CalendarClock], ['Unhealthy eating habits', Utensils], ['No meal ideas', Lightbulb], ['Lack of support', HandHeart], ['Cravings & snacking', Coffee], ['Eating out a lot', Soup], ['Don’t know what to eat', Salad]];
@@ -92,7 +96,7 @@ export default function Onboarding() {
   const [diets, setDiets] = useSaved<Diet[]>('diets', []);
   const [dietPrefs, setDietPrefs] = useSaved<string[]>('dietPrefs', []);
   // The most flexible style picked sets what we suggest (e.g. vegetarian + pescatarian → fish is fine).
-  const diet: Diet | undefined = (['all', 'pescatarian', 'vegetarian', 'vegan'] as Diet[]).find((d) => diets.includes(d));
+  const diet: Diet | undefined = diets[0];
   const [cuisines, setCuisines] = useSaved<string[]>('cuisines', []);
   const [avoid, setAvoid] = useSaved<string[]>('avoid', []);
   const [name, setName] = useSaved('name', '');
@@ -248,8 +252,8 @@ export default function Onboarding() {
           </Question>
         )}
         {at === 'diet' && (
-          <Question title="How do you eat?" sub="We’ll tailor food suggestions. You can still log anything.">
-            {DIETS.map((o) => <Choice key={o.value} option={o} selected={diets.includes(o.value)} onClick={() => { haptic(); setDiets((cur) => (cur.includes(o.value) ? cur.filter((x) => x !== o.value) : [...cur, o.value])); }} />)}
+          <Question title="How do you eat?" sub="Pick one. Search, suggestions, recipes and meal plans will fit it, on Free and Plus. You can still log anything, and change it anytime in Settings.">
+            {DIETS.map((o) => <Choice key={o.value} option={o} selected={diets.includes(o.value)} onClick={() => { haptic(); setDiets((cur) => (cur.includes(o.value) ? [] : [o.value])); }} />)}
             <p className="label mt-6">Anything else? Pick as many as you like</p>
             <div className="flex flex-wrap gap-2">
               {DIET_PREFS.map((c) => (

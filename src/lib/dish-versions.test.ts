@@ -56,3 +56,22 @@ describe('world spice blends', () => {
     }
   });
 });
+
+describe('more eating styles', () => {
+  const omelette = { name: 'Cheese omelette' };
+  const curry = { name: 'Paneer curry', sourceNote: 'standard recipe, per 300 g cooked: 100 g Paneer; 100 g Tomato' };
+  const egg = { name: 'Egg fried rice' };
+  it('lacto-vegetarian allows dairy but not eggs; ovo-vegetarian the other way round', () => {
+    expect(fitsDiet(curry, 'lacto-vegetarian')).toBe(true);
+    expect(fitsDiet(egg, 'lacto-vegetarian')).toBe(false);
+    expect(fitsDiet(egg, 'ovo-vegetarian')).toBe(true);
+    expect(fitsDiet(curry, 'ovo-vegetarian')).toBe(false);
+    expect(fitsDiet(omelette, 'ovo-vegetarian')).toBe(false);
+  });
+  it('plant-based follows vegan rules; flexitarian allows everything', () => {
+    expect(fitsDiet({ name: 'Bean stew' }, 'plant-based')).toBe(true);
+    expect(fitsDiet({ name: 'Honey cake' }, 'plant-based')).toBe(false);
+    expect(fitsDiet({ name: 'Beef stew' }, 'flexitarian')).toBe(true);
+    expect(fitsDiet({ name: 'Beef stew' }, 'lacto-vegetarian')).toBe(false);
+  });
+});

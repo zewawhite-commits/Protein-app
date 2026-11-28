@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { loadFoodDb, type FoodDb } from './foods';
+import { loadAllFoods, loadFoodDb, type FoodDb } from './foods';
 import { getPhoto } from './photos';
 import { useStore, goalOn } from '@/store/useStore';
 import type { Food } from './types';
@@ -14,6 +14,13 @@ export function useFoodDb() {
     return () => { live = false; };
   }, []);
   return { db, error };
+}
+
+/** Every curated food, including the extra vegan / vegetarian / other-protein dish versions. */
+export function useAllFoods(): Food[] | null {
+  const [foods, setFoods] = useState<Food[] | null>(null);
+  useEffect(() => { let live = true; loadAllFoods().then((f) => live && setFoods(f), () => live && setFoods([])); return () => { live = false; }; }, []);
+  return foods;
 }
 
 /** Resolve a food id against USDA records and custom records. */

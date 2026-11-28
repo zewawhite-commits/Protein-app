@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 /**
  * The versions of each dish that people actually cook: the same dish with another protein
  * (jollof rice with chicken → with beef, goat, fish, shrimp), a vegetarian version and a vegan version.
@@ -51,6 +52,15 @@ const GENERIC = /\b(stew|soup|curry|rice|sauce|stir.?fry|noodles?|pasta|spaghett
 const SOUTH_ASIAN = /Indian|Pakistani|Bangladeshi|Nepali|Sri Lankan|Bhutanese|Maldivian/;
 
 /** One dish → its versions. `names` holds every name already used (lowercase) and is updated. */
+/** Country and people names (Liberian, Ghana, Hong Kong…) that keep their capital letter in version names. */
+const PROPER = (() => {
+  try {
+    const t = readFileSync(new URL('../src/data/countryDishes.ts', import.meta.url), 'utf8');
+    const j = JSON.parse(t.slice(t.indexOf('= {') + 2, t.lastIndexOf('}') + 1));
+    return new Set(Object.entries(j).flatMap(([c, v]) => [...c.split(/\s+/), ...v.demonym.split(/\s+/)]).filter((w) => /^[A-Z][a-z]/.test(w)));
+  } catch { return new Set(); }
+})();
+
 export function variantsOf(r, K, names) {
   Object.assign(P, { maple: K.maple, soy: K.soy, riceNoodles: K.rice_noodles, potato: K.potato, oil: K.oil, tofu: K.tofu, lentils: K.lentils, paneer: K.paneer, vegPatty: K.veggie_patty, soyMilk: K.soy_milk, coconutMilk: K.coconut_milk });
   if (/International (dessert|drink)|Spice blend/.test(r.cuisine) || /^(vegan|vegetarian)\b/i.test(r.name) || /alcohol/i.test(r.name)) return [];
@@ -67,7 +77,8 @@ export function variantsOf(r, K, names) {
     out.push({ ...r, name, aliases: kind === 'vegan' ? ['plant-based'] : [], ingredients, yield: Math.round(r.yield * scale), kind, of: r.name,
       portions: r.portions.map(([l, g]) => [l, Math.round(g * scale)]) });
   };
-  const titleRest = (s) => (/^[A-Z][a-z]/.test(s) && !/^[A-Z][a-z]+\b.*\b[A-Z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+  // Lower-case the dish name after "Vegan " etc., but keep country and people names: "Vegan Liberian jollof".
+  const titleRest = (s) => (/^[A-Z][a-z]/.test(s) && !/^[A-Z][a-z]+\b.*\b[A-Z]/.test(s) && !PROPER.has(s.split(/[\s,]/)[0]) ? s[0].toLowerCase() + s.slice(1) : s);
 
   // ---- main protein ----
   let main = null;

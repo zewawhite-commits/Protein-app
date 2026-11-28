@@ -80,7 +80,14 @@ export function fitsPrefs(food: Pick<Food, 'name' | 'per100'>, p: { diet?: Diet;
  * Vegetarian / Vegan filter; it never hides anything from a plain search.
  */
 export function fitsDiet(food: Pick<Food, 'name'> & { source?: string; sourceNote?: string; recipe?: { ingredients: { name: string }[] } }, diet: Diet | undefined): boolean {
-  if (!diet || diet === 'all') return true;
+  if (!diet || diet === 'all' || diet === 'flexitarian') return true;
+  if (diet === 'plant-based') return fitsDiet(food, 'vegan');
+  if (diet === 'lacto-vegetarian' || diet === 'ovo-vegetarian') {
+    if (!fitsDiet(food, 'vegetarian')) return false;
+    if (fitsDiet(food, 'vegan')) return true;
+    const text = dietText(food);
+    return diet === 'lacto-vegetarian' ? !EGG.test(text) : !DAIRY.test(text);
+  }
   // Packaged products come without an ingredient list: only call them vegan / vegetarian when the maker says so.
   if ((food.source === 'off' || food.source === 'usda-branded') && diet !== 'pescatarian') {
     return diet === 'vegan' ? /\b(vegan|plant-based)\b/i.test(food.name) : /\b(vegan|vegetarian|veggie|plant-based|meatless)\b/i.test(food.name);
@@ -95,6 +102,31 @@ export function fitsDiet(food: Pick<Food, 'name'> & { source?: string; sourceNot
   if (diet === 'vegetarian') return true;
   return !ANIMAL.test(text);
 }
+
+const EGG = /\b(eggs?|meringues?|mayo|mayonnaise|custard|omelett?es?|frittata|quiche)\b/i;
+const DAIRY = /\b(milk|cheeses?|yogh?urts?|whey|casein|cream|butter|ghee|paneer|kefir|buttermilk|lactose|lassi|tzatziki|labneh|ricotta|mozzarella|feta|parmesan|custard|ice cream)\b/i;
+/** A food's name and (for dishes) its ingredients, with plant foods named like animal ones taken out. */
+function dietText(food: Parameters<typeof fitsDiet>[0]): string {
+  const ingredients = food.recipe ? food.recipe.ingredients.map((i) => i.name).join('; ') : /standard recipe|^Your recipe/i.test(food.sourceNote ?? '') ? (food.sourceNote ?? '').replace(/\([^)]*(version of|served with) [^)]*\)/, '') : '';
+  return `${food.name}; ${ingredients}`.replace(PLANT_ALIKE, ' ');
+}
+
+/** Every eating style people can pick, with what it means (shown in the app and given to the AI). */
+export const DIET_INFO: Record<Diet, { label: string; sub: string; rule: string }> = {
+  all: { label: 'No dietary restrictions', sub: 'Meat, fish, dairy, eggs and plants', rule: 'eats everything' },
+  flexitarian: { label: 'Flexitarian', sub: 'Mostly plants, sometimes meat or fish', rule: 'flexitarian: mostly plant-based, with occasional meat or fish; lean towards plant meals' },
+  pescatarian: { label: 'Pescatarian', sub: 'Fish and seafood, no meat', rule: 'pescatarian: no meat or poultry; fish, seafood, dairy and eggs are fine' },
+  vegetarian: { label: 'Vegetarian', sub: 'No meat or fish; dairy and eggs fine', rule: 'vegetarian: no meat, poultry, fish or seafood, and no meat stock, fish sauce or gelatin; dairy and eggs are fine' },
+  'lacto-vegetarian': { label: 'Lacto-vegetarian', sub: 'Vegetarian with dairy, no eggs', rule: 'lacto-vegetarian: no meat, poultry, fish, seafood or eggs, and no meat stock, fish sauce or gelatin; dairy is fine' },
+  'ovo-vegetarian': { label: 'Ovo-vegetarian', sub: 'Vegetarian with eggs, no dairy', rule: 'ovo-vegetarian: no meat, poultry, fish, seafood or dairy, and no meat stock, fish sauce or gelatin; eggs are fine' },
+  vegan: { label: 'Vegan', sub: 'No animal foods at all', rule: 'vegan: no meat, fish, seafood, dairy, eggs, honey, gelatin, meat or fish stock, fish sauce, shrimp paste or other animal-derived ingredients' },
+  'plant-based': { label: 'Plant-based', sub: 'Whole plant foods, no animal foods', rule: 'plant-based: no animal foods (as vegan), favouring whole plant foods such as beans, lentils, grains, vegetables, fruit, nuts and seeds' },
+};
+export const DIETS_ORDER: Diet[] = ['all', 'flexitarian', 'pescatarian', 'vegetarian', 'lacto-vegetarian', 'ovo-vegetarian', 'vegan', 'plant-based'];
+/** Plain-language diet rule to give the AI, plus any extra preferences. */
+export const dietForAi = (diet?: Diet, prefs?: string[]) => [diet && diet !== 'all' ? DIET_INFO[diet]?.rule ?? diet : '', ...(prefs ?? [])].filter(Boolean).join('; ') || undefined;
+/** The vegan / vegetarian family a diet belongs to, for simple filters. */
+export const plantLevel = (diet?: Diet): 'vegan' | 'vegetarian' | null => (diet === 'vegan' || diet === 'plant-based' ? 'vegan' : diet === 'vegetarian' || diet === 'lacto-vegetarian' || diet === 'ovo-vegetarian' ? 'vegetarian' : null);
 
 /** "Vegan" / "Vegetarian" label for a food, or null. */
 export const dietLabel = (food: Parameters<typeof fitsDiet>[0]): 'Vegan' | 'Vegetarian' | null => (fitsDiet(food, 'vegan') ? 'Vegan' : fitsDiet(food, 'vegetarian') ? 'Vegetarian' : null);

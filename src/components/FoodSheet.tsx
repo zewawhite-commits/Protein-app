@@ -140,6 +140,14 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
     const pool = [...db.quickPicks, ...db.foods.filter((f) => f.source === 'recipe')].filter((f) => fitsDiet(f, diet) && !foodAllergens(f, avoid).length);
     return similarFoods(food, pool);
   }, [db, food, diet, avoid]);
+  // Same dish in another version: vegan / vegetarian / other protein versions of a dish, and the original.
+  const versions = useMemo(() => {
+    if (!db || food.source !== 'recipe') return [];
+    const base = (/version of ([^)]+)\)/.exec(food.sourceNote ?? '')?.[1] ?? food.name.split(' (')[0]).toLowerCase();
+    return allFoods().filter((f) => f.id !== food.id && f.source === 'recipe' && (f.name.split(' (')[0].toLowerCase() === base || (/version of ([^)]+)\)/.exec(f.sourceNote ?? '')?.[1] ?? '').toLowerCase() === base) && !foodAllergens(f, avoid).length)
+      .sort((a, b) => Number(fitsDiet(b, diet)) - Number(fitsDiet(a, diet)) || Number(/^vegan /i.test(b.name)) - Number(/^vegan /i.test(a.name)))
+      .slice(0, 6);
+  }, [db, food, diet, avoid]);
   const isFav = favs.includes(food.id);
   const before = day.totals.protein - (entry ? nutrientsFor(entry.food.per100, entry.grams).protein : 0);
   const after = before + n.protein;
@@ -389,6 +397,23 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
           )}
         </div>
       </div>
+
+      {versions.length > 0 && onSwitchFood && !entry && (
+        <div data-testid="dish-versions">
+          <p className="mb-2 px-1 text-[14px] font-medium text-silver">Other versions of this dish (per 100 g):</p>
+          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 no-scrollbar">
+            {versions.map((a) => {
+              const dp = a.per100.protein - food.per100.protein, dk = (a.per100.kcal ?? 0) - (food.per100.kcal ?? 0);
+              return (
+                <button key={a.id} onClick={() => { haptic(); onSwitchFood(a); }} className="chip shrink-0 !bg-surface !text-ink" style={{ boxShadow: 'var(--shadow)' }}>
+                  <span className="max-w-[12rem] truncate">{splitName(a.name).title}</span>
+                  <span className="num text-[12px] text-silver">{dp >= 0 ? '+' : ''}{fmt(dp, 1)} g P · {dk >= 0 ? '+' : ''}{fmt(dk)} kcal</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {similar.length > 0 && onSwitchFood && !entry && (
         <div>

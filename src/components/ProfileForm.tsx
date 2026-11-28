@@ -6,7 +6,8 @@ import { dailyTargets, estimateKcal } from '@/lib/energy';
 import { AVOIDS, CUISINES, DIET_PREFS, TRAINING } from '@/lib/cuisines';
 import type { Diet } from '@/lib/types';
 
-const DIET_STYLES: [Diet, string][] = [['all', 'Everything'], ['pescatarian', 'Pescatarian'], ['vegetarian', 'Vegetarian'], ['vegan', 'Vegan']];
+const DIET_STYLES: [Diet, string][] = DIETS_ORDER.map((d) => [d, d === 'all' ? 'Everything' : DIET_INFO[d].label]);
+import { DIET_INFO, DIETS_ORDER } from '@/lib/goals';
 import { useStore } from '@/store/useStore';
 import { Segmented, cx, fmt } from './ui';
 

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Lightbulb, TriangleAlert } from 'lucide-react';
 import { useStore } from '@/store/useStore';
@@ -6,8 +6,8 @@ import { useFoodDb } from '@/lib/hooks';
 import { todayKey } from '@/lib/dates';
 import { dailyGoal } from '@/lib/nutrition';
 import { dailyTargets, targetWarnings } from '@/lib/energy';
-import { eatingPatterns, foodsRichIn, nutrientGaps } from '@/lib/insights';
-import { fitsDiet } from '@/lib/goals';
+import { eatingPatterns, foodsRichIn, nutrientGaps , plantNutrients, plantDiversity } from '@/lib/insights';
+import { fitsDiet, plantLevel } from '@/lib/goals';
 import { foodAllergens } from '@/lib/allergens';
 import { splitName } from '@/lib/foods';
 import { useAvoid } from './Allergy';
@@ -91,6 +91,66 @@ export function TargetCheck() {
       <p className="flex items-center gap-2 font-semibold text-warn"><TriangleAlert size={17} /> Check your targets</p>
       <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[14px] leading-relaxed">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
       <Link to="/profile?edit=1" className="hit mt-2 inline-block text-[14px] font-semibold text-accent">Edit targets</Link>
+    </section>
+  );
+}
+
+/** For vegan / vegetarian / plant-based / flexitarian users: the nutrients plant eaters are told to watch. */
+export function PlantNutrients() {
+  const entries = useStore((s) => s.entries);
+  const profile = useStore((s) => s.profile);
+  const goal = profile ? dailyGoal(profile) : 0;
+  const level = plantLevel(profile?.diet);
+  const show = !!level || profile?.diet === 'flexitarian';
+  const { items, loggedDays } = useMemo(() => (show ? plantNutrients(entries, todayKey(), goal) : { items: [], loggedDays: 0 }), [entries, goal, show]);
+  if (!show) return null;
+  return (
+    <section className="card mt-4 p-5" aria-label="Plant-based nutrients" data-testid="plant-nutrients">
+      <p className="text-[17px] font-bold">Plant-based nutrients</p>
+      {loggedDays < 3 ? (
+        <p className="mt-1 text-[14px] text-silver">Log at least 3 days to see your average protein, fibre, iron, calcium, zinc, vitamin D and B12.</p>
+      ) : (
+        <>
+          <p className="mt-1 text-[14px] text-silver">Daily average over your last {loggedDays} logged days, compared with the daily value. Based only on what you logged.</p>
+          <ul className="mt-3 space-y-3">
+            {items.map((n) => (
+              <li key={n.key}>
+                <div className="flex items-baseline justify-between gap-3 text-[14px]">
+                  <span className="font-semibold">{n.label}</span>
+                  <span className="num text-silver">{fmt(n.avg, n.avg < 10 ? 1 : 0)} / {fmt(n.target)} {n.unit} · {n.pct}%{n.known < 0.6 ? ' · partly unknown' : ''}</span>
+                </div>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-raised"><div className={n.pct < 70 ? 'h-full rounded-full bg-amber-500' : 'h-full rounded-full bg-accent'} style={{ width: `${Math.min(100, n.pct)}%` }} /></div>
+                {n.key === 'vitB12' && level === 'vegan' && <p className="mt-1 text-[12px] text-dim">B12 comes almost only from animal foods, fortified foods (some plant milks, cereals, nutritional yeast) or supplements.</p>}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 rounded-2xl bg-raised p-3 text-[13px] leading-relaxed text-silver"><b className="text-ink">Not tracked here:</b> iodine (iodised salt, seaweed) and omega-3 (flax, chia, hemp seeds, walnuts), because most food tables don’t list them reliably. A food log can’t show a deficiency; for tests or supplements, talk to a doctor or dietitian.</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** How many different plant foods you ate this week and month, to encourage variety. Everyone sees it. */
+export function PlantDiversity() {
+  const entries = useStore((s) => s.entries);
+  const d = useMemo(() => plantDiversity(entries, todayKey()), [entries]);
+  const [all, setAll] = useState(false);
+  if (!d.week.length && !d.month) return null;
+  const diff = d.week.length - d.lastWeek;
+  return (
+    <section className="card mt-4 p-5" aria-label="Plant variety" data-testid="plant-diversity">
+      <p className="text-[17px] font-bold">Plant variety</p>
+      <div className="mt-2 flex items-end gap-6">
+        <p><span className="num text-[34px] font-extrabold leading-none">{d.week.length}</span> <span className="text-[13px] text-silver">plants this week</span></p>
+        <p><span className="num text-[22px] font-bold leading-none">{d.month}</span> <span className="text-[13px] text-silver">in 30 days</span></p>
+      </div>
+      <p className="mt-2 text-[14px] text-silver">
+        Fruit, vegetables, beans, grains, nuts and seeds, including those inside dishes you logged.{d.lastWeek ? ` ${diff >= 0 ? `${diff} more` : `${-diff} fewer`} than last week.` : ''} Many guides suggest aiming for around 30 different plants a week.
+      </p>
+      {d.newThisWeek.length > 0 && <p className="mt-2 text-[14px]"><b>New this week:</b> {d.newThisWeek.slice(0, 8).join(', ')}{d.newThisWeek.length > 8 ? '…' : ''}</p>}
+      <button onClick={() => setAll((v) => !v)} className="mt-2 text-sm font-semibold text-accent">{all ? 'Hide list' : 'See this week’s plants'}</button>
+      {all && <p className="mt-2 text-[14px] leading-relaxed text-silver">{d.week.join(', ')}</p>}
     </section>
   );
 }

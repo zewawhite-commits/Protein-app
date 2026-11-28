@@ -178,7 +178,7 @@ export interface Profile {
 
 export type FitnessGoal = 'muscle' | 'fatloss' | 'maintain' | 'performance' | 'health';
 export type ActivityLevel = 'sedentary' | 'light' | 'active' | 'athlete';
-export type Diet = 'all' | 'pescatarian' | 'vegetarian' | 'vegan';
+export type Diet = 'all' | 'flexitarian' | 'pescatarian' | 'vegetarian' | 'lacto-vegetarian' | 'ovo-vegetarian' | 'vegan' | 'plant-based';
 
 export interface Reminders {
   enabled: boolean;

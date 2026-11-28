@@ -96,6 +96,14 @@ let redirectIds: Map<string, string> | null = null;
 export const allFoods = (): Food[] => (loadedById ? [...loadedById.values()] : []);
 export const foodById = (id: string): Food | undefined => loadedById?.get(id) ?? (redirectIds?.get(id) ? loadedById?.get(redirectIds.get(id)!) : undefined);
 
+let morePromise: Promise<void> | null = null;
+/** Every curated food, including the extra dish versions in foods-more.json (waits for both files). */
+export async function loadAllFoods(): Promise<Food[]> {
+  await loadFoodDb();
+  await morePromise;
+  return [...(loadedById?.values() ?? [])];
+}
+
 export function loadFoodDb(): Promise<FoodDb> {
   if (!dbPromise) {
     dbPromise = fetch(`${import.meta.env.BASE_URL}data/foods.json`)
@@ -128,7 +136,7 @@ export function loadFoodDb(): Promise<FoodDb> {
         };
         const foods: Food[] = file.foods.filter((r) => !isAlcoholic(r[1], file.categories[r[2]])).map(toFood);
         // Other versions of the dishes (other proteins, vegetarian, vegan) load right after, without holding up the app.
-        void fetch(`${import.meta.env.BASE_URL}data/foods-more.json`)
+        morePromise = fetch(`${import.meta.env.BASE_URL}data/foods-more.json`)
           .then((r) => (r.ok ? (r.json() as Promise<Pick<FoodsFile, 'foods'>>) : null))
           .then((more) => {
             if (!more?.foods || !loadedById) return;

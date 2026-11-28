@@ -90,3 +90,51 @@ export function eatingPatterns(entries: LogEntry[], today: string, proteinGoal: 
 
   return out.slice(0, 4);
 }
+
+/** Nutrients plant-based eaters are usually told to watch, averaged over the last 7 logged days. */
+export const PLANT_WATCH = ['fiber', 'iron', 'calcium', 'zinc', 'vitD', 'vitB12'] as const;
+export interface PlantNutrient { key: (typeof PLANT_WATCH)[number] | 'protein'; label: string; unit: string; avg: number; target: number; pct: number; known: number }
+export function plantNutrients(entries: LogEntry[], today: string, proteinGoal: number, days = 7): { items: PlantNutrient[]; loggedDays: number } {
+  const from = back(today, days - 1);
+  const eaten = entries.filter((e) => !e.planned && e.date >= from && e.date <= today);
+  const dates = new Set(eaten.map((e) => e.date));
+  if (dates.size < 3) return { items: [], loggedDays: dates.size };
+  const grams = eaten.reduce((a, e) => a + e.grams, 0) || 1;
+  const row = (key: PlantNutrient['key'], label: string, unit: string, target: number): PlantNutrient => {
+    const val = (e: LogEntry) => (key === 'protein' ? e.food.per100.protein : key === 'fiber' ? e.food.per100.fiber : e.food.per100[key]);
+    const total = eaten.reduce((a, e) => a + ((val(e) ?? 0) * e.grams) / 100, 0);
+    const known = eaten.reduce((a, e) => a + (val(e) != null ? e.grams : 0), 0) / grams;
+    const avg = total / dates.size;
+    return { key, label, unit, avg, target, pct: Math.round((avg / target) * 100), known };
+  };
+  return {
+    items: [row('protein', 'Protein', 'g', proteinGoal || 50), row('fiber', 'Fibre', 'g', 28), ...(['iron', 'calcium', 'zinc', 'vitD', 'vitB12'] as const).map((k) => row(k, NUTRIENTS[k].label, NUTRIENTS[k].unit, NUTRIENTS[k].dv!))],
+    loggedDays: dates.size,
+  };
+}
+
+/** Different plant foods eaten (whole foods and the plant ingredients of dishes), for the diversity tracker. */
+const NOT_A_PLANT = /\b(salt|sugar|water|oil|vinegar|baking|yeast|stock|broth|syrup|sweetener|cornstarch|starch|gelatin|spices?|seasoning|flavou?ring|coffee|tea|beverage|soft drink|soda|juice drink|candy|candies|margarine|shortening|flour)\b/i;
+const ANIMAL = /\b(beef|chicken|pork|lamb|mutton|goat|turkey|duck|fish|salmon|tuna|shrimp|prawn|crab|egg|eggs|milk|cheese|yogh?urt|butter|cream|ghee|honey|bacon|ham|sausage|meat|liver|tripe|veal|cod|sardine|mackerel|tilapia|catfish|anchov)/i;
+const plantName = (n: string) => {
+  const base = n.replace(/\[[^\]]*\]/g, '').split(/[,(]/)[0].trim().toLowerCase().replace(/^(raw|fresh|frozen|dried|canned|cooked) /, '');
+  if (base.length < 3 || NOT_A_PLANT.test(base) || ANIMAL.test(base)) return null;
+  return base.replace(/ies$/, 'y').replace(/(oes)$/, 'o').replace(/([^s])s$/, '$1'); // berries → berry, tomatoes → tomato, beans → bean
+};
+export function plantsEaten(entries: LogEntry[]): Set<string> {
+  const out = new Set<string>();
+  for (const e of entries) {
+    if (e.planned) continue;
+    const note = e.food.sourceNote ?? '';
+    const recipe = (e.food as { recipe?: { ingredients: { name: string }[] } }).recipe;
+    const parts = recipe ? recipe.ingredients.map((i) => i.name) : /standard recipe/i.test(note) ? note.split(':').slice(1).join(':').split(';').map((s) => s.replace(/^\s*[\d.]+\s*g\s*/, '')) : [e.food.name];
+    for (const p of parts) { const n = plantName(p); if (n) out.add(n); }
+  }
+  return out;
+}
+export function plantDiversity(entries: LogEntry[], today: string): { week: string[]; month: number; lastWeek: number; newThisWeek: string[] } {
+  const inRange = (a: number, b: number) => entries.filter((e) => e.date >= back(today, b) && e.date <= back(today, a));
+  const week = plantsEaten(inRange(0, 6));
+  const before = plantsEaten(entries.filter((e) => e.date < back(today, 6)));
+  return { week: [...week].sort(), month: plantsEaten(inRange(0, 29)).size, lastWeek: plantsEaten(inRange(7, 13)).size, newThisWeek: [...week].filter((p) => !before.has(p)).sort() };
+}

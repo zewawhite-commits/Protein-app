@@ -11,7 +11,7 @@ export function cleanContext(raw: unknown): CoachContext {
     name: str(c.name, 40),
     goals: Array.isArray(c.goals) ? c.goals.map((g: unknown) => String(g).slice(0, 20)).slice(0, 5) : undefined,
     activity: str(c.activity, 20),
-    diet: str(c.diet, 200),
+    diet: str(c.diet, 400),
     country: str(c.country, 60),
     aim: str(c.aim, 60),
     obstacles: Array.isArray(c.obstacles) ? c.obstacles.map((g: unknown) => String(g).slice(0, 40)).slice(0, 10) : undefined,
