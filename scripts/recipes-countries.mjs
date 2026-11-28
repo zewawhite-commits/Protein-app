@@ -8361,6 +8361,205 @@ Bint al sahn | flour:60 butter:20 egg:15 honey:20 | yemeni honey cake | slice
 Malawah with honey | flour:70 ghee:15 honey:15 | yemeni flatbread breakfast | piece
 `);
 
+// ======================= ROUND 12: MORE REAL DISHES, COUNTRIES WITH 15-19 =======================
+X('Azerbaijan', 'Azerbaijani', AS, `
+Shah plov | rice:150 lamb:100 raisins:15 butter:15 apricot_dried:15 | azerbaijani shah plov | plate
+Dushbara | flour:40 lamb_mince:40 onion:10 stock:250 | azeri dumpling soup | bowl
+Qutab with greens | flour:60 spinach:60 butter:8 | azeri herb flatbread | 2 pieces
+Lyulya kebab | lamb_mince:150 onion:20 | azerbaijani lula kebab | 2 skewers
+Piti | lamb:120 chickpeas:40 potato:60 water:250 | azerbaijani lamb pot soup | bowl
+Dolma (Azerbaijani) | rice:40 lamb_mince:60 onion:20 | azerbaijani vine leaf dolma | 8 pieces
+`);
+X('Belarus', 'Belarusian', EUR, `
+Draniki with sour cream | potato:200 onion:20 egg:20 flour:10 oil:15 sour_cream:40 | belarusian potato pancakes | 3 pancakes
+Machanka with bliny | pork_shoulder:100 sour_cream:40 flour:60 milk:80 egg:20 | belarusian pork gravy pancakes | plate
+Belarusian potato babka | potato:200 bacon:30 onion:20 egg:20 | belarusian potato babka | portion
+Kalduny with meat | flour:60 potato:100 pork_mince:50 | belarusian stuffed potato dumplings | 4 pieces
+Belarusian cold borscht (khaladnik) | beets:100 kefir:200 cucumber:40 egg_boiled:25 dill:2 | holodnik | bowl
+`);
+X('Benin', 'Beninese', AF, `
+Amiwo with chicken | cornmeal:90 tomato_paste:15 oil:10 chicken_thigh:120 | benin red maize with chicken | plate
+Pâte noire with gboma | cornmeal:100 water:200 spinach:100 palm_oil:12 fish:50 | benin pate with greens | plate
+Aloko (Benin) | ripe_plantain:150 oil:15 | benin fried plantain | portion
+Benin peanut stew with chicken | peanut_butter:40 chicken_thigh:100 tomato:40 | benin groundnut sauce | bowl
+Wagasi with tomato sauce | ricotta:100 oil:10 tomato:50 | benin fulani cheese | portion
+`);
+X('Malta', 'Maltese', EUR, `
+Pastizzi with ricotta | puff_pastry:60 ricotta:40 | maltese ricotta pastry | 2 pieces
+Pastizzi with peas | puff_pastry:60 peas:40 curry:1 | maltese pea pastry | 2 pieces
+Ftira biż-żejt | bread:100 tomato:40 tuna:40 olives:10 capers:5 olive_oil:10 | maltese tuna sandwich | sandwich
+Timpana (Maltese) | pasta:120 beef_mince:60 marinara:60 pie_crust:50 egg:20 | maltese baked macaroni pie | slice
+Bigilla with galletti | fava:120 garlic:3 olive_oil:10 crackers:20 | maltese bean dip | portion
+Lampuki pie | fish:100 spinach:50 olives:10 pie_crust:60 | maltese fish pie | slice
+`);
+X('North Korea', 'North Korean', AS, `
+Pyongyang onban | rice:180 chicken_meat:60 mushrooms:30 stock:200 | pyongyang hot rice | bowl
+Kimchi (North Korean, white) | cabbage:150 radish:30 garlic:3 | baek kimchi | portion
+Okssu guksu | rice_noodles:150 cabbage:40 stock:250 | north korean corn noodles | bowl
+Dubu bap, North Korean | tofu:120 rice:80 chili:3 soy:8 | north korean injogogi bap | portion
+`);
+X('Slovenia', 'Slovenian', EUR, `
+Kranjska klobasa with mustard and bread | sausage:120 mustard:10 bread:50 | carniolan sausage | plate
+Idrijski žlikrofi | flour:60 potato:80 bacon:15 | slovenian potato dumplings | plate
+Jota | sauerkraut:100 kidney:80 potato:60 pork_belly:30 | slovenian bean sauerkraut stew | bowl
+Štruklji with cottage cheese | flour:60 cottage:80 egg:15 butter:10 | slovenian rolled dumplings | 2 slices
+Prekmurska gibanica | phyllo:50 cottage:40 apple:30 walnuts:15 sugar:15 butter:10 | slovenian layer cake | slice
+Ričet | barley:50 kidney:40 ham:40 carrots:20 water:250 | slovenian barley stew | bowl
+`);
+X('Syria', 'Syrian', AS, `
+Kibbeh bil sanieh | bulgur:60 beef_mince:80 pine_nuts:8 onion:15 oil:10 | syrian baked kibbeh | slice
+Shakriyeh | lamb:120 yogurt:200 rice:150 | syrian lamb in yogurt | plate
+Muhammara with bread | red_pepper:60 walnuts:20 breadcrumbs:10 olive_oil:10 pita:60 | syrian pepper walnut dip | portion
+Fatteh (Syrian) | chickpeas:120 pita:50 yogurt:100 tahini:10 pine_nuts:5 | fatteh hummus | bowl
+Yalanji | rice:60 tomato:30 parsley:10 olive_oil:10 | syrian vegetarian stuffed vine leaves | 8 pieces
+Kebab halabi | lamb_mince:150 tomato:40 onion:15 pita:60 | aleppo kebab | plate
+`);
+X('The Bahamas', 'Bahamian', NA, `
+Conch salad | clams:120 tomato:40 onion:20 lime:15 green_pepper:20 | bahamian conch salad | bowl
+Steamed fish with johnnycake | fish:160 tomato:40 onion:20 flour:60 butter:10 | bahamian steamed fish | plate
+Bahamian souse | chicken_meat:120 potato:60 lime:15 water:250 | chicken souse | bowl
+Bahamian macaroni and cheese | pasta:120 cheddar:50 egg:20 evaporated:40 | bahamas baked mac | slice
+Fried snapper with peas and rice | fish:180 oil:15 rice:150 cowpeas:50 | bahamian fried fish plate | plate
+`);
+X('United Arab Emirates', 'Emirati', AS, `
+Machboos laham (Emirati) | lamb:150 rice:180 tomato:40 onion:20 | emirati lamb machboos | plate
+Harees (Emirati) | bulgur:80 chicken_meat:60 ghee:10 | emirati harees | bowl
+Thareed (Emirati) | bread:80 lamb:80 potato:60 pumpkin:40 stock:200 | emirati thareed | bowl
+Luqaimat | flour:50 sugar:10 oil:15 dates:15 | emirati sweet dumplings | 6 pieces
+Chebab with date syrup | flour:60 egg:20 milk:60 dates:15 | emirati pancakes | 2 pancakes
+Emirati shawarma wrap | chicken_thigh:100 pita:70 garlic:5 fries:30 | dubai shawarma | wrap
+`);
+X('Zambia', 'Zambian', AF, `
+Nshima with ifisashi | cornmeal:100 water:200 spinach:100 peanut_butter:30 | zambian greens in peanut | plate
+Nshima with kapenta | cornmeal:100 water:200 fish:60 tomato:40 oil:10 | zambian kapenta | plate
+Nshima with beef stew (Zambian) | cornmeal:100 water:200 beef:100 tomato:40 onion:20 | zambian beef stew | plate
+Chikanda | peanuts:40 water:50 chili:2 | african polony | slice
+Vitumbuwa | flour:60 sugar:10 oil:15 | zambian fritters | 3 pieces
+`);
+X('Burundi', 'Burundian', AF, `
+Beans and plantain (Burundi) | kidney:150 green_plantain:150 palm_oil:10 | burundi beans plantain | plate
+Ndagala with ugali (Burundi) | fish:60 oil:10 cornmeal:100 water:200 | burundi small fish | plate
+Boko boko harees | bulgur:80 chicken_meat:60 | burundi wheat and chicken | bowl
+Burundian goat brochettes | goat:150 onion:20 | burundi brochettes | 3 skewers
+`);
+X('Cyprus', 'Cypriot', EUR, `
+Halloumi with watermelon (Cypriot) | halloumi:60 watermelon:200 | cyprus summer plate | plate
+Souvlakia with pitta (Cypriot) | pork_shoulder:120 pita:70 tomato:30 cucumber:30 | cypriot souvlaki | pitta
+Kleftiko (Cypriot) | lamb_shoulder:200 potato:150 | cypriot slow-cooked lamb | plate
+Sheftalia | pork_mince:120 onion:20 parsley:5 | cypriot sausage | 3 sheftalia
+Louvi with silverbeet | cowpeas:150 spinach:80 olive_oil:15 lemon:5 | cypriot black-eyed peas | plate
+Afelia | pork_shoulder:150 coriander_seed:3 potato:100 | cypriot pork coriander | plate
+`);
+X('Myanmar', 'Burmese', AS, `
+Mohinga with fritters | rice_noodles:150 fish:60 chickpea_flour:20 stock:300 lemongrass:5 | burmese fish noodle soup | bowl
+Ohn no khao swe | egg_noodles:150 chicken_meat:60 coconut_milk:80 chickpea_flour:10 | burmese coconut noodles | bowl
+Lahpet thoke | cabbage:60 tomato:30 peanuts:15 sesame:5 oil:10 | tea leaf salad | plate
+Shan tofu salad | chickpea_flour:60 water:150 chili:3 peanuts:10 | burmese chickpea tofu | plate
+Burmese chicken curry with rice | chicken_thigh:150 onion:40 oil:15 turmeric:2 rice:150 | sibyan | plate
+`);
+X('North Macedonia', 'Macedonian', EUR, `
+Tavče gravče with bread | kidney:150 onion:20 red_pepper:20 oil:10 bread:50 | macedonian baked beans | plate
+Ajvar with bread and cheese | red_pepper:80 eggplant:30 oil:10 bread:60 feta:30 | macedonian pepper relish | plate
+Pastrmajlija (Macedonian) | flour:100 pork_shoulder:80 egg:25 | macedonian meat pie | slice
+Selsko meso | pork_shoulder:120 mushrooms:40 onion:20 | macedonian village meat | portion
+Turli tava | eggplant:60 zucchini:60 okra:40 potato:60 lamb:80 | macedonian vegetable bake | plate
+`);
+X('Paraguay', 'Paraguayan', SA, `
+Sopa paraguaya | cornmeal:60 cheddar:40 egg:30 milk:60 onion:20 butter:10 | paraguayan corn bread | slice
+Chipa | tapioca:50 cheddar:30 egg:15 butter:10 | paraguayan cheese bread | 3 pieces
+Mbejú | tapioca:60 cheddar:30 milk:30 | paraguayan starch pancake | piece
+Vori vori | chicken_meat:80 cornmeal:40 cheddar:20 water:300 | paraguayan dumpling soup | bowl
+Bife koygua | beef_sirloin:150 egg_fried:50 onion:30 tomato:30 | paraguayan steak with egg | plate
+Chipa guasu | corn:150 cheddar:40 egg:30 milk:40 | paraguayan corn cake | slice
+`);
+X('Rwanda', 'Rwandan', AF, `
+Isombe with rice | spinach:150 peanut_butter:30 palm_oil:10 rice:150 | rwandan cassava leaves | plate
+Brochettes with fries (Rwanda) | goat:150 fries:120 | rwanda brochette chips | plate
+Rwandan beans with sweet potato | kidney:150 sweet_potato:150 onion:15 oil:10 | ibishyimbo | plate
+Matoke (Rwanda) | green_plantain:250 tomato:40 onion:20 oil:10 | rwandan plantain stew | bowl
+`);
+X('Uzbekistan', 'Uzbek', AS, `
+Uzbek plov (osh) | rice:150 lamb:100 carrots:60 chickpeas:30 oil:15 | uzbek national plov | plate
+Samsa (Uzbek) | flour:60 lamb_mince:50 onion:20 butter:10 | uzbek tandoor samsa | piece
+Lagman (Uzbek) | egg_noodles:150 lamb:80 red_pepper:30 tomato:30 | uzbek laghman | bowl
+Shashlik (Uzbek) | lamb:150 onion:20 | uzbek kebab | 2 skewers
+Shurpa (Uzbek) | lamb:100 potato:80 carrots:40 chickpeas:30 water:300 | uzbek shorva | bowl
+Non with tea (Uzbek breakfast) | bread:100 black_tea:200 | uzbek bread and tea | serving
+`);
+X('Costa Rica', 'Costa Rican', NA, `
+Casado with chicken | rice:150 black_beans:100 chicken_thigh:100 plantain_fried:60 cabbage:30 | costa rica casado | plate
+Gallo pinto with eggs | rice:120 black_beans:80 egg_scrambled:80 | costa rican breakfast | plate
+Olla de carne | beef:100 cassava:60 potato:60 corn:40 carrots:30 water:300 | costa rican beef soup | bowl
+Arroz con pollo (Costa Rican) | rice:180 chicken_meat:80 peas:20 carrots:20 | tico rice and chicken | plate
+Chifrijo | rice:100 black_beans:80 pork_belly:60 tomato:30 avocado:30 | costa rican bar bowl | bowl
+`);
+X('Eritrea', 'Eritrean', AF, `
+Zigni with injera (Eritrean) | beef:120 tomato:40 onion:30 oil:10 flour:120 | eritrean spicy beef | plate
+Shiro with injera (Eritrean) | chickpea_flour:40 onion:20 oil:10 water:150 flour:120 | eritrean shiro | plate
+Ful (Eritrean breakfast) | fava:150 onion:20 tomato:30 oil:10 bread:60 | eritrean ful | plate
+Hilbet with bread | lentils:80 fenugreek:3 bread:60 | eritrean lentil dip | portion
+`);
+X('Iceland', 'Icelandic', EUR, `
+Kjötsúpa with lamb | lamb:100 potato:80 swede:60 carrots:40 water:300 | icelandic lamb soup | bowl
+Plokkfiskur with rye bread | fish:120 potato:100 milk:50 butter:10 rye_bread:40 | icelandic fish stew | plate
+Skyr with blueberries | greek_yogurt:200 blueberries:60 | icelandic skyr | bowl
+Icelandic hot dog (pylsur) | sausage:60 roll:50 onion:15 ketchup:10 mustard:10 | pylsa | hot dog
+Kleinur (Icelandic) | flour:50 sugar:10 oil:12 | icelandic twisted doughnuts | 3 pieces
+Grilled lamb with potatoes (Icelandic) | lamb_chops:150 potato:150 | icelandic lamb dinner | plate
+`);
+X('Madagascar', 'Malagasy', AF, `
+Romazava | beef:100 spinach:100 tomato:40 water:250 rice:150 | malagasy national dish | plate
+Ravitoto with pork | spinach:150 pork_shoulder:80 coconut_milk:30 rice:150 | malagasy cassava leaves pork | plate
+Akoho sy voanio | chicken_thigh:150 coconut_milk:60 tomato:30 rice:150 | malagasy coconut chicken | plate
+Mofo gasy | rice_flour:50 coconut_milk:30 sugar:10 | malagasy rice cakes | 3 pieces
+Koba | peanuts:30 banana:40 rice_flour:30 sugar:10 | malagasy peanut cake | slice
+`);
+X('Palestine', 'Palestinian', AS, `
+Musakhan | chicken_leg:180 onion:80 olive_oil:20 bread:80 | palestinian sumac chicken | plate
+Maqluba (Palestinian) | rice:150 chicken_meat:80 eggplant:60 cauliflower:60 oil:15 | palestinian upside down rice | plate
+Mansaf (Palestinian) | lamb:150 yogurt:100 rice:150 | palestinian mansaf | plate
+Knafeh nabulsieh | flour:30 mozzarella:50 sugar:25 butter:15 pistachio:5 | nablus knafeh | slice
+Za'atar manakish with olive oil | flour:80 olive_oil:15 sesame:5 | palestinian manakish | piece
+`);
+X('Serbia', 'Serbian', EUR, `
+Ćevapi with kajmak | beef_mince:150 cream_cheese:30 onion:20 bread:60 | serbian cevapi | plate
+Pljeskavica | beef_mince:150 bread:80 onion:20 cream_cheese:20 | serbian burger | piece
+Sarma (Serbian) | sauerkraut:100 pork_mince:60 rice:30 | serbian cabbage rolls | 4 rolls
+Pasulj | kidney:150 sausage:40 onion:20 paprika:2 | serbian bean stew | bowl
+Gibanica | phyllo:60 feta:50 egg:30 butter:10 | serbian cheese pie | slice
+Karađorđeva šnicla | pork_tenderloin:120 cream_cheese:30 breadcrumbs:20 oil:15 | serbian rolled schnitzel | portion
+`);
+X('Tonga', 'Tongan', OC, `
+'Ota 'ika (Tongan) | fish:120 coconut_milk:50 lime:15 tomato:30 cucumber:30 | tongan raw fish | bowl
+Lu pulu | spinach:100 beef:80 coconut_milk:60 onion:15 | tongan corned beef in taro leaves | portion
+Tongan root crops with fish | taro:150 yam:100 fish:100 | tongan feast plate | plate
+Faikakai topai | flour:60 coconut_milk:40 sugar:20 | tongan dumplings in caramel | bowl
+`);
+X('Samoa', 'Samoan', OC, `
+Oka i'a | fish:120 coconut_milk:50 lime:15 cucumber:30 | samoan raw fish | bowl
+Palusami (Samoan) | spinach:100 coconut_milk:80 onion:15 | samoan taro leaves in coconut | portion
+Sapasui | rice_noodles:120 chicken_meat:60 soy:10 cabbage:30 | samoan chop suey | plate
+Panikeke | flour:60 banana:40 sugar:10 oil:15 | samoan pancake balls | 4 pieces
+`);
+X('Fiji', 'Fijian', OC, `
+Kokoda | fish:120 coconut_milk:50 lime:15 tomato:30 onion:15 | fijian raw fish | bowl
+Fijian chicken curry with roti | chicken_thigh:150 curry:6 potato:60 flour:70 oil:10 | fiji curry roti | plate
+Rourou | spinach:150 coconut_milk:60 | fijian taro leaves | portion
+Fijian lovo plate | pork_shoulder:80 chicken_meat:80 taro:120 cassava:80 | fiji earth oven feast | plate
+`);
+X('Papua New Guinea', 'Papua New Guinean', OC, `
+Mumu | pork_shoulder:100 sweet_potato:120 kale:50 green_plantain:80 | png earth oven feast | plate
+Kaukau with coconut greens | sweet_potato:200 spinach:60 coconut_milk:40 | png sweet potato greens | plate
+Chicken pot (PNG) | chicken_thigh:120 coconut_milk:60 sweet_potato:80 kale:40 | png chicken coconut pot | bowl
+Sago pancake | tapioca:80 coconut_meat:20 | png sago | piece
+`);
+X('Saint Vincent and the Grenadines', 'Vincentian', NA, `
+Roasted breadfruit and fried jackfish | breadfruit_cooked:200 fish:120 oil:12 | vincy national dish | plate
+Callaloo soup (Vincentian) | spinach:120 okra:40 coconut_milk:40 water:200 | vincy callaloo soup | bowl
+Vincentian pelau | rice:150 chicken_thigh:100 cowpeas:50 coconut_milk:30 | vincy pelau | plate
+Buljol with bake (Vincentian) | salt_cod:60 tomato:40 onion:15 flour:60 oil:10 | vincy saltfish breakfast | plate
+`);
+
 console.log(`everyday dishes left to real measured records: ${preferred.length}`);
 if (process.env.SHOW_PREFERRED) console.log(preferred.join('\n'));
 // ---- write out ----
