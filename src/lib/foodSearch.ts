@@ -17,7 +17,7 @@ import type { Food, FoodSource, PrepState } from './types';
 interface ExtFood {
   id: string; fdcId?: number; ref?: string; name: string; brand?: string; barcode?: string; category: string;
   state: PrepState; method?: string; kind: 'generic' | 'branded' | 'restaurant' | 'meal';
-  per100: Food['per100']; portions: Food['portions']; source: FoodSource; sourceNote?: string;
+  per100: Food['per100']; portions: Food['portions']; source: FoodSource; sourceNote?: string; label?: Food['label'];
 }
 export interface ExternalPage { foods: Food[]; page: number; hasMore: boolean; unavailable: string[]; via: 'server' | 'direct' }
 
@@ -27,6 +27,7 @@ const toFood = (x: ExtFood): Food => ({
   id: x.id, ...(x.fdcId && { fdcId: x.fdcId }), ...((x.ref ?? x.barcode) && { ref: x.ref ?? x.barcode }), name: x.name,
   category: x.kind === 'restaurant' ? 'Restaurant food' : x.category, state: x.state, per100: x.per100, portions: x.portions, source: x.source,
   ...(x.sourceNote && { sourceNote: x.sourceNote }),
+  ...(x.label && { label: x.label }),
 });
 
 // ---------- small on-phone cache ----------

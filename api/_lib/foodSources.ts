@@ -19,6 +19,8 @@ export type Kind = 'generic' | 'branded' | 'restaurant' | 'meal';
 
 export interface ExtFood {
   id: string;
+  /** Ingredient list and vegan/vegetarian labels from the pack. */
+  label?: { ingredients?: string; tags?: string[] };
   fdcId?: number;
   ref?: string;
   name: string;
@@ -134,10 +136,16 @@ export async function usdaByBarcode(code: string, f: typeof fetch = fetch): Prom
 
 // ---------- Open Food Facts ----------
 const OFF = 'https://world.openfoodfacts.org';
-const OFF_FIELDS = 'code,product_name,generic_name,brands,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t';
-interface OffProduct { code: string; last_modified_t?: number; product_name?: string; generic_name?: string; brands?: string; serving_size?: string; serving_quantity?: number | string; categories_tags?: string[]; nutriments?: Record<string, number | string | undefined> }
+const OFF_FIELDS = 'code,product_name,generic_name,brands,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags';
+interface OffProduct { ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[]; code: string; last_modified_t?: number; product_name?: string; generic_name?: string; brands?: string; serving_size?: string; serving_quantity?: number | string; categories_tags?: string[]; nutriments?: Record<string, number | string | undefined> }
 const ALCOHOL_TAG = /alcoholic-beverages|beers|wines|spirits|ciders|liqueurs/;
 
+/** Ingredient list and diet labels from the pack, for the "Is this vegan?" check. */
+const lbl = (p: { ingredients_text_en?: string; ingredients_text?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[] }) => {
+  const ingredients = (p.ingredients_text_en || p.ingredients_text || '').slice(0, 2000) || undefined;
+  const tags = [...(p.labels_tags ?? []), ...(p.ingredients_analysis_tags ?? [])].filter((t) => /vegan|vegetarian/.test(t)).slice(0, 10);
+  return ingredients || tags.length ? { ...(ingredients && { ingredients }), ...(tags.length && { tags }) } : undefined;
+};
 export function offToFood(p: OffProduct): ExtFood | null {
   const nu = p.nutriments ?? {};
   const protein = r2(nu.proteins_100g);
@@ -160,6 +168,7 @@ export function offToFood(p: OffProduct): ExtFood | null {
     },
     portions: serving ? [{ label: p.serving_size ? `1 serving (${p.serving_size})` : '1 serving', grams: serving }] : [],
     source: 'off',
+    ...(lbl(p) && { label: lbl(p) }),
     ...(p.last_modified_t ? { sourceNote: `label data ${new Date(p.last_modified_t * 1000).toISOString().slice(0, 7)}` } : {}),
   };
 }

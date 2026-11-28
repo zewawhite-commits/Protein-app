@@ -1,4 +1,5 @@
 import { densityOf, measuresFor, groupOf, unitName, GROUP_NAMES, WEIGHT_BY_GROUP, parseQty, fmtQty } from '@/lib/units';
+import { VeganCheck } from './VeganCheck';
 import { CreateFood } from './CreateFood';
 import { useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
@@ -397,6 +398,8 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
           )}
         </div>
       </div>
+
+      {(food.source === 'off' || food.source === 'usda-branded' || food.label) && <VeganCheck food={food} onSwitchFood={entry ? undefined : onSwitchFood} />}
 
       {versions.length > 0 && onSwitchFood && !entry && (
         <div data-testid="dish-versions">

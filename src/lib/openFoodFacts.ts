@@ -7,9 +7,10 @@ import { isAlcoholic } from './alcohol';
 import type { Food } from './types';
 
 const BASE = 'https://world.openfoodfacts.org';
-const FIELDS = 'code,product_name,generic_name,brands,quantity,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t';
+const FIELDS = 'code,product_name,generic_name,brands,quantity,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags';
 
 interface OffProduct {
+  ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[];
   code: string;
   /** When the product's data was last changed (unix seconds). */
   last_modified_t?: number;
@@ -30,6 +31,12 @@ const n = (v: unknown): number | null => {
 const mg = (v: unknown) => { const x = n(v); return x == null ? null : Math.round(Number(v) * 1e5) / 100; };
 const ug = (v: unknown) => { const x = n(v); return x == null ? null : Math.round(Number(v) * 1e8) / 100; };
 
+/** Ingredient list and diet labels from the pack, for the "Is this vegan?" check. */
+const lbl = (p: { ingredients_text_en?: string; ingredients_text?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[] }) => {
+  const ingredients = (p.ingredients_text_en || p.ingredients_text || '').slice(0, 2000) || undefined;
+  const tags = [...(p.labels_tags ?? []), ...(p.ingredients_analysis_tags ?? [])].filter((t) => /vegan|vegetarian/.test(t)).slice(0, 10);
+  return ingredients || tags.length ? { ...(ingredients && { ingredients }), ...(tags.length && { tags }) } : undefined;
+};
 export function offToFood(p: OffProduct): Food | null {
   const nu = p.nutriments ?? {};
   const protein = n(nu.proteins_100g);
@@ -55,6 +62,7 @@ export function offToFood(p: OffProduct): Food | null {
     },
     portions: serving ? [{ label: p.serving_size ? `1 serving (${p.serving_size})` : '1 serving', grams: serving }] : [],
     source: 'off',
+    ...(lbl(p) && { label: lbl(p) }),
     ...(p.last_modified_t ? { sourceNote: `label data ${new Date(p.last_modified_t * 1000).toISOString().slice(0, 7)}` } : {}),
   };
 }
