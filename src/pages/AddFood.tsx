@@ -254,7 +254,7 @@ export default function AddFood() {
           <span className="min-w-0 flex-1"><span className="block font-bold">Build this plate</span><span className="block truncate text-sm text-silver">{plateParts(dq).join(' + ')}: each item with its own amount, then the total</span></span>
         </Link>
       )}
-      {searching && <WorldProducts query={dq} onPick={setSelected} localCount={results.length} />}
+      {searching && <WorldProducts query={dq} onPick={setSelected} localCount={results.length} localMatch={closeMatch(dq, results.slice(0, 12).map((r) => r.name))} />}
       {searching && (
         <div className="card mt-6 p-5">
           <p className="text-[17px] font-bold">Can’t find it?</p>
@@ -293,10 +293,21 @@ export default function AddFood() {
  * ingredients from USDA FoodData Central and Open Food Facts (through /api/foods: cached, paged,
  * de-duplicated). Runs automatically when local results are thin; "Load more" fetches the next page.
  */
-function WorldProducts({ query, onPick, localCount }: { query: string; onPick: (f: Food) => void; localCount: number }) {
+/** True when some local food's name contains every word typed (so the dish is really in the app, not just a near-spelling). */
+export function closeMatch(query: string, names: string[]): boolean {
+  const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ');
+  const words = norm(query).split(/\s+/).filter((w) => w.length > 2 && !['and', 'with', 'the'].includes(w));
+  if (!words.length) return true;
+  return names.some((n) => { const t = norm(n); return words.every((w) => t.includes(w.replace(/s$/, ''))); });
+}
+
+function WorldProducts({ query, onPick, localCount, localMatch }: { query: string; onPick: (f: Food) => void; localCount: number; localMatch: boolean }) {
   const [requested, setRequested] = useState(false);
   const [state, setState] = useState<{ q: string; foods: Food[]; page: number; hasMore: boolean; error?: string; loading: boolean; note?: string } | null>(null);
-  const auto = localCount < 6;
+  // Search online by itself when the app has few results, or none that really match what was typed.
+  const auto = localCount < 6 || !localMatch;
+  const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
+  useEffect(() => { const up = () => setOnline(true), down = () => setOnline(false); addEventListener('online', up); addEventListener('offline', down); return () => { removeEventListener('online', up); removeEventListener('offline', down); }; }, []);
   const active = requested || auto;
 
   useEffect(() => setRequested(false), [query]);
@@ -326,23 +337,25 @@ function WorldProducts({ query, onPick, localCount }: { query: string; onPick: (
   }
 
   if (query.trim().length < 3) return null;
+  if (!online)
+    return <p className="mt-4 rounded-2xl bg-raised px-4 py-3 text-sm text-silver" data-testid="offline-note"><Globe2 size={14} className="mr-1.5 inline" />You’re offline. Connect to the internet to search millions more dishes, products and restaurant foods online.</p>;
   if (!active)
     return (
       <button onClick={() => setRequested(true)} className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-surface text-sm font-semibold" style={{ boxShadow: 'var(--shadow)' }}>
-        <Globe2 size={16} /> Search millions of products and brands
+        <Globe2 size={16} /> Search online for more dishes and products
       </button>
     );
 
   const first = !state || (state.loading && !state.foods.length);
   return (
     <section className="mt-6" data-testid="world-results">
-      <p className="mb-2 flex items-center gap-1.5 px-1 text-sm font-semibold text-silver"><Globe2 size={15} /> Products, brands and restaurants worldwide</p>
+      <p className="mb-2 flex items-center gap-1.5 px-1 text-sm font-semibold text-silver"><Globe2 size={15} /> More from online: dishes, products, brands and restaurants</p>
       {first ? (
         <p className="flex items-center gap-2 px-1 py-4 text-sm text-silver"><Loader2 size={15} className="animate-spin" /> Searching USDA and Open Food Facts…</p>
       ) : state.error ? (
         <p className="px-1 py-3 text-sm text-silver">{state.error}</p>
       ) : state.foods.length === 0 ? (
-        <p className="px-1 py-3 text-sm text-silver">No products with protein data found.</p>
+        <p className="px-1 py-3 text-sm text-silver">Nothing found online either. Try another spelling, or create it below.</p>
       ) : (
         <>
           <div className="card p-2">{state.foods.map((f) => <FoodRow key={f.id} food={f} onClick={() => onPick(f)} />)}</div>
