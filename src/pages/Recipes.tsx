@@ -91,11 +91,14 @@ function Discover({ index, writtenByName, onOpen, saved, onSave }: { index: Inde
       // Quick: 5 ingredients or fewer and not a long-simmered soup or stew (recipes carry no cooking times).
       if (quick.includes('Quick meals') && (r.ingredients.length > 5 || r.type === 'Soups & stews')) return false;
       if (quick.includes('Under 500 kcal') && (r.food.per100.kcal ?? 0) * serv / 100 >= 500) return false;
+      if (quick.includes('Vegan') && !fitsDiet(r.food, 'vegan')) return false;
+      if (quick.includes('Vegetarian') && !fitsDiet(r.food, 'vegetarian')) return false;
+      if (quick.includes('Pescatarian') && !fitsDiet(r.food, 'pescatarian')) return false;
       if (quick.includes('With method') && !writtenByName.has(r.name.toLowerCase())) return false;
       if (mineDiet && diet && !fitsDiet(r.food, diet)) return false;
       return !foodAllergens(r.food, avoid).length;
     });
-    if (!words.length) return out;
+    if (!words.length) return region === 'All' ? worldMix(out) : out;
     // Searching: dishes named for it first ("fried rice" → Egg fried rice, Nasi goreng…), then ones that only use it.
     const phrase = words.join(' ');
     const rank = (r: IndexedRecipe) => { const n = `${r.name} ${(r.food.name.match(/\(([^)]*)\)/)?.[1] ?? '')}`.toLowerCase(); return n.includes(phrase) ? 0 : words.every((w) => n.includes(w)) ? 1 : 2; };
@@ -114,11 +117,11 @@ function Discover({ index, writtenByName, onOpen, saved, onSave }: { index: Inde
         {(['All', ...MEAL_TYPES] as const).map((t) => <button key={t} onClick={() => setType(t)} className={cx('chip !h-9 shrink-0 text-[14px]', type === t && 'chip-on')}>{t === 'All' ? 'All meals' : t === 'Mains' ? 'Lunch & dinner' : t}</button>)}
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {['High protein', 'Quick meals', 'Under 500 kcal', 'With method'].map((f) => <button key={f} onClick={() => setQuick((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f]))} className={cx('chip !h-8 !px-3 text-[13px]', quick.includes(f) && 'chip-on')}>{f}</button>)}
+        {['High protein', 'Quick meals', 'Under 500 kcal', 'Vegetarian', 'Vegan', 'Pescatarian', 'With method'].map((f) => <button key={f} onClick={() => setQuick((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f]))} className={cx('chip !h-8 !px-3 text-[13px]', quick.includes(f) && 'chip-on')}>{f}</button>)}
         {diet && diet !== 'all' && <button onClick={() => setMineDiet((v) => !v)} className={cx('chip !h-8 !px-3 text-[13px]', mineDiet && 'chip-on')}>Fits my diet</button>}
       </div>
       {index && !q && region === 'All' && type === 'All' && !quick.length && <Shelves index={index} diet={diet} onOpen={onOpen} />}
-      <p className="mt-3 px-1 text-[13px] text-silver">{index ? `${(!q && region === 'All' && type === 'All' && !quick.length) ? 'All recipes · ' : ''}${list.length.toLocaleString()} recipes` : 'Loading recipes…'}</p>
+      <p className="mt-3 px-1 text-[13px] text-silver">{index ? `${list.length.toLocaleString()} recipes${!q && region === 'All' && type === 'All' && !quick.length ? ' (dishes plus their vegan, vegetarian and other-protein versions)' : ''}` : 'Loading recipes…'}</p>
       <List items={list} empty="No recipes match. Try fewer filters." onOpen={onOpen} saved={saved} onSave={onSave} hasMethod={(r) => writtenByName.has(r.name.toLowerCase())} />
     </section>
   );
@@ -139,7 +142,7 @@ function List({ items, empty, onOpen, saved, onSave, hasMethod }: { items: Index
                 <FoodVisual name={r.food.name} size={64} dish />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[16px] font-bold">{r.name}</span>
-                  <span className="block truncate text-[13px] text-silver">{r.country ?? r.cuisine} · {r.type}{hasMethod(r) ? ' · with method' : ''}</span>
+                  <span className="block truncate text-[13px] text-silver">{r.country ?? r.cuisine} · {r.type} · {hasMethod(r) ? 'full method' : 'ingredients only'}</span>
                   {serv && <span className="num mt-0.5 block text-[13px] font-semibold">{fmt(((r.food.per100.kcal ?? 0) * serv.grams) / 100)} kcal · {fmt((r.food.per100.protein * serv.grams) / 100)} g protein <span className="font-normal text-silver">per {serv.label}</span></span>}
                 </span>
               </button>
@@ -156,10 +159,11 @@ function List({ items, empty, onOpen, saved, onSave, hasMethod }: { items: Index
 /** A database dish as a recipe: ingredients with amounts, nutrition per serving, log or plan it. */
 function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: () => void; saved: boolean; onSave: () => void }) {
   const [log, setLog] = useState<{ food: Food; plan: boolean } | null>(null);
+  const [count, setCount] = useState(1);
   const serv = r.food.portions?.[0] ?? { label: '100 g', grams: 100 };
-  const per = (v: number | null | undefined) => ((v ?? 0) * serv.grams) / 100;
+  const per = (v: number | null | undefined) => ((v ?? 0) * serv.grams * count) / 100;
   const servings = r.yieldGrams ? Math.max(1, Math.round(r.yieldGrams / serv.grams)) : 1;
-  if (log) return <FoodSheet food={log.food} date={todayKey()} preset={{ grams: log.food.portions?.[0]?.grams ?? 300, plan: log.plan }} onClose={() => { setLog(null); onClose(); }} />;
+  if (log) return <FoodSheet food={log.food} date={todayKey()} preset={{ grams: Math.round((log.food.portions?.[0]?.grams ?? 300) * count), plan: log.plan }} onClose={() => { setLog(null); onClose(); }} />;
   return (
     <Sheet open onClose={onClose} title={r.name}>
       <div className="flex items-center gap-3">
@@ -175,7 +179,12 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
           <div key={l} className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{v}</p><p className="text-[11px] text-silver">{l}</p></div>
         ))}
       </div>
-      <p className="mt-1 text-center text-[12px] text-dim">Per serving, from the measured ingredients below.</p>
+      <div className="mt-3 flex items-center justify-center gap-3" aria-label="Servings">
+        <button onClick={() => setCount((c) => Math.max(0.5, c - 0.5))} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-[18px] font-bold" aria-label="Fewer servings">−</button>
+        <span className="num min-w-[110px] text-center text-[15px] font-semibold">{count} {count === 1 ? 'serving' : 'servings'}</span>
+        <button onClick={() => setCount((c) => c + 0.5)} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-[18px] font-bold" aria-label="More servings">+</button>
+      </div>
+      <p className="mt-1 text-center text-[12px] text-dim">For {count === 1 ? 'one serving' : `${count} servings`} ({fmt(serv.grams * count)} g), from the measured ingredients below.</p>
       <div className="mt-4 grid grid-cols-3 gap-2">
         <button onClick={() => setLog({ food: r.food, plan: false })} className="btn-primary !h-12 text-sm"><BookOpen size={16} /> Log</button>
         <button onClick={() => setLog({ food: r.food, plan: true })} className="btn-ghost !h-12 text-sm"><CalendarPlus size={16} /> Plan</button>
@@ -190,10 +199,6 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
   );
 }
 
-/** Nigerian dishes people cook most, shown first in their own row. */
-const NIGERIAN = ['Jollof rice', 'Egusi soup', 'Pounded yam', 'Efo riro', 'Moi moi', 'Akara', 'Suya', 'Goat pepper soup', 'Fried rice (Nigerian)', 'Ofada rice', 'Banga soup', 'Okra soup',
-  'Ewa agoyin', 'Nigerian meat pie', 'Puff puff', 'Asaro', 'Edikaikong', 'Afang soup', 'Ogbono soup', 'Abacha', 'Boli', 'Ofe onugbu', 'Amala and ewedu', 'Eba'];
-
 /** The world's best-known dishes, picked by name, so Discover opens on food people recognise. */
 const POPULAR = ['Margherita pizza', 'Spaghetti carbonara', 'Chicken tikka masala', 'Tofu pad thai', 'Sushi platter', 'Beef tacos', 'Jollof rice', 'Beef pho', 'Mixed paella',
   'Butter chicken with naan', 'Miso ramen', 'Fish and chips', 'Chicken biryani', 'Beef bibimbap', 'Falafel plate', 'Shakshuka', 'Lasagne verdi', 'Beef burrito', 'Chicken shawarma plate',
@@ -201,18 +206,14 @@ const POPULAR = ['Margherita pizza', 'Spaghetti carbonara', 'Chicken tikka masal
 
 function Shelves({ index, diet, onOpen }: { index: IndexedRecipe[]; diet?: string; onOpen: (r: IndexedRecipe) => void }) {
   const day = Math.floor(Date.now() / 864e5);
-  const { nigerian, popular, forYou } = useMemo(() => {
+  const { popular, forYou } = useMemo(() => {
     const byName = new Map<string, IndexedRecipe>();
     for (const r of index) { const k = r.name.toLowerCase(); if (!byName.has(k)) byName.set(k, r); }
     const popular = POPULAR.map((n) => byName.get(n.toLowerCase()) ?? index.filter((r) => r.name.toLowerCase().startsWith(n.toLowerCase()) && !/vegan|vegetarian/i.test(r.name)).sort((a, b) => a.name.length - b.name.length)[0]).filter((r): r is IndexedRecipe => !!r);
     // Recommended: high protein for one serving, fits the person's diet, a different set each day.
     const fit = index.filter((r) => (r.food.per100.protein * (r.food.portions?.[0]?.grams ?? 300)) / 100 >= 25 && (!diet || diet === 'all' || fitsDiet(r.food, diet as never)));
     const forYou = Array.from({ length: 10 }, (_, i) => fit[(day * 53 + i * 211) % Math.max(1, fit.length)]).filter((r, i, a) => r && a.findIndex((x) => x?.food.id === r.food.id) === i);
-    // Nigerian favourites first (the best-known dishes by name), then other Nigerian recipes, plain versions only.
-    const ng = index.filter((r) => cuisinesOf(r.country, r.cuisine).includes('Nigerian') && !/^(vegan|vegetarian)\b/i.test(r.name) && !/ with (beef|lamb|goat|fish|pork|turkey|tofu|shrimp|chicken)$/i.test(r.name));
-    const pick = NIGERIAN.map((n) => ng.find((r) => r.name.toLowerCase() === n.toLowerCase())).filter((r): r is IndexedRecipe => !!r);
-    const nigerian = [...pick, ...ng.filter((r) => !pick.includes(r))].slice(0, 16);
-    return { nigerian, popular, forYou };
+    return { popular, forYou };
   }, [index, diet, day]);
   const Row = ({ title, items, id }: { title: string; items: IndexedRecipe[]; id: string }) => (items.length ? (
     <section className="mt-4" data-testid={id}>
@@ -233,5 +234,16 @@ function Shelves({ index, diet, onOpen }: { index: IndexedRecipe[]; diet?: strin
       </div>
     </section>
   ) : null);
-  return (<><Row title="Nigerian favourites" items={nigerian} id="recipes-nigerian" /><Row title="Popular around the world" items={popular} id="recipes-popular" /><Row title="Recommended for you" items={forYou} id="recipes-for-you" /></>);
+  return (<><Row title="Popular around the world" items={popular} id="recipes-popular" /><Row title="Recommended for you" items={forYou} id="recipes-for-you" /></>);
+}
+
+/** Browsing with no search or cuisine chosen: take dishes in turn from every region, so the list opens on food from all over the world. */
+function worldMix(list: IndexedRecipe[]): IndexedRecipe[] {
+  const groups = new Map<string, IndexedRecipe[]>();
+  for (const r of list) { const k = cuisinesOf(r.country, r.cuisine).find((c) => c !== 'Nigerian' && c !== 'Ghanaian') ?? 'Other'; (groups.get(k) ?? groups.set(k, []).get(k)!).push(r); }
+  const order = ['European', 'East Asian', 'Latin American', 'Middle Eastern', 'American', 'South Asian', 'Mediterranean', 'Southeast Asian', 'British & Irish', 'Caribbean', 'African', 'Oceania'];
+  const lanes = [...groups.entries()].sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)).map(([, v]) => v);
+  const out: IndexedRecipe[] = [];
+  for (let i = 0; out.length < list.length; i++) for (const lane of lanes) if (lane[i]) out.push(lane[i]);
+  return out;
 }
