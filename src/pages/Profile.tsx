@@ -26,6 +26,23 @@ import { PageHeader, Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { ReminderSettings } from '@/components/Notifications';
 import { calorieGoal } from '@/lib/energy';
 
+const SETTINGS_SECTIONS: [string, string, string][] = [
+  ['diet', 'Food & diet', 'Dietary preference, plant-based guide'],
+  ['appearance', 'Appearance', 'Theme and colour'],
+  ['tracking', 'Tracking & nutrition', 'Units, tracking style, meals, exercise calories'],
+  ['notifications', 'Notifications & reminders', 'Meals, water, workouts, weigh-ins'],
+  ['account', 'Account & privacy', 'Sign-in, password, privacy, delete account'],
+  ['data', 'Your data', 'Download, backup, restore'],
+  ['help', 'Help & legal', 'Support, privacy policy, terms'],
+  ['about', 'About', 'Where our nutrition data comes from'],
+  ['admin', 'Administration', 'Owner tools'],
+];
+
+const SECTION_ICON: Record<string, React.ReactNode> = {
+  diet: <Utensils size={18} />, appearance: <Palette size={18} />, tracking: <SlidersHorizontal size={18} />, notifications: <Bell size={18} />,
+  account: <Lock size={18} />, data: <Download size={18} />, help: <LifeBuoy size={18} />, about: <FileText size={18} />, admin: <ShieldCheck size={18} />,
+};
+
 export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'settings' }) {
   // Links like /settings#notifications open at that section.
   useEffect(() => { const id = location.hash.slice(1); if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 50); }, [mode]);
@@ -46,6 +63,11 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
   const goalCount = useStore((s) => Object.values(s.settings.goals ?? {}).filter((g) => g?.on && !g.paused && !g.done).length);
 
   const fileRef = useRef<HTMLInputElement>(null);
+  // Settings is a short menu; each part opens on its own (old #notifications / #diet links still work).
+  const hashSec = ({ notifications: 'notifications', diet: 'diet' } as Record<string, string>)[location.hash.slice(1)];
+  const sec = params.get('s') ?? hashSec ?? null;
+  const show = (k: string) => sec === k;
+  const secTitle = SETTINGS_SECTIONS.find(([k]) => k === sec)?.[1];
 
 
   /** Food history as a CSV that opens in Excel, Numbers or Google Sheets — easy to share with a coach or dietitian. */
@@ -97,8 +119,8 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
     <div className="animate-fade-up">
       {isSettings ? (
         <header className="pt-safe flex items-center gap-3 pb-2">
-          <button onClick={() => navigate('/profile')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-          <h1 className="text-[28px] font-extrabold tracking-tight">Settings</h1>
+          <button onClick={() => navigate(sec ? '/settings' : '/profile')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+          <h1 className="text-[28px] font-extrabold tracking-tight">{secTitle ?? 'Settings'}</h1>
         </header>
       ) : (
         <PageHeader title="Profile" right={<Link to="/settings" className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Settings"><SettingsIcon size={20} /></Link>} />
@@ -111,7 +133,7 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           <Group title="Quick access">
             <Link to="/history" className="block"><Row icon={<CalendarDays size={18} />} label="Diary" chevron><span className="text-sm text-silver">Every meal, by date</span></Row></Link>
             <Link to="/goals" className="block"><Row icon={<Target size={18} />} label="My goals" chevron><span className="text-sm text-silver">{goalCount ? `${goalCount} active` : 'Weight, protein, water, workouts'}</span></Row></Link>
-            <Link to="/settings#notifications" className="block"><Row icon={<Bell size={18} />} label="Reminders" chevron><span className="text-sm text-silver">{settings.reminders?.enabled ? `Meals at ${settings.reminders.breakfast} · ${settings.reminders.lunch} · ${settings.reminders.dinner}` : 'Off'}</span></Row></Link>
+            <Link to="/settings?s=notifications" className="block"><Row icon={<Bell size={18} />} label="Reminders" chevron><span className="text-sm text-silver">{settings.reminders?.enabled ? `Meals at ${settings.reminders.breakfast} · ${settings.reminders.lunch} · ${settings.reminders.dinner}` : 'Off'}</span></Row></Link>
             <InviteRow />
           </Group>
           <PersonalDetails profile={profile} unit={settings.bodyUnit} dailyKcal={dailyKcal} onEdit={() => setEditing(true)} />
@@ -122,32 +144,40 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           <InviteCard className="mt-5" />
           <OwnerLink />
           <Group title="More">
-            <Link to="/settings" className="block"><Row icon={<SettingsIcon size={18} />} label="Settings" chevron><span className="text-sm text-silver">Theme, units, notifications, data</span></Row></Link>
+            <Link to="/settings" className="block"><Row icon={<SettingsIcon size={18} />} label="Settings" chevron><span className="text-sm text-silver">Diet, appearance, reminders, account, data</span></Row></Link>
           </Group>
         </>
       )}
 
-      {isSettings && (
-        <>
+      {isSettings && !sec && (
+        <div className="mt-3 card p-1.5" data-testid="settings-menu">
+          {SETTINGS_SECTIONS.filter(([k]) => k !== 'admin' || isOwner).map(([k, label, sub]) => (
+            <Link key={k} to={`/settings?s=${k}`} className="block"><Row icon={SECTION_ICON[k]} label={label} chevron><span className="text-sm text-silver">{sub}</span></Row></Link>
+          ))}
+          <p className="px-4 pb-2 pt-3 text-center text-xs font-medium text-dim">Nutivili AI {__APP_VERSION__}</p>
+        </div>
+      )}
 
-      <Group title="Food preference">
+      {isSettings && sec && (
+        <>
+      {show('diet') && <Group title="Food preference">
         <div id="diet" className="px-4 py-3">
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Dietary preference">{DIETS_ORDER.map((d) => <button key={d} role="radio" aria-checked={(profile.diet ?? 'all') === d} onClick={() => { useStore.getState().saveProfile({ ...profile, diet: d }); toast(d === 'all' ? 'No dietary restriction' : `${DIET_INFO[d].label}: search, suggestions, recipes and plans now fit this`); }} className={cx('chip !h-9', (profile.diet ?? 'all') === d && 'chip-on')}>{d === 'all' ? 'No restriction' : DIET_INFO[d].label}</button>)}</div>
           <Link to="/plants" className="mt-3 flex items-center justify-between rounded-2xl bg-raised px-4 py-3 text-[14px] font-semibold" data-testid="plants-link">Plant-based: protein finder, world dishes and guide<ChevronRight size={16} className="text-dim" /></Link>
           <p className="mt-2 text-[13px] text-silver">Used for food suggestions, meal plans, recipes and search filters. You can change your dietary preference anytime here.</p>
         </div>
-      </Group>
+      </Group>}
 
-      <Group title="Appearance">
+      {show('appearance') && <Group title="Appearance">
         <Row icon={settings.theme === 'light' ? <Sun size={18} /> : <Moon size={18} />} label="Theme">
           <Segmented<Theme> value={settings.theme} onChange={(t) => updateSettings({ theme: t })} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'Auto' }]} />
         </Row>
         <Row icon={<Palette size={18} />} label="Colour">
           <Segmented<'green' | 'pink'> value={settings.accent ?? 'green'} onChange={(a) => updateSettings({ accent: a })} options={[{ value: 'green', label: 'Green' }, { value: 'pink', label: 'Pink' }]} />
         </Row>
-      </Group>
+      </Group>}
 
-      <Group title="Tracking">
+      {show('tracking') && <><Group title="Tracking">
         <Row icon={<Scale size={18} />} label="Weight unit">
           <Segmented value={settings.bodyUnit} onChange={(u) => updateSettings({ bodyUnit: u })} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} />
         </Row>
@@ -178,17 +208,17 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           <Toggle on={!settings.quietAi} onChange={(v) => updateSettings({ quietAi: !v })} label="Suggestions on Home" />
         </Row>
         <p className="px-4 pb-2 text-xs leading-relaxed text-dim">Shows “What to eat next”. The coach only replies when you ask.</p>
-      </Group>
+      </Group></>}
 
-      <section id="notifications" className="mt-6 scroll-mt-6">
+      {show('notifications') && <section id="notifications" className="mt-6 scroll-mt-6">
         <p className="mb-3 px-1 text-sm font-semibold text-silver">Notifications and reminders</p>
         <div className="card px-5 pb-5 [&>section]:mt-0 [&>section]:pt-5"><ReminderSettings /></div>
         <div className="card mt-2.5 p-1.5"><MarketingRow /></div>
-      </section>
+      </section>}
 
-      <AccountCard />
+      {show('account') && <AccountCard />}
 
-      <Group title="Your data">
+      {show('data') && <><Group title="Your data">
         <p className="px-4 pb-1 pt-3 text-sm leading-relaxed text-silver">Your data is never sold. What you send to AI features is used only to answer you, not to train AI models.</p>
         <button onClick={downloadCsv} className="w-full"><Row icon={<Table size={18} />} label="Download food log" chevron /></button>
         <ShareReportRow Row={Row} />
@@ -199,9 +229,9 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
         <button onClick={reset} className="w-full"><Row icon={<Trash2 size={18} />} label="Delete all data" danger /></button>
       </Group>
-      {msg && <p className="mt-2 px-1 text-sm font-semibold text-silver">{msg}</p>}
+      {msg && <p className="mt-2 px-1 text-sm font-semibold text-silver">{msg}</p>}</>}
 
-      <Group title="Help and support">
+      {show('help') && <><Group title="Help and support">
         <Link to="/help" className="block"><Row icon={<LifeBuoy size={18} />} label="Help and support" chevron /></Link>
         {SUPPORT_EMAIL && <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Nutivili AI support')}`} className="block"><Row icon={<Mail size={18} />} label="Contact support" chevron /></a>}
         <InstallRow />
@@ -212,9 +242,9 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
         <Link to="/privacy" className="block"><Row icon={<Lock size={18} />} label="Privacy policy" chevron /></Link>
         <Link to="/terms" className="block"><Row icon={<FileText size={18} />} label="Terms and conditions" chevron /></Link>
         <Link to="/refunds" className="block"><Row icon={<FileText size={18} />} label="Cancellation and refunds" chevron /></Link>
-      </Group>
+      </Group></>}
 
-      {isOwner && (
+      {show('admin') && isOwner && (
         <Group title="Administration">
           <Row icon={<ShieldCheck size={18} />} label="Admin mode">
             <Toggle on={settings.adminMode} onChange={(v) => updateSettings({ adminMode: v })} label="Admin mode" />
@@ -225,7 +255,7 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
         </Group>
       )}
 
-      <Group title="About Nutivili">
+      {show('about') && <Group title="About Nutivili">
         <div className="px-3.5 py-3 text-sm font-medium leading-relaxed text-silver">
           <p className="flex items-center gap-2 font-semibold text-ink"><Database size={16} className="text-accent" /> Nutrition data</p>
           <p className="mt-1.5">
@@ -233,9 +263,7 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           </p>
           <p className="mt-3">Food photos: <Link to="/credits" className="font-semibold text-accent">photographer credits</Link>.</p>
         </div>
-      </Group>
-
-      <p className="mt-8 w-full pb-4 text-center text-xs font-medium text-dim">Nutivili AI {__APP_VERSION__}</p>
+      </Group>}
         </>
       )}
 
