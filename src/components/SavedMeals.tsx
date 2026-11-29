@@ -3,6 +3,7 @@ import { MealPicker } from './MealPicker';
 import { useMemo, useState } from 'react';
 import { Bookmark, Plus, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
+import { Link } from 'react-router-dom';
 import { nutrientsFor } from '@/lib/nutrition';
 import { splitName } from '@/lib/foods';
 import { mealForNow } from '@/lib/dates';
@@ -57,21 +58,32 @@ export function SavedMealsList({ date }: { date: string }) {
   const removeEntry = useStore((s) => s.removeEntry);
   const removeSavedMeal = useStore((s) => s.removeSavedMeal);
   const [meal, setMeal] = useState<Meal>(mealForNow());
+  const [mult, setMult] = useState(1);
   const MEALS = useMealOptions(meal);
   const totals = useMemo(() => new Map(saved.map((m) => [m.id, sum(m.items)])), [saved]);
 
   function logAll(m: SavedMeal) {
     haptic([10, 30, 10]);
-    const added = m.items.map((i) => addEntry({ date, meal, grams: i.grams, food: { id: i.foodId, name: i.food.name, state: i.food.state, per100: i.food.per100, source: i.food.source, fdcId: i.food.fdcId, ref: i.food.ref, sourceNote: i.food.sourceNote, category: '', portions: [] } }));
+    const added = m.items.map((i) => addEntry({ date, meal, grams: Math.round(i.grams * mult), food: { id: i.foodId, name: i.food.name, state: i.food.state, per100: i.food.per100, source: i.food.source, fdcId: i.food.fdcId, ref: i.food.ref, sourceNote: i.food.sourceNote, category: '', portions: [] } }));
     toast(`${m.name} logged to ${meal}`, { action: { label: 'Undo', run: () => added.forEach((e) => removeEntry(e.id)) } });
   }
 
   if (!saved.length) {
-    return <p className="card p-5 text-sm text-silver">No saved meals yet. On Home, tap <b className="text-ink">Save meal</b> next to today’s meals to keep one you eat often.</p>;
+    return (
+      <div className="card p-5 text-[15px] text-silver" data-testid="saved-empty">
+        <p>No saved meals yet. A saved meal is a combination you eat often, like eggs, toast and avocado, logged again in one tap.</p>
+        <Link to="/meal" className="btn-primary mt-3 w-full !h-11">Build a meal</Link>
+        <p className="mt-2 text-[13px]">Or on Home, tap <b className="text-ink">Save meal</b> next to a meal you’ve logged.</p>
+      </div>
+    );
   }
   return (
     <div className="space-y-3">
       <MealPicker value={meal} onChange={setMeal} options={MEALS} />
+      <div className="flex items-center gap-2" role="radiogroup" aria-label="Amount">
+        <span className="text-[14px] text-silver">Amount</span>
+        {[0.5, 1, 1.5, 2].map((x) => <button key={x} role="radio" aria-checked={mult === x} onClick={() => setMult(x)} className={cx('chip !h-9 text-[14px]', mult === x && 'chip-on')}>{x === 0.5 ? '½' : x === 1.5 ? '1½' : x}×</button>)}
+      </div>
       {saved.map((m) => {
         const t = totals.get(m.id)!;
         return (
@@ -82,7 +94,7 @@ export function SavedMealsList({ date }: { date: string }) {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-semibold">{m.name}</p>
-                <p className="num text-xs text-silver">{m.items.length} food{m.items.length > 1 ? 's' : ''} · {fmt(t.kcal)} kcal · {fmt(t.protein, 1)} g protein</p>
+                <p className="num text-xs text-silver">{m.items.length} food{m.items.length > 1 ? 's' : ''} · {fmt(t.kcal * mult)} kcal · {fmt(t.protein * mult, 1)} g protein</p>
               </div>
               <button onClick={() => { removeSavedMeal(m.id); toast('Saved meal removed'); }} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-silver" aria-label={`Delete ${m.name}`}><Trash2 size={15} /></button>
             </div>

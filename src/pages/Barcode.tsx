@@ -1,7 +1,7 @@
 import { CreateFood } from '@/components/CreateFood';
 import { useStore } from '@/store/useStore';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, ScanBarcode } from 'lucide-react';
 import { lookupBarcode } from '@/lib/foodSearch';
 import { todayKey } from '@/lib/dates';
@@ -86,6 +86,7 @@ export default function Barcode() {
       </header>
       <h1 className="text-[30px] font-extrabold leading-tight tracking-tight">Scan a barcode</h1>
       <p className="mt-1 text-[15px] text-silver">Point your camera at the barcode on the pack.</p>
+      <Link to={`/snap?mode=label${location.search ? `&${location.search.slice(1)}` : ''}`} className="mt-2 inline-block text-[14px] font-semibold text-accent" data-testid="to-label">No barcode? Scan the nutrition label →</Link>
 
       <div className="relative mt-5 aspect-[4/3] overflow-hidden rounded-[28px] bg-primary">
         <video ref={videoRef} className="h-full w-full object-cover" muted playsInline />

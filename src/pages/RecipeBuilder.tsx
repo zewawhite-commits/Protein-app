@@ -191,7 +191,7 @@ export default function RecipeBuilder() {
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-4">
         <button onClick={() => navigate(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">{existing ? 'Edit meal' : base ? 'Make it your way' : params.get('plate') ? 'Build your plate' : 'Build your meal'}</h1>
+        <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">{existing ? 'Edit recipe' : base ? 'Make it your way' : params.get('plate') ? 'Build your plate' : 'Create a recipe'}</h1>
         {existing && <button onClick={() => setShare(true)} className="chip !h-10"><Share2 size={15} /> Share</button>}
       </header>
       {existing && <ShareRecipeSheet food={existing} open={share} onClose={() => setShare(false)} />}

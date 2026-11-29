@@ -174,7 +174,7 @@ export default function AddFood() {
         </div>
       </div>
 
-      {!searching && !photoId && (
+      {!searching && !photoId && (tab === 'recent' || tab === 'picks') && (
         <Link to={snapUrl} className="card mb-6 mt-2 flex items-center gap-4 p-4 transition active:scale-[.99]">
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-accent text-white"><Camera size={26} strokeWidth={2.2} /></span>
           <div className="min-w-0 flex-1">
@@ -202,35 +202,12 @@ export default function AddFood() {
           {([['recent', 'Newest'], ['az', 'A–Z'], ['used', 'Most used']] as [Sort, string][]).map(([v, l]) => <button key={v} role="radio" aria-checked={sort === v} onClick={() => setSort(v)} className={cx('chip !h-9', sort === v && 'chip-on')}>{l}</button>)}
         </div>
       )}
-      {!searching && tab === 'myfoods' && (
-        <Link to={`/add?create=1${date !== todayKey() ? `&date=${date}` : ''}`} className="card mb-3 mt-1 flex items-center gap-4 p-4 transition active:scale-[.99]" data-testid="create-food-card">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-accent text-white"><Plus size={22} /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[16px] font-bold">Create a food</span>
-            <span className="block text-sm text-silver">A single food or product with your own numbers. Saving doesn’t log it.</span>
-          </span>
-          <ChevronRight size={20} className="shrink-0 text-dim" />
-        </Link>
-      )}
-      {!searching && tab === 'custom' && (
-        <Link to="/recipe" className="card mb-3 mt-1 flex items-center gap-4 p-4 transition active:scale-[.99]">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-accent text-white"><ChefHat size={22} /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[16px] font-bold">Create a recipe</span>
-            <span className="block text-sm text-silver">Add ingredients and the cooked weight — we work out the nutrition.</span>
-          </span>
-          <ChevronRight size={20} className="shrink-0 text-dim" />
-        </Link>
-      )}
-      {!searching && tab === 'custom' && (
-        <Link to="/recipe?import=1" className="card mb-3 flex items-center gap-4 p-4 transition active:scale-[.99]">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-accent text-white"><Download size={22} /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[16px] font-bold">Import a recipe</span>
-            <span className="block text-sm text-silver">From a website link, pasted ingredients, or a photo or screenshot — check and edit before saving.</span>
-          </span>
-          <ChevronRight size={20} className="shrink-0 text-dim" />
-        </Link>
+      {!searching && (tab === 'myfoods' || tab === 'custom') && (
+        <div className="mb-3 mt-1 flex flex-wrap gap-2" data-testid="library-actions-row">
+          {tab === 'myfoods'
+            ? <Link to={`/add?create=1${date !== todayKey() ? `&date=${date}` : ''}`} className="chip !h-10 text-[14px]" data-testid="create-food-card"><Plus size={15} /> Create a food</Link>
+            : <><Link to="/recipe" className="chip !h-10 text-[14px]"><ChefHat size={15} /> Create a recipe</Link><Link to="/recipe?import=1" className="chip !h-10 text-[14px]"><Download size={15} /> Import a recipe</Link><Link to="/recipes" className="chip !h-10 text-[14px]">Browse recipes</Link></>}
+        </div>
       )}
       {searching && plantOnly !== 'all' && (
         <p className="mb-2 px-1 text-[13px] text-silver" data-testid="diet-note">
