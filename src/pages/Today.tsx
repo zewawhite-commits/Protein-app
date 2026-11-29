@@ -3,7 +3,7 @@ import { WaterCard } from '@/components/Water';
 import { Logo } from '@/components/Logo';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, ChevronRight, Copy, Droplet, Drumstick, Flame, Plus, UserRound, Users, Wheat } from 'lucide-react';
+import { Check, ChevronRight, Copy, Droplet, Drumstick, Flame, Plus, Wheat } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { useDay, useFoodLookup } from '@/lib/hooks';
 import { addDays, fromKey, relativeDay, todayKey, weekOf } from '@/lib/dates';
@@ -94,8 +94,6 @@ export default function Today() {
               </Link>
             )}
             <NotificationBell />
-            <Link to="/feed" aria-label="Feed" className="grid h-10 w-10 place-items-center rounded-full bg-surface text-silver" style={{ boxShadow: 'var(--shadow)' }}><Users size={18} /></Link>
-            <Link to="/profile" aria-label="Profile" className="grid h-10 w-10 place-items-center rounded-full bg-surface text-silver" style={{ boxShadow: 'var(--shadow)' }}><UserRound size={18} /></Link>
           </span>
         </div>
         <Greeting name={profile?.name} />
@@ -483,9 +481,25 @@ function Greeting({ name }: { name?: string }) {
   const h = new Date().getHours();
   const hello = h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   return (
-    <div className="mt-4" data-testid="home-greeting">
-      <p className="text-[24px] font-extrabold leading-tight tracking-tight">Welcome back{first ? `, ${first}` : ''}</p>
-      <p className="mt-0.5 text-[14px] text-silver">{hello}! Here’s your day.</p>
+    <div className="mt-4 flex items-start justify-between gap-3" data-testid="home-greeting">
+      <div className="min-w-0">
+        <p className="text-[24px] font-extrabold leading-tight tracking-tight">Welcome back{first ? `, ${first}` : ''}</p>
+        <p className="mt-0.5 text-[14px] text-silver">{hello}! Here’s your day.</p>
+      </div>
+      <ColourSwitch />
+    </div>
+  );
+}
+
+/** Green or pink, right on Home. */
+function ColourSwitch() {
+  const accent = useStore((s) => s.settings.accent ?? 'green');
+  const update = useStore((s) => s.updateSettings);
+  return (
+    <div className="mt-1 flex shrink-0 items-center gap-1.5 rounded-full bg-surface p-1" style={{ boxShadow: 'var(--shadow)' }} role="radiogroup" aria-label="App colour">
+      {([['green', '#16a34a'], ['pink', '#db2777']] as const).map(([c, hex]) => (
+        <button key={c} role="radio" aria-checked={accent === c} aria-label={c === 'green' ? 'Green' : 'Pink'} onClick={() => update({ accent: c })} className={cx('h-7 w-7 rounded-full transition', accent === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : 'opacity-70')} style={{ background: hex }} />
+      ))}
     </div>
   );
 }

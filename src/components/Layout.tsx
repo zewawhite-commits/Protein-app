@@ -7,15 +7,15 @@ import { BarChart3, Camera, House, MessageCircle, Plus, UserRound, Users, Utensi
 import { cx } from './ui';
 import { BrandName } from './fx';
 
-/** Bottom bar: Home, Food, (+), Feed, Coach, Progress. Profile is on Home's header (and the side menu). */
+/** Bottom bar: Home, Feed, Coach, (+), Progress, Profile. Home's header keeps only the streak and notifications. */
 const tabs = [
   { to: '/', label: 'Home', icon: House },
-  { to: '/food', label: 'Food', icon: Utensils },
   { to: '/feed', label: 'Feed', icon: Users },
   { to: '/coach', label: 'Coach', icon: MessageCircle },
   { to: '/insights', label: 'Progress', icon: BarChart3 },
+  { to: '/profile', label: 'Profile', icon: UserRound },
 ] as const;
-const sideTabs = [...tabs, { to: '/profile', label: 'Profile', icon: UserRound }] as const;
+const sideTabs = [tabs[0], { to: '/food', label: 'Food', icon: Utensils }, ...tabs.slice(1)] as const;
 
 /**
  * Phones: content column + floating bottom bar. Tablets: wider column.
@@ -65,7 +65,7 @@ export function Layout() {
         aria-label="Main"
       >
         <div className="card relative flex h-[68px] flex-1 items-center justify-around !rounded-full px-2">
-          {[tabs[0], tabs[1], null, tabs[2], tabs[3], tabs[4]].map((t) => t ? (
+          {[tabs[0], tabs[1], tabs[2], null, tabs[3], tabs[4]].map((t) => t ? (
             <NavLink
               key={t.to}
               to={t.to}
