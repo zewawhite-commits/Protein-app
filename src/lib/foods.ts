@@ -72,6 +72,8 @@ export const SOURCE_SHORT: Record<FoodSource, string> = {
 interface Indexed {
   food: Food;
   lower: string;
+  /** The name with everyday words in table vocabulary ("prawn" → "shrimp"), for exact-name matching. */
+  norm: string;
   words: string[];
   /** How many of `words` come from the name itself (the rest are other names / spellings). */
   nameWords: number;
@@ -170,7 +172,11 @@ const tokenize = (s: string) => s.toLowerCase().normalize('NFKD').replace(/\p{M}
 
 function toIndexed(food: Food): Indexed {
   const text = food.aliases?.length ? `${food.name} ${food.aliases.join(' ')}` : food.name;
-  return { food, lower: food.name.toLowerCase(), words: tokenize(text), nameWords: tokenize(food.name).length };
+  // Also index the everyday→table word ("prawn" → "shrimp"), so a name that uses the everyday word is still found.
+  const words = tokenize(text);
+  const extra = words.map((w) => SYNONYMS[w]).filter((w): w is string => !!w && !words.includes(w));
+  const lower = food.name.toLowerCase();
+  return { food, lower, norm: lower.replace(/[a-z]+/g, (w) => SYNONYMS[w] ?? w), words: extra.length ? [...words, ...extra] : words, nameWords: tokenize(food.name).length };
 }
 
 /** Everyday words → the vocabulary USDA uses. */
@@ -357,10 +363,10 @@ function searchTerms(terms: string[], opts: SearchOptions): Food[] {
     // A dish people ask for by name ("jollof rice", "moin moin") — not when the word is incidental ("toast" in beans on toast).
     if (it.food.source === 'recipe' && (firstPos === 0 || firstPos >= it.nameWords) && !(isIngredient && it.nameWords > 1)) score += 12;
     // The exact phrase appears in the name ("sesame seeds" → "Seeds, sesame seeds, whole", not sesame paste).
-    if (terms.length > 1 && it.lower.includes(phrase)) score += 10;
+    if (terms.length > 1 && (it.lower.includes(phrase) || it.norm.includes(phrase))) score += 10;
     // Food tables name things the other way round: "brown rice" is "Rice, brown", "whole milk" is "Milk, whole".
     // The food's name is exactly what was typed: best of all.
-    if (it.lower === phrase || (it.food.source === 'recipe' && it.lower.startsWith(`${phrase} (`))) score += 20;
+    if (it.lower === phrase || it.norm === phrase || (it.food.source === 'recipe' && (it.lower.startsWith(`${phrase} (`) || it.norm.startsWith(`${phrase} (`)))) score += 20;
     // Equally good matches: prefer the one people can measure in servings (spoons, cups, slices).
     if (it.food.portions.length) score += 2;
     if (terms.length === 2 && new RegExp(`^${terms[1]}s?, ${terms[0]}\\b`).test(it.lower)) score += 16;
