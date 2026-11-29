@@ -4021,7 +4021,7 @@ St. Paul sandwich | egg:60 bean_sprouts:30 onion:15 oil:12 bread:70 mayo:10 | st
 Hawaiian plate lunch, kalua pork | pork_shoulder:120 rice:180 pasta:60 mayo:20 | kalua pig plate | plate
 Poke, ahi shoyu | tuna_raw:120 soy:12 onion:15 sesame_oil:5 | ahi shoyu poke | bowl
 Saimin | egg_noodles:150 ham_slice:30 egg:25 stock:250 | hawaiian saimin | bowl
-Malasadas | flour:50 sugar:15 egg:10 milk:20 oil:15 | portuguese doughnut hawaii | serving (2)
+Malasadas (Hawaiian) | flour:50 sugar:15 egg:10 milk:20 oil:15 | portuguese doughnut hawaii | serving (2)
 Haupia | coconut_milk:100 sugar:15 cornstarch:12 | coconut pudding hawaii | square
 Shave ice | sugar:30 water:150 | hawaiian shave ice | cup
 Butter mochi | sticky_rice:50 coconut_milk:40 butter:12 sugar:25 egg:15 | hawaiian butter mochi | square
@@ -8558,6 +8558,250 @@ Roasted breadfruit and fried jackfish | breadfruit_cooked:200 fish:120 oil:12 | 
 Callaloo soup (Vincentian) | spinach:120 okra:40 coconut_milk:40 water:200 | vincy callaloo soup | bowl
 Vincentian pelau | rice:150 chicken_thigh:100 cowpeas:50 coconut_milk:30 | vincy pelau | plate
 Buljol with bake (Vincentian) | salt_cod:60 tomato:40 onion:15 flour:60 oil:10 | vincy saltfish breakfast | plate
+`);
+
+// ===== Round 13: breakfasts, desserts and snacks from every region =====
+X('Japan', 'Japanese', AS, `
+Tamagoyaki breakfast set | egg:120 rice_short:150 sugar:5 soy:5 oil:5 | japanese rolled omelette breakfast | plate
+Dorayaki | flour:50 egg:30 sugar:20 honey:5 milk:15 | red bean pancake | piece
+Onigiri with tuna mayo | rice_short:120 tuna:30 mayo:10 | rice ball tuna | piece
+Castella cake | flour:40 egg:50 sugar:40 honey:10 | japanese honey sponge | slice
+`);
+X('South Korea', 'Korean', AS, `
+Gyeran-ppang | flour:40 egg:50 milk:20 sugar:10 butter:5 | korean egg bread | piece
+Hotteok | flour:60 brown_sugar:15 peanuts:10 cinnamon:1 oil:10 | korean sweet pancake | piece
+Korean egg toast | bread:60 egg:50 cabbage:30 ham_slice:20 sugar:5 butter:5 | street toast | piece
+`);
+X('China', 'Chinese', AS, `
+Jianbing | flour:60 egg:50 spring_onion:5 hoisin:10 oil:5 | chinese breakfast crepe | piece
+Egg tart (Chinese) | pie_crust:40 egg:30 milk:30 sugar:12 | dan tat | piece
+Sesame balls | rice_flour:50 sugar:15 sesame:8 oil:10 | jian dui | 3 pieces
+Congee with century egg | rice:60 water:400 egg:50 spring_onion:5 | rice porridge breakfast | bowl
+`);
+X('Vietnam', 'Vietnamese', AS, `
+Banh mi op la | baguette:80 egg:100 butter:5 soy:5 | vietnamese egg breakfast | plate
+Che ba mau | red_lentils:40 coconut_milk:60 sugar:20 tapioca:15 | three colour dessert | glass
+Vietnamese coffee with condensed milk | coffee:150 condensed:30 | ca phe sua | glass
+`);
+X('Thailand', 'Thai', AS, `
+Mango sticky rice | sticky_rice:120 mango:120 coconut_milk:50 sugar:15 | khao niao mamuang | plate
+Khanom krok | rice_flour:40 coconut_milk:60 sugar:10 | coconut pancakes | 6 pieces
+Jok (Thai rice porridge) | rice:60 water:400 pork_mince:50 egg:50 ginger:3 | thai congee | bowl
+`);
+X('India', 'Indian', AS, `
+Poha | rice:120 peanuts:15 onion:20 oil:10 turmeric:1 lemon:5 | flattened rice breakfast | plate
+Upma | semolina:70 onion:20 oil:10 peas:20 water:150 | rava upma | plate
+Gulab jamun | flour:20 condensed:25 ghee:10 sugar:30 | milk dumplings in syrup | 2 pieces
+Masala omelette | egg:120 onion:20 tomato:20 chili:3 oil:8 | indian omelette | plate
+Kheer | rice:30 milk:200 sugar:20 cardamom:1 almonds:5 | rice pudding | bowl
+`);
+X('Pakistan', 'Pakistani', AS, `
+Halwa puri breakfast | semolina:40 sugar:25 ghee:15 flour:60 oil:15 chickpeas:80 | halwa puri | plate
+Anda paratha | flour:70 egg:50 ghee:10 onion:10 | egg paratha | piece
+`);
+X('Sri Lanka', 'Sri Lankan', AS, `
+Kiribath | rice:120 coconut_milk:80 | milk rice | portion
+Watalappan | coconut_milk:80 egg:50 brown_sugar:30 cardamom:1 | coconut custard | bowl
+`);
+X('Indonesia', 'Indonesian', AS, `
+Bubur ayam | rice:60 water:400 chicken_meat:60 soy:5 peanuts:10 | chicken rice porridge | bowl
+Martabak manis | flour:70 sugar:20 egg:25 butter:10 peanuts:15 dark_choc:15 | sweet thick pancake | slice
+Pisang goreng | banana:120 flour:30 oil:12 sugar:5 | fried banana | 3 pieces
+`);
+X('Philippines', 'Filipino', AS, `
+Tapsilog | beef_sirloin:100 rice:150 egg_fried:50 garlic:5 oil:8 | beef tapa breakfast | plate
+Leche flan | egg:50 condensed:60 evaporated:40 sugar:15 | filipino caramel custard | slice
+Turon | banana:100 phyllo:20 brown_sugar:15 oil:12 | banana spring roll | 2 pieces
+Champorado | sticky_rice:50 cocoa_powder:10 sugar:20 water:250 evaporated:30 | chocolate rice porridge | bowl
+`);
+X('Malaysia', 'Malaysian', AS, `
+Roti canai with dhal | flour:80 ghee:10 lentils:100 oil:5 | flatbread with lentil curry | plate
+Kuih dadar | flour:40 egg:25 coconut_meat:40 brown_sugar:15 coconut_milk:30 | coconut pandan crepe | 2 pieces
+`);
+X('Türkiye', 'Turkish', AS, `
+Turkish breakfast plate | bread:80 feta:40 olives:20 tomato:60 cucumber:50 egg_boiled:50 honey:10 | kahvalti | plate
+Simit with cheese | bread:100 sesame:10 feta:30 | sesame bread ring with cheese | piece
+Sutlac | rice:30 milk:200 sugar:25 cornstarch:5 | turkish rice pudding | bowl
+`);
+X('Lebanon', 'Lebanese', AS, `
+Manakish za'atar | flour:90 olive_oil:15 sesame:5 | lebanese za'atar flatbread | piece
+Knefeh breakfast | semolina:40 mozzarella:50 butter:10 sugar:20 bread:40 | sweet cheese pastry | portion
+`);
+X('Egypt', 'Egyptian', AF, `
+Feteer meshaltet with honey | flour:80 butter:20 honey:15 | layered pastry with honey | portion
+Basbousa | semolina:50 sugar:30 yogurt:20 butter:10 coconut_meat:10 | semolina cake | slice
+Om ali | puff_pastry:40 milk:150 sugar:15 raisins:10 almonds:8 | egyptian bread pudding | bowl
+`);
+X('Morocco', 'Moroccan', AF, `
+Msemen with honey | flour:70 semolina:20 butter:15 honey:15 | moroccan square pancake | piece
+Baghrir | semolina:60 flour:20 butter:10 honey:15 | thousand-hole pancake | 2 pieces
+`);
+X('Ethiopia', 'Ethiopian', AF, `
+Chechebsa | flour:80 butter:15 sugar:5 | kita fir-fir breakfast | plate
+Genfo | barley:150 butter:15 | ethiopian barley porridge | bowl
+`);
+X('Kenya', 'Kenyan', AF, `
+Mandazi | flour:60 sugar:10 coconut_milk:20 oil:12 cardamom:1 | swahili doughnut | 2 pieces
+Uji (millet porridge) | millet:150 sugar:10 lemon:5 water:100 | kenyan porridge | bowl
+`);
+X('Ghana', 'Ghanaian', AF, `
+Hausa koko with koose | millet:150 sugar:10 cowpeas:60 oil:12 onion:10 | millet porridge with bean fritters | bowl
+Bofrot | flour:60 sugar:12 oil:12 egg:10 | ghanaian doughnut | 2 pieces
+`);
+X('Nigeria', 'Nigerian', AF, `
+Akamu with akara | cornmeal:40 water:250 sugar:10 milk:30 cowpeas:60 oil:12 | pap and bean cakes | bowl
+Chin chin | flour:50 sugar:10 butter:8 egg:10 oil:10 | crunchy fried snack | handful
+`);
+X('South Africa', 'South African', AF, `
+Koeksister | flour:50 sugar:30 butter:5 oil:12 | syrup-soaked plaited doughnut | piece
+Malva pudding | flour:30 sugar:25 butter:10 jam:10 milk:30 cream:20 | south african sponge pudding | portion
+Mieliepap with milk and sugar | cornmeal:60 water:250 milk:80 sugar:10 | maize porridge breakfast | bowl
+`);
+X('Tanzania', 'Tanzanian', AF, `
+Vitumbua | rice_flour:60 coconut_milk:50 sugar:10 oil:8 cardamom:1 | rice and coconut pancakes | 4 pieces
+`);
+X('Senegal', 'Senegalese', AF, `
+Thiakry | millet:120 yogurt:120 sugar:15 raisins:10 | millet and yogurt pudding | bowl
+`);
+X('France', 'French', EUR, `
+Pain perdu | bread:80 egg:50 milk:60 sugar:10 butter:10 | french toast (french) | 2 slices
+Croque madame | bread:80 ham_slice:40 swiss:30 egg_fried:50 butter:8 | ham cheese toastie with egg | piece
+Crème brûlée | cream:100 egg:30 sugar:20 | burnt cream | ramekin
+Clafoutis | cherries:100 egg:50 milk:60 flour:20 sugar:20 | cherry batter pudding | slice
+`);
+X('Italy', 'Italian', EUR, `
+Cornetto with cappuccino | croissant:60 milk:150 coffee:30 | italian breakfast | portion
+Panna cotta | cream:100 milk:30 sugar:15 gelatine:2 | italian set cream | ramekin
+Cannoli | flour:30 ricotta:50 sugar:15 dark_choc:5 oil:8 | sicilian pastry | piece
+Affogato | ice_cream:80 coffee:30 | ice cream with espresso | glass
+`);
+X('Spain', 'Spanish', EUR, `
+Churros with chocolate | flour:60 water:60 oil:15 sugar:10 dark_choc:30 milk:80 | churros con chocolate | portion
+Pan con tomate breakfast | bread:80 tomato:60 olive_oil:10 ham_slice:20 | tostada con tomate | 2 slices
+Crema catalana | milk:150 egg:30 sugar:20 cornstarch:5 cinnamon:1 | catalan custard | ramekin
+`);
+X('Portugal', 'Portuguese', EUR, `
+Pastel de nata | puff_pastry:30 egg:20 milk:30 sugar:12 cream:10 | portuguese custard tart | piece
+Arroz doce | rice:40 milk:200 sugar:25 egg:15 cinnamon:1 | portuguese rice pudding | bowl
+`);
+X('Germany', 'German', EUR, `
+Bircher muesli | oats:60 milk:100 apple:60 yogurt:50 honey:8 | swiss overnight oats | bowl
+Apfelstrudel | phyllo:30 apple:120 sugar:15 raisins:10 butter:10 cinnamon:1 | apple strudel | slice
+German breakfast rolls | roll:80 butter:10 ham_slice:30 gouda:25 jam:15 | brötchen breakfast | plate
+`);
+X('Austria', 'Austrian', EUR, `
+Kaiserschmarrn | flour:60 egg:60 milk:80 sugar:15 butter:10 raisins:10 | shredded pancake | plate
+Sachertorte | sponge:70 dark_choc:20 jam:15 | chocolate cake with apricot | slice
+`);
+X('Netherlands', 'Dutch', EUR, `
+Hagelslag on bread | bread:60 butter:8 dark_choc:15 | chocolate sprinkles on bread | 2 slices
+Poffertjes | flour:50 milk:60 egg:15 butter:10 icing_sugar:10 | mini dutch pancakes | portion
+Stroopwafel | flour:30 butter:8 brown_sugar:12 molasses:10 | caramel syrup waffle | piece
+`);
+X('Belgium', 'Belgian', EUR, `
+Liège waffle | flour:60 butter:20 sugar:20 egg:15 milk:20 | belgian sugar waffle | piece
+`);
+X('United Kingdom', 'British', EUR, `
+Full English breakfast | bacon:50 sausage:60 egg_fried:50 baked_beans:80 tomato:60 mushrooms:40 bread:40 | fry-up | plate
+Sticky toffee pudding | sponge:80 dates:20 brown_sugar:20 butter:10 cream:20 | toffee date pudding | portion
+Scones with jam and cream | flour:60 butter:15 milk:20 sugar:8 jam:20 cream:20 | cream tea | 2 pieces
+Porridge with honey (British) | oats:50 milk:200 honey:10 | oat porridge | bowl
+`);
+X('Ireland', 'Irish', EUR, `
+Full Irish breakfast | bacon:50 sausage:60 egg_fried:50 baked_beans:80 tomato:50 bread:50 | irish fry | plate
+Soda bread with butter | flour:80 buttermilk:50 butter:10 | irish soda bread | 2 slices
+`);
+X('Sweden', 'Swedish', EUR, `
+Kanelbulle | flour:50 butter:12 sugar:10 milk:20 cinnamon:2 | cinnamon bun | piece
+Swedish pancakes with lingonberry | flour:50 egg:40 milk:120 butter:8 jam:20 | pannkakor | 3 pancakes
+`);
+X('Denmark', 'Danish', EUR, `
+Danish pastry | puff_pastry:60 sugar:10 jam:15 | wienerbrød | piece
+Risalamande | rice:30 milk:120 cream:50 almonds:10 sugar:10 cherries:30 | danish rice dessert | bowl
+`);
+X('Poland', 'Polish', EUR, `
+Paczki | flour:50 egg:15 sugar:10 butter:8 jam:15 oil:12 | polish doughnut | piece
+Twarozek breakfast | cottage:120 radish_alt:0 cucumber:40 bread:60 sour_cream:20 | farmer cheese with veg | plate
+`);
+X('Russia', 'Russian', EUR, `
+Syrniki | cottage:120 flour:20 egg:25 sugar:10 oil:10 sour_cream:20 | cottage cheese pancakes | 3 pieces
+Blini with sour cream | flour:50 egg:30 milk:100 butter:8 sour_cream:30 | russian crepes | 3 pieces
+Kasha with butter | buckwheat:180 butter:10 milk:50 | buckwheat porridge | bowl
+`);
+X('Greece', 'Greek', EUR, `
+Greek yogurt with honey and walnuts | greek_yogurt:170 honey:15 walnuts:15 | yogurt with honey | bowl
+Loukoumades | flour:50 honey:20 oil:12 cinnamon:1 walnuts:5 | greek honey doughnuts | portion
+Bougatsa | phyllo:50 semolina:20 milk:80 sugar:15 butter:10 | custard filo pie | slice
+`);
+X('United States', 'American', NA, `
+Pancake stack with maple syrup | flour:80 egg:30 milk:120 butter:10 maple:30 | american pancakes | 3 pancakes
+Eggs Benedict | english_muffin:60 egg_poached:100 ham_slice:40 butter:20 egg:10 | eggs benny | plate
+Breakfast burrito | flour_tortilla:70 egg_scrambled:100 bacon:20 cheddar:20 salsa:20 | burrito breakfast | piece
+Biscuits and gravy | flour:70 butter:20 buttermilk:40 sausage:50 milk:80 | southern breakfast | plate
+Apple pie | pie_crust:60 apple:100 sugar:20 butter:8 cinnamon:1 | american apple pie | slice
+Chocolate chip cookies | flour:30 butter:15 sugar:15 egg:8 dark_choc:12 | cookies | 2 cookies
+Avocado toast with egg | bread:60 avocado:70 egg_poached:50 olive_oil:5 | avo toast | 2 slices
+Overnight oats | oats:50 milk:120 greek_yogurt:50 chia:10 honey:10 blueberries:40 | overnight oats jar | jar
+`);
+X('Canada', 'Canadian', NA, `
+Butter tart | pie_crust:35 butter:10 brown_sugar:20 egg:10 raisins:8 | canadian butter tart | piece
+Nanaimo bar | shortbread:25 coconut_meat:8 butter:10 icing_sugar:15 dark_choc:10 | no-bake layered bar | bar
+Peameal bacon breakfast sandwich | roll:70 pork_loin:60 egg_fried:50 cheddar:15 | canadian bacon sandwich | piece
+`);
+X('Mexico', 'Mexican', NA, `
+Huevos rancheros | corn_tortilla:60 egg_fried:100 salsa:50 refried:60 | ranch-style eggs | plate
+Chilaquiles | corn_tortilla:80 salsa:80 egg_fried:50 sour_cream:20 cheddar:15 oil:10 | tortilla chips in salsa breakfast | plate
+Conchas | flour:60 sugar:15 butter:12 egg:10 | mexican sweet bread | piece
+Arroz con leche (Mexican) | rice:40 milk:200 sugar:25 cinnamon:1 | mexican rice pudding | bowl
+`);
+X('Cuba', 'Cuban', NA, `
+Tostada cubana with café con leche | baguette:70 butter:10 milk:150 coffee:30 sugar:10 | cuban buttered toast breakfast | portion
+Flan cubano | egg:50 condensed:60 evaporated:40 sugar:15 | cuban flan | slice
+`);
+X('Jamaica', 'Jamaican', NA, `
+Cornmeal porridge (Jamaican) | cornmeal:50 milk:150 condensed:20 cinnamon:1 water:100 | jamaican porridge | bowl
+Jamaican gizzada | pie_crust:30 coconut_meat:30 brown_sugar:15 | coconut tart | piece
+`);
+X('Trinidad and Tobago', 'Trinidadian', NA, `
+Sada roti with tomato choka | flour:90 oil:8 tomato:120 onion:15 garlic:3 | trini breakfast roti | plate
+`);
+X('Brazil', 'Brazilian', SA, `
+Pão de queijo | tapioca:40 egg:15 milk:20 parmesan:20 oil:5 | cheese bread | 3 pieces
+Brigadeiro | condensed:40 cocoa_powder:5 butter:5 | chocolate fudge balls | 2 pieces
+Açaí bowl | blueberries:100 banana:80 granola:30 honey:10 | acai bowl | bowl
+Tapioca crepe with cheese | tapioca:60 mozzarella:30 | brazilian tapioca | piece
+`);
+X('Argentina', 'Argentine', SA, `
+Medialunas | croissant:60 sugar:5 | argentine croissants | 2 pieces
+Alfajores | flour:30 cornstarch:20 butter:15 sugar:10 condensed:20 coconut_meat:5 | dulce de leche sandwich cookies | piece
+`);
+X('Colombia', 'Colombian', SA, `
+Calentado | rice:120 kidney:80 egg_fried:50 chorizo:30 arepa_alt:0 | colombian breakfast leftovers | plate
+Buñuelos (Colombian) | cornstarch:30 feta:30 egg:15 oil:12 | cheese fritters | 3 pieces
+`);
+X('Peru', 'Peruvian', SA, `
+Picarones | sweet_potato:60 flour:40 oil:15 molasses:15 | sweet potato doughnuts | 3 pieces
+Mazamorra morada | cornstarch:20 sugar:25 pineapple:40 apple:30 cinnamon:1 water:150 | purple corn pudding | bowl
+`);
+X('Chile', 'Chilean', SA, `
+Sopaipillas | flour:60 pumpkin:40 oil:15 | pumpkin fritters | 3 pieces
+`);
+X('Venezuela', 'Venezuelan', SA, `
+Cachapa | corn:120 cornmeal:20 sugar:5 butter:10 mozzarella:30 | sweet corn pancake with cheese | piece
+`);
+X('Australia', 'Australian', OC, `
+Lamington | sponge:50 dark_choc:10 coconut_meat:10 | chocolate coconut cake | piece
+Anzac biscuits | oats:20 flour:15 coconut_meat:8 butter:10 brown_sugar:10 molasses:5 | oat golden syrup biscuits | 2 biscuits
+Smashed avo on toast | bread:70 avocado:80 feta:20 lemon:5 olive_oil:5 | aussie avocado toast | plate
+Pavlova | egg_white:60 sugar:50 cream:40 strawberries:50 kiwi:30 | meringue cake with fruit | slice
+`);
+X('New Zealand', 'New Zealander', OC, `
+Afghan biscuits | flour:25 butter:15 sugar:10 cocoa_powder:5 cornflakes:10 dark_choc:5 | nz chocolate cornflake biscuits | 2 biscuits
+Hokey pokey ice cream | ice_cream:100 sugar:10 | honeycomb ice cream | scoop
+`);
+X('United States', 'American', NA, `
+Loco moco (Hawaiian) | rice:150 beef_patty:100 egg_fried:50 gravy:50 | hawaiian rice burger bowl | bowl
+Malasadas (Hawaiian) | flour:50 sugar:12 egg:15 milk:15 oil:12 | portuguese-hawaiian doughnut | piece
 `);
 
 console.log(`everyday dishes left to real measured records: ${preferred.length}`);
