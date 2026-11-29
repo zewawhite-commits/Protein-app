@@ -5,7 +5,7 @@ import { SignInButtons } from '@/components/SignIn';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEffect } from 'react';
-import { Bell, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, Settings as SettingsIcon, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
+import { Bell, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
 import { useStore, exportData } from '@/store/useStore';
 import { cancelSubscription, fetchBilling, isPremiumActive, manageSubscription, type Billing } from '@/lib/premium';
 import { SUPPORT_EMAIL } from '@/pages/Legal';
@@ -118,11 +118,11 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
     <div className="animate-fade-up">
       {isSettings ? (
         <header className="pt-safe flex items-center gap-3 pb-2">
-          <button onClick={() => navigate(sec ? '/settings' : '/profile')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+          <button onClick={() => navigate('/profile')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
           <h1 className="text-[28px] font-extrabold tracking-tight">{secTitle ?? 'Settings'}</h1>
         </header>
       ) : (
-        <PageHeader title="Profile" right={<Link to="/settings" className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Settings"><SettingsIcon size={20} /></Link>} />
+        <PageHeader title="Profile" />
       )}
 
       {!isSettings && (
@@ -142,9 +142,16 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           <TrialCard className="mt-5" />
           <InviteCard className="mt-5" />
           <OwnerLink />
-          <Group title="More">
-            <Link to="/settings" className="block"><Row icon={<SettingsIcon size={18} />} label="Settings" chevron><span className="text-sm text-silver">Diet, appearance, reminders, account, data</span></Row></Link>
-          </Group>
+          <div className="mt-3 card p-1.5" data-testid="settings-menu">
+            <p className="px-3 pb-1 pt-2 text-[13px] font-semibold uppercase tracking-wide text-silver">Settings</p>
+            {SETTINGS_SECTIONS.filter(([k]) => k !== 'admin' || isOwner).map(([k, label, sub]) => (
+              <Link key={k} to={`/settings?s=${k}`} className="flex items-center gap-3 rounded-2xl px-3 py-3 transition active:bg-raised" data-testid="settings-row">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised">{SECTION_ICON[k]}</span>
+                <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-snug">{label}</span><span className="block text-[14px] leading-snug text-silver">{sub}</span></span>
+                <ChevronRight size={18} className="shrink-0 text-dim" />
+              </Link>
+            ))}
+          </div>
         </>
       )}
 

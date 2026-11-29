@@ -15,13 +15,11 @@ import { SleepCard } from '@/components/Sleep';
 import { MovementCard } from '@/components/Movement';
 import { FastingCard } from '@/components/Fasting';
 import type { HomeNutrient } from '@/lib/types';
-import { HomeInsights } from '@/components/HomeInsights';
 import { Pill, Ring, Sheet, cx, fmt } from '@/components/ui';
 import { BrandName, CountUp, haptic, toast } from '@/components/fx';
 import { loggingStreak } from '@/lib/streak';
 import { EntryRow } from '@/components/EntryRow';
 import { PlanCheckSheet, PlanDueCard } from '@/components/PlanCheck';
-import { HomeRecipes, HomeWorkout } from '@/components/HomeDiscover';
 import { Suggestions } from '@/components/Suggestions';
 import { QuickActions } from '@/components/QuickActions';
 import { FoodSheet } from '@/components/FoodSheet';
@@ -128,7 +126,6 @@ export default function Today() {
         <>
           <HeroCard totals={totals} goal={goal} targets={targets} entries={entries} burned={burned} addBurned={addBurned} />
           <MacroCards totals={totals} goal={goal} targets={targets} simple={simple} />
-          {isToday && <HomeInsights />}
           <div className="mt-2 flex justify-end px-1"><Link to="/settings?edit=1" className="hit text-sm font-semibold text-accent">Edit targets</Link></div>
         </>
       )}
@@ -164,8 +161,6 @@ export default function Today() {
       </section>
       </div>
 
-      {isToday && <HomeRecipes />}
-      {isToday && <HomeWorkout />}
       <ExerciseList date={date} />
       {isToday && !quietAi && <div className="mt-2"><Suggestions remaining={Math.max(0, goal - totals.protein)} kcalLeft={targets ? targets.kcal - totals.kcal : undefined} /></div>}
       <WaterCard date={date} />
