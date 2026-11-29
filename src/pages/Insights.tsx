@@ -1,5 +1,4 @@
 import { FastingCard } from '@/components/Fasting';
-import { EverythingElse } from './History';
 import { GoalsSummary } from './Goals';
 import { MEAL_LABELS, MEAL_ORDER } from '@/lib/meals';
 import { Link } from 'react-router-dom';
@@ -85,7 +84,7 @@ export default function Insights() {
 
   return (
     <div className="animate-fade-up">
-      <PageHeader title="Progress" right={<Link to="/reports" className="chip !h-10">Reports</Link>} />
+      <PageHeader title="Progress" right={<span className="flex gap-2"><Link to="/reports" className="chip !h-10">Reports</Link><Link to="/insights/history" className="chip chip-on !h-10" data-testid="progress-history">History</Link></span>} />
       <GoalsSummary />
 
       {/* 1. Weight */}
@@ -205,7 +204,6 @@ export default function Insights() {
       <ProMore />
 
       {/* Everything they've ever logged or saved, kept for every plan — one tap from the graphs. */}
-      <EverythingElse title="Your history" onProgress />
     </div>
   );
 }

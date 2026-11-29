@@ -285,7 +285,7 @@ export function EverythingElse({ title = "Everything else", onProgress = false }
     { to: '/insights', icon: Scale, title: 'Weight & body', note: s.weights.length ? `${count(s.weights.length, 'weigh-in')}${s.measurements.length ? ` · ${count(s.measurements.length, 'measurement')}` : ''}${s.progressPhotos.length ? ` · ${count(s.progressPhotos.length, 'progress photo')}` : ''}` : 'No weigh-ins yet' },
     { to: '/insights', icon: BarChart3, title: 'Charts & trends', note: 'Calories, macros, protein and weight over time' },
     { to: '/coach?view=plan', icon: ClipboardList, title: 'Meal plans', note: count(s.savedPlans.length, 'saved plan'), recent: s.savedPlans.slice(0, 3).map((p) => ({ to: `/coach?view=plan&open=${p.id}`, label: p.title })) },
-    { to: '/recipes?tab=ai', icon: BookOpen, title: 'Recipes', note: count(s.savedRecipes.length, 'saved recipe'), recent: s.savedRecipes.slice(0, 3).map((r) => ({ to: `/recipes?tab=ai&open=${r.id}`, label: r.recipe.title })) },
+    { to: '/recipes?tab=mine', icon: BookOpen, title: 'Recipes', note: count(s.customFoods.filter((c) => c.recipe && !c.archived).length + s.savedRecipes.length, 'saved recipe'), recent: [...s.customFoods.filter((c) => c.recipe && !c.archived).slice(0, 2).map((c) => ({ to: `/my/${encodeURIComponent(c.id)}`, label: c.name })), ...s.savedRecipes.slice(0, 2).map((r) => ({ to: `/recipes?tab=ai&open=${r.id}`, label: r.recipe.title }))].slice(0, 3) },
     { to: '/coach', icon: MessageCircle, title: 'Coach chats', note: count(chats.length, 'chat'), recent: chats.slice(0, 3).map((c) => ({ to: `/coach?chat=${c.id}`, label: c.title })) },
     { to: '/reports', icon: FileText, title: 'Reports', note: 'Any dates, to share or print' },
   ];
@@ -294,7 +294,7 @@ export function EverythingElse({ title = "Everything else", onProgress = false }
   const list = onProgress ? [{ to: '/history', icon: CalendarDays, title: 'Food diary', note: days ? `${days} day${days === 1 ? '' : 's'} logged — every meal, by date` : 'Every meal, by date' }, ...rows.filter((r) => r.to !== '/insights')] : rows;
   return (
     <section className="mt-6">
-      <p className="mb-2 px-1 text-[15px] font-semibold">{title}</p>
+      {title && <p className="mb-2 px-1 text-[15px] font-semibold">{title}</p>}
       <div className="card divide-y divide-line">
         {list.map((r) => (
           <div key={r.title} className="px-4 py-3">

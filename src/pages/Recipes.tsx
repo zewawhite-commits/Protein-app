@@ -38,6 +38,7 @@ export default function Recipes() {
   const [openWritten, setOpenWritten] = useState<LibraryRecipe | null>(null);
   const allCustom = useStore((s) => s.customFoods);
   const custom = useMemo(() => allCustom.filter((c) => c.recipe && !c.archived), [allCustom]);
+  const aiSaved = useStore((s) => s.savedRecipes);
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-24">
       <header className="pt-safe flex items-center gap-3 pb-3">
@@ -49,12 +50,22 @@ export default function Recipes() {
         <Link to="/recipe?import=1" className="card flex flex-col items-center gap-1.5 p-3 text-center text-[14px] font-semibold"><span className="grid h-9 w-9 place-items-center rounded-full bg-raised"><Download size={18} /></span>Import recipe</Link>
         <button onClick={() => setParams({ tab: 'ai' }, { replace: true })} className="card flex flex-col items-center gap-1.5 p-3 text-center text-[14px] font-semibold"><span className="grid h-9 w-9 place-items-center rounded-full bg-raised"><ChefHat size={18} /></span>Create with AI <span className="-mt-1 text-[11px] font-bold text-accent">PLUS</span></button>
       </div>
-      <div className="mt-4"><Segmented<Tab> full value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[{ value: 'discover', label: 'Discover' }, { value: 'mine', label: `My recipes${custom.length ? ` (${custom.length})` : ''}` }, { value: 'saved', label: `Saved${saved.length ? ` (${saved.length})` : ''}` }]} /></div>
+      <div className="mt-4"><Segmented<Tab> full value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[{ value: 'discover', label: 'Discover' }, { value: 'mine', label: `My recipes${custom.length + aiSaved.length ? ` (${custom.length + aiSaved.length})` : ''}` }, { value: 'saved', label: `Saved${saved.length ? ` (${saved.length})` : ''}` }]} /></div>
       {tab === 'discover' && <Discover index={index} writtenByName={writtenByName} onOpen={(r) => { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); }} saved={saved} onSave={toggleSave} />}
       {tab === 'saved' && <List items={(index ?? []).filter((r) => saved.includes(r.food.id))} empty="Tap the heart on any recipe to keep it here." onOpen={(r) => { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); }} saved={saved} onSave={toggleSave} hasMethod={(r) => writtenByName.has(r.name.toLowerCase())} />}
       {tab === 'ai' && <div className="mt-4"><RecipeView aiOnly /></div>}
       {tab === 'mine' && (
         <section className="mt-4">
+          {aiSaved.length > 0 && (
+            <div className="mb-3">
+              <p className="mb-1.5 px-1 text-[14px] font-semibold text-silver">Made with the AI</p>
+              <div className="card p-2">{aiSaved.map((r) => (
+                <Link key={r.id} to={`/recipes?tab=ai&open=${r.id}`} className="flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5" data-testid="my-ai-recipe">
+                  <span className="min-w-0 truncate font-semibold">{r.recipe.title}</span><span className="shrink-0 text-[13px] text-silver">AI recipe</span>
+                </Link>
+              ))}</div>
+            </div>
+          )}
           {custom.length === 0 ? <div className="card p-5 text-[15px] text-silver">Recipes you create or import appear here, ready to log a serving or add to your meal plan. <Link to="/recipe" className="font-semibold text-accent">Create your first recipe</Link>.</div> : (
             <div className="card p-2">{custom.map((c) => (
               <Link key={c.id} to={`/my/${encodeURIComponent(c.id)}`} className="flex items-center gap-3 rounded-2xl px-2 py-2.5" data-testid="my-recipe">

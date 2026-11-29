@@ -24,6 +24,7 @@ import Profile from './pages/Profile';
 import Onboarding from './pages/Onboarding';
 
 const Insights = lazy(() => import('./pages/Insights'));
+const HistoryHub = lazy(() => import('./pages/HistoryHub'));
 const Planner = lazy(() => import('./pages/Planner'));
 const Plants = lazy(() => import('./pages/Plants'));
 const Streak = lazy(() => import('./pages/Streak'));
@@ -86,6 +87,7 @@ export default function App() {
           <Route path="history" element={<History />} />
           <Route path="food" element={<Food />} />
           <Route path="insights" element={<Insights />} />
+          <Route path="insights/history" element={<HistoryHub />} />
           <Route path="planner" element={<Planner />} />
           <Route path="coach" element={<Coach />} />
           <Route path="groups" element={<Groups />} />
