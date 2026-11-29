@@ -15,7 +15,7 @@ const tabs = [
   { to: '/insights', label: 'Progress', icon: BarChart3 },
   { to: '/profile', label: 'Profile', icon: UserRound },
 ] as const;
-const sideTabs = [tabs[0], { to: '/food', label: 'Food', icon: Utensils }, ...tabs.slice(1)] as const;
+const sideTabs = [tabs[0], { to: '/add', label: 'Food', icon: Utensils }, ...tabs.slice(1)] as const;
 
 /**
  * Phones: content column + floating bottom bar. Tablets: wider column.

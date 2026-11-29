@@ -9,7 +9,7 @@ export function QuickActions({ dateQuery = '' }: { dateQuery?: string }) {
   const tiles = [
     { to: `/snap${dateQuery}`, icon: Camera, label: 'Scan food', primary: true },
     { to: '/recipes', icon: ChefHat, label: 'Recipes' },
-    { to: '/food', icon: Utensils, label: 'Food' },
+    { to: '/add', icon: Utensils, label: 'Food' },
     { to: '/history', icon: BookOpen, label: 'Diary' },
     { to: '/train', icon: Dumbbell, label: 'Exercises' },
   ];

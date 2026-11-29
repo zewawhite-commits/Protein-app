@@ -4,7 +4,7 @@ import { sendMessage } from '@/lib/feedback';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { AllergyTag } from '@/components/Allergy';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Camera, ChevronRight, Globe2, Heart, Loader2, Mic, Search, Share2, X, Plus } from 'lucide-react';
+import { ArrowLeft, BookOpen, Camera, ChevronRight, Globe2, Heart, Layers, Loader2, Mic, ScanBarcode, Search, Share2, X, Plus } from 'lucide-react';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { haptic, toast } from '@/components/fx';
 import { useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks';
@@ -174,6 +174,15 @@ export default function AddFood() {
         </div>
       </div>
 
+
+      {!searching && !photoId && (
+        <div className="-mx-5 mb-3 flex gap-2 overflow-x-auto px-5 no-scrollbar" data-testid="food-actions">
+          <Link to={`/history${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><BookOpen size={15} /> Diary</Link>
+          <Link to={`/barcode${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><ScanBarcode size={15} /> Barcode</Link>
+          <Link to={`/meal${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><Layers size={15} /> Build a meal</Link>
+          <button onClick={() => setCreating(true)} className="chip !h-10 shrink-0 text-[14px]"><Plus size={15} /> Create a food</button>
+        </div>
+      )}
 
       {!searching && !photoId && (tab === 'recent' || tab === 'picks') && <Usuals date={date} onDone={back} />}
 
