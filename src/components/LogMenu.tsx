@@ -26,7 +26,7 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
       { icon: Camera, label: 'Scan food', sub: 'Photo of your meal', to: `/snap${q}` },
       { icon: Search, label: 'Search food', sub: '29,000+ foods & dishes', to: `/add${q}` },
       { icon: Mic, label: 'Log by voice', sub: 'Say or type it', to: and('/snap', 'mode=describe') },
-      { icon: Zap, label: 'Quick log', sub: 'Just the calories', run: () => { haptic(); onClose(); setQuick(true); } },
+      { icon: Zap, label: 'Log manually', sub: 'Type calories & macros', run: () => { haptic(); onClose(); setQuick(true); } },
     ] },
     { title: 'Packaged food', items: [
       { icon: ScanBarcode, label: 'Scan barcode', sub: 'Scan the pack', to: `/barcode${q}` },

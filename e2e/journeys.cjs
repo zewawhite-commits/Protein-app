@@ -45,7 +45,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   check('home quick actions: Scan food, Recipes, Saved meals, Reports, Exercises', ['Scan food', 'Recipes', 'Saved meals', 'Reports', 'Exercises'].every((w) => home.includes(w)), home.slice(0, 500));
   await p.getByRole('button', { name: 'Log food' }).click(); await p.waitForTimeout(700);
   const menu = await p.locator('body').innerText();
-  check('+ menu has all actions', ['Scan food', 'Search food', 'Log by voice', 'Quick log', 'Build a meal', 'Create a recipe', 'Add to meal plan', 'Scan barcode', 'Saved meals', 'Log workout'].every((w) => menu.includes(w)), menu.slice(0, 600));
+  check('+ menu has all actions', ['Scan food', 'Search food', 'Log by voice', 'Log manually', 'Build a meal', 'Create a recipe', 'Add to meal plan', 'Scan barcode', 'Saved meals', 'Log workout'].every((w) => menu.includes(w)), menu.slice(0, 600));
 
   // Coach without recipes
   await go(p, '/coach');
@@ -68,6 +68,11 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   await go(p, '/recipes', 6000);
   const rp = await p.locator('body').innerText();
   check('recipes page: tools + cuisine chips worldwide', /Create recipe/.test(rp) && /Import recipe/.test(rp) && /Create with AI/.test(rp) && ['British', 'European', 'Caribbean', 'Middle Eastern', 'South Asian', 'East Asian', 'Southeast Asian', 'Latin American', 'Mediterranean', 'Nigerian', 'Ghanaian', 'African', 'American'].every((c) => rp.includes(c)), rp.slice(0, 600));
+  await p.waitForSelector('[data-testid="recipes-popular"] button', { timeout: 15000 }).catch(() => {});
+  check('recipes: Popular and Recommended rows with recipe cards', (await p.locator('[data-testid="recipes-popular"] button').count()) >= 10 && (await p.locator('[data-testid="recipes-for-you"] button').count()) >= 5);
+  await p.locator('[data-testid="recipes-popular"] button').first().click(); await p.waitForTimeout(800);
+  check('popular recipe opens with ingredients and Log', /Ingredients/.test(await p.locator('[role=dialog]').last().innerText()) && (await p.getByRole('button', { name: /^Log$/ }).count()) > 0);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   await p.getByRole('button', { name: /Create with AI/ }).click(); await p.waitForTimeout(1200);
   check('Create with AI opens AI tab inside Recipes', /tab=ai/.test(p.url()), p.url());
   await go(p, '/recipes', 6000);

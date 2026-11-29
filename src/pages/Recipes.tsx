@@ -117,7 +117,8 @@ function Discover({ index, writtenByName, onOpen, saved, onSave }: { index: Inde
         {['High protein', 'Quick meals', 'Under 500 kcal', 'With method'].map((f) => <button key={f} onClick={() => setQuick((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f]))} className={cx('chip !h-8 !px-3 text-[13px]', quick.includes(f) && 'chip-on')}>{f}</button>)}
         {diet && diet !== 'all' && <button onClick={() => setMineDiet((v) => !v)} className={cx('chip !h-8 !px-3 text-[13px]', mineDiet && 'chip-on')}>Fits my diet</button>}
       </div>
-      <p className="mt-3 px-1 text-[13px] text-silver">{index ? `${list.length.toLocaleString()} recipes` : 'Loading recipes…'}</p>
+      {index && !q && region === 'All' && type === 'All' && !quick.length && <Shelves index={index} diet={diet} onOpen={onOpen} />}
+      <p className="mt-3 px-1 text-[13px] text-silver">{index ? `${(!q && region === 'All' && type === 'All' && !quick.length) ? 'All recipes · ' : ''}${list.length.toLocaleString()} recipes` : 'Loading recipes…'}</p>
       <List items={list} empty="No recipes match. Try fewer filters." onOpen={onOpen} saved={saved} onSave={onSave} hasMethod={(r) => writtenByName.has(r.name.toLowerCase())} />
     </section>
   );
@@ -187,4 +188,42 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
       <p className="mt-4 rounded-2xl bg-raised p-3 text-[13px] leading-relaxed text-silver"><ChefHat size={14} className="mr-1 inline" />Step-by-step method isn’t written for this dish yet. Ingredients and amounts are the measured standard recipe; cook it your usual way, or tap <b>Plan</b> to add it to a day.</p>
     </Sheet>
   );
+}
+
+/** The world's best-known dishes, picked by name, so Discover opens on food people recognise. */
+const POPULAR = ['Margherita pizza', 'Spaghetti carbonara', 'Chicken tikka masala', 'Tofu pad thai', 'Sushi platter', 'Beef tacos', 'Jollof rice', 'Beef pho', 'Mixed paella',
+  'Butter chicken with naan', 'Miso ramen', 'Fish and chips', 'Chicken biryani', 'Beef bibimbap', 'Falafel plate', 'Shakshuka', 'Lasagne verdi', 'Beef burrito', 'Chicken shawarma plate',
+  'Egg fried rice', 'Moussaka', 'Feijoada', 'Peking duck', 'Gyoza'];
+
+function Shelves({ index, diet, onOpen }: { index: IndexedRecipe[]; diet?: string; onOpen: (r: IndexedRecipe) => void }) {
+  const day = Math.floor(Date.now() / 864e5);
+  const { popular, forYou } = useMemo(() => {
+    const byName = new Map<string, IndexedRecipe>();
+    for (const r of index) { const k = r.name.toLowerCase(); if (!byName.has(k)) byName.set(k, r); }
+    const popular = POPULAR.map((n) => byName.get(n.toLowerCase()) ?? index.filter((r) => r.name.toLowerCase().startsWith(n.toLowerCase()) && !/vegan|vegetarian/i.test(r.name)).sort((a, b) => a.name.length - b.name.length)[0]).filter((r): r is IndexedRecipe => !!r);
+    // Recommended: high protein for one serving, fits the person's diet, a different set each day.
+    const fit = index.filter((r) => (r.food.per100.protein * (r.food.portions?.[0]?.grams ?? 300)) / 100 >= 25 && (!diet || diet === 'all' || fitsDiet(r.food, diet as never)));
+    const forYou = Array.from({ length: 10 }, (_, i) => fit[(day * 53 + i * 211) % Math.max(1, fit.length)]).filter((r, i, a) => r && a.findIndex((x) => x?.food.id === r.food.id) === i);
+    return { popular, forYou };
+  }, [index, diet, day]);
+  const Row = ({ title, items, id }: { title: string; items: IndexedRecipe[]; id: string }) => (items.length ? (
+    <section className="mt-4" data-testid={id}>
+      <h2 className="px-1 text-[17px] font-bold">{title}</h2>
+      <div className="no-scrollbar -mx-5 mt-2 flex gap-3 overflow-x-auto px-5 pb-1">
+        {items.map((r) => {
+          const g = r.food.portions?.[0]?.grams ?? 300;
+          return (
+            <button key={r.food.id} onClick={() => { haptic(); onOpen(r); }} className="card w-[148px] shrink-0 overflow-hidden text-left transition active:scale-[.98]">
+              <div className="grid h-[96px] place-items-center overflow-hidden bg-raised"><FoodVisual name={r.food.name} category={r.food.category} size={148} dish className="!rounded-none" /></div>
+              <div className="p-2.5">
+                <p className="line-clamp-2 text-[14px] font-bold leading-snug">{r.name}</p>
+                <p className="num mt-1 text-[12px] text-silver">{fmt(((r.food.per100.kcal ?? 0) * g) / 100)} kcal · {fmt((r.food.per100.protein * g) / 100)} g protein</p>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  ) : null);
+  return (<><Row title="Popular around the world" items={popular} id="recipes-popular" /><Row title="Recommended for you" items={forYou} id="recipes-for-you" /></>);
 }
