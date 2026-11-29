@@ -1,4 +1,5 @@
 import { EXTRA_KEYS, knownAddedSugar } from './nutrients';
+import { WORLD_NAMES, plainName } from '../data/worldNames';
 import { isAlcoholic } from './alcohol';
 /**
  * Food database: loads public/data/foods.json (USDA SR Legacy + USDA FNDDS +
@@ -282,7 +283,7 @@ export function searchFoods(query: string, opts: SearchOptions = {}): Food[] {
   const cooked = COOKED.find(([re]) => re.test(q0))?.[1];
   // Alternatives from the words as said, but only real ones ("fanta" must not offer fufu via a typo fix).
   if (cooked) { const hit = searchWith(cooked, opts); if (hit.length) return [...hit, ...searchWith(query, opts).filter((f) => !hit.some((h) => h.id === f.id) && matchIsConfident(query, f, true))].slice(0, opts.limit ?? 60); }
-  const exact = EXACT[query.trim().toLowerCase()];
+  const exact = EXACT[query.trim().toLowerCase()] ?? WORLD_NAMES[plainName(query)];
   if (exact) { const hit = searchWith(exact, opts); if (hit.length) return [...hit, ...searchWith(query, opts).filter((f) => !hit.some((h) => h.id === f.id))].slice(0, opts.limit ?? 60); }
   const direct = searchWith(query, opts);
   if (direct.length) return direct;

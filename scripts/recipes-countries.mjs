@@ -24,6 +24,12 @@ const K = {
   hummus: 'Hummus, home prepared', edamame: 'Edamame, cooked', chia: 'Chia seeds', rice_cake: 'Rice cake', cornflakes: 'Cereal, corn flakes, plain',
   halloumi: 'Cheese, Halloumi', cantaloupe: 'Melons, cantaloupe, raw', grapes: 'Grapes, american type (slip skin), raw', kiwi: 'Kiwifruit, green, raw',
   orange: 'Oranges, raw, all commercial varieties', popcorn: 'Snacks, popcorn, air-popped', marshmallow: 'Marshmallows', nutella: 'Chocolate-flavored hazelnut spread', egg_white: 'Egg, white, cooked, no added fat', root_beer: 'Beverages, carbonated, root beer',
+  // Added for the Wikipedia world-dish check (national dishes, street foods, breakfast foods).
+  rabbit: 'Game meat, rabbit, domesticated, composite of cuts, cooked, stewed', octopus: 'Mollusks, octopus, common, cooked, moist heat',
+  blood_sausage: 'Blood sausage', fish_balls: 'Fish balls, steamed', rye_flour: 'Rye flour, medium', pork_hock: 'Pork, ham hocks',
+  buckwheat_flour: 'Buckwheat flour, whole-groat', sago: 'Sago, cooked in water, no added salt', tofu_fried: 'Tofu, fried', mung_beans: 'Mung beans, cooked',
+  currants: 'Currants, dried', sultanas: 'Sultanas', sev: 'Sev/ganthia, homemade', chutney: 'Chutney',
+  herring_pickled: 'Herring, pickled', sweet_bean_paste: 'Bean paste, sweetened',
 };
 
 const norm = (n) => n.toLowerCase().split(' (')[0].normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
@@ -206,7 +212,7 @@ C('Latvia', 'Latvian', [['Grey peas with bacon', 'split_peas:180 bacon:30 onion:
 C('Liechtenstein', 'Liechtenstein', [['Käsknöpfle', 'flour:100 egg:50 milk:30 swiss:50 onion:30 butter:10', 'liechtenstein cheese dumplings', 'plate'], ['Ribel', 'cornmeal:80 milk:150 butter:10 sugar:5', 'liechtenstein corn dish', 'bowl'], ['Hafalaab', 'flour:60 bacon:40 cabbage_cooked:60 water:150', 'liechtenstein dumpling soup', 'bowl']], EUR);
 C('Lithuania', 'Lithuanian', [['Cepelinai', 'potato:200 pork_ground:60 sour_cream:30 bacon:15', 'zeppelins lithuania', 'serving (2)'], ['Šaltibarščiai', 'kefir:200 beets:80 cucumber:40 egg_boiled:25 dill:2', 'cold beet soup', 'bowl'], ['Kugelis', 'potato:200 bacon:30 egg:20 milk:30 onion:20', 'potato pudding'], ['Šakotis', 'flour:20 egg:25 butter:15 sugar:15', 'tree cake', 'slice']], EUR);
 C('Luxembourg', 'Luxembourgish', [['Judd mat Gaardebounen', 'ham_slice:120 fava:150 potato:100 cream:20', 'smoked pork with broad beans', 'plate'], ['Gromperekichelcher', 'potato:150 onion:20 egg:20 flour:10 oil:15', 'luxembourg potato fritters', 'serving (3)'], ['Bouneschlupp', 'green_beans:150 potato:80 bacon:20 cream:20 water:150', 'green bean soup', 'bowl']], EUR);
-C('Malta', 'Maltese', [['Pastizzi', 'puff_pastry:60 ricotta:40 peas:20', 'maltese pastizzi', 'serving (2)'], ['Rabbit stew (Maltese)', 'chicken_thigh:150 tomato_canned:80 potato:80 peas:30 olive_oil:10', 'stuffat tal-fenek (shown with chicken)'], ['Ftira', 'bread:100 tuna:50 tomato:40 olives:10 capers:5 olive_oil:10', 'maltese ftira', 'sandwich'], ['Timpana', 'pasta:150 beef_mince:70 egg:25 puff_pastry:40 marinara:60', 'maltese pasta pie', 'slice']], EUR);
+C('Malta', 'Maltese', [['Pastizzi', 'puff_pastry:60 ricotta:40 peas:20', 'maltese pastizzi', 'serving (2)'], ['Rabbit stew (Maltese)', 'rabbit:150 tomato_canned:80 potato:80 peas:30 olive_oil:10', 'stuffat tal-fenek; maltese rabbit stew'], ['Ftira', 'bread:100 tuna:50 tomato:40 olives:10 capers:5 olive_oil:10', 'maltese ftira', 'sandwich'], ['Timpana', 'pasta:150 beef_mince:70 egg:25 puff_pastry:40 marinara:60', 'maltese pasta pie', 'slice']], EUR);
 C('Moldova', 'Moldovan', [['Mămăligă with cheese', 'cornmeal:100 water:200 feta:50 sour_cream:30', 'mamaliga', 'plate'], ['Plăcinte', 'flour:70 cottage:60 butter:10 egg:15', 'moldovan pies', 'piece'], ['Zeamă', 'chicken_stewed:100 pasta:40 carrots:30 onion:20 water:250', 'moldovan chicken soup', 'bowl'], ['Sarmale (Moldova)', 'cabbage_cooked:100 pork_ground:70 rice:40 sour_cream:30', 'moldovan cabbage rolls', 'serving (3)']], EUR);
 C('Monaco', 'Monégasque', [['Barbagiuan', 'flour:50 spinach:50 ricotta:30 oil:15', 'monaco fritters', 'serving (3)'], ['Socca', 'chickpea_flour:60 water:100 olive_oil:10', 'chickpea pancake', 'serving'], ['Stocafi', 'salt_cod:120 tomato:80 olives:15 olive_oil:12', 'monaco stockfish stew']], EUR);
 C('Montenegro', 'Montenegrin', [['Njeguški pršut plate', 'ham_slice:60 feta:40 olives:15 bread:40', 'montenegrin prosciutto', 'plate'], ['Kačamak', 'cornmeal:80 potato:80 feta:40 butter:15 water:150', 'kacamak'], ['Crni rižot (Montenegro)', 'rice_short:220 squid:100 olive_oil:15', 'black risotto montenegro', 'plate']], EUR);
@@ -8802,6 +8808,237 @@ Hokey pokey ice cream | ice_cream:100 sugar:10 | honeycomb ice cream | scoop
 X('United States', 'American', NA, `
 Loco moco (Hawaiian) | rice:150 beef_patty:100 egg_fried:50 gravy:50 | hawaiian rice burger bowl | bowl
 Malasadas (Hawaiian) | flour:50 sugar:12 egg:15 milk:15 oil:12 | portuguese-hawaiian doughnut | piece
+`);
+
+// ---- World-dish check (Nov 2026): dishes named on Wikipedia's lists of national dishes, street foods and
+// breakfast foods that weren't in the database yet. One serving each, built from measured records.
+X('Belgium', 'Belgian', EUR, `
+Carbonade flamande | beef:180 onion:60 brown_sugar:8 mustard:5 bread:20 butter:8 stock:80 | carbonnade flamande; flemish beef stew; stoofvlees | bowl
+`);
+X('Germany', 'German', EUR, `
+Eisbein | pork_hock:250 sauerkraut:120 split_peas:100 | pickled pork knuckle with sauerkraut | plate
+`);
+X('France', 'French', EUR, `
+Galette-saucisse | buckwheat_flour:50 water:80 sausage:100 butter:5 | breton sausage galette | piece
+Palmier | puff_pastry:30 sugar:8 | elephant ear pastry; palmiers | 2 pieces
+`);
+X('Spain', 'Spanish', EUR, `
+Polbo á feira | octopus:150 potato:100 olive_oil:12 paprika:2 | pulpo a la gallega; galician octopus | plate
+`);
+X('Portugal', 'Portuguese', EUR, `
+Portuguese sweet bread | flour:60 sugar:12 egg:15 milk:20 butter:8 | pão doce; massa sovada | slice
+`);
+X('Italy', 'Italian', EUR, `
+Rustico leccese | puff_pastry:60 mozzarella:25 marinara:20 | rustico | piece
+Sardenara | flour:80 water:40 olive_oil:10 tomato_canned:50 sardine:20 olives:8 garlic:2 | ligurian tomato focaccia; pizza all'andrea | slice
+Mozzarella in carrozza | bread:60 mozzarella:40 egg:30 flour:10 oil:15 | carrozza; fried mozzarella sandwich | piece
+Scaccia ragusana | flour:80 water:35 olive_oil:10 tomato_canned:40 ricotta:30 | scaccia; sicilian stuffed flatbread | slice
+Panelle | chickpea_flour:40 water:120 oil:12 | sicilian chickpea fritters | serving (4)
+`);
+X('United Kingdom', 'British', EUR, `
+Rumbledethumps | potato:150 cabbage_cooked:80 onion:20 butter:10 cheddar:25 | scottish potato and cabbage bake | portion
+Dundee cake | flour:25 butter:18 sugar:18 egg:15 sultanas:15 currants:10 almonds:6 orange:5 | scottish fruit cake | slice
+Tatws pum munud | potato:200 bacon:40 onion:30 carrots:40 stock:80 | welsh five-minute potatoes | bowl
+Griddle scone | flour:50 buttermilk:40 butter:5 | soda farl; drop scone | piece
+Rhubarb crumble with custard | rhubarb:120 sugar:20 flour:25 butter:12 oats:10 milk:80 egg:10 | rhubarb crumble | bowl
+`);
+X('Finland', 'Finnish', EUR, `
+Karelian pie | rye_flour:20 water:10 rice:40 milk:20 butter:6 egg_boiled:15 | karjalanpiirakka; karelian pasty | piece
+Joulutorttu | puff_pastry:35 prunes:15 sugar:3 | finnish christmas tart; joulutortut | piece
+Mustamakkara | blood_sausage:150 cranberries:20 sugar:5 | tampere black sausage with lingonberry | serving
+`);
+X('Netherlands', 'Dutch', EUR, `
+Soused herring | herring_pickled:100 onion:20 | hollandse nieuwe; maatjes; zure haring | serving
+`);
+X('Sweden', 'Swedish', EUR, `
+Smörgåstårta | bread:80 mayo:20 cream_cheese:30 shrimp:30 smoked_salmon:25 egg_boiled:20 cucumber:20 | swedish sandwich cake | slice
+Ostkaka | cottage:80 egg:25 cream:20 sugar:12 flour:8 almonds:5 jam:15 | swedish cheesecake | slice
+Kebab pizza | flour:110 water:45 marinara:40 mozzarella:50 lamb_mince:60 iceberg:15 mayo:15 garlic:2 | swedish kebab pizza | pizza
+`);
+X('Latvia', 'Latvian', EUR, `
+Layered rye bread dessert | rye_bread:40 cream:40 cranberries:30 sugar:8 cinnamon:1 | rupjmaizes kārtojums; layered rye bread | glass
+Jāņi cheese | cottage:50 egg:8 butter:3 sp_caraway:1 | jāņu siers; latvian caraway cheese | slice
+`);
+X('Ukraine', 'Ukrainian', EUR, `
+Bublik | flour:60 water:25 sugar:3 egg:5 | bubliki; ukrainian bagel ring | piece
+`);
+X('Poland', 'Polish', EUR, `
+Obwarzanek krakowski | flour:70 water:30 sesame:3 | krakow bagel; obwarzanki | piece
+Zapiekanka | baguette:120 mushrooms:50 mozzarella:40 ketchup:20 butter:5 | polish toasted baguette | piece
+`);
+X('Russia', 'Russian', EUR, `
+Chebureki | flour:70 water:25 oil:20 lamb_mince:60 onion:15 | chiburekki; çiğ börek | piece
+Peremech | flour:50 water:20 lamb_mince:50 onion:10 oil:12 | belyash; tatar fried meat bun | piece
+`);
+X('Romania', 'Romanian', EUR, `
+Ghiveci | eggplant:60 zucchini:60 carrots:40 potato:60 red_pepper:40 tomato:60 onion:30 oil:15 | ghivetch; romanian vegetable stew | bowl
+`);
+X('Serbia', 'Serbian', EUR, `
+Karađorđeva šnicla | pork_tenderloin:150 cream_cheese:40 breadcrumbs:20 egg:15 oil:15 flour:10 | karadjordjeva steak; karađorđeva steak | piece
+Ražnjići | pork_loin:150 onion:30 | raznjici; serbian pork skewers | serving
+`);
+X('Slovenia', 'Slovenian', EUR, `
+Kremšnita | puff_pastry:40 milk:80 sugar:15 egg:20 cornstarch:8 cream:30 | cremeschnitte; bled cream cake | slice
+Idrijski žlikrofi | flour:70 egg:20 potato:80 bacon:15 onion:10 | idrija dumplings; zlikrofi | plate
+`);
+X('Croatia', 'Croatian', EUR, `
+Sinjski arambaši | sauerkraut:100 beef_mince:60 pork_mince:40 bacon:15 onion:15 | sinj sauerkraut rolls | serving (2)
+Soparnik | flour:60 water:25 olive_oil:10 spinach:120 onion:15 garlic:3 | poljički soparnik; chard pie | slice
+Rapska torta | almonds:35 sugar:25 egg:15 flour:15 butter:8 | rab cake | slice
+`);
+X('Iraq', 'Iraqi', AS, `
+Iraqi kebab | lamb_mince:150 onion:20 parsley:5 | kebab iraqi | serving (2)
+`);
+X('Turkey', 'Turkish', AS, `
+Kapuska | cabbage_cooked:200 beef_mince:50 tomato_paste:10 onion:20 rice:15 oil:10 | turkish cabbage stew | bowl
+`);
+X('Tunisia', 'Tunisian', AF, `
+Brik à l'oeuf | phyllo:30 egg:50 tuna:30 capers:3 parsley:3 oil:12 | brik; bric; tunisian brik | piece
+`);
+X('Yemen', 'Yemeni', AS, `
+Fatoot samneh | bread:60 ghee:15 egg:50 honey:10 | fatut; yemeni bread with ghee | plate
+`);
+X('India', 'Indian', AS, `
+Aloo chaat | potato:150 oil:10 chutney:15 tamarind:5 onion:10 coriander:2 | aloo chat | plate
+Bhel puri | puffed_rice:40 sev:15 potato:40 onion:20 tomato:20 chutney:20 coriander:2 | bhelpuri; bhel | plate
+Dahi puri | flour:25 oil:8 potato:40 yogurt:60 chutney:15 sev:5 | dahi batata puri | serving (6)
+Masala puri | flour:20 oil:6 peas:60 onion:15 tomato:20 chutney:10 sev:8 | karnataka masala puri | plate
+Papri chaat | flour:25 oil:10 potato:40 chickpeas:30 yogurt:60 chutney:20 | papdi chaat | plate
+Chinese bhel | egg_noodles:80 oil:12 cabbage:30 carrots:20 soy:5 ketchup:10 | mumbai chinese bhel | plate
+Batata vada | potato:100 chickpea_flour:30 oil:15 | aloo bonda; potato vada; bonda | serving (2)
+Punugulu | rice_flour:40 lentils:20 oil:12 onion:10 water:20 | andhra fritters | serving (6)
+Sabudana vada | sago:60 potato:60 peanuts:15 oil:15 | sago fritters | serving (3)
+Kati roll | flour:60 water:20 oil:10 egg:50 chicken_breast:80 onion:20 | kathi roll; kolkata roll | roll
+Tahri | rice:200 potato:50 peas:40 cauliflower:40 oil:10 turmeric:1 | tehri; tahiri | plate
+Jowar bhakri | sorghum:60 water:30 | bhakri | piece
+`);
+X('Nepal', 'Nepali', AS, `
+Dhido | buckwheat_flour:80 water:200 ghee:5 | dhindo; nepali flour porridge | plate
+`);
+X('South Korea', 'Korean', AS, `
+Jajangmyeon | egg_noodles:200 pork_belly:50 onion:40 zucchini:30 potato:30 oil:12 miso:30 sugar:5 cornstarch:5 | jjajangmyeon; black bean noodles | bowl
+Patbingsu | water:200 condensed:30 sweet_bean_paste:40 rice_cake:15 milk:50 | bingsu; korean shaved ice | bowl
+Gyeranppang | flour:40 egg:50 milk:25 sugar:10 butter:5 | korean egg bread | piece
+Gukhwappang | flour:25 egg:10 milk:15 sweet_bean_paste:20 | chrysanthemum bread; ttongppang; gyeongju bread | serving (3)
+Dak-kkochi | chicken_thigh:120 spring_onion:20 soy:8 sugar:8 garlic:2 | korean chicken skewers | serving (2)
+`);
+X('Japan', 'Japanese', AS, `
+Korokke | potato:100 beef_mince:25 onion:15 flour:8 egg:10 breadcrumbs:15 oil:15 | japanese croquette; croquettes | serving (2)
+Yaki-imo | sweet_potato:200 | japanese roasted sweet potato; yakiimo | piece
+`);
+X('China', 'Chinese', AS, `
+Seitan (homemade) | seitan:100 veg_broth:150 soy:10 | wheat gluten; mian jin; wheat meat | serving
+Tanghulu | strawberries:100 sugar:30 | bingtanghulu; candied fruit skewer | skewer
+Kaolengmian | egg_noodles:120 egg:50 onion:10 sausage:20 hoisin:15 | grilled cold noodles | serving
+Mala xiang guo | potato:80 lotus_root:60 broccoli:50 tofu:60 shrimp:50 oil:25 chili:5 | malaxiangguo; dry spicy pot | bowl
+Malatang | rice_noodles:100 tofu:50 fish_balls:50 pak_choi:60 mushrooms:30 stock:250 oil:10 chili:3 | mala tang; spicy numbing soup | bowl
+Roujiamo | flour:70 water:25 pork_belly:80 | rou jia mo; chinese hamburger | piece
+Shengjian mantou | flour:70 water:25 pork_mince:50 oil:8 sesame:2 | shengjian bao; pan-fried soup buns | serving (4)
+Ox-tongue pastry | flour:40 butter:10 sugar:10 | niu she bing; hangzhou ox tongue biscuit | piece
+Turnip cake | turnip:150 rice_flour:40 bacon:10 dried_shrimp:5 oil:8 | lo bak go; radish cake | serving
+Fish ball noodle soup | egg_noodles:150 fish_balls:80 stock:200 pak_choi:30 | fish ball noodles | bowl
+`);
+X('Taiwan', 'Taiwanese', AS, `
+Minced pork rice | rice:200 pork_belly:80 soy:10 sugar:5 egg_boiled:25 | lu rou fan; braised pork rice | bowl
+Danbing | flour:40 egg:50 water:30 oil:8 spring_onion:5 | dan bing; taiwanese egg crepe | piece
+`);
+X('Singapore', 'Singaporean', AS, `
+Chai tow kway | turnip:120 rice_flour:35 egg:50 oil:15 soy:5 | fried carrot cake; chai tow kueh | plate
+Soon kueh | rice_flour:40 water:30 jicama:60 dried_shrimp:5 oil:8 | steamed jicama dumplings | serving (3)
+Vegetarian bee hoon | rice_noodles:150 cabbage:40 carrots:20 oil:12 soy:8 | vegetarian fried vermicelli | plate
+Roti john | baguette:100 egg:50 beef_mince:40 onion:15 oil:10 | roti john | piece
+Pandan chiffon cake | flour:25 egg:30 sugar:20 coconut_milk:20 oil:8 | pandan cake | slice
+`);
+X('Malaysia', 'Malaysian', AS, `
+Mamak rojak | potato:60 egg_boiled:25 tofu_fried:40 shrimp:30 cucumber:20 flour:20 oil:12 peanut_butter:20 sweet_sour:20 | rojak indian; pasembur; rojak mamak | plate
+`);
+X('Thailand', 'Thai', AS, `
+Kai yang | chicken_leg:200 garlic:5 fish_sauce:8 sugar:5 | gai yang; thai grilled chicken | plate
+Khanom Tokyo | flour:30 egg:15 milk:20 sugar:8 sausage:20 | thai tokyo pancake | serving (2)
+`);
+X('Cambodia', 'Cambodian', AS, `
+Num banhchok | rice_noodles:150 fish:60 coconut_milk:40 lemongrass:5 cucumber:20 bean_sprouts:20 | nom banh chok; khmer noodles | bowl
+Samlar kako | pork_shoulder:60 papaya:60 pumpkin:60 eggplant:50 green_beans:40 fish_sauce:8 lemongrass:5 water:200 | samlor korkor; khmer stirring soup | bowl
+Roasted cockles | clams:150 lime:5 | grilled cockles | plate
+`);
+X('Vietnam', 'Vietnamese', AS, `
+Bánh canh | rice_noodles:150 pork_shoulder:50 shrimp:40 stock:300 | banh canh; thick noodle soup | bowl
+Bánh hỏi | rice_noodles:150 pork_roast:80 spring_onion:5 peanuts:10 oil:5 | banh hoi; woven rice vermicelli | plate
+`);
+X('Indonesia', 'Indonesian', AS, `
+Asinan | cabbage:50 bean_sprouts:40 cucumber:40 tofu:40 peanuts:20 vinegar:10 sugar:10 chili:3 | asinan betawi; pickled vegetable salad | bowl
+Batagor | fish:60 tapioca:20 tofu:50 oil:15 peanut_butter:25 | bakso tahu goreng; fried fish dumplings | plate
+Kerak telor | sticky_rice:100 egg:50 coconut_meat:15 dried_shrimp:5 oil:8 | betawi omelette | piece
+Mie ayam | egg_noodles:150 chicken_thigh:70 soy:10 pak_choi:30 oil:8 | bakmi ayam; chicken noodles | bowl
+Pempek | fish:70 tapioca:40 egg:15 oil:10 vinegar:20 brown_sugar:10 | empek-empek; palembang fish cake | serving
+Siomay | fish:60 tapioca:20 tofu:50 cabbage:40 potato:40 egg_boiled:25 peanut_butter:25 | siomay bandung | plate
+Tahu goreng | tofu_fried:150 bean_sprouts:30 cucumber:30 peanut_butter:20 soy:8 | fried tofu with peanut sauce | plate
+Tahu sumedang | tofu_fried:150 | sumedang fried tofu | serving (5)
+Tauge goreng | bean_sprouts:100 rice_noodles:60 tofu:40 oil:10 | fried bean sprouts | plate
+Pecel lele | catfish:150 oil:20 cabbage:30 cucumber:30 chili:10 tomato:20 rice:150 | fried catfish with sambal | plate
+Bubur kacang hijau | mung_beans:150 coconut_milk:50 brown_sugar:20 water:100 | mung bean porridge | bowl
+`);
+X('Philippines', 'Filipino', AS, `
+Camote cue | sweet_potato:150 brown_sugar:20 oil:10 | caramelised sweet potato skewers | skewer
+Maruya | banana:100 flour:30 egg:10 milk:15 sugar:10 oil:15 | banana fritters | serving (2)
+Ginanggang | banana:120 butter:8 sugar:8 | grilled saba banana | skewer
+Kwek-kwek | egg_boiled:100 flour:20 oil:12 | tokneneng; orange battered eggs | serving
+Silog | rice:200 oil:8 garlic:5 egg_fried:50 | sinangag at itlog; garlic rice and egg | plate
+`);
+X('Myanmar', 'Burmese', AS, `
+Mee shay | rice_noodles:150 pork_mince:60 soy:8 oil:8 bean_sprouts:20 | meeshay; mandalay rice noodles | bowl
+`);
+X('Liberia', 'Liberian', AF, `
+Dumboy | cassava_cooked:250 | liberian cassava dough | portion
+`);
+X('Ghana', 'Ghanaian', AF, `
+Kyinkyinga | beef:120 peanuts:10 onion:15 green_pepper:15 | ghanaian beef kebabs | serving (2)
+`);
+X('Kenya', 'Kenyan', AF, `
+Mugoyo | sweet_potato:150 kidney:100 | sweet potato and bean mash | plate
+`);
+X('Marshall Islands', 'Marshallese', OC, `
+Barramundi cod (Marshallese) | fish:150 lime:5 coconut_milk:30 | marshall islands fish | plate
+`);
+X('New Zealand', 'New Zealander', OC, `
+Bacon and egg pie | puff_pastry:60 bacon:40 egg:60 peas:10 | nz bacon and egg pie | slice
+`);
+X('Guatemala', 'Guatemalan', NA, `
+Rellenitos de plátano | ripe_plantain:120 refried:40 sugar:8 oil:12 cinnamon:1 | rellenitos | serving (2)
+`);
+X('Mexico', 'Mexican', NA, `
+Panuchos | corn_tortilla:60 refried:30 chicken_meat:50 onion:15 avocado:15 | panucho; yucatan panuchos | serving (2)
+`);
+X('Venezuela', 'Venezuelan', SA, `
+Pepito | baguette:100 beef_sirloin:100 mozzarella:20 onion:20 ketchup:10 mayo:10 | venezuelan steak sandwich | sandwich
+`);
+X('Argentina', 'Argentine', SA, `
+Pebete | roll:60 ham_slice:30 swiss:20 tomato:20 | argentine soft sandwich | sandwich
+`);
+X('United States', 'American', NA, `
+Danger dog | sausage:60 bacon:15 roll:50 onion:20 green_pepper:15 mayo:10 ketchup:10 | bacon-wrapped hot dog | piece
+Korean taco | corn_tortilla:50 beef_sirloin:70 kimchi:20 soy:5 sugar:3 | korean bbq taco | serving (2)
+Dutch baby pancake | flour:30 egg:50 milk:60 butter:10 | german pancake; dutch baby | serving
+Egg in the basket | bread:30 egg:50 butter:5 | egg in a hole; eggy in the basket | piece
+Creamed eggs on toast | bread:60 egg_boiled:100 milk:100 flour:10 butter:10 | eggs goldenrod | plate
+Chocolate gravy | milk:100 sugar:20 cocoa_powder:8 flour:8 butter:8 | appalachian chocolate gravy | serving
+Eggs Sardou | egg_poached:100 artichoke:60 spinach:60 butter:20 egg:10 lemon:3 | new orleans eggs sardou | plate
+Goetta | pork_mince:50 oats:25 water:60 onion:8 | cincinnati pork and oat sausage | slice
+Grillades | beef:150 tomato:60 onion:20 green_pepper:20 flour:8 oil:8 stock:60 | grillades and grits | serving
+Bear claw | puff_pastry:60 almonds:15 sugar:10 | almond bear claw pastry | piece
+Bialy | flour:70 water:30 onion:10 | bialys | piece
+Anadama bread | flour:30 cornmeal:8 molasses:6 water:20 butter:2 | new england cornmeal molasses bread | slice
+Apple dumpling | apple:150 pie_crust:50 brown_sugar:15 butter:8 cinnamon:1 | baked apple dumpling | piece
+Texas toast | bread:60 butter:8 garlic:2 | thick garlic toast | slice
+Breakfast strata | bread:60 egg:60 milk:80 cheddar:25 ham_slice:20 | strata; savoury bread pudding | slice
+Shirred eggs | egg:100 cream:15 butter:5 | baked eggs; oeufs en cocotte; shirred egg | serving
+Tomato omelette | egg:100 tomato:60 onion:10 oil:8 | tomato egg omelet | plate
+Matzah brei | crackers:30 egg:100 butter:10 | matzo brei; fried matzo | plate
+Boudin | pork_shoulder:60 rice:60 liver:15 onion:10 | cajun boudin | link
+Kringle | puff_pastry:50 walnuts:10 sugar:10 icing_sugar:8 | danish kringle | slice
+`);
+X('Canada', 'Canadian', NA, `
+Touton | flour:60 water:25 oil:10 molasses:15 | newfoundland fried dough | piece
 `);
 
 console.log(`everyday dishes left to real measured records: ${preferred.length}`);
