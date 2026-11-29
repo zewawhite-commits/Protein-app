@@ -61,3 +61,16 @@ describe('streaming reply', () => {
     expect(partialReply('{"reply":"ends with \\')).toBe('ends with ');
   });
 });
+
+import { contextText as ctxText } from './coach';
+describe('coach context uses real diary data', () => {
+  it('states remaining calories and protein, and forbids invented diet labels', () => {
+    const t = ctxText({ targets: { kcal: 2000, protein: 120 }, today: { kcal: 1250, protein: 70 }, eatenToday: ['Oats (80 g, breakfast)'] } as never);
+    expect(t).toContain('Remaining today');
+    expect(t).toContain('750 kcal');
+    expect(t).toContain('protein 50 g');
+    expect(t).toMatch(/Never assume or mention other restrictions \(do not call meals gluten-free/);
+    expect(t).toContain('eats everything (no restrictions set)');
+    expect(t).toContain('Oats (80 g, breakfast)');
+  });
+});

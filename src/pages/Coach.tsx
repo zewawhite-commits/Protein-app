@@ -195,7 +195,7 @@ function Chat() {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState<{ food: Food; grams?: number } | null>(null);
+  const [open, setOpen] = useState<{ food: Food; grams?: number; photo?: boolean; plan?: boolean } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const profile = useStore((s) => s.profile);
 
@@ -379,7 +379,7 @@ function Chat() {
               {m.premium && <Link to="/premium" className="mt-2 block font-semibold text-accent">See plans →</Link>}
               {m.signIn && <div className="mt-3"><SignInButtons /></div>}
             </div>
-            {!!m.foods?.length && <FoodCards foods={m.foods} estimate={m.fromPhoto} onOpen={(food, grams) => setOpen({ food, grams })} />}
+            {!!m.foods?.length && <FoodCards foods={m.foods} estimate={m.fromPhoto} onOpen={(food, grams, plan) => setOpen({ food, grams, photo: m.fromPhoto, plan })} />}
             {!!m.updates?.length && (
               <div className="mt-2 rounded-[20px] bg-accent/10 p-4">
                 <p className="text-sm font-bold text-accent">Update your profile?</p>
@@ -461,7 +461,7 @@ function Chat() {
       )}
       <p className="mt-2 text-center text-[12px] text-dim">AI Coach gives general fitness and nutrition guidance, not medical advice.</p>
 
-      <FoodSheet food={open?.food ?? null} date={todayKey()} preset={{ aiEstimate: open?.grams }} onClose={() => setOpen(null)} />
+      <FoodSheet food={open?.food ?? null} date={todayKey()} preset={open?.photo ? { aiEstimate: open?.grams } : { grams: open?.grams, plan: open?.plan }} onClose={() => setOpen(null)} />
     </div>
   );
 }
@@ -490,11 +490,12 @@ function PastChats({ open, current, onClose, onPick }: { open: boolean; current:
   );
 }
 
-function FoodCards({ foods, onOpen, estimate }: { foods: CoachFood[]; onOpen: (f: Food, grams?: number) => void; estimate?: boolean }) {
+function FoodCards({ foods, onOpen, estimate }: { foods: CoachFood[]; onOpen: (f: Food, grams?: number, plan?: boolean) => void; estimate?: boolean }) {
   const { db } = useFoodDb();
   const custom = useStore((s) => s.customFoods);
   const rows = useMemo(
-    () => (db ? foods.map((f) => ({ f, match: confidentMatch([...f.searchQueries, f.localName, f.name].filter(Boolean), { custom }) })) : []),
+    // Only records with real numbers: a match without calories and protein is treated as not found.
+    () => (db ? foods.map((f) => { const m = confidentMatch([...f.searchQueries, f.localName, f.name].filter(Boolean), { custom }); return { f, match: m && m.per100.kcal != null && m.per100.kcal > 0 && m.per100.protein != null ? m : undefined }; }) : []),
     [db, foods, custom],
   );
   return (
@@ -504,7 +505,8 @@ function FoodCards({ foods, onOpen, estimate }: { foods: CoachFood[]; onOpen: (f
         const n = match ? nutrientsFor(match.per100, g) : null;
         const title = f.localName && f.localName !== f.name ? f.localName : f.name;
         return match ? (
-          <button key={i} onClick={() => { haptic(); onOpen(match, f.portionGrams || undefined); }} className="flex w-full items-center gap-3 rounded-[18px] px-3 py-2.5 text-left transition active:bg-raised/60">
+          <div key={i} className="rounded-[18px] px-3 py-2.5" data-testid="coach-food">
+          <button onClick={() => { haptic(); onOpen(match, f.portionGrams || undefined); }} className="flex w-full items-center gap-3 text-left">
             <FoodVisual name={match.name} category={match.category} size={48} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px] font-semibold">{title}{title !== f.name && <span className="font-normal text-silver"> · {f.name}</span>}</p>
@@ -515,6 +517,11 @@ function FoodCards({ foods, onOpen, estimate }: { foods: CoachFood[]; onOpen: (f
             </div>
             <ChevronRight size={16} className="shrink-0 text-dim" />
           </button>
+          <div className="mt-2 flex gap-2 pl-[60px]">
+            <button onClick={() => { haptic(); onOpen(match, f.portionGrams || undefined); }} className="chip chip-on !h-8 !px-3 text-[13px]">{estimate ? 'Check & log' : 'Log it'}</button>
+            {!estimate && <button onClick={() => { haptic(); onOpen(match, f.portionGrams || undefined, true); }} className="chip !h-8 !px-3 text-[13px]">Plan it</button>}
+          </div>
+          </div>
         ) : (
           <Link key={i} to={`/add?q=${encodeURIComponent(f.searchQueries[0] ?? f.name)}`} className="flex items-center gap-3 rounded-[18px] p-2">
             <FoodVisual name={f.name} size={48} />
@@ -526,7 +533,7 @@ function FoodCards({ foods, onOpen, estimate }: { foods: CoachFood[]; onOpen: (f
           </Link>
         );
       })}
-      <p className="px-2 pb-1 pt-1 text-[12px] text-dim">Numbers from USDA / FAO records for the portion shown. Tap to log your real weight.</p>
+      <p className="px-2 pb-1 pt-1 text-[12px] text-dim">Numbers come from the food database for the portion shown, never from the AI. Log it or plan it, then change the amount to what you really have.</p>
     </div>
   );
 }

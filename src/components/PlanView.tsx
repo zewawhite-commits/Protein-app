@@ -17,7 +17,7 @@ import { PlanBadge } from './PlanBadge';
 import { FoodVisual } from './FoodIcon';
 import { FoodSheet } from './FoodSheet';
 import { MacroBar } from './Nutrients';
-import { Segmented, cx, fmt } from './ui';
+import { cx, fmt } from './ui';
 import { haptic, toast } from './fx';
 
 const MEAL_LABEL = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' } as const;
@@ -98,7 +98,10 @@ export function PlanView() {
       <section className="card p-5">
         <p className="flex items-center gap-2 text-[17px] font-semibold"><CalendarDays size={17} className="text-accent" /> Your eating plan</p>
         <p className="mt-1 text-sm text-silver">Meals built around your goals, targets, the cuisines you enjoy and anything you avoid.</p>
-        <div className="mt-3"><Segmented full value={span} onChange={(v) => setSpan(v)} options={[{ value: 'day', label: 'One day' }, { value: 'week', label: 'Whole week' }]} /></div>
+        <div className="mt-3 flex items-center gap-2" role="radiogroup" aria-label="Plan for">
+          <span className="text-[14px] text-silver">Plan for</span>
+          {([['day', 'Today'], ['week', 'This week']] as const).map(([v, l]) => <button key={v} role="radio" aria-checked={span === v} onClick={() => setSpan(v)} className={cx('chip !h-9 text-[14px]', span === v && 'chip-on')}>{l}</button>)}
+        </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {IDEAS.map((i) => <button key={i} onClick={() => setAsk((a) => (a === i ? '' : i))} className={cx('chip !h-9', ask === i && 'chip-on')}>{i}</button>)}
         </div>

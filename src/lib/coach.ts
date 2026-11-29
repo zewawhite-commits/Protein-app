@@ -104,7 +104,8 @@ export function contextText(c: CoachContext): string {
   return [
     'About the person (from their profile):',
     `- Name: ${c.name || 'not given'}`,
-    `- Goals: ${c.goals?.length ? c.goals.join(', ') : 'not given'}; activity: ${c.activity || 'not given'}; diet: ${c.diet || 'eats everything'}`,
+    `- Goals: ${c.goals?.length ? c.goals.join(', ') : 'not given'}; activity: ${c.activity || 'not given'}; diet: ${c.diet || 'eats everything (no restrictions set)'}`,
+    `- Dietary rules: follow exactly the diet and avoids listed here and nothing else. Never assume or mention other restrictions (do not call meals gluten-free, dairy-free, low-carb, keto, halal etc.) unless listed above or the person asks.`,
     `- Cuisines they enjoy: ${c.cuisines?.length ? c.cuisines.join(', ') : 'not given (offer a varied mix)'}`,
     `- Allergies / avoids (never suggest these): ${c.avoid?.length ? c.avoid.join(', ') : 'none given'}`,
     `- What they most want: ${c.aim || 'not given'}`,
@@ -113,6 +114,7 @@ export function contextText(c: CoachContext): string {
     `- Weight: ${c.weightKg ? `${Math.round(c.weightKg)} kg` : 'not given'}${c.goalWeightKg ? `; goal weight ${Math.round(c.goalWeightKg)} kg` : ''}`,
     `- Country: ${c.country || 'not given'}; age: ${c.age ?? 'not given'}; sex: ${c.sex || 'not given'}${c.pregnant ? '; pregnant or breastfeeding' : ''}`,
     `Daily targets: ${fmt(t.kcal, 'kcal')}, protein ${fmt(t.protein)}, carbs ${fmt(t.carbs)}, fat ${fmt(t.fat)}, fibre ${fmt(t.fiber)}`,
+    `Remaining today (targets minus what's logged; plan suggestions around this): ${t.kcal != null && d.kcal != null ? `${Math.round(t.kcal - d.kcal)} kcal` : 'unknown'}, protein ${t.protein != null && d.protein != null ? `${Math.round(t.protein - d.protein)} g` : 'unknown'}${t.carbs != null && d.carbs != null ? `, carbs ${Math.round(t.carbs - d.carbs)} g` : ''}${t.fat != null && d.fat != null ? `, fat ${Math.round(t.fat - d.fat)} g` : ''}`,
     `Eaten so far today: ${fmt(d.kcal, 'kcal')}, protein ${fmt(d.protein)}, carbs ${fmt(d.carbs)}, fat ${fmt(d.fat)}, fibre ${fmt(d.fiber)}, sugars ${fmt(d.sugar)}, sodium ${fmt(d.sodiumMg, 'mg')}`,
     `Foods logged today: ${c.eatenToday?.length ? c.eatenToday.join('; ') : 'nothing yet'}`,
     `Foods they logged in the last 7 days: ${c.recentFoods?.length ? c.recentFoods.join('; ') : 'none yet'} — build on what they like, but vary your suggestions and don’t keep recommending the same meals.`,

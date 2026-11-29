@@ -40,7 +40,8 @@ interface Props {
   onSwitchFood?: (f: Food) => void;
   /** Starting values from the photo flow: the meal photo and an AI portion estimate (a suggestion only). */
   /** From the photo flow: the meal photo and the AI's rough portion guess (never pre-filled as the weight). */
-  preset?: { photoId?: string; aiEstimate?: number; meal?: Meal; plan?: boolean };
+  /** grams: a suggested portion, filled in (coach, recipes); aiEstimate: a photo guess shown as a chip, never filled in. */
+  preset?: { photoId?: string; aiEstimate?: number; grams?: number; meal?: Meal; plan?: boolean };
 }
 
 type Unit = 'g' | 'kg' | 'ml' | 'L' | 'oz' | 'lb';
@@ -100,7 +101,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
   // What they had last time is their own number, so a new entry starts there (they can change it).
   const [usual] = useState(() => (entry ? null : lastAmount(useStore.getState().entries, food)));
   // A new entry starts empty: "Last time" is a shortcut to tap, never assumed as today's portion.
-  const [grams, setGrams] = useState(entry ? toUnit(entry.grams, unit) : '');
+  const [grams, setGrams] = useState(entry ? toUnit(entry.grams, unit) : preset?.grams ? toUnit(preset.grams, unit) : '');
   const [meal, setMeal] = useState<Meal>(entry?.meal ?? preset?.meal ?? defaultMeal(mealForNow()));
   const MEALS = useMealOptions(meal);
   const [photoId, setPhotoId] = useState<string | undefined>(entry?.photoId ?? preset?.photoId);
