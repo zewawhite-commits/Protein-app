@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, BellRing, Dumbbell, Flame, Lightbulb, PartyPopper, Scale, TriangleAlert, Utensils } from 'lucide-react';
+import { Bell, BellRing, ChevronRight, Dumbbell, Flame, Lightbulb, MessageCircle, PartyPopper, Scale, TriangleAlert, Utensils } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useSession } from '@/lib/account';
 import { markNoticesRead, notices, type Notice } from '@/lib/dm';
@@ -9,7 +9,7 @@ import { todayKey } from '@/lib/dates';
 import { dailyTargets } from '@/lib/energy';
 import { computeNudges, dueExtra, dueReminder, EXTRA_TIMES, MEAL_TIMES, type Nudge } from '@/lib/nudges';
 import type { Reminders } from '@/lib/types';
-import { Sheet, cx } from './ui';
+import { Segmented, Sheet, cx } from './ui';
 import { haptic, toast } from './fx';
 import { useGoalStats } from '@/pages/Today';
 
@@ -68,7 +68,14 @@ export function NotificationBell() {
   const nudges = useNudges();
   const [open, setOpen] = useState(false);
   const [read, setRead] = useState<string[]>(readSet);
+  const [view, setView] = useState<'all' | 'messages' | 'app'>('all');
+  const [showReminders, setShowReminders] = useState(false);
   const unread = nudges.filter((n) => !read.includes(n.id)).length;
+  // Messages and social notices come from the account (ids "n-…"); everything else is from the app itself.
+  const isSocial = (n: Nudge) => n.id.startsWith('n-');
+  const isMessage = (n: Nudge) => isSocial(n) && !!n.link?.startsWith('/messages');
+  const unreadMessages = nudges.filter((n) => isMessage(n) && !read.includes(n.id)).length;
+  const shown = nudges.filter((n) => (view === 'all' ? true : view === 'messages' ? isSocial(n) : !isSocial(n)));
 
   function openSheet() {
     haptic();
@@ -86,11 +93,19 @@ export function NotificationBell() {
         {unread > 0 && <span className="num absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[12px] font-bold text-white">{unread}</span>}
       </button>
       <Sheet open={open} onClose={() => { setOpen(false); setRead(readSet()); }} title="Notifications">
-        {nudges.length === 0 ? (
-          <p className="rounded-2xl bg-raised p-4 text-sm text-silver">All caught up. We’ll nudge you here about meals, goals and streaks.</p>
+        <Link to="/messages" onClick={() => setOpen(false)} className="mb-3 flex items-center gap-3 rounded-[20px] bg-surface p-3.5" style={{ boxShadow: 'var(--shadow)' }} data-testid="open-messages">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><MessageCircle size={18} /></span>
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">Messages</span><span className="block text-sm text-silver">{unreadMessages ? `${unreadMessages} unread` : 'Your conversations'}</span></span>
+          {unreadMessages > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-danger px-1.5 text-[12px] font-bold text-white">{unreadMessages}</span>}
+          <ChevronRight size={18} className="text-dim" />
+        </Link>
+        <Segmented full value={view} onChange={setView} options={[{ value: 'all', label: 'All' }, { value: 'messages', label: 'Social' }, { value: 'app', label: 'Reminders' }]} />
+        <div className="mt-3" />
+        {shown.length === 0 ? (
+          <p className="rounded-2xl bg-raised p-4 text-sm text-silver">{view === 'messages' ? 'No new messages, follows or comments.' : 'All caught up. We’ll nudge you here about meals, goals and streaks.'}</p>
         ) : (
           <ul className="space-y-2">
-            {nudges.map((n) => {
+            {shown.map((n) => {
               const Icon = ICON[n.kind];
               const body = (
                 <div className="flex gap-3 rounded-[20px] bg-surface p-3.5" style={{ boxShadow: 'var(--shadow)' }}>
@@ -105,7 +120,8 @@ export function NotificationBell() {
             })}
           </ul>
         )}
-        <ReminderSettings />
+        <button onClick={() => setShowReminders((v) => !v)} className="mt-4 w-full text-center text-sm font-semibold text-accent">{showReminders ? 'Hide reminder settings' : 'Reminder settings'}</button>
+        {showReminders && <ReminderSettings />}
       </Sheet>
     </>
   );
