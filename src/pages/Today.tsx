@@ -22,6 +22,7 @@ import { Pill, Ring, Sheet, cx, fmt } from '@/components/ui';
 import { BrandName, CountUp, haptic, toast } from '@/components/fx';
 import { loggingStreak } from '@/lib/streak';
 import { EntryRow } from '@/components/EntryRow';
+import { PlanCheckSheet, PlanDueCard } from '@/components/PlanCheck';
 import { Suggestions } from '@/components/Suggestions';
 import { QuickActions } from '@/components/QuickActions';
 import { FoodSheet } from '@/components/FoodSheet';
@@ -62,6 +63,7 @@ export default function Today() {
   }, [profile, goal, addBurned, burned]);
   const lookup = useFoodLookup();
   const [editing, setEditing] = useState<LogEntry | null>(null);
+  const [checking, setChecking] = useState<LogEntry | null>(null);
   const { streak } = useGoalStats(date);
   void streak;
   const allEntries = useStore((s) => s.entries);
@@ -142,6 +144,7 @@ export default function Today() {
             </span>
           )}
         </div>
+        {isToday && <div className="mb-3"><PlanDueCard /></div>}
         {entries.length === 0 ? (
           <>
           <Link to={`/add${!isToday ? `?date=${date}` : ''}`} className="card flex items-center gap-4 p-4 transition active:scale-[.99]">
@@ -155,7 +158,7 @@ export default function Today() {
           </>
         ) : (
           <div className="card p-2">
-            {[...entries].reverse().map((e) => <EntryRow key={e.id} entry={e} onClick={() => setEditing(e)} />)}
+            {[...entries].reverse().map((e) => <EntryRow key={e.id} entry={e} onClick={() => (e.planned && !e.skipped ? setChecking(e) : setEditing(e))} />)}
           </div>
         )}
       </section>
@@ -169,6 +172,7 @@ export default function Today() {
       <MovementCard date={date} />
       {isToday && <FastingCard />}
 
+      <PlanCheckSheet entry={checking} onClose={() => setChecking(null)} />
       <FoodSheet food={editing ? entryAsFood(editing, lookup) : null} entry={editing ?? undefined} date={date} onClose={() => setEditing(null)} />
     </div>
   );

@@ -117,6 +117,12 @@ export interface LogEntry {
   updatedAt?: number;
   /** Planned for later: shown in the day but not counted until marked as eaten. */
   planned?: boolean;
+  /** The amount that was planned, kept once a planned meal is eaten (for planned vs actual). */
+  planGrams?: number;
+  /** Planned meal that has been cooked/prepared but not eaten yet. */
+  cooked?: boolean;
+  /** Planned meal the person didn't have. Never counted. */
+  skipped?: boolean;
   photoId?: string;
   note?: string;
 }

@@ -27,7 +27,7 @@ export function EntryRow({ entry, onClick, deletable = true }: { entry: LogEntry
         <p className="num mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-silver">
           <StateBadge state={entry.food.state} className="shrink-0" />
           <span className="whitespace-nowrap">{fmt(entry.grams)} g</span>
-          {entry.planned && <span className="whitespace-nowrap rounded-full bg-accent/10 px-1.5 text-[11px] font-semibold leading-4 text-accent" title="Not counted yet — tap to mark as eaten">planned · tap when eaten</span>}
+          {entry.planned && <span className="whitespace-nowrap rounded-full bg-accent/10 px-1.5 text-[11px] font-semibold leading-4 text-accent" title="Not counted yet">{entry.skipped ? 'skipped' : entry.cooked ? 'cooked · tap when eaten' : 'planned · tap when eaten'}</span>}
           {entry.note?.startsWith('Portion estimated') && <span className="whitespace-nowrap rounded-full border border-dashed border-silver/60 px-1.5 text-[11px] font-semibold leading-4" title="The AI guessed this weight from the photo. Tap to set the real weight.">estimated</span>}
           <span className="whitespace-nowrap"><span className="text-accent">P {fmt(n.protein, n.protein < 10 ? 1 : 0)}</span>{n.carbs != null && <> · C {fmt(n.carbs)}</>}{n.fat != null && <> · F {fmt(n.fat)}</>}</span>
         </p>

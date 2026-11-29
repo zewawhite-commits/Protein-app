@@ -4,11 +4,13 @@ import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Lock, Plus, Repeat, 
 import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
 import { addDays, fromKey, todayKey, weekOf } from '@/lib/dates';
-import { sumEntries, dailyGoal } from '@/lib/nutrition';
+import { dailyGoal } from '@/lib/nutrition';
 import { dailyTargets } from '@/lib/energy';
 import { splitName } from '@/lib/foods';
 import type { LogEntry, Meal } from '@/lib/types';
 import { Sheet, cx, fmt } from '@/components/ui';
+import { PlanCheckSheet } from '@/components/PlanCheck';
+import { groceryList, planStatus, plannedVsActual } from '@/lib/mealPlan';
 import { haptic, toast } from '@/components/fx';
 
 const SLOTS: { meal: Meal; label: string }[] = [
@@ -34,11 +36,13 @@ export default function Planner() {
   const remove = useStore((s) => s.removeEntry);
   const addEntry = useStore((s) => s.addEntry);
   const week = weekOf(day);
-  const planned = useMemo(() => entries.filter((e) => e.planned && week.includes(e.date)), [entries, week]);
+  const planned = useMemo(() => entries.filter((e) => (e.planned || e.planGrams != null) && week.includes(e.date)), [entries, week]);
   const dayPlan = planned.filter((e) => e.date === day);
+  const pva = plannedVsActual(entries, day);
+  const [checking, setChecking] = useState<LogEntry | null>(null);
   const goal = profile ? dailyGoal(profile) : null;
   const targets = profile && goal ? dailyTargets(profile, goal) : null;
-  const t = sumEntries(dayPlan.map((e) => ({ ...e, planned: false })));
+  const t = pva.planned;
 
   if (!plus) {
     return (
@@ -55,13 +59,8 @@ export default function Planner() {
     );
   }
 
-  const logEaten = (e: LogEntry) => {
-    haptic(15);
-    if (e.date > today) { update(e.id, { planned: false, date: today }); toast(`${splitName(e.food.name).title} logged for today`); }
-    else { update(e.id, { planned: false }); toast(`${splitName(e.food.name).title} logged as eaten`); }
-  };
   const copy = (from: string, to: string) => {
-    const src = planned.filter((e) => e.date === from);
+    const src = planned.filter((e) => e.date === from && e.planned && !e.skipped);
     for (const e of src) addEntry({ date: to, meal: e.meal, food: e.food as never, grams: e.grams, planned: true });
     toast(`Copied ${src.length} item${src.length === 1 ? '' : 's'} to ${fromKey(to).toLocaleDateString(undefined, { weekday: 'long' })}`);
   };
@@ -99,6 +98,9 @@ export default function Planner() {
             <div key={l} className="rounded-2xl bg-raised py-2"><p className="num text-[16px] font-extrabold">{fmt(v)}{l === 'kcal' ? '' : 'g'}</p><p className="text-[11px] text-silver">{l}{tg ? ` / ${fmt(tg)}` : ''}</p></div>
           ))}
         </div>
+        {pva.hasPlan && (
+          <p className="num mt-2 text-[13px] text-silver" data-testid="plan-vs-actual">Planned {fmt(pva.planned.kcal)} kcal · {fmt(pva.planned.protein)} g protein · Actually eaten {fmt(pva.actual.kcal)} kcal · {fmt(pva.actual.protein)} g protein{pva.counts.skipped ? ` · ${pva.counts.skipped} skipped` : ''}</p>
+        )}
         <div className="mt-3 flex gap-2">
           <button onClick={() => setCopyFrom(day)} disabled={!dayPlan.length} className="chip !h-9 flex-1 justify-center text-[13px]"><Copy size={14} /> Copy this day</button>
         </div>
@@ -114,30 +116,30 @@ export default function Planner() {
             </div>
             {items.length === 0 ? <p className="mt-2 px-1 text-[14px] text-dim">Nothing planned yet</p> : (
               <ul className="mt-2 space-y-2">
-                {items.map((e) => (
-                  <li key={e.id} className="card p-3.5">
+                {items.map((e) => { const st = planStatus(e); return (
+                  <li key={e.id} className={cx('card p-3.5', st === 'skipped' && 'opacity-60')}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate font-semibold">{splitName(e.food.name).title}</p>
-                        <p className="num text-[13px] text-silver">{fmt(e.grams)} g · {fmt(((e.food.per100.kcal ?? 0) * e.grams) / 100)} kcal · {fmt((e.food.per100.protein * e.grams) / 100)} g protein · <span className="text-primary">Planned</span></p>
+                        <p className="num text-[13px] text-silver">{fmt(e.grams)} g · {fmt(((e.food.per100.kcal ?? 0) * e.grams) / 100)} kcal · {fmt((e.food.per100.protein * e.grams) / 100)} g protein · <span className={cx('font-semibold', st === 'eaten' ? 'text-good' : st === 'skipped' ? 'text-dim' : 'text-primary')}>{st === 'eaten' ? `Eaten ${fmt(e.grams)} g of ${fmt(e.planGrams ?? e.grams)} g planned` : st === 'cooked' ? 'Cooked · not eaten yet' : st === 'skipped' ? 'Skipped' : 'Planned'}</span></p>
                       </div>
                       <button onClick={() => { remove(e.id); toast('Removed from plan'); }} className="grid h-8 w-8 shrink-0 place-items-center text-silver" aria-label="Remove from plan"><Trash2 size={15} /></button>
                     </div>
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      <button onClick={() => logEaten(e)} className="chip chip-on !h-8 !px-3 text-[13px]"><Check size={14} /> {e.date > today ? 'Ate it today' : 'Log as eaten'}</button>
+                      {st !== 'eaten' && <button onClick={() => setChecking(e)} className="chip chip-on !h-8 !px-3 text-[13px]"><Check size={14} /> {st === 'skipped' ? 'Actually, I had it' : 'Did you make it?'}</button>}
                       <button onClick={() => repeat(e)} className="chip !h-8 !px-3 text-[13px]"><Repeat size={13} /> Repeat this week</button>
                       <select value={e.date} onChange={(ev) => { update(e.id, { date: ev.target.value }); toast('Moved'); }} className="chip !h-8 !px-2 text-[13px]" aria-label="Move to another day">
                         {week.map((d) => <option key={d} value={d}>{d === e.date ? 'Move to…' : fromKey(d).toLocaleDateString(undefined, { weekday: 'long' })}</option>)}
                       </select>
                     </div>
                   </li>
-                ))}
+                ); })}
               </ul>
             )}
           </section>
         );
       })}
-      <p className="mt-6 text-[12px] leading-relaxed text-dim">Planned food isn’t counted as eaten. If you eat something else, log that instead; the plan stays as it was.</p>
+      <p className="mt-6 text-[12px] leading-relaxed text-dim">Planned food isn’t counted as eaten. When you have it, tap “Did you make it?” and enter how much you ate: your diary gets what you actually ate, and the plan keeps what you planned.</p>
 
       <Sheet open={!!copyFrom} onClose={() => setCopyFrom(null)} title="Copy this day to…">
         <div className="grid gap-2">
@@ -145,6 +147,7 @@ export default function Planner() {
         </div>
       </Sheet>
       <ShoppingList open={shop} onClose={() => setShop(false)} items={planned} />
+      <PlanCheckSheet entry={checking} onClose={() => setChecking(null)} />
     </div>
   );
 }
@@ -162,32 +165,35 @@ function Header({ onBack, onShop }: { onBack: () => void; onShop?: () => void })
 /** Everything planned this week, added up by food, ready to copy or share. */
 function ShoppingList({ open, onClose, items }: { open: boolean; onClose: () => void; items: LogEntry[] }) {
   const [got, setGot] = useState<string[]>([]);
-  const list = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const e of items) { const k = splitName(e.food.name).title; m.set(k, (m.get(k) ?? 0) + e.grams); }
-    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [items]);
-  const text = `Nutivili grocery list\n${list.map(([n, g]) => `• ${n}: ${g >= 1000 ? `${fmt(g / 1000, 1)} kg` : `${fmt(g)} g`}`).join('\n')}`;
+  const custom = useStore((s) => s.customFoods);
+  const groups = useMemo(() => groceryList(items, custom), [items, custom]);
+  const amt = (g: number) => (g >= 1000 ? `${fmt(g / 1000, 1)} kg` : `${fmt(g)} g`);
+  const text = `Nutivili grocery list\n${groups.map((g) => `\n${g.aisle}\n${g.items.map((x) => `• ${x.name}: ${amt(x.grams)}`).join('\n')}`).join('\n')}`;
   const share = async () => {
     try { if (navigator.share) { await navigator.share({ title: 'Grocery list', text }); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); toast('Grocery list copied'); } catch { toast('Couldn’t copy. Select the list and copy it.'); }
   };
   return (
     <Sheet open={open} onClose={onClose} title="Grocery list for this week">
-      {list.length === 0 ? <p className="text-silver">Plan some meals first and the list fills itself in.</p> : (
+      {groups.length === 0 ? <p className="text-silver">Plan some meals first and the list fills itself in.</p> : (
         <>
-          <ul className="divide-y divide-line">
-            {list.map(([n, g]) => (
-              <li key={n}>
-                <label className="flex items-center gap-3 py-3">
-                  <input type="checkbox" checked={got.includes(n)} onChange={() => setGot((x) => (x.includes(n) ? x.filter((y) => y !== n) : [...x, n]))} className="h-5 w-5 accent-[rgb(var(--accent))]" />
-                  <span className={cx('flex-1', got.includes(n) && 'text-dim line-through')}>{n}</span>
-                  <span className="num font-semibold">{g >= 1000 ? `${fmt(g / 1000, 1)} kg` : `${fmt(g)} g`}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-[12px] text-dim">Amounts are the weights you planned (cooked dishes are by cooked weight), so buy a little extra for raw ingredients.</p>
+          {groups.map((g) => (
+            <section key={g.aisle} className="mb-2">
+              <p className="mt-2 text-[13px] font-bold uppercase tracking-wide text-dim">{g.aisle}</p>
+              <ul className="divide-y divide-line">
+                {g.items.map(({ name: n, grams }) => (
+                  <li key={n}>
+                    <label className="flex items-center gap-3 py-2.5">
+                      <input type="checkbox" checked={got.includes(n)} onChange={() => setGot((x) => (x.includes(n) ? x.filter((y) => y !== n) : [...x, n]))} className="h-5 w-5 accent-[rgb(var(--accent))]" />
+                      <span className={cx('flex-1', got.includes(n) && 'text-dim line-through')}>{n}</span>
+                      <span className="num font-semibold">{amt(grams)}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          <p className="mt-2 text-[12px] text-dim">Dishes are split into their ingredients and the same ingredient is added up across the week. Skipped and already-eaten meals aren’t included.</p>
           <button onClick={() => void share()} className="btn-primary mt-4 w-full">Share or copy list</button>
         </>
       )}
