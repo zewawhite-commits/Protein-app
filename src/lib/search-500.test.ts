@@ -53,3 +53,7 @@ describe('search: 500 queries', () => {
     expect(miss, miss.join('\n')).toEqual([]);
   });
 });
+
+describe('foods with "cocktail" in a food name are not mistaken for alcohol', () => {
+  it('finds cocktail meatballs', () => { expect(searchFoods('meatballs snack', { limit: 3 })[0]?.name).toMatch(/Meatballs snack/); });
+});
