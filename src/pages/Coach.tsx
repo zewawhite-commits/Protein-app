@@ -6,14 +6,13 @@ import { FoodVisual } from '@/components/FoodIcon';
 import { goalsForCoach } from '@/lib/myGoals';
 import { archiveChat, pastChats, removeChat, type PastChat } from '@/lib/chats';
 import { mealLabel } from '@/lib/meals';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link , Navigate } from 'react-router-dom';
 import { ArrowUp, ChevronRight, History, ImagePlus, MessageCircle, Mic, RotateCcw, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { SR, type Recognizer } from '@/components/VoiceSheet';
 import { useFreePro } from '@/lib/perks';
 import { blobToBase64, resizeImage } from '@/lib/photos';
 import { aiHeaders, isPremiumActive } from '@/lib/premium';
-import { WorkoutView } from '@/components/WorkoutView';
 import { CoachCookedCard, CoachLogCard, remainingAnswer, saysCooked, wantsToLog } from '@/components/CoachLog';
 import { SignInButtons } from '@/components/SignIn';
 import { accountsEnabled, useSession } from '@/lib/account';
@@ -165,6 +164,7 @@ export default function Coach() {
     return v === 'plan' || v === 'workout' || v === 'recipe' ? v : 'chat';
   });
   if (view === 'recipe') return <Navigate to="/recipes?tab=ai" replace />;
+  if (view === 'workout') return <Navigate to="/train" replace />;
   return (
     <div className="animate-fade-up">
       <header className="pt-safe flex items-center justify-between gap-3 pb-3">
@@ -176,8 +176,8 @@ export default function Coach() {
           </div>
         </div>
       </header>
-      <div className="mb-4"><Segmented full value={view} onChange={(v) => { haptic(); setView(v); }} options={[{ value: 'chat', label: 'Chat' }, { value: 'plan', label: 'Meal plans' }, { value: 'workout', label: 'Workouts' }]} /></div>
-      {view === 'chat' ? <Chat /> : view === 'workout' ? <WorkoutView /> : <PlanView />}
+      <div className="mb-4"><Segmented full value={view} onChange={(v) => { haptic(); setView(v); }} options={[{ value: 'chat', label: 'Chat' }, { value: 'plan', label: 'Meal plans' }]} /></div>
+      {view === 'chat' ? <Chat /> : <MealPlans />}
     </div>
   );
 }
@@ -561,3 +561,15 @@ function SaveActivities({ items }: { items: SaidExercise[] }) {
     </div>
   );
 }
+
+/** Meal plans, in one place: this week's planned meals (calendar, grocery list) and AI day/week plans. */
+function MealPlans() {
+  const [sub, setSub] = useState<'week' | 'ai'>(() => (new URLSearchParams(location.search).get('sub') === 'week' ? 'week' : 'ai'));
+  return (
+    <div>
+      <div className="mb-4"><Segmented full value={sub} onChange={(v) => { haptic(); setSub(v); }} options={[{ value: 'ai', label: 'Make a plan' }, { value: 'week', label: 'This week' }]} /></div>
+      {sub === 'week' ? <Suspense fallback={null}><PlannerEmbedded embedded /></Suspense> : <PlanView />}
+    </div>
+  );
+}
+const PlannerEmbedded = lazy(() => import('./Planner'));

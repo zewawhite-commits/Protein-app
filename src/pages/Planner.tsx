@@ -23,7 +23,7 @@ const slotOf = (m: Meal): Meal => (m === 'brunch' ? 'breakfast' : m === 'snack2'
  * food database or your own meals. Planned food never counts as eaten: tap "Log as eaten" when
  * you actually have it, and if you eat something else, the plan simply stays a plan.
  */
-export default function Planner() {
+export default function Planner({ embedded = false }: { embedded?: boolean }) {
   const nav = useNavigate();
   const plus = useHasTier('plus');
   const today = todayKey();
@@ -46,8 +46,8 @@ export default function Planner() {
 
   if (!plus) {
     return (
-      <div className="mx-auto max-w-lg animate-fade-up px-5 pb-16">
-        <Header onBack={() => nav(-1)} />
+      <div className={embedded ? '' : 'mx-auto max-w-lg animate-fade-up px-5 pb-16'}>
+        {!embedded && <Header onBack={() => nav(-1)} />}
         <div className="card p-6 text-center">
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-primary/12 text-primary"><Lock size={24} /></span>
           <p className="mt-3 text-[19px] font-bold">Plan your whole week with Plus</p>
@@ -71,8 +71,10 @@ export default function Planner() {
   };
 
   return (
-    <div className="mx-auto max-w-lg animate-fade-up px-5 pb-16">
-      <Header onBack={() => nav(-1)} onShop={() => setShop(true)} />
+    <div className={embedded ? '' : 'mx-auto max-w-lg animate-fade-up px-5 pb-16'}>
+      {embedded
+        ? <div className="mb-3 flex items-center justify-between"><p className="text-[17px] font-bold">This week’s planned meals</p><button onClick={() => setShop(true)} className="chip !h-10"><ShoppingBasket size={15} /> Grocery list</button></div>
+        : <Header onBack={() => nav(-1)} onShop={() => setShop(true)} />}
       <div className="flex items-center justify-between">
         <button onClick={() => setDay(addDays(day, -7))} className="grid h-10 w-10 place-items-center rounded-full bg-surface" aria-label="Previous week"><ChevronLeft size={18} /></button>
         <p className="font-semibold">{fromKey(week[0]).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – {fromKey(week[6]).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</p>

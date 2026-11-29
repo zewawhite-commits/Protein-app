@@ -41,7 +41,7 @@ function recentTraining(): string[] {
 }
 
 /** AI workout guide for the week (Plus). */
-export function WorkoutView() {
+export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
   const context = useCoachContext();
   const profile = useStore((s) => s.profile);
   const saved = useStore((s) => s.workoutPlan);
@@ -79,8 +79,8 @@ export function WorkoutView() {
 
   return (
     <div className="space-y-4 pb-6">
-      <FreeWorkouts />
-      <h2 className="px-1 pt-2 text-[18px] font-bold">Personalised AI plan</h2>
+      {!aiOnly && <FreeWorkouts />}
+      {!aiOnly && <h2 className="px-1 pt-2 text-[18px] font-bold">Personalised AI plan</h2>}
       <PlanBadge needs="plus" what="Personalised AI workout plans" />
       {editing ? (
         <section className="card p-5">

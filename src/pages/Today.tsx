@@ -108,7 +108,7 @@ export default function Today() {
 
       <div className="mb-2 flex items-center justify-between px-1">
         <p className="text-[14px] font-semibold text-silver">{fromKey(date).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</p>
-        <span className="flex items-center gap-4"><Link to="/planner" className="hit text-[14px] font-semibold text-accent">Week plan</Link><Link to="/history?view=calendar" className="hit text-[14px] font-semibold text-accent">View all</Link></span>
+        <span className="flex items-center gap-4"><Link to="/history?view=calendar" className="hit text-[14px] font-semibold text-accent">View all</Link></span>
       </div>
       <WeekStrip date={date} onSelect={setDate} />
       {!isToday && (

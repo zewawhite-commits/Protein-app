@@ -1,3 +1,4 @@
+import { WorkoutView } from '@/components/WorkoutView';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Bookmark, BookmarkCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Copy, Dumbbell, Droplet, Moon, Pencil, Play, Plus, Scale, Search, Trash2, Utensils } from 'lucide-react';
@@ -50,10 +51,10 @@ export default function Train() {
         <button onClick={() => nav(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
         <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Workouts</h1>
       </header>
-      <Segmented<Tab> full value={tab} onChange={(v) => { haptic(); setParams({ tab: v }, { replace: true }); }} options={[{ value: 'workouts', label: 'Workouts' }, { value: 'exercises', label: 'Exercises' }, { value: 'saved', label: 'Saved' }, { value: 'history', label: 'History' }]} />
+      <Segmented<Tab> full value={tab} onChange={(v) => { haptic(); setParams({ tab: v }, { replace: true }); }} options={[{ value: 'workouts', label: 'Workouts' }, { value: 'exercises', label: 'Exercises' }, { value: 'saved', label: 'My workouts' }, { value: 'history', label: 'History' }]} />
       {err && <p className="mt-4 text-sm text-silver">Couldn’t load exercises. Check your connection and try again.</p>}
       <div className="mt-4">
-        {tab === 'workouts' ? <WorkoutsTab all={all} /> : tab === 'exercises' ? <ExercisesTab all={all} /> : tab === 'saved' ? <SavedTab all={all} /> : <HistoryTab />}
+        {tab === 'workouts' ? <><AiPlanToggle /><WorkoutsTab all={all} /></> : tab === 'exercises' ? <ExercisesTab all={all} /> : tab === 'saved' ? <SavedTab all={all} /> : <HistoryTab />}
       </div>
     </div>
   );
@@ -122,7 +123,7 @@ function WorkoutSheet({ w, all, onClose }: { w: Workout | null; all: Exercise[] 
   const saveCopy = () => {
     haptic();
     saveRoutine({ name: w.name, exercises: w.moves.map(([n, sets, amount]) => ({ name: n, sets, reps: amount, muscle: (() => { const e = findIn(all, n); return e ? CATEGORY_NAMES[e.category] : undefined; })() })) });
-    toast('Saved to My workouts. Rename or edit it in Saved.');
+    toast('Saved to My workouts. Rename or edit it in My workouts.');
   };
   const start = () => {
     if (active && !confirm('You have a workout in progress. Replace it with this one?')) return;
@@ -395,5 +396,19 @@ function HistoryTab() {
         </ul>
       </div>
     </section>
+  );
+}
+
+/** The personalised AI workout plan (Plus), opened from the top of Workouts: one home for every workout. */
+function AiPlanToggle() {
+  const [open, setOpen] = useState(() => new URLSearchParams(location.search).get('ai') === '1');
+  return (
+    <div className="mb-4">
+      <button onClick={() => setOpen((v) => !v)} className="card flex w-full items-center justify-between gap-3 p-4 text-left" aria-expanded={open}>
+        <span><span className="block font-bold">Personal workout plan</span><span className="block text-[13px] text-silver">Made for your goals, equipment and schedule · Plus</span></span>
+        <span className="text-sm font-semibold text-accent">{open ? 'Hide' : 'Open'}</span>
+      </button>
+      {open && <div className="mt-3"><WorkoutView aiOnly /></div>}
+    </div>
   );
 }
