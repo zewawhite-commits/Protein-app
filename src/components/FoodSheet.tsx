@@ -103,6 +103,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
   // A new entry starts empty: "Last time" is a shortcut to tap, never assumed as today's portion.
   const [grams, setGrams] = useState(entry ? toUnit(entry.grams, unit) : preset?.grams ? toUnit(preset.grams, unit) : '');
   const [meal, setMeal] = useState<Meal>(entry?.meal ?? preset?.meal ?? defaultMeal(mealForNow()));
+  const [time, setTime] = useState(entry?.time ?? '');
   const MEALS = useMealOptions(meal);
   const [photoId, setPhotoId] = useState<string | undefined>(entry?.photoId ?? preset?.photoId);
   const [busy, setBusy] = useState(false);
@@ -228,11 +229,11 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
       const was = { grams: entry.grams, meal: entry.meal, photoId: entry.photoId, date: entry.date, planned: entry.planned, note: entry.note };
       toast('Changes saved', { action: { label: 'Undo', run: () => useStore.getState().updateEntry(entry.id, was) } });
     }
-    if (entry) updateEntry(entry.id, { grams: round1(g), meal, photoId, ...(entry.planned && !isFuture ? { planned: false } : {}), ...(moveTo && moveTo !== entry.date ? { date: moveTo } : {}), ...(entry.note?.startsWith('Portion estimated') && round1(g) !== entry.grams ? { note: 'Weight set by you' } : {}) });
+    if (entry) updateEntry(entry.id, { grams: round1(g), meal, photoId, time: time || undefined, ...(entry.planned && !isFuture ? { planned: false } : {}), ...(moveTo && moveTo !== entry.date ? { date: moveTo } : {}), ...(entry.note?.startsWith('Portion estimated') && round1(g) !== entry.grams ? { note: 'Weight set by you' } : {}) });
     else {
       // Same food on the same day in the last 2 minutes: probably a double tap, so say so and offer undo.
       const dup = useStore.getState().entries.some((e) => e.date === date && e.foodId === food.id && Date.now() - e.loggedAt < 120_000);
-      const added = addEntry({ date, meal, food, grams: round1(g), photoId });
+      const added = addEntry({ date, meal, food, grams: round1(g), photoId, ...(time ? { time } : {}) });
       rememberMeal(meal);
       haptic(12);
       if (dup) toast('You logged this a moment ago too — tap Undo if it was a mistake', { action: { label: 'Undo', run: () => useStore.getState().removeEntry(added.id) }, ms: 6000 });
@@ -507,6 +508,10 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
 
       {/* Meal */}
       <MealPicker value={meal} onChange={setMeal} options={MEALS} />
+      <label className="flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-2.5 text-sm" data-testid="time-row">
+        <span className="font-semibold">Time <span className="font-normal text-dim">(optional)</span></span>
+        <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="bg-transparent text-right font-semibold outline-none" aria-label="Time eaten" />
+      </label>
       {entry && (
         <label className="flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-2.5 text-sm">
           <span className="font-semibold">Day</span>

@@ -327,7 +327,7 @@ export default function RecipeBuilder() {
             <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
               {[-1, 0, 1, 2, 3, 4, 5, 6].map((d) => addDays(todayKey(), d)).map((d) => <button key={d} onClick={() => setDDate(d)} aria-pressed={dDate === d} className={cx('chip !h-9 shrink-0 text-[13px]', dDate === d && 'chip-on')}>{d === todayKey() ? 'Today' : d === addDays(todayKey(), -1) ? 'Yesterday' : fromKey(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</button>)}
             </div>
-            <div className="grid grid-cols-4 gap-1.5">{(['breakfast', 'lunch', 'dinner', 'snack'] as Meal[]).map((m) => <button key={m} onClick={() => setDMeal(m)} aria-pressed={dMeal === m} className={cx('chip !h-9 justify-center text-[13px]', dMeal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
+            <div className="grid grid-cols-5 gap-1.5">{(['breakfast', 'brunch', 'lunch', 'dinner', 'snack'] as Meal[]).map((m) => <button key={m} onClick={() => setDMeal(m)} aria-pressed={dMeal === m} className={cx('chip !h-9 justify-center text-[13px]', dMeal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
             <label className="flex items-center gap-3">
               <span className="flex-1 text-[14px] font-semibold">{(unitName.trim() || 'serving').replace(/^./, (c) => c.toUpperCase())}s eaten</span>
               <input inputMode="decimal" value={dServ} onChange={(e) => setDServ(e.target.value.replace(/[^\d.,]/g, '').slice(0, 4))} className="field !h-10 !w-20 text-center" aria-label="Servings eaten" data-testid="servings-eaten" />

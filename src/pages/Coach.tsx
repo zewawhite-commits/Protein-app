@@ -7,7 +7,7 @@ import { goalsForCoach } from '@/lib/myGoals';
 import { archiveChat, pastChats, removeChat, type PastChat } from '@/lib/chats';
 import { mealLabel } from '@/lib/meals';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link , Navigate } from 'react-router-dom';
 import { ArrowUp, ChevronRight, History, ImagePlus, MessageCircle, Mic, RotateCcw, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { SR, type Recognizer } from '@/components/VoiceSheet';
 import { useFreePro } from '@/lib/perks';
@@ -15,7 +15,6 @@ import { blobToBase64, resizeImage } from '@/lib/photos';
 import { aiHeaders, isPremiumActive } from '@/lib/premium';
 import { WorkoutView } from '@/components/WorkoutView';
 import { CoachLogCard, wantsToLog } from '@/components/CoachLog';
-import { RecipeView } from '@/components/RecipeView';
 import { SignInButtons } from '@/components/SignIn';
 import { accountsEnabled, useSession } from '@/lib/account';
 import { useStore } from '@/store/useStore';
@@ -165,6 +164,7 @@ export default function Coach() {
     const v = new URLSearchParams(location.search).get('view');
     return v === 'plan' || v === 'workout' || v === 'recipe' ? v : 'chat';
   });
+  if (view === 'recipe') return <Navigate to="/recipes?tab=ai" replace />;
   return (
     <div className="animate-fade-up">
       <header className="pt-safe flex items-center justify-between gap-3 pb-3">
@@ -176,10 +176,8 @@ export default function Coach() {
           </div>
         </div>
       </header>
-      <div className="mb-4"><Segmented full value={view === 'recipe' ? 'plan' : view} onChange={(v) => { haptic(); setView(v); }} options={[{ value: 'chat', label: 'Chat' }, { value: 'plan', label: 'Meal plans' }, { value: 'workout', label: 'Workouts' }]} /></div>
-      {/* Recipes live with meal plans: plan the week, or find and save recipes, in one place. */}
-      {view === 'plan' && <Link to="/recipes" className="card mb-4 flex items-center justify-between p-4 text-[15px] font-semibold" data-testid="coach-recipes-link">Browse 12,000+ recipes from every region<ChevronRight size={18} className="text-dim" /></Link>}
-      {view === 'chat' ? <Chat /> : view === 'workout' ? <WorkoutView /> : view === 'recipe' ? <RecipeView /> : <PlanView />}
+      <div className="mb-4"><Segmented full value={view} onChange={(v) => { haptic(); setView(v); }} options={[{ value: 'chat', label: 'Chat' }, { value: 'plan', label: 'Meal plans' }, { value: 'workout', label: 'Workouts' }]} /></div>
+      {view === 'chat' ? <Chat /> : view === 'workout' ? <WorkoutView /> : <PlanView />}
     </div>
   );
 }

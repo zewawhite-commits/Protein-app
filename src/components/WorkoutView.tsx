@@ -223,11 +223,7 @@ function FreeWorkouts() {
   const picks = ['starter_full', 'home_full_20', 'core_15', 'cardio_easy_10', 'lower_body_25', 'upper_home'].map((id) => WORKOUTS.find((w) => w.id === id)).filter((w): w is (typeof WORKOUTS)[number] => !!w);
   return (
     <section data-testid="free-workouts">
-      <div className="flex items-center justify-between px-1">
-        <h2 className="text-[18px] font-bold">Free workouts</h2>
-        <span className="rounded-full bg-good/12 px-2.5 py-0.5 text-[12px] font-bold text-good">FREE</span>
-      </div>
-      <p className="mt-1 px-1 text-[14px] text-silver">Step-by-step: every exercise tells you the starting position, the steps, breathing, how many and common mistakes.</p>
+      <h2 className="px-1 text-[18px] font-bold">Workouts</h2>
       <div className="mt-3 grid gap-2">
         {picks.map((w) => (
           <Link key={w.id} to={`/train?tab=workouts&w=${w.id}`} className="card flex items-center gap-3 p-3.5 transition active:scale-[.99]">

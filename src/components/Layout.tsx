@@ -3,17 +3,18 @@ import { Logo } from './Logo';
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LogMenu } from './LogMenu';
-import { BarChart3, Camera, House, MessageCircle, Plus, UserRound, Users } from 'lucide-react';
+import { BarChart3, Camera, House, MessageCircle, Plus, UserRound, Users, Utensils } from 'lucide-react';
 import { cx } from './ui';
 import { BrandName } from './fx';
 
+/** Bottom bar: Home, Food, (+), Coach, Progress. Feed and Profile are on Home's header (and the side menu). */
 const tabs = [
   { to: '/', label: 'Home', icon: House },
-  { to: '/insights', label: 'Progress', icon: BarChart3 },
-  { to: '/feed', label: 'Feed', icon: Users },
+  { to: '/food', label: 'Food', icon: Utensils },
   { to: '/coach', label: 'Coach', icon: MessageCircle },
-  { to: '/profile', label: 'Profile', icon: UserRound },
+  { to: '/insights', label: 'Progress', icon: BarChart3 },
 ] as const;
+const sideTabs = [...tabs, { to: '/feed', label: 'Feed', icon: Users }, { to: '/profile', label: 'Profile', icon: UserRound }] as const;
 
 /**
  * Phones: content column + floating bottom bar. Tablets: wider column.
@@ -36,7 +37,7 @@ export function Layout() {
         <button onClick={() => nav(`/add${q}`)} className="btn-primary mt-8 w-full !h-12"><Plus size={18} /> Add food</button>
         <button onClick={() => nav(`/snap${q}`)} className="btn-ghost mt-2 w-full !h-12"><Camera size={18} /> Scan food</button>
         <nav className="mt-8 flex flex-col gap-1" aria-label="Main">
-          {tabs.map((t) => (
+          {sideTabs.map((t) => (
             <NavLink
               key={t.to}
               to={t.to}
@@ -62,8 +63,8 @@ export function Layout() {
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }}
         aria-label="Main"
       >
-        <div className="card flex h-[68px] flex-1 items-center justify-around !rounded-full px-2">
-          {tabs.map((t) => (
+        <div className="card relative flex h-[68px] flex-1 items-center justify-around !rounded-full px-2">
+          {[tabs[0], tabs[1], null, tabs[2], tabs[3]].map((t) => t ? (
             <NavLink
               key={t.to}
               to={t.to}
@@ -77,16 +78,19 @@ export function Layout() {
                 </>
               )}
             </NavLink>
+          ) : (
+            <span key="add" className="flex flex-1 justify-center">
+              <button
+                onClick={() => setMenu(true)}
+                className="-mt-7 grid h-[64px] w-[64px] place-items-center rounded-full bg-primary text-on-primary transition active:scale-95"
+                style={{ boxShadow: '0 10px 26px -8px rgb(var(--primary) / 0.55)' }}
+                aria-label="Log food"
+              >
+                <Plus size={28} strokeWidth={2.6} />
+              </button>
+            </span>
           ))}
         </div>
-        <button
-          onClick={() => setMenu(true)}
-          className="grid h-[68px] w-[68px] shrink-0 place-items-center rounded-full bg-primary text-on-primary transition active:scale-95"
-          style={{ boxShadow: '0 10px 26px -8px rgb(var(--primary) / 0.55)' }}
-          aria-label="Log food"
-        >
-          <Plus size={28} strokeWidth={2.6} />
-        </button>
       </nav>
       <LogMenu open={menu} onClose={() => setMenu(false)} date={day ?? undefined} />
     </div>

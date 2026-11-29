@@ -4,7 +4,7 @@ import { sendMessage } from '@/lib/feedback';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { AllergyTag } from '@/components/Allergy';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Camera, ChevronRight, Download, Globe2, Heart, Loader2, Mic, Search, Share2, X, ChefHat, Plus } from 'lucide-react';
+import { ArrowLeft, Camera, ChevronRight, Globe2, Heart, Loader2, Mic, Search, Share2, X, Plus } from 'lucide-react';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { haptic, toast } from '@/components/fx';
 import { useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks';
@@ -174,16 +174,6 @@ export default function AddFood() {
         </div>
       </div>
 
-      {!searching && !photoId && (tab === 'recent' || tab === 'picks') && (
-        <Link to={snapUrl} className="card mb-6 mt-2 flex items-center gap-4 p-4 transition active:scale-[.99]">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-accent text-white"><Camera size={26} strokeWidth={2.2} /></span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[17px] font-bold">Scan a meal</p>
-            <p className="mt-0.5 text-sm text-silver">Take a photo — we find the foods, you check and weigh.</p>
-          </div>
-          <ChevronRight size={20} className="shrink-0 text-dim" />
-        </Link>
-      )}
 
       {!searching && !photoId && (tab === 'recent' || tab === 'picks') && <Usuals date={date} onDone={back} />}
 
@@ -202,11 +192,11 @@ export default function AddFood() {
           {([['recent', 'Newest'], ['az', 'A–Z'], ['used', 'Most used']] as [Sort, string][]).map(([v, l]) => <button key={v} role="radio" aria-checked={sort === v} onClick={() => setSort(v)} className={cx('chip !h-9', sort === v && 'chip-on')}>{l}</button>)}
         </div>
       )}
-      {!searching && (tab === 'myfoods' || tab === 'custom') && (
+      {!searching && tab === 'myfoods' && (
         <div className="mb-3 mt-1 flex flex-wrap gap-2" data-testid="library-actions-row">
           {tab === 'myfoods'
             ? <Link to={`/add?create=1${date !== todayKey() ? `&date=${date}` : ''}`} className="chip !h-10 text-[14px]" data-testid="create-food-card"><Plus size={15} /> Create a food</Link>
-            : <><Link to="/recipe" className="chip !h-10 text-[14px]"><ChefHat size={15} /> Create a recipe</Link><Link to="/recipe?import=1" className="chip !h-10 text-[14px]"><Download size={15} /> Import a recipe</Link><Link to="/recipes" className="chip !h-10 text-[14px]">Browse recipes</Link></>}
+            : null}
         </div>
       )}
       {searching && plantOnly !== 'all' && (
@@ -243,7 +233,7 @@ export default function AddFood() {
       )}
       {db && list.length === 0 && !searching && tab !== 'saved' && (
         <p className="py-12 text-center text-sm font-medium text-silver">
-          {tab === 'recent' ? 'Foods you log show up here.' : tab === 'favs' ? 'Tap the heart on any food to keep it here for quick logging.' : tab === 'custom' ? 'Recipes you create or import appear here.' : tab === 'myfoods' ? 'Foods you create appear here. Tap one to log it, or to edit, duplicate or delete it.' : 'Nothing here.'}
+          {tab === 'recent' ? 'Foods you log show up here.' : tab === 'favs' ? 'Tap the heart on any food to keep it here for quick logging.' : tab === 'custom' ? <>Your created and imported recipes appear here, ready to log. <Link to="/recipes" className="font-semibold text-accent">Explore recipes</Link></> : tab === 'myfoods' ? 'Foods you create appear here. Tap one to log it, or to edit, duplicate or delete it.' : 'Nothing here.'}
         </p>
       )}
 

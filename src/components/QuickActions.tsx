@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Bookmark, Camera, Dumbbell, Mic, ScanBarcode, Search , ChefHat } from 'lucide-react';
+import { BarChart3, Bookmark, Camera, Dumbbell, Mic, Search, ChefHat } from 'lucide-react';
 import { haptic } from './fx';
 
 /** Home's way in to logging: a search bar with the mic, then big shortcuts for the things people use most. */
@@ -8,10 +8,10 @@ export function QuickActions({ dateQuery = '' }: { dateQuery?: string }) {
   const join = (path: string, q: string) => `${path}${dateQuery ? `${dateQuery}&` : '?'}${q}`;
   const tiles = [
     { to: `/snap${dateQuery}`, icon: Camera, label: 'Scan food', primary: true },
-    { to: `/barcode${dateQuery}`, icon: ScanBarcode, label: 'Barcode' },
-    { to: join('/add', 'tab=saved'), icon: Bookmark, label: 'Saved meals' },
     { to: '/recipes', icon: ChefHat, label: 'Recipes' },
-    { to: '/train', icon: Dumbbell, label: 'Workouts' },
+    { to: join('/add', 'tab=saved'), icon: Bookmark, label: 'Saved meals' },
+    { to: '/reports', icon: BarChart3, label: 'Reports' },
+    { to: '/train', icon: Dumbbell, label: 'Exercises' },
   ];
   return (
     <div className="mb-6">

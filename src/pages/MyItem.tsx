@@ -47,7 +47,7 @@ export default function MyItem() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up pb-28">
       <div className="relative">
-        <div className="grid aspect-[16/10] w-full place-items-center overflow-hidden bg-raised"><FoodVisual name={item.name} category={item.category} size={180} /></div>
+        <div className="grid aspect-[16/10] w-full place-items-center overflow-hidden bg-raised"><FoodVisual name={item.name} category={item.category} size={180} dish /></div>
         <button onClick={() => nav(-1)} className="pt-safe absolute left-4 top-3 grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
         <button onClick={() => { haptic(); toggleFav(item.id); }} className="absolute right-4 top-3 grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label={fav ? 'Remove from favourites' : 'Add to favourites'}><Heart size={20} className={fav ? 'fill-accent text-accent' : ''} /></button>
       </div>

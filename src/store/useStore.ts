@@ -118,8 +118,8 @@ interface State {
 
   saveProfile: (p: Profile) => void;
   updateSettings: (s: Partial<Settings>) => void;
-  addEntry: (e: { date: string; meal: Meal; food: Food; grams: number; photoId?: string; note?: string; planned?: boolean }) => LogEntry;
-  updateEntry: (id: string, patch: Partial<Pick<LogEntry, 'grams' | 'meal' | 'photoId' | 'note' | 'date' | 'planned'>>) => void;
+  addEntry: (e: { date: string; meal: Meal; food: Food; grams: number; photoId?: string; note?: string; planned?: boolean; time?: string }) => LogEntry;
+  updateEntry: (id: string, patch: Partial<Pick<LogEntry, 'grams' | 'meal' | 'photoId' | 'note' | 'date' | 'planned' | 'time'>>) => void;
   removeEntry: (id: string, opts?: { keepPhoto?: boolean }) => void;
   toggleFavorite: (foodId: string) => void;
   rememberFood: (food: Food) => void;
@@ -297,12 +297,13 @@ export const useStore = create<State>()(
 
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch, updatedAt: Date.now() } })),
 
-      addEntry: ({ date, meal, food, grams, photoId, note, planned }) => {
+      addEntry: ({ date, meal, food, grams, photoId, note, planned, time }) => {
         const entry: LogEntry = {
           id: crypto.randomUUID(),
           date,
           loggedAt: Date.now(),
           meal,
+          ...(time ? { time } : {}),
           foodId: food.id,
           food: {
             name: food.name,

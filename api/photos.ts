@@ -2,9 +2,12 @@
  * GET /api/photos?keys=jollof,banana → { photos: { jollof: { url, author, authorUrl, page } | null } }
  * GET /api/photos?all=1 → every photo found so far (for the credits page)
  *
- * Real food photos from Unsplash, shown from Unsplash's own image links with the photographer
- * credited (their API rules). Every photo is picked by a person who checked it shows exactly that
- * food (see review below); nothing is chosen automatically. Needs UNSPLASH_ACCESS_KEY.
+ * GET /api/photos?keys=dish:Jollof rice,dish:Pad thai → recipe photos, matched automatically from Pexels
+ * (then Unsplash) and kept: a photo is only used when its own description names the dish.
+ *
+ * Food photos (ingredients) are picked by a person who checked them (review below) or come from the
+ * checked free-licence set. Photographers are credited (Pexels/Unsplash rules). Needs PEXELS_API_KEY
+ * and/or UNSPLASH_ACCESS_KEY for recipe photos.
  */
 import { admin, userFromToken } from './_lib/accounts.js';
 import { isAdmin } from './_lib/quota.js';
@@ -90,6 +93,35 @@ async function review(request: Request, db: NonNullable<ReturnType<typeof admin>
   return json({ error: 'unknown mode' }, 400, 'no-store');
 }
 
+/** Words that must appear in a photo's own description for it to count as this dish ("Chicken fried rice" → chicken, fried, rice). */
+export function dishWords(name: string): string[] {
+  const core = name.toLowerCase().split(/[,(]/)[0].replace(/[^a-z\u00c0-\u024f ]/g, ' ');
+  const STOP = new Set(['with', 'and', 'the', 'a', 'of', 'in', 'on', 'style', 'homemade', 'plain', 'vegan', 'vegetarian', 'high', 'protein', 'served', 'my', 'easy', 'quick', 'classic', 'traditional']);
+  return core.split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)).slice(0, 3);
+}
+export const describes = (text: string | null | undefined, words: string[]) => !!text && words.length > 0 && words.every((w) => new RegExp(`\\b${w.replace(/s$/, '')}`, 'i').test(text));
+
+/** One dish photo from Pexels (then Unsplash), accepted only when the photo's own description names the dish. */
+export async function findDishPhoto(name: string, get: typeof fetch = fetch): Promise<Omit<Row, 'key' | 'tried_at'> | null> {
+  const words = dishWords(name);
+  if (!words.length) return null;
+  const q = encodeURIComponent(`${words.join(' ')} food`);
+  if (process.env.PEXELS_API_KEY) {
+    const d = await get(`https://api.pexels.com/v1/search?query=${q}&per_page=15`, { headers: { authorization: process.env.PEXELS_API_KEY } }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { photos?: PexelsPhoto[] } | null;
+    const hit = d?.photos?.find((p) => describes(p.alt, words));
+    if (hit) return { url: hit.src.large2x, author: hit.photographer, author_url: hit.photographer_url, photo_page: hit.url, blur_color: hit.avg_color ?? null, licence: 'Pexels License', licence_url: 'https://www.pexels.com/license/' };
+  }
+  if (process.env.UNSPLASH_ACCESS_KEY) {
+    const d = await get(`https://api.unsplash.com/search/photos?query=${q}&per_page=15&content_filter=high`, { headers: { authorization: `Client-ID ${process.env.UNSPLASH_ACCESS_KEY}`, 'accept-version': 'v1' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { results?: UnsplashPhoto[] } | null;
+    const hit = d?.results?.find((p) => describes(p.alt_description, words));
+    if (hit) {
+      void get(`${hit.links.download_location}&client_id=${process.env.UNSPLASH_ACCESS_KEY}`).catch(() => undefined); // Unsplash asks apps to count uses
+      return { url: hit.urls.raw, author: hit.user.name, author_url: `${hit.user.links.html}?${UTM}`, photo_page: `${hit.links.html}?${UTM}`, blur_color: hit.color ?? null, licence: 'Unsplash License', licence_url: 'https://unsplash.com/license' };
+    }
+  }
+  return null;
+}
+
 export async function GET(request: Request): Promise<Response> {
   // /api/foods is served here (vercel.json rewrite): the plan allows 12 functions.
   if (new URL(request.url).searchParams.get('route') === 'foods') return foodsHandler(request);
@@ -103,7 +135,28 @@ export async function GET(request: Request): Promise<Response> {
     const { data } = db ? await db.from('food_photos').select('*').eq('verified', true).not('url', 'is', null).order('key') : { data: [] };
     return json({ photos: { ...Object.fromEntries(Object.keys(FREE_PHOTOS).map((k) => [k, free(k)])), ...Object.fromEntries(((data ?? []) as Row[]).map((r) => [r.key, out(r)])) } });
   }
+  // Recipe dishes: "dish:<name>" keys, matched automatically (once) from Pexels/Unsplash and then cached.
+  const dishes = [...new Set((params.get('keys') ?? '').split(',').map((k) => k.trim()).filter((k) => /^dish:[\w\u00c0-\u024f' -]{2,80}$/i.test(k)))].slice(0, 30);
   const keys = [...new Set((params.get('keys') ?? '').split(',').map((k) => k.trim()).filter((k) => PHOTO_QUERIES[k]))].slice(0, 40);
+  if (dishes.length && !keys.length) {
+    const { data } = db ? await db.from('food_photos').select('*').in('key', dishes) : { data: [] };
+    const have = new Map(((data ?? []) as Row[]).map((r) => [r.key, r]));
+    const photos: Record<string, ReturnType<typeof out>> = {};
+    const canSearch = !!(process.env.PEXELS_API_KEY || process.env.UNSPLASH_ACCESS_KEY);
+    let looked = 0;
+    for (const k of dishes) {
+      const r = have.get(k);
+      if (r) { photos[k] = out(r); continue; }
+      if (!canSearch) { photos[k] = null; continue; }
+      if (looked >= 4) continue; // the rest next time (the app asks again shortly)
+      looked++;
+      const found = await findDishPhoto(k.slice(5));
+      const row = { key: k, url: found?.url ?? null, author: found?.author ?? null, author_url: found?.author_url ?? null, photo_page: found?.photo_page ?? null, blur_color: found?.blur_color ?? null, licence: found?.licence ?? null, licence_url: found?.licence_url ?? null, tried_at: new Date().toISOString(), verified: true };
+      if (db) await db.from('food_photos').upsert(row);
+      photos[k] = out(row as Row);
+    }
+    return json({ photos }, 200, 'public, max-age=300, s-maxage=86400');
+  }
   if (!keys.length) return json({ photos: {} });
   const { data } = db ? await db.from('food_photos').select('*').in('key', keys).eq('verified', true) : { data: [] };
   const have = new Map(((data ?? []) as Row[]).map((r) => [r.key, r]));

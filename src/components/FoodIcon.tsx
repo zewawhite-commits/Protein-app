@@ -1,7 +1,7 @@
 import { usePhotoUrl } from '@/lib/hooks';
 import { useState, useSyncExternalStore } from 'react';
 import { UtensilsCrossed } from 'lucide-react';
-import { photoFor, photoKeyFor, sizedPhoto, subscribePhoto } from '@/data/foodPhotos';
+import { dishKey, photoFor, photoKeyFor, sizedPhoto, subscribePhoto } from '@/data/foodPhotos';
 import { cx } from './ui';
 
 /**
@@ -9,9 +9,9 @@ import { cx } from './ui';
  * photograph (Unsplash, photographer credited). No cartoons: while a photo loads, or if none
  * exists, it shows a plain tile.
  */
-export function FoodVisual({ name, category, photoId, size = 52, className }: { name: string; category?: string; photoId?: string; fdcId?: number; size?: number; className?: string }) {
+export function FoodVisual({ name, category, photoId, size = 52, className, dish }: { name: string; category?: string; photoId?: string; fdcId?: number; size?: number; className?: string; /** a recipe dish: use its own matched photo */ dish?: boolean }) {
   const own = usePhotoUrl(photoId);
-  const key = own ? undefined : photoKeyFor(name, category);
+  const key = own ? undefined : photoKeyFor(name, category) ?? (dish ? dishKey(name) : undefined);
   const photo = useSyncExternalStore((f) => (key ? subscribePhoto(key, f) : () => undefined), () => photoFor(key));
   // A photo that fails to load shows the plain tile, never a broken image.
   const [failed, setFailed] = useState<string | null>(null);

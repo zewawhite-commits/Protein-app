@@ -29,6 +29,7 @@ const Plants = lazy(() => import('./pages/Plants'));
 const Streak = lazy(() => import('./pages/Streak'));
 const Recipes = lazy(() => import('./pages/Recipes'));
 const MyItem = lazy(() => import('./pages/MyItem'));
+const Food = lazy(() => import('./pages/Food'));
 const MealBuilder = lazy(() => import('./pages/MealBuilder'));
 const Admin = lazy(() => import('./pages/Admin'));
 const Owner = lazy(() => import('./pages/Owner'));
@@ -83,6 +84,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<Today />} />
           <Route path="history" element={<History />} />
+          <Route path="food" element={<Food />} />
           <Route path="insights" element={<Insights />} />
           <Route path="planner" element={<Planner />} />
           <Route path="coach" element={<Coach />} />

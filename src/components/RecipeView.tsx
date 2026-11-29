@@ -18,7 +18,7 @@ import { cx, fmt } from './ui';
 import { haptic, toast } from './fx';
 
 /** AI recipes (Plus): AI writes the dish, the database supplies every number. */
-export function RecipeView() {
+export function RecipeView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
   const context = useCoachContext();
   const profile = useStore((s) => s.profile);
   const saved = useStore((s) => s.savedRecipes);
@@ -72,21 +72,24 @@ export function RecipeView() {
 
   return (
     <div className="space-y-4 pb-6">
-      {/* Your own recipes first: add one from ingredients or import it — free, no AI needed. */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <Link to="/recipe" className="card flex flex-col items-start p-4 transition active:scale-[.98]">
-          <span className="grid h-10 w-10 place-items-center rounded-full bg-primary text-on-primary"><Plus size={19} /></span>
-          <span className="mt-2.5 font-bold">Add a recipe</span>
-          <span className="text-[13px] text-silver">From your ingredients</span>
-        </Link>
-        <Link to="/recipe?import=1" className="card flex flex-col items-start p-4 transition active:scale-[.98]">
-          <span className="grid h-10 w-10 place-items-center rounded-full bg-primary text-on-primary"><Download size={18} /></span>
-          <span className="mt-2.5 font-bold">Import a recipe</span>
-          <span className="text-[13px] text-silver">Link, photo or text</span>
-        </Link>
-      </div>
-      <RecipeLibrary />
-      <MyRecipes />
+      {!aiOnly && (
+        <>
+          <div className="grid grid-cols-2 gap-2.5">
+            <Link to="/recipe" className="card flex flex-col items-start p-4 transition active:scale-[.98]">
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-primary text-on-primary"><Plus size={19} /></span>
+              <span className="mt-2.5 font-bold">Add a recipe</span>
+              <span className="text-[13px] text-silver">From your ingredients</span>
+            </Link>
+            <Link to="/recipe?import=1" className="card flex flex-col items-start p-4 transition active:scale-[.98]">
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-primary text-on-primary"><Download size={18} /></span>
+              <span className="mt-2.5 font-bold">Import a recipe</span>
+              <span className="text-[13px] text-silver">Link, photo or text</span>
+            </Link>
+          </div>
+          <RecipeLibrary />
+          <MyRecipes />
+        </>
+      )}
       <PlanBadge needs="plus" what="Personalised recipes made for your goals" free="2 a month on Free" />
       <section className="card p-5">
         <p className="text-[19px] font-bold tracking-tight">Create a recipe with AI</p>

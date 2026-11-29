@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Apple, Bookmark, ScanText, Camera, Mic, ChefHat, Dumbbell, PenLine, ScanBarcode, Search, Trash2, PlusSquare, Footprints, BookOpen, Layers, Zap } from 'lucide-react';
+import { CalendarPlus, Bookmark, ScanText, Camera, Mic, ChefHat, Dumbbell, PenLine, ScanBarcode, Search, Trash2, Footprints, BookOpen, Layers, Zap } from 'lucide-react';
 import { StepsSheet } from './Movement';
 import { QuickCalories } from './QuickCalories';
 import { useStore } from '@/store/useStore';
@@ -22,24 +22,24 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
   const and = (path: string, extra: string) => `${path}?${extra}${q ? `&${q.slice(1)}` : ''}`;
   type Item = { icon: typeof Camera; label: string; sub: string; to?: string; run?: () => void };
   const groups: { title: string; items: Item[]; extra?: Item }[] = [
-    { title: 'Quick logging', items: [
+    { title: 'Log food', items: [
       { icon: Camera, label: 'Scan food', sub: 'Photo of your meal', to: `/snap${q}` },
-      { icon: PenLine, label: 'Describe your food', sub: 'Type or say it', to: and('/snap', 'mode=describe') },
-      { icon: Search, label: 'Food database', sub: '29,000+ foods & dishes', to: `/add${q}` },
-      { icon: Bookmark, label: 'Saved meals', sub: 'Log in one tap', to: and('/add', 'tab=saved') },
-    ], extra: { icon: Zap, label: 'Quick add calories', sub: '', run: () => { haptic(); onClose(); setQuick(true); } } },
+      { icon: Search, label: 'Search food', sub: '29,000+ foods & dishes', to: `/add${q}` },
+      { icon: Mic, label: 'Log by voice', sub: 'Say or type it', to: and('/snap', 'mode=describe') },
+      { icon: Zap, label: 'Quick log', sub: 'Just the calories', run: () => { haptic(); onClose(); setQuick(true); } },
+    ] },
     { title: 'Packaged food', items: [
-      { icon: ScanBarcode, label: 'Barcode', sub: 'Scan the pack', to: `/barcode${q}` },
+      { icon: ScanBarcode, label: 'Scan barcode', sub: 'Scan the pack', to: `/barcode${q}` },
       { icon: ScanText, label: 'Nutrition label', sub: 'Photo of the label', to: and('/snap', 'mode=label') },
     ] },
-    { title: 'My food', items: [
-      { icon: PlusSquare, label: 'Custom food', sub: 'Your own numbers', to: and('/add', 'create=1') },
-      { icon: Layers, label: 'Build a meal', sub: 'Add items, see totals', to: `/meal${q}` },
-      { icon: Apple, label: 'My foods', sub: 'Foods you created', to: and('/add', 'tab=myfoods') },
-      { icon: ChefHat, label: 'Recipes', sub: 'Mine + 12,000 world recipes', to: '/recipes' },
+    { title: 'Meals and plans', items: [
+      { icon: Layers, label: 'Build a meal', sub: 'Combine foods, see totals', to: `/meal${q}` },
+      { icon: ChefHat, label: 'Create a recipe', sub: 'Ingredients → per serving', to: '/recipe' },
+      { icon: CalendarPlus, label: 'Add to meal plan', sub: 'Plan food for later', to: and('/add', 'plan=1') },
+      { icon: Bookmark, label: 'Saved meals', sub: 'Log in one tap', to: and('/add', 'tab=saved') },
     ] },
     { title: 'Activity', items: [
-      { icon: Dumbbell, label: 'Exercises', sub: 'Workouts, browse or log', run: () => { haptic(); onClose(); setPick(true); } },
+      { icon: Dumbbell, label: 'Log workout', sub: 'Start, follow or record', run: () => { haptic(); onClose(); setPick(true); } },
       { icon: Footprints, label: 'Steps', sub: 'Steps & movement', run: () => { haptic(); onClose(); setStepsOpen(true); } },
     ] },
   ];

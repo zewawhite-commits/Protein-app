@@ -16,7 +16,7 @@ import { haptic, toast } from '@/components/fx';
 const SLOTS: { meal: Meal; label: string }[] = [
   { meal: 'breakfast', label: 'Breakfast' }, { meal: 'lunch', label: 'Lunch' }, { meal: 'dinner', label: 'Dinner' }, { meal: 'snack', label: 'Snacks' },
 ];
-const slotOf = (m: Meal): Meal => (m === 'snack2' || m === 'snack3' || m === 'extra' ? 'snack' : m);
+const slotOf = (m: Meal): Meal => (m === 'brunch' ? 'breakfast' : m === 'snack2' || m === 'snack3' || m === 'extra' ? 'snack' : m);
 
 /**
  * Weekly meal planner (Plus). Plan breakfast, lunch, dinner and snacks for seven days from the

@@ -4,7 +4,7 @@ import { WaterCard } from '@/components/Water';
 import { Logo } from '@/components/Logo';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, ChevronRight, Copy, Droplet, Drumstick, Flame, Plus, Wheat } from 'lucide-react';
+import { Check, ChevronRight, Copy, Droplet, Drumstick, Flame, Plus, UserRound, Users, Wheat } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { useDay, useFoodLookup } from '@/lib/hooks';
 import { addDays, fromKey, relativeDay, todayKey, weekOf } from '@/lib/dates';
@@ -86,7 +86,6 @@ export default function Today() {
             <BrandName className="text-[22px]" />
           </span>
           <span className="flex items-center gap-2">
-            <ColourDots />
             {!gentle && (
               <Link to="/streak" aria-label={`${logStreak}-day logging streak`} data-testid="streak-icon" className="transition active:scale-95">
                 <Pill>
@@ -96,6 +95,8 @@ export default function Today() {
               </Link>
             )}
             <NotificationBell />
+            <Link to="/feed" aria-label="Feed" className="grid h-10 w-10 place-items-center rounded-full bg-surface text-silver" style={{ boxShadow: 'var(--shadow)' }}><Users size={18} /></Link>
+            <Link to="/profile" aria-label="Profile" className="grid h-10 w-10 place-items-center rounded-full bg-surface text-silver" style={{ boxShadow: 'var(--shadow)' }}><UserRound size={18} /></Link>
           </span>
         </div>
       </header>
@@ -408,20 +409,6 @@ function MacroCards({ totals, goal, targets, simple }: { totals: Totals; goal: n
 
 /** After a few days away: a friendly restart, never a broken-streak scolding or a demand to backfill. */
 /** Green (default) or pink, right on Home so everyone sees there's a choice. Also in Profile. */
-function ColourDots() {
-  const accent = useStore((s) => s.settings.accent ?? 'green');
-  const updateSettings = useStore((s) => s.updateSettings);
-  return (
-    <span role="radiogroup" aria-label="App colour" data-testid="home-colour" className="flex items-center gap-0.5">
-      {([['green', 'rgb(14 142 98)'], ['pink', 'rgb(214 51 132)']] as const).map(([v, bg]) => (
-        <button key={v} role="radio" aria-checked={accent === v} aria-label={v === 'green' ? 'Green colour' : 'Pink colour'} onClick={() => { haptic(); updateSettings({ accent: v }); }}
-          className="grid h-7 w-7 place-items-center rounded-full transition active:scale-90">
-          <span className={cx('rounded-full transition-all', accent === v ? 'h-4 w-4 ring-2 ring-ink/70 ring-offset-2 ring-offset-bg' : 'h-3.5 w-3.5 opacity-70')} style={{ background: bg }} />
-        </button>
-      ))}
-    </span>
-  );
-}
 
 function WelcomeBack() {
   const entries = useStore((s) => s.entries);

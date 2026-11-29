@@ -12,7 +12,7 @@ import { cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 
 type Item = { food: Food; grams: number };
-const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snack'];
+const MEALS: Meal[] = ['breakfast', 'brunch', 'lunch', 'dinner', 'snack'];
 const n = (v: number | null | undefined) => v ?? 0;
 
 /**
@@ -96,7 +96,7 @@ export default function MealBuilder() {
         <section data-testid="meal-step-3" className="space-y-4">
           <div>
             <p className="label">Meal</p>
-            <div className="grid grid-cols-4 gap-2">{MEALS.map((m) => <button key={m} onClick={() => setMeal(m)} aria-pressed={meal === m} className={cx('chip !h-10 justify-center text-[14px]', meal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
+            <div className="grid grid-cols-5 gap-1.5">{MEALS.map((m) => <button key={m} onClick={() => setMeal(m)} aria-pressed={meal === m} className={cx('chip !h-10 justify-center !px-1 text-[13px]', meal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
           </div>
           <div>
             <p className="label">Day</p>

@@ -287,4 +287,7 @@ export function subscribePhoto(key: string, f: () => void) {
 
 /** An Unsplash image at the size it's shown (their CDN resizes and crops). */
 /** Unsplash resizes on request; other hosts (Wikimedia, Flickr) get their own fixed-size file as is. */
-export const sizedPhoto = (url: string, px: number) => (/^https:\/\/images\.unsplash\.com\//.test(url) ? `${url}${url.includes('?') ? '&' : '?'}w=${px}&h=${px}&fit=crop&crop=entropy&auto=format&q=70` : url);
+export const sizedPhoto = (url: string, px: number) => (/^https:\/\/images\.unsplash\.com\//.test(url) ? `${url}${url.includes('?') ? '&' : '?'}w=${px}&h=${px}&fit=crop&crop=entropy&auto=format&q=70` : /^https:\/\/images\.pexels\.com\//.test(url) ? `${url.split('?')[0]}?auto=compress&cs=tinysrgb&w=${px}&h=${px}&fit=crop` : url);
+
+/** The photo key for a recipe dish (matched automatically on the server and cached). */
+export const dishKey = (name: string) => `dish:${name.split(' (')[0].replace(/[^\w\u00c0-\u024f' -]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)}`;

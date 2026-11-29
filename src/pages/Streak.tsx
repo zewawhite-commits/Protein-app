@@ -27,9 +27,11 @@ export default function Streak() {
         <h1 className="text-[24px] font-extrabold tracking-tight">Your streak</h1>
       </header>
       <section className="card p-6 text-center" data-testid="streak-card">
+        <div className="-mt-1 mb-3 flex items-center justify-between text-left"><span className="text-[17px] font-bold">Your streak</span>{s.current > 0 && <span className="rounded-full bg-good/12 px-2.5 py-0.5 text-[13px] font-semibold text-good">Active</span>}</div>
         <p className="flex items-center justify-center gap-2 text-[44px] font-extrabold leading-none"><Flame size={40} className="text-orange-500" fill="currentColor" /> <span className="num">{s.current}</span> <span className="text-[22px] font-bold">{s.current === 1 ? 'day' : 'days'}</span></p>
-        <p className="mt-2 text-[14px] text-silver">Days in a row with food logged</p>
-        <p className="mt-3 text-[16px] font-semibold">
+        <p className="mt-2 text-[14px] text-silver">Your current logging streak</p>
+        {s.current === 0 && <p className="mt-3 text-[20px] font-extrabold">Build your consistency!</p>}
+        <p className="mt-2 text-[16px] font-semibold">
           {s.current === 0 ? 'Log a meal today to start your streak.' : s.loggedToday ? 'Today is logged. See you tomorrow!' : 'Log something today to keep it going.'}
         </p>
         {!s.loggedToday && <Link to="/add" className="btn-primary mt-4 w-full">Log food</Link>}

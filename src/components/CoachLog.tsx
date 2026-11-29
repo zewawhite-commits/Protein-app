@@ -75,7 +75,7 @@ export function CoachLogCard({ text }: { text: string }) {
           </li>
         ))}
       </ul>
-      <div className="mt-2 grid grid-cols-4 gap-1">{(['breakfast', 'lunch', 'dinner', 'snack'] as Meal[]).map((m) => <button key={m} onClick={() => setMeal(m)} aria-pressed={meal === m} className={cx('chip !h-8 justify-center !px-1 text-[12px]', meal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
+      <div className="mt-2 grid grid-cols-5 gap-1">{(['breakfast', 'brunch', 'lunch', 'dinner', 'snack'] as Meal[]).map((m) => <button key={m} onClick={() => setMeal(m)} aria-pressed={meal === m} className={cx('chip !h-8 justify-center !px-1 text-[12px]', meal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
       <p className="num mt-2 text-[13px] text-silver">{fmt(kcal)} kcal · {fmt(protein)} g protein · numbers from the food database</p>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <button onClick={() => log(plan)} disabled={!ok.length} className="btn-primary !h-10 text-[14px]">{plan || date > todayKey() ? 'Add to plan' : 'Log'}</button>

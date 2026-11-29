@@ -1,3 +1,4 @@
+import { RecipeView } from '@/components/RecipeView';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CalendarPlus, ChefHat, Download, Heart, Plus, Search } from 'lucide-react';
@@ -6,7 +7,7 @@ import { useStore } from '@/store/useStore';
 import { todayKey } from '@/lib/dates';
 import { fitsDiet, plantLevel } from '@/lib/goals';
 import { foodAllergens } from '@/lib/allergens';
-import { MEAL_TYPES, REGIONS, buildIndex, type IndexedRecipe, type MealType } from '@/lib/recipeIndex';
+import { CUISINES, MEAL_TYPES, cuisinesOf, buildIndex, type IndexedRecipe, type MealType } from '@/lib/recipeIndex';
 import { loadLibrary, RecipeSheet, type LibraryRecipe } from '@/components/RecipeLibrary';
 import { FoodVisual } from '@/components/FoodIcon';
 import { FoodSheet } from '@/components/FoodSheet';
@@ -15,8 +16,7 @@ import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import type { Food } from '@/lib/types';
 
-type Tab = 'discover' | 'mine' | 'saved';
-const REGION_LABEL: Record<string, string> = { 'North America & Caribbean': 'Americas & Caribbean', 'South America': 'Latin America' };
+type Tab = 'discover' | 'mine' | 'saved' | 'ai';
 const SAVED_KEY = 'nutivili-saved-recipes';
 const readSaved = (): string[] => { try { return JSON.parse(localStorage.getItem(SAVED_KEY) ?? '[]'); } catch { return []; } };
 
@@ -44,19 +44,21 @@ export default function Recipes() {
         <button onClick={() => (history.length > 1 ? nav(-1) : nav('/'))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
         <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Recipes</h1>
       </header>
-      <div className="grid grid-cols-2 gap-2">
-        <Link to="/recipe" className="card flex items-center gap-2.5 p-3.5 text-[15px] font-semibold"><span className="grid h-9 w-9 place-items-center rounded-full bg-primary text-on-primary"><Plus size={18} /></span>Create recipe</Link>
-        <Link to="/recipe?import=1" className="card flex items-center gap-2.5 p-3.5 text-[15px] font-semibold"><span className="grid h-9 w-9 place-items-center rounded-full bg-raised"><Download size={18} /></span>Import recipe</Link>
+      <div className="grid grid-cols-3 gap-2" data-testid="recipe-tools">
+        <Link to="/recipe" className="card flex flex-col items-center gap-1.5 p-3 text-center text-[14px] font-semibold"><span className="grid h-9 w-9 place-items-center rounded-full bg-primary text-on-primary"><Plus size={18} /></span>Create recipe</Link>
+        <Link to="/recipe?import=1" className="card flex flex-col items-center gap-1.5 p-3 text-center text-[14px] font-semibold"><span className="grid h-9 w-9 place-items-center rounded-full bg-raised"><Download size={18} /></span>Import recipe</Link>
+        <button onClick={() => setParams({ tab: 'ai' }, { replace: true })} className="card flex flex-col items-center gap-1.5 p-3 text-center text-[14px] font-semibold"><span className="grid h-9 w-9 place-items-center rounded-full bg-raised"><ChefHat size={18} /></span>Create with AI <span className="-mt-1 text-[11px] font-bold text-accent">PLUS</span></button>
       </div>
       <div className="mt-4"><Segmented<Tab> full value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[{ value: 'discover', label: 'Discover' }, { value: 'mine', label: `My recipes${custom.length ? ` (${custom.length})` : ''}` }, { value: 'saved', label: `Saved${saved.length ? ` (${saved.length})` : ''}` }]} /></div>
       {tab === 'discover' && <Discover index={index} writtenByName={writtenByName} onOpen={(r) => { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); }} saved={saved} onSave={toggleSave} />}
       {tab === 'saved' && <List items={(index ?? []).filter((r) => saved.includes(r.food.id))} empty="Tap the heart on any recipe to keep it here." onOpen={(r) => { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); }} saved={saved} onSave={toggleSave} hasMethod={(r) => writtenByName.has(r.name.toLowerCase())} />}
+      {tab === 'ai' && <div className="mt-4"><RecipeView aiOnly /></div>}
       {tab === 'mine' && (
         <section className="mt-4">
           {custom.length === 0 ? <div className="card p-5 text-[15px] text-silver">Recipes you create or import appear here, ready to log a serving or add to your meal plan. <Link to="/recipe" className="font-semibold text-accent">Create your first recipe</Link>.</div> : (
             <div className="card p-2">{custom.map((c) => (
               <Link key={c.id} to={`/my/${encodeURIComponent(c.id)}`} className="flex items-center gap-3 rounded-2xl px-2 py-2.5" data-testid="my-recipe">
-                <FoodVisual name={c.name} size={48} />
+                <FoodVisual name={c.name} size={48} dish />
                 <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.name}</span><span className="num text-[13px] text-silver">{fmt(((c.per100.kcal ?? 0) * (c.portions?.[0]?.grams ?? 100)) / 100)} kcal · {fmt((c.per100.protein * (c.portions?.[0]?.grams ?? 100)) / 100)} g protein per {(c.portions?.[0]?.label ?? '100 g').replace(/^1 /, '')} · {c.recipe?.servings ?? 1} servings</span></span>
               </Link>
             ))}</div>
@@ -81,7 +83,7 @@ function Discover({ index, writtenByName, onOpen, saved, onSave }: { index: Inde
     if (!index) return [];
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const out = index.filter((r) => {
-      if (region !== 'All' && r.region !== region) return false;
+      if (region !== 'All' && !cuisinesOf(r.country, r.cuisine).includes(region)) return false;
       if (type !== 'All' && r.type !== type) return false;
       if (words.length && !words.every((w) => `${r.name} ${r.country ?? ''} ${r.cuisine} ${r.ingredients.map((i) => i.name).join(' ')}`.toLowerCase().includes(w))) return false;
       const serv = r.food.portions?.[0]?.grams ?? 300;
@@ -104,7 +106,7 @@ function Discover({ index, writtenByName, onOpen, saved, onSave }: { index: Inde
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search recipes or ingredients" className="field !pl-11" aria-label="Search recipes" />
       </label>
       <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5">
-        {['All', ...REGIONS].map((r) => <button key={r} onClick={() => { haptic(); setRegion(r); }} className={cx('chip !h-9 shrink-0 text-[14px]', region === r && 'chip-on')}>{r === 'All' ? 'All regions' : REGION_LABEL[r] ?? r}</button>)}
+        {['All', ...CUISINES.map(([c]) => c)].map((r) => <button key={r} onClick={() => { haptic(); setRegion(r); }} className={cx('chip !h-9 shrink-0 text-[14px]', region === r && 'chip-on')}>{r === 'All' ? 'All cuisines' : r}</button>)}
       </div>
       <div className="no-scrollbar -mx-5 mt-2 flex gap-2 overflow-x-auto px-5">
         {(['All', ...MEAL_TYPES] as const).map((t) => <button key={t} onClick={() => setType(t)} className={cx('chip !h-9 shrink-0 text-[14px]', type === t && 'chip-on')}>{t === 'All' ? 'All meals' : t}</button>)}
@@ -131,7 +133,7 @@ function List({ items, empty, onOpen, saved, onSave, hasMethod }: { items: Index
           return (
             <li key={r.food.id} className="card flex items-center gap-3 p-3">
               <button onClick={() => { haptic(); onOpen(r); }} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                <FoodVisual name={r.food.name} size={64} />
+                <FoodVisual name={r.food.name} size={64} dish />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[16px] font-bold">{r.name}</span>
                   <span className="block truncate text-[13px] text-silver">{r.country ?? r.cuisine} · {r.type}{hasMethod(r) ? ' · with method' : ''}</span>
@@ -158,7 +160,7 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
   return (
     <Sheet open onClose={onClose} title={r.name}>
       <div className="flex items-center gap-3">
-        <FoodVisual name={r.food.name} size={84} />
+        <FoodVisual name={r.food.name} size={84} dish />
         <div className="min-w-0 text-[14px] text-silver">
           <p className="font-semibold text-ink">{r.country ?? r.cuisine}{r.country && r.cuisine && !r.cuisine.includes(r.country) ? ` · ${r.cuisine}` : ''}</p>
           <p>{r.type}{r.yieldGrams ? ` · makes about ${servings} ${servings === 1 ? 'serving' : 'servings'} (${fmt(r.yieldGrams)} g cooked)` : ''}</p>

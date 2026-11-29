@@ -34,7 +34,7 @@ export function HomeRecipes() {
           const g = r.food.portions?.[0]?.grams ?? 300;
           return (
             <Link key={r.food.id} to={`/recipes?open=${encodeURIComponent(r.food.id)}`} className="card w-[156px] shrink-0 overflow-hidden transition active:scale-[.98]">
-              <div className="grid h-[104px] place-items-center bg-raised"><FoodVisual name={r.food.name} category={r.food.category} size={96} /></div>
+              <div className="grid h-[104px] place-items-center overflow-hidden bg-raised"><FoodVisual name={r.food.name} category={r.food.category} size={156} dish className="!rounded-none" /></div>
               <div className="p-3">
                 <p className="line-clamp-2 text-[14px] font-bold leading-snug">{r.name}</p>
                 <p className="mt-1 truncate text-[12px] text-silver">{r.country ?? r.cuisine}</p>
@@ -59,7 +59,7 @@ export function HomeWorkout() {
       <div className="flex items-center gap-3">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent"><Dumbbell size={20} /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-semibold text-silver">Today’s workout · free</p>
+          <p className="text-[13px] font-semibold text-silver">Today’s workout</p>
           <p className="truncate text-[17px] font-bold">{w.name}</p>
         </div>
         <span className="num shrink-0 text-[13px] text-silver">{w.minutes} min</span>
