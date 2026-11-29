@@ -54,6 +54,16 @@ export function veganCheck(ingredients: string | undefined, tags: string[] = [])
   const labelVegan = has('en:vegan'), labelVeg = has('en:vegetarian') || labelVegan;
   const noIngredients = !t.trim();
   let vegan: Verdict, vegetarian: Verdict, why: string, source = 'the ingredient list';
+  // The product database's own analysis: "non-vegan" settles it; "maybe-vegan" or a vegetarian-only label means the list
+  // on file may be incomplete (e.g. Nutella listed as just "sugar, palm oil"), so never answer a plain "yes".
+  const dbNonVegan = has('en:non-vegan'), dbNonVeg = has('en:non-vegetarian');
+  const doubt = !labelVegan && !has('en:vegan') && (has('en:maybe-vegan') || has('en:vegan-status-unknown') || (labelVeg && !labelVegan));
+  if (!animal.length && (dbNonVegan || dbNonVeg)) {
+    return { vegan: 'no', vegetarian: dbNonVeg ? 'no' : 'yes', animal, notVegetarian, unsure, why: dbNonVeg ? 'The product database marks it as containing meat or fish.' : 'The product database marks it as containing animal ingredients (often dairy or egg), even though they aren’t in the short ingredient list on file.', source: 'the product database' };
+  }
+  if (!animal.length && !noIngredients && doubt) {
+    return { vegan: 'unsure', vegetarian: labelVeg ? 'yes' : 'unsure', animal, notVegetarian, unsure, why: 'The maker doesn’t label it vegan and the ingredient list on file may be incomplete. Check the pack for milk, egg or honey.', source: 'the ingredient list' };
+  }
   if (animal.length) {
     vegan = 'no'; vegetarian = notVegetarian.length ? 'no' : 'yes';
     why = `Contains ${animal.join(', ')}.`;

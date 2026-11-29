@@ -22,4 +22,8 @@ describe('Is this vegan?', () => {
     expect(veganCheck(undefined, ['en:vegan']).vegan).toBe('yes');
     expect(veganCheck(undefined, ['en:vegetarian'])).toMatchObject({ vegan: 'unsure', vegetarian: 'yes' });
   });
+  it('does not call a product vegan when the database is unsure (Nutella listed as "sugar, palm oil")', () => {
+    expect(veganCheck('sugar, palm oil', ['en:vegetarian', 'en:maybe-vegan']).vegan).toBe('unsure');
+    expect(veganCheck('sugar, palm oil', ['en:non-vegan']).vegan).toBe('no');
+  });
 });
