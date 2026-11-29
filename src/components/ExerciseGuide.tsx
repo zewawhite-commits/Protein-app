@@ -5,6 +5,14 @@ import { useStore } from '@/store/useStore';
 import { photoFor, sizedPhoto, subscribePhoto } from '@/data/foodPhotos';
 import { CATEGORY_NAMES, EQUIP_NAMES, LEVEL_NAMES, LIBRARY, alternativesFor, exercisePhotoKey, findExercise, type Category, type Equip, type LibExercise, type Level, type Place } from '@/data/exerciseLibrary';
 import { Segmented, Sheet, cx } from './ui';
+import { HowToPanel, useExerciseByName } from './HowTo';
+import { howTo } from '@/lib/exerciseHowTo';
+
+function DbHowTo({ name, custom }: { name: string; custom: boolean }) {
+  const ex = useExerciseByName(name);
+  if (ex) return <div className="text-ink"><HowToPanel h={howTo(ex)} /></div>;
+  return <p>{custom ? 'Record it the way you do it.' : 'This exercise isn’t in our library, so there’s no written guide for it.'} If you’re not sure how to do it safely, pick a similar exercise from the library instead.</p>;
+}
 
 /**
  * The exercise's picture: a real photo only once someone has checked it shows exactly this
@@ -68,8 +76,8 @@ export function GuideSheet({ name, onClose, onUse }: { name: string | null; onCl
       {ex ? <GuideBody ex={ex} alts={alternativesFor(ex, prefs)} onAlt={(a) => setShown(a.name)} onUse={onUse && ((a) => { setShown(null); onUse(a); })} isAlt={!!shown && shown !== name} onBack={() => setShown(null)} />
         : (
           <div className="space-y-3 text-[15px] text-silver">
-            <p>{custom ? `Your own exercise · ${custom.muscle || 'muscles not set'}${custom.equipment ? ` · ${custom.equipment}` : ''}.` : 'This exercise isn’t in our library, so there’s no written guide for it.'}</p>
-            <p>Record it the way you do it. If you’re not sure how to do it safely, pick a similar exercise from the library instead.</p>
+            {custom && <p>{`Your own exercise · ${custom.muscle || 'muscles not set'}${custom.equipment ? ` · ${custom.equipment}` : ''}.`}</p>}
+            <DbHowTo name={current ?? ''} custom={!!custom} />
           </div>
         )}
     </Sheet>

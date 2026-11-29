@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Dumbbell, Droplet, Moon, Play, Plus, Scale, Search, Utensils } from 'lucide-react';
+import { ArrowLeft, Bookmark, BookmarkCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Copy, Dumbbell, Droplet, Moon, Pencil, Play, Plus, Scale, Search, Trash2, Utensils } from 'lucide-react';
+import { HowToPanel } from '@/components/HowTo';
+import { howTo } from '@/lib/exerciseHowTo';
+import type { Routine } from '@/lib/exercise';
 import { useStore } from '@/store/useStore';
 import { CATEGORY_NAMES, EQUIP_NAMES, type Category } from '@/data/exerciseLibrary';
 import { DURATIONS, FOCI, KIT_NAMES, WORKOUTS, type Focus, type Kit, type Workout } from '@/data/workouts';
@@ -13,7 +16,7 @@ import { todayKey } from '@/lib/dates';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 
-type Tab = 'workouts' | 'exercises' | 'history';
+type Tab = 'workouts' | 'exercises' | 'saved' | 'history';
 const LEVELS: [0 | 1 | 2 | 3, string][] = [[0, 'Any level'], [1, 'Beginner'], [2, 'Intermediate'], [3, 'Advanced']];
 
 function useExercises() {
@@ -47,10 +50,10 @@ export default function Train() {
         <button onClick={() => nav(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
         <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Workouts</h1>
       </header>
-      <Segmented<Tab> full value={tab} onChange={(v) => { haptic(); setParams({ tab: v }, { replace: true }); }} options={[{ value: 'workouts', label: 'Workouts' }, { value: 'exercises', label: 'Exercises' }, { value: 'history', label: 'History' }]} />
+      <Segmented<Tab> full value={tab} onChange={(v) => { haptic(); setParams({ tab: v }, { replace: true }); }} options={[{ value: 'workouts', label: 'Workouts' }, { value: 'exercises', label: 'Exercises' }, { value: 'saved', label: 'Saved' }, { value: 'history', label: 'History' }]} />
       {err && <p className="mt-4 text-sm text-silver">Couldn’t load exercises. Check your connection and try again.</p>}
       <div className="mt-4">
-        {tab === 'workouts' ? <WorkoutsTab all={all} /> : tab === 'exercises' ? <ExercisesTab all={all} /> : <HistoryTab />}
+        {tab === 'workouts' ? <WorkoutsTab all={all} /> : tab === 'exercises' ? <ExercisesTab all={all} /> : tab === 'saved' ? <SavedTab all={all} /> : <HistoryTab />}
       </div>
     </div>
   );
@@ -113,7 +116,13 @@ function WorkoutSheet({ w, all, onClose }: { w: Workout | null; all: Exercise[] 
   const setActive = useStore((s) => s.setActiveWorkout);
   const active = useStore((s) => s.activeWorkout);
   const [ex, setEx] = useState<Exercise | null>(null);
+  const saveRoutine = useStore((s) => s.saveRoutine);
   if (!w) return null;
+  const saveCopy = () => {
+    haptic();
+    saveRoutine({ name: w.name, exercises: w.moves.map(([n, sets, amount]) => ({ name: n, sets, reps: amount, muscle: (() => { const e = findIn(all, n); return e ? CATEGORY_NAMES[e.category] : undefined; })() })) });
+    toast('Saved to My workouts. Rename or edit it in Saved.');
+  };
   const start = () => {
     if (active && !confirm('You have a workout in progress. Replace it with this one?')) return;
     haptic([10, 30, 10]);
@@ -125,7 +134,11 @@ function WorkoutSheet({ w, all, onClose }: { w: Workout | null; all: Exercise[] 
       <Sheet open onClose={onClose} title={w.name}>
         <p className="text-[15px] text-silver">{w.about}</p>
         <p className="mt-2 flex flex-wrap gap-x-3 text-[14px] font-semibold"><span className="flex items-center gap-1"><Clock size={14} /> about {w.minutes} min</span><span>{levelName(w.level)}</span><span>{KIT_NAMES[w.kit]}</span></p>
-        <button onClick={start} className="btn-primary mt-4 w-full"><Play size={18} /> Start workout</button>
+        <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
+          <button onClick={start} className="btn-primary w-full"><Play size={18} /> Start workout</button>
+          <button onClick={saveCopy} className="btn-ghost !px-4" aria-label="Save to My workouts"><Bookmark size={18} /> Save</button>
+        </div>
+        <p className="mt-2 text-[13px] text-silver">Tap any exercise for exactly how to do it: starting position, steps, breathing, how many, mistakes and tips. During the workout each one shows its how-to too.</p>
         <ol className="mt-4 divide-y divide-line">
           {w.moves.map(([n, sets, amount], i) => {
             const e = findIn(all, n);
@@ -202,8 +215,11 @@ export function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: (
   const active = useStore((s) => s.activeWorkout);
   const setActive = useStore((s) => s.setActiveWorkout);
   const [img, setImg] = useState(0);
+  const savedIds = useStore((s) => s.savedExerciseIds);
+  const toggleSaved = useStore((s) => s.toggleSavedExercise);
   useEffect(() => setImg(0), [ex]);
   if (!ex) return null;
+  const isSaved = savedIds.includes(ex.id);
   const g = ex.guide;
   const add = () => {
     haptic();
@@ -237,16 +253,73 @@ export function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: (
         <div className="rounded-2xl bg-raised p-3"><dt className="text-xs font-semibold text-silver">Also works</dt><dd className="font-semibold">{ex.secondary.join(', ') || '—'}</dd></div>
       </dl>
       <p className="mt-3 text-[14px]"><span className="font-semibold">Suggested:</span> {suggested(ex)}</p>
-      <button onClick={add} className="btn-primary mt-3 w-full">{active ? <><Plus size={18} /> Add to my workout</> : <><Play size={18} /> Start a workout with this</>}</button>
-      <p className="mt-5 text-[17px] font-bold">How to do it</p>
-      <ol className="mt-2 space-y-2.5">{ex.steps.map((s, i) => <li key={i} className="flex gap-3 text-[15px] leading-relaxed"><span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full bg-raised text-[13px] font-bold">{i + 1}</span><span>{s}</span></li>)}</ol>
-      {g?.breathing && <p className="mt-3 text-[14px]"><span className="font-semibold">Breathing:</span> {g.breathing}</p>}
-      {g?.mistakes?.length ? <><p className="mt-5 text-[17px] font-bold">Common mistakes</p><ul className="mt-2 list-disc space-y-1 pl-5 text-[15px]">{g.mistakes.map((m) => <li key={m}>{m}</li>)}</ul></> : null}
+      <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
+        <button onClick={add} className="btn-primary w-full">{active ? <><Plus size={18} /> Add to my workout</> : <><Play size={18} /> Start a workout with this</>}</button>
+        <button onClick={() => { haptic(); toggleSaved(ex.id); toast(isSaved ? 'Removed from saved exercises' : 'Saved to your exercises'); }} aria-pressed={isSaved} data-testid="save-exercise" className={cx('btn-ghost !px-4', isSaved && '!text-accent')}>{isSaved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />} {isSaved ? 'Saved' : 'Save'}</button>
+      </div>
+      <HowToPanel h={howTo(ex)} />
       <p className="mt-5 text-[17px] font-bold">Safety and form</p>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-[15px]">{[...(g?.safety ?? []), ...SAFETY[ex.category]].filter((x, i, a) => a.indexOf(x) === i).map((m) => <li key={m}>{m}</li>)}</ul>
       {(g?.easier || g?.harder) && <p className="mt-3 text-[14px] text-silver">{g.easier && <>Easier: {g.easier}. </>}{g.harder && <>Harder: {g.harder}.</>}</p>}
       <p className="mt-4 text-xs text-dim">General fitness information, not medical advice. Stop if you feel sharp pain.</p>
     </Sheet>
+  );
+}
+
+/** Saved workouts (yours to rename, edit, copy and delete) and saved exercises. Synced with your account. */
+function SavedTab({ all }: { all: Exercise[] | null }) {
+  const nav = useNavigate();
+  const routines = useStore((s) => s.routines);
+  const saveRoutine = useStore((s) => s.saveRoutine);
+  const removeRoutine = useStore((s) => s.removeRoutine);
+  const setActive = useStore((s) => s.setActiveWorkout);
+  const active = useStore((s) => s.activeWorkout);
+  const savedIds = useStore((s) => s.savedExerciseIds);
+  const toggleSaved = useStore((s) => s.toggleSavedExercise);
+  const [open, setOpen] = useState<Exercise | null>(null);
+  const saved = savedIds.map((id) => all?.find((e) => e.id === id)).filter((e): e is Exercise => !!e);
+  const start = (r: Routine) => {
+    if (active && !confirm('You have a workout in progress. Replace it with this one?')) return;
+    haptic([10, 30, 10]);
+    setActive({ name: r.name, startedAt: Date.now(), pausedMs: 0, rest: 60, exercises: r.exercises.map((x) => toLive(all, [x.name, x.sets, x.reps])) });
+    nav('/workout');
+  };
+  const rename = (r: Routine) => { const n = prompt('Workout name', r.name)?.trim(); if (n && n !== r.name) { saveRoutine({ ...r, name: n }); toast('Renamed'); } };
+  const copy = (r: Routine) => { saveRoutine({ name: `${r.name} (copy)`, exercises: r.exercises }); toast('Copied'); };
+  return (
+    <section aria-label="Saved" className="space-y-3">
+      <div className="flex items-center justify-between px-1"><h2 className="text-[18px] font-bold">My workouts</h2><button onClick={() => nav('/routines')} className="chip !h-9 text-[14px]"><Plus size={15} /> Create</button></div>
+      {routines.length === 0 && <p className="card p-4 text-[14px] text-silver">No saved workouts yet. Open any workout and tap Save, or create your own.</p>}
+      {routines.map((r) => (
+        <div key={r.id} className="card p-4" data-testid="saved-workout">
+          <div className="flex items-start gap-1">
+            <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-bold">{r.name}</p><p className="text-[13px] text-silver">{r.exercises.length} exercise{r.exercises.length === 1 ? '' : 's'} · {r.exercises.slice(0, 3).map((x) => x.name).join(', ')}{r.exercises.length > 3 ? '…' : ''}</p></div>
+            <button onClick={() => rename(r)} className="grid h-9 w-9 place-items-center rounded-full text-silver" aria-label={`Rename ${r.name}`}><Pencil size={16} /></button>
+            <button onClick={() => copy(r)} className="grid h-9 w-9 place-items-center rounded-full text-silver" aria-label={`Copy ${r.name}`}><Copy size={16} /></button>
+            <button onClick={() => { if (confirm(`Delete ${r.name}?`)) { removeRoutine(r.id); toast('Workout deleted'); } }} className="grid h-9 w-9 place-items-center rounded-full text-dim" aria-label={`Delete ${r.name}`}><Trash2 size={16} /></button>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button onClick={() => start(r)} className="btn-primary !h-11"><Play size={16} /> Start</button>
+            <button onClick={() => nav('/routines')} className="btn-ghost !h-11">Edit exercises</button>
+          </div>
+        </div>
+      ))}
+      <h2 className="px-1 pt-3 text-[18px] font-bold">Saved exercises</h2>
+      {saved.length === 0 && <p className="card p-4 text-[14px] text-silver">{all ? 'Tap Save on any exercise to keep it here.' : 'Loading…'}</p>}
+      <ul className="divide-y divide-line">
+        {saved.map((e) => (
+          <li key={e.id} className="flex items-center gap-3 py-2.5">
+            <button onClick={() => setOpen(e)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+              <Thumb ex={e} size={52} />
+              <span className="min-w-0"><span className="block truncate font-semibold">{e.name}</span><span className="block truncate text-[13px] text-silver">{e.primary.join(', ') || CATEGORY_NAMES[e.category]} · {levelName(e.level)}</span></span>
+            </button>
+            <button onClick={() => { toggleSaved(e.id); toast('Removed'); }} className="grid h-9 w-9 place-items-center rounded-full text-accent" aria-label={`Unsave ${e.name}`}><BookmarkCheck size={18} /></button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-dim">Saved workouts and exercises are kept on this phone and synced to your account when you’re signed in.</p>
+      <ExerciseSheet ex={open} onClose={() => setOpen(null)} />
+    </section>
   );
 }
 

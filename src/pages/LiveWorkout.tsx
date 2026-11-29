@@ -4,6 +4,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, Dumbbell, History, Paus
 import { useStore } from '@/store/useStore';
 import { CATEGORY_NAMES, LIBRARY, findExercise } from '@/data/exerciseLibrary';
 import { GuideBrowser, GuideSheet } from '@/components/ExerciseGuide';
+import { HowToByName } from '@/components/HowTo';
 import { CATEGORY_LABEL, clock, elapsed, est1rm, type ActiveWorkout, type ExerciseKind, type LiveExercise, type WorkoutLog } from '@/lib/liveWorkout';
 import { fromKey } from '@/lib/dates';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
@@ -224,15 +225,11 @@ function Active({ w }: { w: ActiveWorkout }) {
                 <p className="mt-2 text-[13px] text-silver">Suggested: {lib.rx.sets > 1 ? `${lib.rx.sets} × ` : ''}{lib.rx.reps}{lib.rx.rest ? ` · rest ${lib.rx.rest >= 60 ? `${lib.rx.rest / 60} min` : `${lib.rx.rest} s`}` : ''}</p>
               )}
               {hint && <p className="mt-1.5 rounded-xl bg-accent/10 px-3 py-2 text-[13px] font-medium text-accent">{hint}</p>}
-              {view === 'focus' && lib && (
-                <details className="mt-2 rounded-2xl bg-raised px-3 py-2 text-[14px]" open>
-                  <summary className="cursor-pointer font-semibold">How to do it</summary>
-                  <p className="mt-1.5 text-silver">{lib.start}</p>
-                  <ol className="mt-1.5 list-decimal space-y-1 pl-5">{lib.steps.map((x) => <li key={x}>{x}</li>)}</ol>
-                  <p className="mt-1.5 text-[13px] text-silver"><span className="font-semibold text-ink">Breathing:</span> {lib.breathing}</p>
-                  <button onClick={() => setGuideFor({ name: e.name, key: e.key })} className="mt-1.5 text-[13px] font-semibold text-accent">Full guide, mistakes & alternatives →</button>
-                </details>
-              )}
+              <details className="mt-2 rounded-2xl bg-raised px-3 py-2" open={view === 'focus'}>
+                <summary className="cursor-pointer text-[14px] font-semibold">How to do it</summary>
+                <HowToByName name={e.name} compact />
+                <button onClick={() => setGuideFor({ name: e.name, key: e.key })} className="mt-2 text-[13px] font-semibold text-accent">Alternatives and safety →</button>
+              </details>
               {e.kind === 'cardio' ? (
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <label className="rounded-2xl bg-raised px-3 py-2"><span className="block text-xs font-semibold text-silver">Minutes</span><input inputMode="decimal" aria-label={`${e.name} minutes`} value={e.minutes ?? ''} onChange={(x) => update(e.key, (y) => ({ ...y, minutes: Number(x.target.value) || undefined }))} className="num w-full bg-transparent text-lg font-bold outline-none" /></label>
