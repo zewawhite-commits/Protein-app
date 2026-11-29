@@ -3,7 +3,9 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bookmark, BookmarkCheck, CalendarDays, ChevronRight, Download, Lightbulb, Loader2, Share2, ShoppingCart, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { useDay, useFoodDb } from '@/lib/hooks';
+import { useAllFoods, useDay, useFoodDb } from '@/lib/hooks';
+import { buildIndex } from '@/lib/recipeIndex';
+import { fitsDiet } from '@/lib/goals';
 import { confidentMatch, splitName } from '@/lib/foods';
 import { dailyTargets } from '@/lib/energy';
 import { nutrientsFor } from '@/lib/nutrition';
@@ -139,7 +141,7 @@ export function PlanView() {
             {week.map((d, i) => <button key={d.date} onClick={() => { haptic(); setDayIdx(i); }} className={cx('chip shrink-0', i === dayIdx && 'chip-on')}>{fromKey(d.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</button>)}
           </div>
           <PlanTools plans={week.map((d) => ({ label: fromKey(d.date).toLocaleDateString(undefined, { weekday: 'long' }), plan: d.plan }))} onSaveAll={() => { week.forEach((d) => savePlan({ title: `${fromKey(d.date).toLocaleDateString(undefined, { weekday: 'short' })}: ${d.plan.title}`, plan: d.plan })); toast('Week saved — find each day under Saved plans'); }} />
-          <PlanCard plan={week[dayIdx].plan} savedId={null} onSave={() => { savePlan({ title: week[dayIdx].plan.title, plan: week[dayIdx].plan }); toast('Day saved'); }} onDelete={() => undefined} />
+          <PlanCard key={week[dayIdx].date} date={week[dayIdx].date} plan={week[dayIdx].plan} savedId={null} onSave={() => { savePlan({ title: week[dayIdx].plan.title, plan: week[dayIdx].plan }); toast('Day saved'); }} onDelete={() => undefined} />
         </section>
       )}
 
@@ -156,18 +158,54 @@ export function PlanView() {
   );
 }
 
-function PlanCard({ plan, savedId, onSave, onDelete }: { plan: DayPlan; savedId: string | null; onSave: () => void; onDelete: () => void }) {
+function PlanCard({ plan, savedId, onSave, onDelete, date = todayKey() }: { plan: DayPlan; savedId: string | null; onSave: () => void; onDelete: () => void; date?: string }) {
   const { db } = useFoodDb();
   const custom = useStore((s) => s.customFoods);
   const profile = useStore((s) => s.profile);
   const { goal } = useDay(todayKey());
   const targets = profile ? dailyTargets(profile, goal) : null;
   const [open, setOpen] = useState<{ food: Food; grams: number } | null>(null);
+  // Changes to this plan, kept with it: a meal's portion, a swapped meal, and what was already added (no double logging).
+  const [scale, setScale] = useState<Record<number, number>>({});
+  const [swap, setSwap] = useState<Record<number, { name: string; food: Food; grams: number }>>({});
+  const [done, setDone] = useState<Record<number, 'plan' | 'log'>>({});
+  const addEntry = useStore((s) => s.addEntry);
+  const saveMeal = useStore((s) => s.saveMeal);
+  const foods = useAllFoods();
+  const library = useMemo(() => (foods ? buildIndex(foods) : []), [foods]);
 
   const matched = useMemo(
-    () => (db ? plan.meals.map((m) => ({ ...m, rows: m.items.map((it) => ({ it, food: confidentMatch([...it.searchQueries, it.localName, it.name].filter(Boolean), { custom }) })) })) : []),
-    [db, plan, custom],
+    () => (db ? plan.meals.map((m, i) => {
+      const sw = swap[i];
+      const k = scale[i] ?? 1;
+      const rows = sw ? [{ it: { name: sw.name, localName: '', searchQueries: [], grams: Math.round(sw.grams * k) } as PlanItem, food: sw.food as Food | undefined }]
+        : m.items.map((it) => ({ it: { ...it, grams: Math.round(it.grams * k) }, food: confidentMatch([...it.searchQueries, it.localName, it.name].filter(Boolean), { custom }) }));
+      return { ...m, title: sw ? sw.name : m.title, rows };
+    }) : []),
+    [db, plan, custom, scale, swap],
   );
+  /** Another dish for this meal from the recipe library: same kind of meal, similar calories. */
+  function swapMeal(i: number) {
+    const m = matched[i];
+    const kcal = m.rows.reduce((t, r) => t + (r.food ? (r.food.per100.kcal ?? 0) * r.it.grams / 100 : 0), 0) || 500;
+    const want = m.meal === 'breakfast' ? 'Breakfast' : m.meal === 'snack' ? 'Snacks & street food' : null;
+    const pool = library.filter((r) => (want ? r.type === want : r.type === 'Mains' || r.type === 'Soups & stews') && fitsDiet(r.food, profile?.diet ?? 'all'));
+    const fits = pool.filter((r) => { const g = r.food.portions?.[0]?.grams ?? 300; const k = (r.food.per100.kcal ?? 0) * g / 100; return k > kcal * 0.7 && k < kcal * 1.3; });
+    const list = fits.length ? fits : pool;
+    if (!list.length) { toast('No other dish found yet'); return; }
+    const r = list[Math.floor(Math.random() * list.length)];
+    setSwap((x) => ({ ...x, [i]: { name: r.name, food: r.food, grams: r.food.portions?.[0]?.grams ?? 300 } }));
+    setDone((x) => { const n = { ...x }; delete n[i]; return n; });
+    haptic();
+  }
+  function addMeal(i: number, how: 'plan' | 'log') {
+    const m = matched[i];
+    const rows = m.rows.filter((r) => r.food);
+    for (const r of rows) addEntry({ date: how === 'log' && date > todayKey() ? todayKey() : date, meal: m.meal, food: r.food!, grams: r.it.grams, planned: how === 'plan' });
+    setDone((x) => ({ ...x, [i]: how }));
+    haptic(15);
+    toast(how === 'plan' ? `${MEAL_LABEL[m.meal]} added to your meal plan (not counted until eaten)` : `${MEAL_LABEL[m.meal]} logged to your diary`);
+  }
   // Plan totals, calculated from the matched database records (unmatched items are left out).
   const totals = useMemo(() => {
     const t = { kcal: 0, protein: 0, carbs: 0, fat: 0, missing: 0 };
@@ -202,10 +240,25 @@ function PlanCard({ plan, savedId, onSave, onDelete }: { plan: DayPlan; savedId:
         {totals.missing > 0 && <p className="mt-2 text-xs text-dim">{totals.missing} item{totals.missing > 1 ? 's' : ''} not in our database yet — not counted.</p>}
       </div>
 
+      <div className="grid grid-cols-2 gap-2" data-testid="plan-day-actions">
+        <button onClick={() => matched.forEach((_, i) => !done[i] && addMeal(i, 'plan'))} className="btn-ghost !h-11 text-[14px]">Add whole day to plan</button>
+        <button onClick={() => { if (confirm('Log every meal in this plan as eaten?')) matched.forEach((_, i) => done[i] !== 'log' && addMeal(i, 'log')); }} className="btn-ghost !h-11 text-[14px]">I ate the whole day</button>
+      </div>
       {matched.map((m, i) => (
-        <div key={i} className="card p-2">
-          <p className="px-3 pb-1 pt-2.5 text-sm font-semibold text-silver">{MEAL_LABEL[m.meal]} · <span className="text-ink">{m.title}</span></p>
+        <div key={i} className="card p-2" data-testid="plan-meal">
+          <p className="px-3 pb-1 pt-2.5 text-sm font-semibold text-silver">{MEAL_LABEL[m.meal]} · <span className="text-ink">{m.title}</span>{swap[i] && <span className="ml-1 text-[12px] text-accent">swapped</span>}</p>
           {m.rows.map(({ it, food }, j) => <PlanRow key={j} item={it} food={food} onOpen={(f) => setOpen({ food: f, grams: it.grams })} />)}
+          <div className="flex flex-wrap items-center gap-1.5 px-2 pb-2 pt-1">
+            {[0.5, 1, 1.5].map((k) => <button key={k} onClick={() => setScale((x) => ({ ...x, [i]: k }))} aria-pressed={(scale[i] ?? 1) === k} className={cx('chip !h-8 !px-2.5 text-[12px]', (scale[i] ?? 1) === k && 'chip-on')}>{k === 0.5 ? '½' : k === 1.5 ? '1½' : '1'}×</button>)}
+            <button onClick={() => swapMeal(i)} className="chip !h-8 !px-2.5 text-[12px]">Swap</button>
+            <button onClick={() => { const rows = m.rows.filter((r) => r.food); saveMeal(m.title, rows.map((r) => ({ foodId: r.food!.id, food: r.food!, grams: r.it.grams })) as never); toast('Saved to Saved meals'); }} className="chip !h-8 !px-2.5 text-[12px]">Save meal</button>
+            {done[i] ? <span className="ml-auto text-[12px] font-semibold text-good">{done[i] === 'log' ? 'Logged ✓' : 'In your plan ✓'}</span> : (
+              <>
+                <button onClick={() => addMeal(i, 'plan')} className="chip !h-8 !px-2.5 text-[12px]">Plan</button>
+                <button onClick={() => addMeal(i, 'log')} className="chip chip-on !h-8 !px-2.5 text-[12px]">I ate this</button>
+              </>
+            )}
+          </div>
         </div>
       ))}
 
@@ -217,7 +270,7 @@ function PlanCard({ plan, savedId, onSave, onDelete }: { plan: DayPlan; savedId:
       )}
       <p className="px-1 text-xs text-dim">Portions are suggestions — tap a food to weigh and log what you actually eat. General guidance, not medical advice.</p>
 
-      <FoodSheet food={open?.food ?? null} date={todayKey()} preset={{ aiEstimate: open?.grams }} onClose={() => setOpen(null)} />
+      <FoodSheet food={open?.food ?? null} date={todayKey()} preset={{ grams: open?.grams }} onClose={() => setOpen(null)} />
     </section>
   );
 }

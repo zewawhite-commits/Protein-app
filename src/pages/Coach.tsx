@@ -14,7 +14,7 @@ import { useFreePro } from '@/lib/perks';
 import { blobToBase64, resizeImage } from '@/lib/photos';
 import { aiHeaders, isPremiumActive } from '@/lib/premium';
 import { WorkoutView } from '@/components/WorkoutView';
-import { CoachLogCard, wantsToLog } from '@/components/CoachLog';
+import { CoachCookedCard, CoachLogCard, remainingAnswer, saysCooked, wantsToLog } from '@/components/CoachLog';
 import { SignInButtons } from '@/components/SignIn';
 import { accountsEnabled, useSession } from '@/lib/account';
 import { useStore } from '@/store/useStore';
@@ -31,7 +31,7 @@ import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { PlanView } from '@/components/PlanView';
 import { APP_NAME, haptic, toast } from '@/components/fx';
 
-interface Msg extends ChatTurn { logText?: string; activities?: SaidExercise[]; streaming?: boolean; updates?: ProfileUpdate[]; applied?: boolean; foods?: CoachFood[]; error?: boolean; premium?: boolean; signIn?: boolean; thumb?: string; fromPhoto?: boolean }
+interface Msg extends ChatTurn { logText?: string; cookedText?: string; activities?: SaidExercise[]; streaming?: boolean; updates?: ProfileUpdate[]; applied?: boolean; foods?: CoachFood[]; error?: boolean; premium?: boolean; signIn?: boolean; thumb?: string; fromPhoto?: boolean }
 interface Pending { data: string; mediaType: 'image/jpeg'; thumb: string }
 
 /** Apply changes the person confirmed in the chat to their profile. */
@@ -258,12 +258,15 @@ function Chat() {
     // Earlier photos aren't re-sent; the text notes that one was there.
     const history = [...msgs.filter((m) => !m.error).map((m) => (m.thumb ? { ...m, content: `[photo] ${m.content}` } : m)), { role: 'user' as const, content: q }];
     const did = completedActivities(q);
-    setMsgs([...msgs, { role: 'user', content: q, thumb: photo?.thumb, ...(did.length ? { activities: did } : {}), ...(!photo && wantsToLog(q) && !did.length ? { logText: q } : {}) }]);
+    setMsgs([...msgs, { role: 'user', content: q, thumb: photo?.thumb, ...(did.length ? { activities: did } : {}), ...(!photo && saysCooked(q) ? { cookedText: q } : !photo && wantsToLog(q) && !did.length ? { logText: q } : {}) }]);
     setText('');
     setPending(null);
     // Safety first, even offline or without coach access: a fixed reply with real helplines.
     const safe = crisisReply(q);
     if (safe) { setMsgs((m) => [...m, { role: 'assistant', content: safe }]); return; }
+    // "How much protein have I got left?": answered from the diary itself, exact, no AI needed.
+    const left = remainingAnswer(q, context);
+    if (left) { setMsgs((m) => [...m, { role: 'assistant', content: left }]); return; }
     setBusy(true);
     try {
       const res = await fetch('/api/chat?stream=1', {
@@ -370,6 +373,7 @@ function Chat() {
               <p className="whitespace-pre-wrap rounded-[22px] rounded-br-md bg-primary px-4 py-2.5 text-[15px] text-on-primary">{m.content}</p>
               {m.activities && <SaveActivities items={m.activities} />}
               {m.logText && <CoachLogCard text={m.logText} />}
+              {m.cookedText && <CoachCookedCard text={m.cookedText} />}
             </div>
           </div>
         ) : (

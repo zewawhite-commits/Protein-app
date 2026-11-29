@@ -84,3 +84,48 @@ export function CoachLogCard({ text }: { text: string }) {
     </div>
   );
 }
+
+/** "I cooked the jollof rice": cooking isn't eating. Ask first; log only what was eaten, or keep it as cooked for later. */
+const COOKED = /\b(i|we)\s+(just\s+)?(cooked|made|prepared|baked)\b/i;
+export const saysCooked = (text: string) => COOKED.test(text) && !/\?\s*$/.test(text.trim());
+
+export function CoachCookedCard({ text }: { text: string }) {
+  const [answer, setAnswer] = useState<'ate' | 'later' | null>(null);
+  const { db } = useFoodDb();
+  const custom = useStore((s) => s.customFoods);
+  const addEntry = useStore((s) => s.addEntry);
+  const ateText = text.replace(COOKED, 'I ate');
+  if (answer === 'ate') return <CoachLogCard text={ateText} />;
+  if (answer === 'later') return <p className="flex items-center gap-1.5 text-[13px] font-semibold text-good"><Check size={15} /> Saved as cooked in your plan. Not counted until you eat it.</p>;
+  const later = () => {
+    if (db) for (const p of parseSaid(strip(ateText)).slice(0, 8)) {
+      const food = confidentMatch([p.text], { custom }) ?? searchFoods(p.text, { custom, limit: 1 })[0];
+      if (food) { const e = addEntry({ date: todayKey(), meal: defaultMeal(mealForNow()), food, grams: Math.round(gramsFor(food, p.qty, p.unit, p.size)?.grams ?? servingOf(food).grams), planned: true }); useStore.setState((s) => ({ entries: s.entries.map((x) => (x.id === e.id ? { ...x, cooked: true } : x)) })); }
+    }
+    haptic(); setAnswer('later');
+  };
+  return (
+    <div className="card w-full p-3 text-left text-ink" data-testid="coach-cooked">
+      <p className="text-[14px] font-bold">Nice! Did you eat it?</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button onClick={() => { haptic(); setAnswer('ate'); }} className="btn-primary !h-10 text-[14px]">Yes, log what I ate</button>
+        <button onClick={later} className="btn-ghost !h-10 text-[14px]">Not yet</button>
+      </div>
+    </div>
+  );
+}
+
+/** "How much protein / how many calories do I have left?" from the real diary and targets. */
+export function remainingAnswer(q: string, c: { targets?: Partial<Record<'kcal' | 'protein' | 'carbs' | 'fat', number | null>>; today?: Partial<Record<'kcal' | 'protein' | 'carbs' | 'fat', number | null>> }): string | null {
+  if (!/\b(how (much|many)|what'?s|whats)\b.*\b(left|remaining|to go)\b|\bremaining (calories|protein|kcal|carbs|fat)\b|\bhave i (eaten|had)\b.*\b(protein|calories|kcal)\b/i.test(q)) return null;
+  const t = c.targets ?? {}, d = c.today ?? {};
+  const line = (k: 'kcal' | 'protein' | 'carbs' | 'fat', label: string, u: string) => {
+    const eaten = Math.round(d[k] ?? 0);
+    if (t[k] == null) return `${label}: ${eaten}${u} eaten (no target set).`;
+    const left = Math.round((t[k] as number) - eaten);
+    return `${label}: ${eaten}${u} of ${Math.round(t[k] as number)}${u}, ${left >= 0 ? `${left}${u} left` : `${-left}${u} over`}.`;
+  };
+  const asksProtein = /protein/i.test(q), asksKcal = /calorie|kcal/i.test(q);
+  const parts = asksProtein && !asksKcal ? [line('protein', 'Protein', ' g')] : asksKcal && !asksProtein ? [line('kcal', 'Calories', ' kcal')] : [line('kcal', 'Calories', ' kcal'), line('protein', 'Protein', ' g'), line('carbs', 'Carbs', ' g'), line('fat', 'Fat', ' g')];
+  return `From your diary today:\n${parts.map((p) => `- ${p}`).join('\n')}`;
+}

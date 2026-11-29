@@ -62,9 +62,12 @@ export function SavedMealsList({ date }: { date: string }) {
   const MEALS = useMealOptions(meal);
   const totals = useMemo(() => new Map(saved.map((m) => [m.id, sum(m.items)])), [saved]);
 
+  // Per-ingredient amounts for this log only (the saved meal itself never changes).
+  const [edit, setEdit] = useState<Record<string, number[]>>({});
+  const gramsOf = (m: SavedMeal, k: number) => edit[m.id]?.[k] ?? Math.round(m.items[k].grams * mult);
   function logAll(m: SavedMeal) {
     haptic([10, 30, 10]);
-    const added = m.items.map((i) => addEntry({ date, meal, grams: Math.round(i.grams * mult), food: { id: i.foodId, name: i.food.name, state: i.food.state, per100: i.food.per100, source: i.food.source, fdcId: i.food.fdcId, ref: i.food.ref, sourceNote: i.food.sourceNote, category: '', portions: [] } }));
+    const added = m.items.map((i, k) => addEntry({ date, meal, grams: gramsOf(m, k), food: { id: i.foodId, name: i.food.name, state: i.food.state, per100: i.food.per100, source: i.food.source, fdcId: i.food.fdcId, ref: i.food.ref, sourceNote: i.food.sourceNote, category: '', portions: [] } }));
     toast(`${m.name} logged to ${meal}`, { action: { label: 'Undo', run: () => added.forEach((e) => removeEntry(e.id)) } });
   }
 
@@ -98,7 +101,19 @@ export function SavedMealsList({ date }: { date: string }) {
               </div>
               <button onClick={() => { removeSavedMeal(m.id); toast('Saved meal removed'); }} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-silver" aria-label={`Delete ${m.name}`}><Trash2 size={15} /></button>
             </div>
-            <p className="mt-2 line-clamp-2 text-xs text-silver">{m.items.map((i) => `${splitName(i.food.name).title} ${fmt(i.grams)} g`).join(' · ')}</p>
+            {edit[m.id] ? (
+              <ul className="mt-2 space-y-1.5" data-testid="saved-meal-items">
+                {m.items.map((i, k) => (
+                  <li key={k} className="flex items-center gap-2 text-[14px]">
+                    <span className="min-w-0 flex-1 truncate">{splitName(i.food.name).title}</span>
+                    <label className="flex items-center rounded-xl bg-raised px-2"><input inputMode="numeric" value={gramsOf(m, k)} onChange={(e) => setEdit((x) => ({ ...x, [m.id]: m.items.map((_, j) => (j === k ? Number(e.target.value.replace(/\D/g, '')) || 0 : gramsOf(m, j))) }))} className="num w-14 bg-transparent py-1 text-center font-bold outline-none" aria-label={`Grams of ${i.food.name}`} /><span className="text-[12px] text-silver">g</span></label>
+                  </li>
+                ))}
+                <li className="text-[12px] text-dim">Only for this time: your saved meal stays as it is.</li>
+              </ul>
+            ) : (
+              <p className="mt-2 line-clamp-2 text-xs text-silver">{m.items.map((i) => `${splitName(i.food.name).title} ${fmt(i.grams * mult)} g`).join(' · ')} · <button onClick={() => setEdit((x) => ({ ...x, [m.id]: m.items.map((_, k) => Math.round(m.items[k].grams * mult)) }))} className="font-semibold text-accent" data-testid="adjust-items">Change amounts</button></p>
+            )}
             <button onClick={() => logAll(m)} className={cx('btn-primary mt-3 w-full !h-11')}><Plus size={17} /> Log to {MEALS.find((x) => x.value === meal)!.label.toLowerCase()}</button>
           </div>
         );
