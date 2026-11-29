@@ -102,11 +102,14 @@ export function gramsFor(food: Pick<Food, 'portions' | 'name'>, qty: number | nu
   else if (/^(piece|pc)/.test(u)) p = find(/\b(piece|medium|whole|1 (?!cup|tbsp|tsp|oz|plate|bowl|wrap|ladle)\w+)\b/);
   else if (PIECE.test(u) || /^(stick|skewer|ladle)/.test(u)) p = find(new RegExp(`\\b${u}`)) ?? SAME_AS[u]?.map((x) => find(new RegExp(`\\b${x}`))).find(Boolean);
   // A named piece comes in its medium size ("2" thighs → 2 medium thighs); plain sizes keep the record's own order (eggs: large).
+  // Servings that say how many they hold ("1 serving (2)" of boiled eggs): count items, not servings.
+  else if (!u && qty != null && portions.some((x) => /\(\d+\)/.test(x.label))) p = portions.find((x) => /\(\d+\)/.test(x.label) && !/small|large/i.test(x.label)) ?? portions.find((x) => /\(\d+\)/.test(x.label));
   else if (!u && qty != null) p = find(new RegExp(`^1 ${food.name.toLowerCase().split(/[ ,]/).map((w) => w.replace(/[^a-z]/g, '')).filter(Boolean).pop()?.replace(/s$/, '') || '-'}s?$`)) ?? find(/^1 medium \w/) ?? portions.find((x) => /\b(piece|medium|whole|large|fruit)\b/.test(x.label.toLowerCase()) && !/^1 (cup|tbsp|tsp|oz)\b/.test(x.label.toLowerCase()) && !MINI.test(x.label.toLowerCase())) ?? find(/^1 (?!cup|tbsp|tsp|tablespoon|teaspoon|oz|fl|linear|cubic|slice|inch)\w+/);
   else if (!u) p = find(/serving|medium|piece/) ?? portions.find((x) => x.grams >= 25 && x.grams <= 400);
   if (!p) return null;
   // "2 tbsp = 32 g" means one tablespoon is 16 g; "0.5 fillet = 178 g" means a fillet is 356 g.
-  const per = p.grams / (Number(/^(\d+(?:\.\d+)?)\s/.exec(p.label)?.[1]) || 1);
+  const held = !u && qty != null ? Number(/\((\d+)\)/.exec(p.label)?.[1]) || 1 : 1;
+  const per = p.grams / (Number(/^(\d+(?:\.\d+)?)\s/.exec(p.label)?.[1]) || 1) / held;
   const label = /^1\s/.test(p.label) || !/^\d/.test(p.label) ? p.label : `1 ${singular(p.label.replace(/^[\d.]+\s/, ''))}`;
   return { grams: Math.round(per * n), how: `${n} × ${label}` };
 }

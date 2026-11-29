@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Camera, Mic, ChefHat, Dumbbell, PenLine, ScanBarcode, Search, Trash2, PlusSquare, Footprints, BookOpen, Layers, Zap , Download } from 'lucide-react';
+import { Apple, Bookmark, ScanText, Camera, Mic, ChefHat, Dumbbell, PenLine, ScanBarcode, Search, Trash2, PlusSquare, Footprints, BookOpen, Layers, Zap } from 'lucide-react';
 import { StepsSheet } from './Movement';
 import { QuickCalories } from './QuickCalories';
 import { useStore } from '@/store/useStore';
@@ -20,61 +20,48 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
   const q = date && date !== todayKey() ? `?date=${date}` : '';
   const go = (to: string) => { haptic(); onClose(); nav(to); };
   const and = (path: string, extra: string) => `${path}?${extra}${q ? `&${q.slice(1)}` : ''}`;
-  const tile = 'flex flex-col items-start rounded-[22px] bg-surface p-4 text-left transition active:scale-[.97]';
-  const LOG: { icon: typeof Camera; label: string; sub: string; to: string }[] = [
-    { icon: Search, label: 'Search food', sub: 'Food database', to: `/add${q}` },
-    { icon: Camera, label: 'Scan a meal', sub: 'AI food recognition', to: `/snap${q}` },
-    { icon: PenLine, label: 'Describe food', sub: 'Type or speak', to: and('/snap', 'mode=describe') },
-    { icon: ScanBarcode, label: 'Barcode / label', sub: 'Packaged food', to: `/barcode${q}` },
+  type Item = { icon: typeof Camera; label: string; sub: string; to?: string; run?: () => void };
+  const groups: { title: string; items: Item[]; extra?: Item }[] = [
+    { title: 'Quick logging', items: [
+      { icon: Camera, label: 'Scan food', sub: 'Photo of your meal', to: `/snap${q}` },
+      { icon: PenLine, label: 'Describe your food', sub: 'Type or say it', to: and('/snap', 'mode=describe') },
+      { icon: Search, label: 'Food database', sub: '29,000+ foods & dishes', to: `/add${q}` },
+      { icon: Bookmark, label: 'Saved meals', sub: 'Log in one tap', to: and('/add', 'tab=saved') },
+    ], extra: { icon: Zap, label: 'Quick add calories', sub: '', run: () => { haptic(); onClose(); setQuick(true); } } },
+    { title: 'Packaged food', items: [
+      { icon: ScanBarcode, label: 'Barcode', sub: 'Scan the pack', to: `/barcode${q}` },
+      { icon: ScanText, label: 'Nutrition label', sub: 'Photo of the label', to: and('/snap', 'mode=label') },
+    ] },
+    { title: 'My food', items: [
+      { icon: PlusSquare, label: 'Custom food', sub: 'Your own numbers', to: and('/add', 'create=1') },
+      { icon: Layers, label: 'Build a meal', sub: 'Add items, see totals', to: `/meal${q}` },
+      { icon: Apple, label: 'My foods', sub: 'Foods you created', to: and('/add', 'tab=myfoods') },
+      { icon: ChefHat, label: 'Recipes', sub: 'Mine + 12,000 world recipes', to: '/recipes' },
+    ] },
+    { title: 'Activity', items: [
+      { icon: Dumbbell, label: 'Exercises', sub: 'Workouts, browse or log', run: () => { haptic(); onClose(); setPick(true); } },
+      { icon: Footprints, label: 'Steps', sub: 'Steps & movement', run: () => { haptic(); onClose(); setStepsOpen(true); } },
+    ] },
   ];
-  const MINE: [string, string][] = [['Recent', and('/add', 'tab=recent')], ['Favourites', and('/add', 'tab=favs')], ['Saved meals', and('/add', 'tab=saved')], ['My foods', and('/add', 'tab=myfoods')], ['My recipes', '/recipes?tab=mine']];
   return (
     <>
       <Sheet open={open} onClose={onClose} title="Log">
-        <div className="space-y-5 pb-1" data-testid="log-menu">
-          <section>
-            <p className="px-1 text-[16px] font-bold">Log food</p>
-            <p className="mb-2 px-1 text-[13px] text-silver">Record something you’ve eaten.</p>
-            <div className="grid grid-cols-2 gap-2.5">
-              {LOG.map((i) => (
-                <button key={i.label} onClick={() => go(i.to)} className={tile} style={{ boxShadow: 'var(--shadow)' }}>
-                  <i.icon size={22} className="text-accent" />
-                  <span className="mt-2.5 font-bold">{i.label}</span>
-                  <span className="text-sm text-silver">{i.sub}</span>
-                </button>
-              ))}
-            </div>
-            <button onClick={() => { haptic(); onClose(); setQuick(true); }} className="mt-2 flex items-center gap-1.5 px-1 text-[14px] font-semibold text-accent"><Zap size={15} /> Quick add calories</button>
-          </section>
-          <section>
-            <p className="px-1 text-[16px] font-bold">My foods and meals</p>
-            <p className="mb-2 px-1 text-[13px] text-silver">Things you’ve saved and eat regularly.</p>
-            <div className="flex flex-wrap gap-2">{MINE.map(([l, to]) => <button key={l} onClick={() => go(to)} className="chip !h-10 text-[14px]">{l}</button>)}</div>
-          </section>
-          <section>
-            <p className="px-1 text-[16px] font-bold">Recipes</p>
-            <p className="mb-2 px-1 text-[13px] text-silver">Browse 12,000+ world recipes, or create and import your own.</p>
-            <div className="grid grid-cols-3 gap-2">
-              <button onClick={() => go('/recipes')} className="btn-ghost !h-11 !px-2 text-[14px]"><ChefHat size={16} /> Browse</button>
-              <button onClick={() => go('/recipe')} className="btn-ghost !h-11 !px-2 text-[14px]"><PlusSquare size={16} /> Create</button>
-              <button onClick={() => go('/recipe?import=1')} className="btn-ghost !h-11 !px-2 text-[14px]"><Download size={16} /> Import</button>
-            </div>
-          </section>
-          <section>
-            <p className="px-1 text-[16px] font-bold">Build a meal</p>
-            <button onClick={() => go(`/meal${q}`)} className={`${tile} mt-2 w-full !flex-row !items-center gap-3`} style={{ boxShadow: 'var(--shadow)' }}>
-              <Layers size={22} className="shrink-0 text-accent" />
-              <span className="min-w-0"><span className="block font-bold">Combine foods into one meal</span><span className="block text-sm text-silver">Rice + chicken + veg + sauce: see the totals, log it or save it</span></span>
-            </button>
-            <button onClick={() => go(and('/add', 'create=1'))} className="mt-2 flex items-center gap-1.5 px-1 text-[14px] font-semibold text-accent"><PlusSquare size={15} /> Create a food that’s missing</button>
-          </section>
-          <section>
-            <p className="mb-2 px-1 text-[16px] font-bold">Activity</p>
-            <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => { haptic(); onClose(); setPick(true); }} className="btn-ghost !h-11 text-[14px]"><Dumbbell size={16} /> Exercise</button>
-              <button onClick={() => { haptic(); onClose(); setStepsOpen(true); }} className="btn-ghost !h-11 text-[14px]"><Footprints size={16} /> Steps</button>
-            </div>
-          </section>
+        <div className="space-y-4 pb-1" data-testid="log-menu">
+          {groups.map((g) => (
+            <section key={g.title}>
+              <p className="mb-2 px-1 text-[13px] font-semibold text-silver">{g.title}</p>
+              <div className="grid grid-cols-2 gap-2.5">
+                {g.items.map((i) => (
+                  <button key={i.label} onClick={() => (i.run ? i.run() : go(i.to!))} className="flex flex-col items-start rounded-[22px] bg-surface p-4 text-left transition active:scale-[.97]" style={{ boxShadow: 'var(--shadow)' }}>
+                    <span className="grid h-11 w-11 place-items-center rounded-full bg-primary text-on-primary"><i.icon size={20} /></span>
+                    <span className="mt-3 font-bold">{i.label}</span>
+                    <span className="text-sm text-silver">{i.sub}</span>
+                  </button>
+                ))}
+              </div>
+              {g.extra && <button onClick={g.extra.run} className="mt-2 flex items-center gap-1.5 px-1 text-[14px] font-semibold text-accent"><g.extra.icon size={15} /> {g.extra.label}</button>}
+            </section>
+          ))}
         </div>
       </Sheet>
       <Sheet open={pick} onClose={() => setPick(false)} title="Exercises">
