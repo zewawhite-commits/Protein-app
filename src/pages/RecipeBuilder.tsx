@@ -14,7 +14,8 @@ import { haptic, toast } from '@/components/fx';
 import { RecipeImport, type ImportResult } from '@/components/RecipeImport';
 import { standardRecipe } from '@/lib/recipe';
 import { CreateFood } from '@/components/CreateFood';
-import { mealForNow, todayKey } from '@/lib/dates';
+import { todayKey } from '@/lib/dates';
+import { FoodSheet } from '@/components/FoodSheet';
 import { plateParts } from '@/lib/plate';
 
 export { recipePer100 } from '@/lib/recipeMath';
@@ -44,7 +45,6 @@ export default function RecipeBuilder() {
   const searchRef = useRef<HTMLInputElement>(null);
   const plus = useHasTier('plus');
   const [unitName, setUnitName] = useState(() => existing?.portions?.[0]?.label?.replace(/^1 /, '') ?? 'serving');
-  const addEntry = useStore((s) => s.addEntry);
   const [check, setCheck] = useState<ImportResult | null>(null);
   // "Make it your way": start from a world dish's standard recipe (?from=<food id>) and change it.
   const [base, setBase] = useState<string | null>(null);
@@ -144,7 +144,10 @@ export default function RecipeBuilder() {
   /** Ingredients with a gap in the main numbers: saved as they are and flagged, never filled with zero. */
   const gaps = items.filter((i) => i.per100.kcal == null || i.per100.carbs == null || i.per100.fat == null);
   const foodOf = (id: string): Food | undefined => db?.byId.get(id) ?? custom.find((c) => c.id === id);
-  function save(andLog = false) {
+  // Saving and logging are separate: save keeps the recipe; "Add to diary" / "Add to meal plan" open the
+  // normal amount, meal and date picker for the saved recipe, so nothing is logged without choosing to.
+  const [after, setAfter] = useState<{ food: Food; plan: boolean } | null>(null);
+  function save(next: 'none' | 'diary' | 'plan' = 'none') {
     const food = upsert({
       id: existing?.id,
       name: name.trim(),
@@ -155,14 +158,10 @@ export default function RecipeBuilder() {
       sourceNote: `My recipe, ${Math.round(cookedGrams)} g cooked: ${items.map((i) => `${Math.round(i.grams)} g ${i.name}`).join('; ')}`,
       recipe: { ingredients: items, cookedGrams: Math.round(cookedGrams), servings: nServings, ...(steps.trim() ? { steps: steps.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 40) } : {}) },
     });
-    if (andLog && food) {
-      addEntry({ date: todayKey(), meal: mealForNow(), food, grams: Math.round(servingGrams) });
-      toast(`Saved, and 1 ${unitName.trim() || 'serving'} added to today`);
-      navigate('/', { replace: true });
-      return;
-    }
-    toast(existing ? 'Meal updated' : 'Saved to My foods');
-    navigate('/add?tab=custom', { replace: true });
+    if (!food) return;
+    toast(existing ? 'Recipe updated' : 'Saved to My recipes');
+    if (next !== 'none') { setAfter({ food, plan: next === 'plan' }); return; }
+    navigate('/recipes?tab=mine', { replace: true });
   }
 
   return (
@@ -292,8 +291,13 @@ export default function RecipeBuilder() {
 
       <label className="label mt-5" htmlFor="rb-steps">Method (optional)</label>
       <textarea id="rb-steps" value={steps} onChange={(e) => setSteps(e.target.value)} rows={5} maxLength={6000} placeholder={'One step per line\n1. Wash the rice…'} className="field !h-auto resize-y py-3 text-[15px]" />
-      <button onClick={() => save(true)} disabled={!valid} className="btn-primary mt-6 w-full">Save and add 1 {unitName.trim() || 'serving'} to today</button>
-      <button onClick={() => save(false)} disabled={!valid} className="btn-ghost mt-2 w-full">{existing ? 'Save changes' : 'Save to My foods'}</button>
+      <button onClick={() => save('none')} disabled={!valid} className="btn-primary mt-6 w-full" data-testid="save-recipe">{existing ? 'Save changes' : 'Save to My recipes'}</button>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button onClick={() => save('diary')} disabled={!valid} className="btn-ghost !h-12 text-sm">Save + add to diary</button>
+        <button onClick={() => save('plan')} disabled={!valid} className="btn-ghost !h-12 text-sm">Save + add to meal plan</button>
+      </div>
+      <p className="mt-2 text-center text-xs text-dim">Saving never logs food. To log it, choose the amount, meal and day in the next step.</p>
+      <FoodSheet food={after?.food ?? null} date={todayKey()} preset={after?.plan ? { plan: true } : undefined} onClose={() => { setAfter(null); navigate('/recipes?tab=mine', { replace: true }); }} onSaved={() => { setAfter(null); navigate('/', { replace: true }); }} />
       {base && <p className="mt-2 text-center text-xs text-dim">The original {base} stays as it is; this saves as your own meal.</p>}
       {existing && (
         <button onClick={() => { if (confirm('Delete this recipe? Meals you already logged with it stay in your history.')) { archive(existing.id, true); toast('Recipe deleted'); navigate('/add?tab=custom', { replace: true }); } }} className="mt-3 w-full text-sm font-semibold text-danger">Delete recipe</button>

@@ -177,7 +177,7 @@ export default function Coach() {
       </header>
       <div className="mb-4"><Segmented full value={view === 'recipe' ? 'plan' : view} onChange={(v) => { haptic(); setView(v); }} options={[{ value: 'chat', label: 'Chat' }, { value: 'plan', label: 'Meal plans' }, { value: 'workout', label: 'Workouts' }]} /></div>
       {/* Recipes live with meal plans: plan the week, or find and save recipes, in one place. */}
-      {(view === 'plan' || view === 'recipe') && <div className="mb-4"><Segmented full value={view} onChange={(v) => { haptic(); setView(v); }} options={[{ value: 'plan', label: 'Meal plan' }, { value: 'recipe', label: 'Recipes' }]} /></div>}
+      {view === 'plan' && <Link to="/recipes" className="card mb-4 flex items-center justify-between p-4 text-[15px] font-semibold" data-testid="coach-recipes-link">Browse 12,000+ recipes from every region<ChevronRight size={18} className="text-dim" /></Link>}
       {view === 'chat' ? <Chat /> : view === 'workout' ? <WorkoutView /> : view === 'recipe' ? <RecipeView /> : <PlanView />}
     </div>
   );

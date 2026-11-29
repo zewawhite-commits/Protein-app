@@ -111,7 +111,7 @@ export function RecipeLibrary() {
   );
 }
 
-function RecipeSheet({ recipe, onClose }: { recipe: LibraryRecipe | null; onClose: () => void }) {
+export function RecipeSheet({ recipe, onClose }: { recipe: LibraryRecipe | null; onClose: () => void }) {
   const nav = useNavigate();
   const plus = useHasTier('plus');
   const { db } = useFoodDb();

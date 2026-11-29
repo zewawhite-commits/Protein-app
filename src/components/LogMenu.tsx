@@ -34,7 +34,7 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
       { icon: PlusSquare, label: 'Custom food', sub: 'Your own numbers', to: `/add?create=1${q ? `&${q.slice(1)}` : ''}` },
       { icon: Layers, label: 'Build a meal', sub: 'Add items, see totals', to: '/recipe' },
       { icon: Zap, label: 'Quick calories', sub: 'Just type the numbers', run: () => { haptic(); onClose(); setQuick(true); } },
-      { icon: ChefHat, label: 'Recipes', sub: 'Make, import & share', to: `/add?tab=custom${q ? `&${q.slice(1)}` : ''}` },
+      { icon: ChefHat, label: 'Recipes', sub: 'Browse 12,000+, create, import', to: '/recipes' },
     ] },
     { title: 'Activity', items: [
       { icon: Dumbbell, label: 'Exercises', sub: 'Browse or log', run: () => { haptic(); onClose(); setPick(true); } },
