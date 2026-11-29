@@ -117,7 +117,7 @@ function Start() {
       <section className="mt-7">
         <p className="mb-2 flex items-center gap-2 px-1 font-semibold"><History size={17} /> History</p>
         <div className="mb-3 grid grid-cols-3 gap-2 text-center">
-          <div className="card py-3"><p className="num text-xl font-extrabold">{logs.length}</p><p className="text-xs text-silver">workouts</p></div>
+          <div className="card py-3"><p className="num text-xl font-extrabold">{logs.length}</p><p className="text-xs text-silver">{logs.length === 1 ? 'workout' : 'workouts'}</p></div>
           <div className="card py-3"><p className="num text-xl font-extrabold">{week.length}</p><p className="text-xs text-silver">this week</p></div>
           <div className="card py-3"><p className="num text-xl font-extrabold">{fmt(logs.reduce((a, l) => a + l.minutes, 0) / 60, 1)}</p><p className="text-xs text-silver">hours trained</p></div>
         </div>

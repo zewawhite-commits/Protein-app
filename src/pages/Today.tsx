@@ -1,4 +1,3 @@
-import { InstallBanner } from '@/components/InstallApp';
 import { PhotoDiary } from '@/components/PhotoDiary';
 import { WaterCard } from '@/components/Water';
 import { Logo } from '@/components/Logo';
@@ -99,6 +98,7 @@ export default function Today() {
             <Link to="/profile" aria-label="Profile" className="grid h-10 w-10 place-items-center rounded-full bg-surface text-silver" style={{ boxShadow: 'var(--shadow)' }}><UserRound size={18} /></Link>
           </span>
         </div>
+        <Greeting name={profile?.name} />
       </header>
 
       {(goal > 400 || (profileWeight ?? 0) > 300) && (
@@ -123,7 +123,6 @@ export default function Today() {
       {date <= today && <div className="mt-4"><QuickActions dateQuery={isToday ? "" : `?date=${date}`} /></div>}
       {isToday && <Restored />}
       {isToday && <WelcomeBack />}
-      {isToday && <InstallBanner className="mt-4" />}
 
       <div className="">
       <div>
@@ -474,6 +473,19 @@ function Restored() {
           Redo setup
         </button>
       </div>
+    </div>
+  );
+}
+
+/** "Welcome back, Zainab": the person's first name at the top of Home, with a hello that fits the time of day. */
+function Greeting({ name }: { name?: string }) {
+  const first = name?.trim().split(/\s+/)[0];
+  const h = new Date().getHours();
+  const hello = h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  return (
+    <div className="mt-4" data-testid="home-greeting">
+      <p className="text-[24px] font-extrabold leading-tight tracking-tight">Welcome back{first ? `, ${first}` : ''}</p>
+      <p className="mt-0.5 text-[14px] text-silver">{hello}! Here’s your day.</p>
     </div>
   );
 }

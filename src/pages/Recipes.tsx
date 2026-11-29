@@ -190,6 +190,10 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
   );
 }
 
+/** Nigerian dishes people cook most, shown first in their own row. */
+const NIGERIAN = ['Jollof rice', 'Egusi soup', 'Pounded yam', 'Efo riro', 'Moi moi', 'Akara', 'Suya', 'Goat pepper soup', 'Fried rice (Nigerian)', 'Ofada rice', 'Banga soup', 'Okra soup',
+  'Ewa agoyin', 'Nigerian meat pie', 'Puff puff', 'Asaro', 'Edikaikong', 'Afang soup', 'Ogbono soup', 'Abacha', 'Boli', 'Ofe onugbu', 'Amala and ewedu', 'Eba'];
+
 /** The world's best-known dishes, picked by name, so Discover opens on food people recognise. */
 const POPULAR = ['Margherita pizza', 'Spaghetti carbonara', 'Chicken tikka masala', 'Tofu pad thai', 'Sushi platter', 'Beef tacos', 'Jollof rice', 'Beef pho', 'Mixed paella',
   'Butter chicken with naan', 'Miso ramen', 'Fish and chips', 'Chicken biryani', 'Beef bibimbap', 'Falafel plate', 'Shakshuka', 'Lasagne verdi', 'Beef burrito', 'Chicken shawarma plate',
@@ -197,14 +201,18 @@ const POPULAR = ['Margherita pizza', 'Spaghetti carbonara', 'Chicken tikka masal
 
 function Shelves({ index, diet, onOpen }: { index: IndexedRecipe[]; diet?: string; onOpen: (r: IndexedRecipe) => void }) {
   const day = Math.floor(Date.now() / 864e5);
-  const { popular, forYou } = useMemo(() => {
+  const { nigerian, popular, forYou } = useMemo(() => {
     const byName = new Map<string, IndexedRecipe>();
     for (const r of index) { const k = r.name.toLowerCase(); if (!byName.has(k)) byName.set(k, r); }
     const popular = POPULAR.map((n) => byName.get(n.toLowerCase()) ?? index.filter((r) => r.name.toLowerCase().startsWith(n.toLowerCase()) && !/vegan|vegetarian/i.test(r.name)).sort((a, b) => a.name.length - b.name.length)[0]).filter((r): r is IndexedRecipe => !!r);
     // Recommended: high protein for one serving, fits the person's diet, a different set each day.
     const fit = index.filter((r) => (r.food.per100.protein * (r.food.portions?.[0]?.grams ?? 300)) / 100 >= 25 && (!diet || diet === 'all' || fitsDiet(r.food, diet as never)));
     const forYou = Array.from({ length: 10 }, (_, i) => fit[(day * 53 + i * 211) % Math.max(1, fit.length)]).filter((r, i, a) => r && a.findIndex((x) => x?.food.id === r.food.id) === i);
-    return { popular, forYou };
+    // Nigerian favourites first (the best-known dishes by name), then other Nigerian recipes, plain versions only.
+    const ng = index.filter((r) => cuisinesOf(r.country, r.cuisine).includes('Nigerian') && !/^(vegan|vegetarian)\b/i.test(r.name) && !/ with (beef|lamb|goat|fish|pork|turkey|tofu|shrimp|chicken)$/i.test(r.name));
+    const pick = NIGERIAN.map((n) => ng.find((r) => r.name.toLowerCase() === n.toLowerCase())).filter((r): r is IndexedRecipe => !!r);
+    const nigerian = [...pick, ...ng.filter((r) => !pick.includes(r))].slice(0, 16);
+    return { nigerian, popular, forYou };
   }, [index, diet, day]);
   const Row = ({ title, items, id }: { title: string; items: IndexedRecipe[]; id: string }) => (items.length ? (
     <section className="mt-4" data-testid={id}>
@@ -225,5 +233,5 @@ function Shelves({ index, diet, onOpen }: { index: IndexedRecipe[]; diet?: strin
       </div>
     </section>
   ) : null);
-  return (<><Row title="Popular around the world" items={popular} id="recipes-popular" /><Row title="Recommended for you" items={forYou} id="recipes-for-you" /></>);
+  return (<><Row title="Nigerian favourites" items={nigerian} id="recipes-nigerian" /><Row title="Popular around the world" items={popular} id="recipes-popular" /><Row title="Recommended for you" items={forYou} id="recipes-for-you" /></>);
 }

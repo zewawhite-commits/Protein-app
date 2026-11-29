@@ -61,7 +61,7 @@ export function ActivitySummary() {
         </div>
       )}
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-2xl bg-raised py-3"><p className="num text-[20px] font-extrabold">{s.count}</p><p className="text-xs text-silver">workouts this week</p></div>
+        <div className="rounded-2xl bg-raised py-3"><p className="num text-[20px] font-extrabold">{s.count}</p><p className="text-xs text-silver">{s.count === 1 ? 'workout' : 'workouts'} this week</p></div>
         <div className="rounded-2xl bg-raised py-3"><p className="num text-[20px] font-extrabold">{s.minutes}</p><p className="text-xs text-silver">minutes</p></div>
         <div className="rounded-2xl bg-raised py-3"><p className="num text-[20px] font-extrabold">{s.km ? dist(s.km) : `~${fmt(s.kcal)}`}</p><p className="text-xs text-silver">{s.km ? 'distance' : 'kcal (estimate)'}</p></div>
       </div>

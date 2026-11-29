@@ -90,7 +90,7 @@ function WorkoutsTab({ all }: { all: Exercise[] | null }) {
       <Chips label="Focus" value={focus} onChange={setFocus} options={[['', 'All'], ...FOCI.map((f) => [f, f] as ['' | Focus, string])]} />
       <Chips label="Equipment" value={kit} onChange={setKit} options={[['', 'Any equipment'], ...(Object.entries(KIT_NAMES) as ['' | Kit, string][])]} />
       <Chips label="Level" value={level} onChange={setLevel} options={LEVELS} />
-      <p className="px-1 text-xs text-silver">{list.length} workout{list.length === 1 ? '' : 's'} · free · no AI needed</p>
+      <p className="px-1 text-xs text-silver">{list.length} workout{list.length === 1 ? '' : 's'}</p>
       <ul className="grid gap-2.5">
         {list.map((w) => (
           <li key={w.id}>
@@ -352,7 +352,7 @@ function HistoryTab() {
   return (
     <section aria-label="Workout history" className="space-y-4">
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="card py-3"><p className="num text-[22px] font-extrabold">{week.length}</p><p className="text-xs text-silver">workouts this week</p></div>
+        <div className="card py-3"><p className="num text-[22px] font-extrabold">{week.length}</p><p className="text-xs text-silver">{week.length === 1 ? 'workout' : 'workouts'} this week</p></div>
         <div className="card py-3"><p className="num text-[22px] font-extrabold">{week.reduce((a, l) => a + l.minutes, 0)}</p><p className="text-xs text-silver">minutes this week</p></div>
         <div className="card py-3"><p className="num text-[22px] font-extrabold">{inMonth}</p><p className="text-xs text-silver">active days this month</p></div>
       </div>

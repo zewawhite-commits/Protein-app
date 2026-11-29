@@ -28,7 +28,7 @@ export default function Streak() {
       </header>
       <section className="card p-6 text-center" data-testid="streak-card">
         <div className="-mt-1 mb-3 flex items-center justify-between text-left"><span className="text-[17px] font-bold">Your streak</span>{s.current > 0 && <span className="rounded-full bg-good/12 px-2.5 py-0.5 text-[13px] font-semibold text-good">Active</span>}</div>
-        <p className="flex items-center justify-center gap-2 text-[44px] font-extrabold leading-none"><Flame size={40} className="text-orange-500" fill="currentColor" /> <span className="num">{s.current}</span> <span className="text-[22px] font-bold">{s.current === 1 ? 'day' : 'days'}</span></p>
+        <p className="flex items-center justify-center gap-2 text-[44px] font-extrabold leading-none"><Flame size={40} className="text-orange-500" fill="currentColor" /> <span className="num text-accent">{s.current} {s.current === 1 ? 'day' : 'days'}</span></p>
         <p className="mt-2 text-[14px] text-silver">Your current logging streak</p>
         {s.current === 0 && <p className="mt-3 text-[20px] font-extrabold">Build your consistency!</p>}
         <p className="mt-2 text-[16px] font-semibold">
@@ -46,9 +46,9 @@ export default function Streak() {
             </div>
           ))}
         </div>
-        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-line pt-4 text-[15px]">
-          <p><span className="block text-silver">Longest streak</span><b className="num text-[20px]">{s.longest} {s.longest === 1 ? 'day' : 'days'}</b></p>
-          <p><span className="block text-silver">Total active days</span><b className="num text-[20px]">{s.total}</b></p>
+        <div className="mt-5 space-y-3 border-t border-line pt-4 text-left text-[16px]">
+          <p className="flex items-center justify-between"><span className="text-silver">Longest streak</span><b className="num text-[20px]">{s.longest} {s.longest === 1 ? 'day' : 'days'}</b></p>
+          <p className="flex items-center justify-between"><span className="text-silver">Total active days</span><b className="num text-[20px]">{s.total} {s.total === 1 ? 'day' : 'days'}</b></p>
         </div>
       </section>
       <section className="card mt-4 p-5">
