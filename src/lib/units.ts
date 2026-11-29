@@ -201,8 +201,25 @@ const REFERENCE: Partial<Record<FoodGroup, [string, number][]>> = {
 };
 
 /** Reference sizes that depend on what the food is within its group (all marked estimated). */
+/** Typical sizes of things people count rather than weigh (estimates, shown as such). */
+const NAMED: [RegExp, [string, number][]][] = [
+  [/\bbacon\b|\brashers?\b/, [['1 rasher', 25]]],
+  [/\bsausages?\b|\bbanger/, [['1 sausage', 50]]],
+  [/\bham\b/, [['1 slice', 23]]],
+  [/\b(burger|patty|patties)\b/, [['1 burger patty', 110]]],
+  [/\bmeatballs?\b/, [['1 meatball', 30]]],
+  [/\bfish fingers?\b|\bfish sticks?\b/, [['1 fish finger', 28]]],
+  [/\bnuggets?\b/, [['1 nugget', 18]]],
+  [/\b(margarine|suet|lard|dripping|ghee|butter)\b/, [['1 tbsp', 14], ['1 tsp', 5]]],
+  [/\b(dumplings?|enchiladas?|fajitas?|burritos?|tacos?)\b/, [['1 piece', 120], ['1 portion', 250]]],
+];
+
 function referenceFor(group: FoodGroup, name: string): [string, number][] {
   const n = name.toLowerCase();
+  // Dried ground spices and herbs are light: about 2.5 g a teaspoon, 7 g a tablespoon.
+  if (/\b(dried|ground)\b/.test(n) && /\b(cinnamon|cumin|paprika|turmeric|ginger|nutmeg|pepper|chil+i|curry powder|cardamom|coriander|cloves?|oregano|thyme|basil|herbs?|garam masala|allspice|mace|fenugreek|caraway|fennel|sage|rosemary|parsley|dill|bay|mint|mustard seed|anise|saffron|cayenne)\b/.test(n)) return [['1 tsp', 2.5], ['1 tbsp', 7]];
+  const named = NAMED.find(([re]) => re.test(n));
+  if (named && !/\b(sauce|flavou?r|powder|bean|peanut|nut butter|cocoa)\b/.test(n)) return [...named[1], ...(group === 'mixed' ? [] : REFERENCE[group] ?? [])];
   switch (group) {
     case 'bread': return /bread|toast|loa(f|ves)/.test(n) ? [['1 slice', 30]] : [['1 piece', 60]];
     case 'tubers': return [['1 medium piece', 150], ['1 chunk', 50]];
