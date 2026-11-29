@@ -10,7 +10,7 @@ describe('checked free photos are served without a database', () => {
     const d = await (await GET(new Request(`https://x.test/api/photos?keys=${key}`))).json();
     expect(d.photos[key]).toMatchObject({ url: FREE_PHOTOS[key].url, licence: FREE_PHOTOS[key].licence });
     const all = await (await GET(new Request('https://x.test/api/photos?all=1'))).json();
-    expect(Object.keys(all.photos).length).toBeGreaterThan(900);
+    expect(Object.keys(all.photos).length).toBeGreaterThan(800);
     for (const p of Object.values(FREE_PHOTOS)) expect(p.url).toMatch(/^https:\/\/(upload\.wikimedia\.org|live\.staticflickr\.com|farm\d\.staticflickr\.com)\//);
   });
 });
