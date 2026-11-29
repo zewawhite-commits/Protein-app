@@ -88,6 +88,8 @@ function Discover({ index, writtenByName, onOpen, saved, onSave }: { index: Inde
       if (words.length && !words.every((w) => `${r.name} ${r.country ?? ''} ${r.cuisine} ${r.ingredients.map((i) => i.name).join(' ')}`.toLowerCase().includes(w))) return false;
       const serv = r.food.portions?.[0]?.grams ?? 300;
       if (quick.includes('High protein') && r.food.per100.protein * serv / 100 < 25) return false;
+      // Quick: 5 ingredients or fewer and not a long-simmered soup or stew (recipes carry no cooking times).
+      if (quick.includes('Quick meals') && (r.ingredients.length > 5 || r.type === 'Soups & stews')) return false;
       if (quick.includes('Under 500 kcal') && (r.food.per100.kcal ?? 0) * serv / 100 >= 500) return false;
       if (quick.includes('With method') && !writtenByName.has(r.name.toLowerCase())) return false;
       if (mineDiet && diet && !fitsDiet(r.food, diet)) return false;
@@ -109,10 +111,10 @@ function Discover({ index, writtenByName, onOpen, saved, onSave }: { index: Inde
         {['All', ...CUISINES.map(([c]) => c)].map((r) => <button key={r} onClick={() => { haptic(); setRegion(r); }} className={cx('chip !h-9 shrink-0 text-[14px]', region === r && 'chip-on')}>{r === 'All' ? 'All cuisines' : r}</button>)}
       </div>
       <div className="no-scrollbar -mx-5 mt-2 flex gap-2 overflow-x-auto px-5">
-        {(['All', ...MEAL_TYPES] as const).map((t) => <button key={t} onClick={() => setType(t)} className={cx('chip !h-9 shrink-0 text-[14px]', type === t && 'chip-on')}>{t === 'All' ? 'All meals' : t}</button>)}
+        {(['All', ...MEAL_TYPES] as const).map((t) => <button key={t} onClick={() => setType(t)} className={cx('chip !h-9 shrink-0 text-[14px]', type === t && 'chip-on')}>{t === 'All' ? 'All meals' : t === 'Mains' ? 'Lunch & dinner' : t}</button>)}
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {['High protein', 'Under 500 kcal', 'With method'].map((f) => <button key={f} onClick={() => setQuick((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f]))} className={cx('chip !h-8 !px-3 text-[13px]', quick.includes(f) && 'chip-on')}>{f}</button>)}
+        {['High protein', 'Quick meals', 'Under 500 kcal', 'With method'].map((f) => <button key={f} onClick={() => setQuick((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f]))} className={cx('chip !h-8 !px-3 text-[13px]', quick.includes(f) && 'chip-on')}>{f}</button>)}
         {diet && diet !== 'all' && <button onClick={() => setMineDiet((v) => !v)} className={cx('chip !h-8 !px-3 text-[13px]', mineDiet && 'chip-on')}>Fits my diet</button>}
       </div>
       <p className="mt-3 px-1 text-[13px] text-silver">{index ? `${list.length.toLocaleString()} recipes` : 'Loading recipes…'}</p>
