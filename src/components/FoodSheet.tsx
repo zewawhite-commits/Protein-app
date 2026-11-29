@@ -492,9 +492,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
         <button onClick={() => setShowMore((s) => !s)} className="mt-3 flex w-full items-center justify-center gap-1 text-xs font-semibold text-accent">
           {showMore ? 'Hide' : 'Show'} vitamins, minerals & sugar <ChevronDown size={14} className={cx('transition', showMore && 'rotate-180')} />
         </button>
-        {food.source === 'custom' && !entry && !(food as { recipe?: unknown }).recipe && (
-          <button onClick={() => setFixing(true)} className="mt-1 flex w-full items-center justify-center gap-1 text-xs font-semibold text-silver">Your food · <span className="text-accent underline">Edit its numbers</span></button>
-        )}
+        {food.source === 'custom' && !entry && <LibraryActions food={food} onEdit={() => setFixing(true)} onClose={onClose} />}
         {food.source !== 'custom' && !entry && (
           <button onClick={() => setFixing(true)} className="mt-1 flex w-full items-center justify-center gap-1 text-xs font-semibold text-silver">Numbers don’t match your pack? <span className="text-accent underline">Fix them</span></button>
         )}
@@ -735,3 +733,29 @@ function labelAge(note?: string): string | null {
   if (years < 3) return null;
   return `in ${at.toLocaleDateString([], { month: 'long', year: 'numeric' })} (over ${Math.floor(years)} years ago)`;
 }
+
+/** Your own food or recipe: edit, duplicate or delete it (logging and planning are the sheet itself). */
+function LibraryActions({ food, onEdit, onClose }: { food: Food; onEdit: () => void; onClose: () => void }) {
+  const own = useStore((s) => s.customFoods.find((c) => c.id === food.id));
+  const upsert = useStore((s) => s.upsertCustomFood);
+  const archive = useStore((s) => s.archiveCustomFood);
+  if (!own) return null;
+  const isRecipe = !!own.recipe;
+  const duplicate = () => {
+    const { id: _id, createdAt: _c, updatedAt: _u, source: _s, changes: _ch, ...rest } = own;
+    upsert({ ...rest, name: `${own.name} (copy)` });
+    toast(`Copied to ${isRecipe ? 'My recipes' : 'My foods'}`);
+  };
+  return (
+    <div className="mt-2 rounded-2xl bg-raised p-2" data-testid="library-actions">
+      <p className="px-2 pb-1 text-[12px] font-semibold text-silver">{isRecipe ? 'In My recipes' : 'In My foods'}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {isRecipe ? <Link to={`/recipe?id=${encodeURIComponent(own.id)}`} onClick={onClose} className="chip !h-8 !px-3 text-[13px]">Edit recipe</Link>
+          : <button onClick={onEdit} className="chip !h-8 !px-3 text-[13px]">Edit</button>}
+        <button onClick={duplicate} className="chip !h-8 !px-3 text-[13px]"><Copy size={13} /> Duplicate</button>
+        <button onClick={() => { if (confirm(`Delete ${own.name}? Days you already logged keep their numbers.`)) { archive(own.id, true); toast('Deleted'); onClose(); } }} className="chip !h-8 !px-3 text-[13px] !text-warn"><Trash2 size={13} /> Delete</button>
+      </div>
+    </div>
+  );
+}
+

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bookmark, Camera, Mic, ChefHat, ScanText, Dumbbell, PenLine, ScanBarcode, Search, Trash2, PlusSquare, Footprints, BookOpen, Layers, Zap } from 'lucide-react';
+import { Bookmark, Camera, Mic, ChefHat, ScanText, Dumbbell, PenLine, ScanBarcode, Search, Trash2, PlusSquare, Footprints, BookOpen, Layers, Zap , Download } from 'lucide-react';
 import { StepsSheet } from './Movement';
 import { QuickCalories } from './QuickCalories';
 import { useStore } from '@/store/useStore';
@@ -20,21 +20,24 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
   const q = date && date !== todayKey() ? `?date=${date}` : '';
   const go = (to: string) => { haptic(); onClose(); nav(to); };
   const groups: { title: string; items: { icon: typeof Camera; label: string; sub: string; to?: string; run?: () => void }[] }[] = [
-    { title: 'Quick logging', items: [
+    { title: 'Log food', items: [
       { icon: Camera, label: 'Scan food', sub: 'Photo of your meal', to: `/snap${q}` },
-      { icon: PenLine, label: 'Describe your food', sub: 'Type or say it', to: `/snap${q ? `${q}&` : '?'}mode=describe` },
-      { icon: Search, label: 'Food database', sub: '18,000+ foods', to: `/add${q}` },
-      { icon: Bookmark, label: 'Saved meals', sub: 'Log in one tap', to: `/add?tab=saved${q ? `&${q.slice(1)}` : ''}` },
-    ] },
-    { title: 'Packaged food', items: [
+      { icon: Search, label: 'Search foods', sub: '29,000+ foods & dishes', to: `/add${q}` },
+      { icon: PenLine, label: 'Describe it', sub: 'Type or say it', to: `/snap${q ? `${q}&` : '?'}mode=describe` },
       { icon: ScanBarcode, label: 'Barcode', sub: 'Scan the pack', to: `/barcode${q}` },
       { icon: ScanText, label: 'Nutrition label', sub: 'Photo of the label', to: `/snap${q ? `${q}&` : '?'}mode=label` },
+      { icon: Zap, label: 'Quick add', sub: 'Just the calories', run: () => { haptic(); onClose(); setQuick(true); } },
     ] },
-    { title: 'Your food', items: [
-      { icon: PlusSquare, label: 'Custom food', sub: 'Your own numbers', to: `/add?create=1${q ? `&${q.slice(1)}` : ''}` },
-      { icon: Layers, label: 'Build a meal', sub: 'Add items, see totals', to: '/recipe' },
-      { icon: Zap, label: 'Quick calories', sub: 'Just type the numbers', run: () => { haptic(); onClose(); setQuick(true); } },
-      { icon: ChefHat, label: 'Recipes', sub: 'Browse 12,000+, create, import', to: '/recipes' },
+    { title: 'My food library', items: [
+      { icon: Bookmark, label: 'My foods', sub: 'Foods you created', to: `/add?tab=myfoods${q ? `&${q.slice(1)}` : ''}` },
+      { icon: ChefHat, label: 'My recipes', sub: 'Created & imported', to: '/recipes?tab=mine' },
+      { icon: Layers, label: 'Saved meals', sub: 'Log in one tap', to: `/add?tab=saved${q ? `&${q.slice(1)}` : ''}` },
+      { icon: ChefHat, label: 'Recipes', sub: '12,000+ world recipes', to: '/recipes' },
+    ] },
+    { title: 'Create', items: [
+      { icon: PlusSquare, label: 'Create food', sub: 'Your own numbers', to: `/add?create=1${q ? `&${q.slice(1)}` : ''}` },
+      { icon: Layers, label: 'Create recipe', sub: 'Ingredients → per serving', to: '/recipe' },
+      { icon: Download, label: 'Import recipe', sub: 'Link, text or photo', to: '/recipe?import=1' },
     ] },
     { title: 'Activity', items: [
       { icon: Dumbbell, label: 'Exercises', sub: 'Browse or log', run: () => { haptic(); onClose(); setPick(true); } },

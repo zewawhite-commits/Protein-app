@@ -41,8 +41,8 @@ const METHODS: { value: string; label: string; re: RegExp }[] = [
 ];
 type Sort = 'recent' | 'az' | 'used';
 
-type Tab = 'picks' | 'recent' | 'favs' | 'saved' | 'custom';
-const TABS: [Tab, string][] = [['recent', 'Recent'], ['picks', 'Popular'], ['favs', 'Favourites'], ['saved', 'Saved meals'], ['custom', 'My recipes']];
+type Tab = 'picks' | 'recent' | 'favs' | 'saved' | 'myfoods' | 'custom';
+const TABS: [Tab, string][] = [['recent', 'Recent'], ['picks', 'Popular'], ['favs', 'Favourites'], ['myfoods', 'My foods'], ['custom', 'My recipes'], ['saved', 'Saved meals']];
 
 export default function AddFood() {
   const [creating, setCreating] = useState(() => new URLSearchParams(location.search).get('create') === '1');
@@ -90,7 +90,8 @@ export default function AddFood() {
     const ids = tab === 'recent' ? recentIds : tab === 'favs' ? favIds : [];
     const list =
       tab === 'picks' ? (db?.quickPicks ?? []).filter((f) => fitsDiet(f, diet))
-      : tab === 'custom' ? sortCustom(custom.filter((c) => !c.archived), sort, entries)
+      : tab === 'custom' ? sortCustom(custom.filter((c) => !c.archived && c.recipe), sort, entries)
+      : tab === 'myfoods' ? sortCustom(custom.filter((c) => !c.archived && !c.recipe), sort, entries)
       : (ids.map(lookup).filter(Boolean) as Food[]);
     return state === 'all' ? list : list.filter((f) => f.state === state);
   }, [tab, db, custom, recentIds, favIds, lookup, state, diet, sort, entries]);
@@ -196,10 +197,20 @@ export default function AddFood() {
       {/* (The same picks are listed below with + buttons; the extra card row only repeated them.) */}
 
       {!searching && tab === 'saved' && <SavedMealsList date={date} />}
- {!searching && tab === 'custom' && custom.filter((c) => !c.archived).length > 1 && (
+      {!searching && (tab === 'custom' || tab === 'myfoods') && browse.length > 1 && (
         <div className="mb-3 mt-1 flex gap-2" role="radiogroup" aria-label="Sort">
           {([['recent', 'Newest'], ['az', 'A–Z'], ['used', 'Most used']] as [Sort, string][]).map(([v, l]) => <button key={v} role="radio" aria-checked={sort === v} onClick={() => setSort(v)} className={cx('chip !h-9', sort === v && 'chip-on')}>{l}</button>)}
         </div>
+      )}
+      {!searching && tab === 'myfoods' && (
+        <Link to={`/add?create=1${date !== todayKey() ? `&date=${date}` : ''}`} className="card mb-3 mt-1 flex items-center gap-4 p-4 transition active:scale-[.99]" data-testid="create-food-card">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-accent text-white"><Plus size={22} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[16px] font-bold">Create a food</span>
+            <span className="block text-sm text-silver">A single food or product with your own numbers. Saving doesn’t log it.</span>
+          </span>
+          <ChevronRight size={20} className="shrink-0 text-dim" />
+        </Link>
       )}
       {!searching && tab === 'custom' && (
         <Link to="/recipe" className="card mb-3 mt-1 flex items-center gap-4 p-4 transition active:scale-[.99]">
@@ -255,7 +266,7 @@ export default function AddFood() {
       )}
       {db && list.length === 0 && !searching && tab !== 'saved' && (
         <p className="py-12 text-center text-sm font-medium text-silver">
-          {tab === 'recent' ? 'Foods you log show up here.' : tab === 'favs' ? 'Tap the heart on any food to keep it here for quick logging.' : tab === 'custom' ? 'Your recipes will appear here.' : 'Nothing here.'}
+          {tab === 'recent' ? 'Foods you log show up here.' : tab === 'favs' ? 'Tap the heart on any food to keep it here for quick logging.' : tab === 'custom' ? 'Recipes you create or import appear here.' : tab === 'myfoods' ? 'Foods you create appear here. Tap one to log it, or to edit, duplicate or delete it.' : 'Nothing here.'}
         </p>
       )}
 
