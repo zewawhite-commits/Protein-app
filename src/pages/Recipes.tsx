@@ -127,7 +127,7 @@ function List({ items, empty, onOpen, saved, onSave, hasMethod }: { items: Index
   if (!items.length) return <p className="card mt-3 p-5 text-[15px] text-silver">{empty}</p>;
   return (
     <>
-      <ul className="mt-2 grid gap-2.5">
+      <ul className="mt-2 grid grid-cols-1 gap-2.5">
         {items.slice(0, shown).map((r) => {
           const serv = r.food.portions?.[0];
           return (
@@ -156,7 +156,7 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
   const serv = r.food.portions?.[0] ?? { label: '100 g', grams: 100 };
   const per = (v: number | null | undefined) => ((v ?? 0) * serv.grams) / 100;
   const servings = r.yieldGrams ? Math.max(1, Math.round(r.yieldGrams / serv.grams)) : 1;
-  if (log) return <FoodSheet food={log.food} date={todayKey()} preset={log.plan ? { plan: true } : undefined} onClose={() => { setLog(null); onClose(); }} />;
+  if (log) return <FoodSheet food={log.food} date={todayKey()} preset={{ grams: log.food.portions?.[0]?.grams ?? 300, plan: log.plan }} onClose={() => { setLog(null); onClose(); }} />;
   return (
     <Sheet open onClose={onClose} title={r.name}>
       <div className="flex items-center gap-3">

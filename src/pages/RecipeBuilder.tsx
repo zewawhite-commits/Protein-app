@@ -114,7 +114,8 @@ export default function RecipeBuilder() {
     setBase(null);
   }, [db]); // eslint-disable-line react-hooks/exhaustive-deps
   const imported = (r: ImportResult) => {
-    if (r.title && !name.trim()) setName(r.title);
+    // The recipe's own title wins over a name we made up from the ingredients; a name you typed stays.
+    if (r.title && (!name.trim() || autoName.current)) { autoName.current = false; setName(r.title.slice(0, 60)); }
     if (r.servings) setServings(String(r.servings));
     setItems((cur) => [...cur, ...r.items]);
     if (r.steps.length) setSteps(r.steps.join('\n'));
