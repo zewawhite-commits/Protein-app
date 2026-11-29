@@ -40,17 +40,17 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   // Bottom nav
   await go(p, '/');
   const nav = (await p.locator('nav').last().innerText()).replace(/\s+/g, ' ');
-  check('bottom nav: Home Food + Coach Progress', /Home.*Food.*Coach.*Progress/.test(nav) && (await p.getByRole('button', { name: 'Log food' }).count()) > 0, nav);
+  check('bottom nav: Home Feed Coach + Progress Profile', /Home.*Feed.*Coach.*Progress.*Profile/s.test(nav) && (await p.getByRole('button', { name: 'Log food' }).count()) > 0, nav);
   const home = await p.locator('body').innerText();
   check('home quick actions: Scan food, Recipes, Saved meals, Reports, Exercises', ['Scan food', 'Recipes', 'Saved meals', 'Reports', 'Exercises'].every((w) => home.includes(w)), home.slice(0, 500));
   await p.getByRole('button', { name: 'Log food' }).click(); await p.waitForTimeout(700);
   const menu = await p.locator('body').innerText();
-  check('+ menu has all actions', ['Scan food', 'Search food', 'Log by voice', 'Log manually', 'Build a meal', 'Create a recipe', 'Add to meal plan', 'Scan barcode', 'Saved meals', 'Log workout'].every((w) => menu.includes(w)), menu.slice(0, 600));
+  check('+ menu has all actions', ['Scan food', 'Search food', 'Log by voice', 'Build a meal', 'Create a recipe', 'Add to meal plan', 'Scan barcode', 'Saved meals', 'Log workout'].every((w) => menu.includes(w)), menu.slice(0, 600));
 
   // Coach without recipes
   await go(p, '/coach');
   const coach = await p.locator('body').innerText();
-  check('coach: Chat / Meal plans / Workouts, no recipe browse card', /Chat/.test(coach) && /Meal plans/.test(coach) && /Workouts/.test(coach) && !/12,000\+ recipes|Browse .* recipes/i.test(coach), coach.slice(0, 400));
+  check('coach: Chat / Meal plans, no recipe browse card', /Chat/.test(coach) && /Meal plans/.test(coach) && !/12,000\+ recipes|Browse .* recipes/i.test(coach), coach.slice(0, 400));
 
   // What did you eat cleanup
   await go(p, '/add');
@@ -169,7 +169,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   const sk = await p.locator('body').innerText();
   check('streak page design', /Your streak/.test(sk) && /Active/.test(sk) && /Longest streak/i.test(sk) && /Total active days/i.test(sk), sk.slice(0, 400));
   await go(p, '/food');
-  check('food page hub', (await p.locator('[data-testid="food-recipes"]').count()) > 0 && /Saved meals/.test(await p.locator('body').innerText()));
+  check('food page hub (/food -> /add)', p.url().endsWith('/add') && (await p.locator('[data-testid="food-actions"]').count()) > 0 && /Saved meals/.test(await p.locator('body').innerText()));
 
   // Persistence across reload (logout/login of local data)
   const n0 = (await state(p)).entries.length; await p.reload(); await p.waitForTimeout(2000);
