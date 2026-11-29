@@ -19,7 +19,7 @@ import { PlanBadge } from './PlanBadge';
 import { FoodVisual } from './FoodIcon';
 import { FoodSheet } from './FoodSheet';
 import { MacroBar } from './Nutrients';
-import { cx, fmt } from './ui';
+import { Sheet, cx, fmt } from './ui';
 import { haptic, toast } from './fx';
 
 const MEAL_LABEL = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' } as const;
@@ -169,6 +169,8 @@ function PlanCard({ plan, savedId, onSave, onDelete, date = todayKey() }: { plan
   const [scale, setScale] = useState<Record<number, number>>({});
   const [swap, setSwap] = useState<Record<number, { name: string; food: Food; grams: number }>>({});
   const [done, setDone] = useState<Record<number, 'plan' | 'log'>>({});
+  const [picking, setPicking] = useState<number | null>(null);
+  const [pq, setPq] = useState('');
   const addEntry = useStore((s) => s.addEntry);
   const saveMeal = useStore((s) => s.saveMeal);
   const foods = useAllFoods();
@@ -251,6 +253,7 @@ function PlanCard({ plan, savedId, onSave, onDelete, date = todayKey() }: { plan
           <div className="flex flex-wrap items-center gap-1.5 px-2 pb-2 pt-1">
             {[0.5, 1, 1.5].map((k) => <button key={k} onClick={() => setScale((x) => ({ ...x, [i]: k }))} aria-pressed={(scale[i] ?? 1) === k} className={cx('chip !h-8 !px-2.5 text-[12px]', (scale[i] ?? 1) === k && 'chip-on')}>{k === 0.5 ? '½' : k === 1.5 ? '1½' : '1'}×</button>)}
             <button onClick={() => swapMeal(i)} className="chip !h-8 !px-2.5 text-[12px]">Swap</button>
+            <button onClick={() => { setPq(''); setPicking(i); }} className="chip !h-8 !px-2.5 text-[12px]">Choose a recipe</button>
             <button onClick={() => { const rows = m.rows.filter((r) => r.food); saveMeal(m.title, rows.map((r) => ({ foodId: r.food!.id, food: r.food!, grams: r.it.grams })) as never); toast('Saved to Saved meals'); }} className="chip !h-8 !px-2.5 text-[12px]">Save meal</button>
             {done[i] ? <span className="ml-auto text-[12px] font-semibold text-good">{done[i] === 'log' ? 'Logged ✓' : 'In your plan ✓'}</span> : (
               <>
@@ -261,6 +264,22 @@ function PlanCard({ plan, savedId, onSave, onDelete, date = todayKey() }: { plan
           </div>
         </div>
       ))}
+
+      <Sheet open={picking !== null} onClose={() => setPicking(null)} title={picking !== null ? `Choose ${MEAL_LABEL[matched[picking]?.meal] ?? 'a meal'}` : 'Choose a recipe'}>
+        <input autoFocus value={pq} onChange={(e) => setPq(e.target.value)} placeholder="Search recipes or your own" className="field" aria-label="Search recipes for this meal" />
+        <ul className="mt-2 divide-y divide-line">
+          {[...custom.filter((c) => c.recipe && !c.archived).map((c) => ({ name: c.name, food: c as unknown as Food, mine: true })), ...library.map((r) => ({ name: r.name, food: r.food, mine: false }))]
+            .filter((r) => pq.trim().length < 2 ? r.mine : r.name.toLowerCase().includes(pq.trim().toLowerCase()))
+            .slice(0, 25)
+            .map((r) => (
+              <li key={r.food.id}><button onClick={() => { const i = picking!; setSwap((x) => ({ ...x, [i]: { name: r.name, food: r.food, grams: r.food.portions?.[0]?.grams ?? 300 } })); setDone((x) => { const n = { ...x }; delete n[i]; return n; }); setPicking(null); haptic(); }} className="flex w-full items-center justify-between gap-3 py-3 text-left">
+                <span className="min-w-0"><span className="block truncate font-semibold">{r.name}</span>{r.mine && <span className="text-[12px] text-accent">My recipe</span>}</span>
+                <span className="num shrink-0 text-[13px] text-silver">{fmt(((r.food.per100.kcal ?? 0) * (r.food.portions?.[0]?.grams ?? 300)) / 100)} kcal</span>
+              </button></li>
+            ))}
+        </ul>
+        {pq.trim().length < 2 && <p className="py-2 text-[13px] text-silver">Your own recipes are listed first. Type to search all recipes.</p>}
+      </Sheet>
 
       {plan.tips.length > 0 && (
         <div className="card p-5">

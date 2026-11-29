@@ -34,6 +34,7 @@ export default function MealBuilder() {
   const [meal, setMeal] = useState<Meal>(() => (params.get('meal') as Meal) || defaultMeal(mealForNow()));
   const [date, setDate] = useState(params.get('date') ?? todayKey());
   const [keep, setKeep] = useState(true);
+  const [cooked, setCooked] = useState('');
   const results = useMemo(() => (db && q.trim().length > 1 ? searchFoods(q, { limit: 12, custom }) : []), [db, q, custom]);
   const total = items.reduce((t, i) => ({ kcal: t.kcal + (n(i.food.per100.kcal) * i.grams) / 100, protein: t.protein + (n(i.food.per100.protein) * i.grams) / 100, carbs: t.carbs + (n(i.food.per100.carbs) * i.grams) / 100, fat: t.fat + (n(i.food.per100.fat) * i.grams) / 100 }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
   const add = (f: Food) => { haptic(); setItems((x) => [...x, { food: f, grams: servingOf(f).grams }]); setQ(''); toast(`${splitName(f.name).title} added`); };
@@ -89,6 +90,11 @@ export default function MealBuilder() {
           <Plate items={items} onGrams={setGrams} onRemove={(i) => setItems((x) => x.filter((_, j) => j !== i))} />
           <label className="label mt-5" htmlFor="meal-name">Name this meal</label>
           <input id="meal-name" className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder={items.length ? defaultName(items) : 'e.g. My usual breakfast'} maxLength={60} />
+          <label className="label mt-5" htmlFor="meal-cooked">Weight after cooking (optional)</label>
+          <div className="relative"><input id="meal-cooked" inputMode="decimal" className="field pr-10" value={cooked} onChange={(e) => setCooked(e.target.value.replace(/[^\d.]/g, ''))} placeholder={`Raw total ${fmt(items.reduce((t, i) => t + i.grams, 0))} g`} /><span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-silver">g</span></div>
+          {(() => { const w = Number(cooked) > 0 ? Number(cooked) : items.reduce((t, i) => t + i.grams, 0); return w > 0 && (
+            <p className="num mt-2 rounded-2xl bg-raised px-4 py-3 text-[14px]" data-testid="meal-per100">Per 100 g of the finished meal: <b>{fmt((total.kcal * 100) / w)} kcal</b> · {fmt((total.protein * 100) / w, 1)} g protein · {fmt((total.carbs * 100) / w, 1)} g carbs · {fmt((total.fat * 100) / w, 1)} g fat</p>
+          ); })()}
         </section>
       )}
 
