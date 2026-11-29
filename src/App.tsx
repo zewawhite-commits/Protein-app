@@ -24,7 +24,6 @@ import Profile from './pages/Profile';
 import Onboarding from './pages/Onboarding';
 
 const Insights = lazy(() => import('./pages/Insights'));
-const HistoryHub = lazy(() => import('./pages/HistoryHub'));
 const Plants = lazy(() => import('./pages/Plants'));
 const Streak = lazy(() => import('./pages/Streak'));
 const Recipes = lazy(() => import('./pages/Recipes'));
@@ -44,7 +43,6 @@ const Terms = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Terms
 const Refunds = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Refunds })));
 const Credits = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Credits })));
 const Help = lazy(() => import('./pages/Help'));
-const Reports = lazy(() => import('./pages/Reports'));
 const Routines = lazy(() => import('./pages/Routines'));
 const Messages = lazy(() => import('./pages/Messages'));
 const PrivacySettings = lazy(() => import('./pages/PrivacySettings'));
@@ -85,7 +83,7 @@ export default function App() {
           <Route path="history" element={<History />} />
           <Route path="food" element={<Navigate to="/add" replace />} />
           <Route path="insights" element={<Insights />} />
-          <Route path="insights/history" element={<HistoryHub />} />
+          <Route path="insights/history" element={<Navigate to="/insights?tab=history" replace />} />
           <Route path="planner" element={<Navigate to="/coach?view=plan&sub=week" replace />} />
           <Route path="coach" element={<Coach />} />
           <Route path="groups" element={<Groups />} />
@@ -108,7 +106,7 @@ export default function App() {
         <Route path="refunds" element={<Refunds />} />
         <Route path="credits" element={<Credits />} />
         <Route path="help" element={<Help />} />
-        <Route path="reports" element={<Reports />} />
+        <Route path="reports" element={<Navigate to="/insights?tab=reports" replace />} />
         <Route path="routines" element={<Routines />} />
         <Route path="workout" element={<LiveWorkout />} />
         <Route path="train" element={<Train />} />

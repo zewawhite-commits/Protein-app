@@ -2,6 +2,9 @@ import { FastingCard } from '@/components/Fasting';
 import { GoalsSummary } from './Goals';
 import { MEAL_LABELS, MEAL_ORDER } from '@/lib/meals';
 import { Link, useSearchParams } from 'react-router-dom';
+import { Suspense, lazy } from 'react';
+import { EverythingElse } from './History';
+const ReportsEmbedded = lazy(() => import('./Reports'));
 import { ActivitySummary } from '@/components/ActivitySummary';
 import { MovementWeek } from '@/components/Movement';
 import { WeightHistory } from '@/components/WeightHistory';
@@ -33,7 +36,7 @@ const METRICS: { value: Metric; label: string; unit: string }[] = [
 ];
 
 export default function Insights() {
-  const [fastParams] = useSearchParams();
+  const [fastParams, setFastParams] = useSearchParams();
   const showFasting = useStore((st) => (st.fasts?.length ?? 0) > 0) || fastParams.get('fast') === '1';
   const [range, setRange] = useState<Range>('7');
   const [metric, setMetric] = useState<Metric>('kcal');
@@ -84,9 +87,21 @@ export default function Insights() {
     };
   }, [entries, goalHistory, profile, range, metric]);
 
+  const progressTab = fastParams.get('tab') === 'reports' ? 'reports' : fastParams.get('tab') === 'history' ? 'history' : 'overview';
+  const tabs = (
+    <div className="mb-4"><Segmented full value={progressTab} onChange={(t) => setFastParams(t === 'overview' ? {} : { tab: t }, { replace: true })} options={[{ value: 'overview', label: 'Overview' }, { value: 'reports', label: 'Reports' }, { value: 'history', label: 'History' }]} /></div>
+  );
+  if (progressTab !== 'overview') return (
+    <div className="animate-fade-up">
+      <PageHeader title="Progress" />
+      {tabs}
+      {progressTab === 'reports' ? <Suspense fallback={null}><ReportsEmbedded embedded /></Suspense> : <EverythingElse title="" onProgress />}
+    </div>
+  );
   return (
     <div className="animate-fade-up">
-      <PageHeader title="Progress" right={<span className="flex gap-2"><Link to="/reports" className="chip !h-10">Reports</Link><Link to="/insights/history" className="chip chip-on !h-10" data-testid="progress-history">History</Link></span>} />
+      <PageHeader title="Progress" />
+      {tabs}
       <GoalsSummary />
 
       {/* 1. Weight */}

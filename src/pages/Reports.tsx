@@ -36,7 +36,7 @@ function range(period: Exclude<Period, 'custom' | 'day'>, offset: number): { fro
  * Weekly, monthly and yearly reports, worked out from your own logs (any past period, so they are
  * always there to revisit). Averages use only days with food logged; missing days are not zero.
  */
-export default function Reports() {
+export default function Reports({ embedded = false }: { embedded?: boolean }) {
   const nav = useNavigate();
   const [period, setPeriod] = useState<Period>('week');
   const [day, setDay] = useState(todayKey());
@@ -132,10 +132,10 @@ export default function Reports() {
   };
 
   return (
-    <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16 print:max-w-none">
-      <header className="pt-safe flex items-center gap-3 pb-4 print:hidden">
-        <button onClick={() => nav(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Reports</h1>
+    <div className={embedded ? 'print:max-w-none' : 'mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16 print:max-w-none'}>
+      <header className={embedded ? 'flex items-center justify-end gap-3 pb-3 print:hidden' : 'pt-safe flex items-center gap-3 pb-4 print:hidden'}>
+        {!embedded && <button onClick={() => nav(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>}
+        {!embedded && <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Reports</h1>}
         <button onClick={() => void (period === 'day' ? downloadDailyReport(day) : savePdf())} className="chip !h-10"><Download size={15} /> PDF</button>
       </header>
       <div className="print:hidden"><Segmented full value={period} onChange={(p) => { setPeriod(p); setOffset(0); }} options={[{ value: 'day', label: 'Daily' }, { value: 'week', label: 'Weekly' }, { value: 'month', label: 'Monthly' }, { value: 'year', label: 'Yearly' }, { value: 'custom', label: 'Custom' }]} /></div>
