@@ -78,7 +78,7 @@ function Discover({ index, writtenByName, onOpen, saved, onSave }: { index: Inde
   const list = useMemo(() => {
     if (!index) return [];
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return index.filter((r) => {
+    const out = index.filter((r) => {
       if (region !== 'All' && r.region !== region) return false;
       if (type !== 'All' && r.type !== type) return false;
       if (words.length && !words.every((w) => `${r.name} ${r.country ?? ''} ${r.cuisine} ${r.ingredients.map((i) => i.name).join(' ')}`.toLowerCase().includes(w))) return false;
@@ -89,6 +89,11 @@ function Discover({ index, writtenByName, onOpen, saved, onSave }: { index: Inde
       if (mineDiet && diet && !fitsDiet(r.food, diet)) return false;
       return !foodAllergens(r.food, avoid).length;
     });
+    if (!words.length) return out;
+    // Searching: dishes named for it first ("fried rice" → Egg fried rice, Nasi goreng…), then ones that only use it.
+    const phrase = words.join(' ');
+    const rank = (r: IndexedRecipe) => { const n = `${r.name} ${(r.food.name.match(/\(([^)]*)\)/)?.[1] ?? '')}`.toLowerCase(); return n.includes(phrase) ? 0 : words.every((w) => n.includes(w)) ? 1 : 2; };
+    return out.map((r, i) => ({ r, i, k: rank(r) })).sort((a, b) => a.k - b.k || a.i - b.i).map((x) => x.r);
   }, [index, q, region, type, quick, mineDiet, diet, avoid, writtenByName]);
   return (
     <section className="mt-4" data-testid="recipe-discover">

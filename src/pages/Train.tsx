@@ -81,7 +81,8 @@ function WorkoutsTab({ all }: { all: Exercise[] | null }) {
   const [level, setLevel] = useState<0 | 1 | 2 | 3>(0);
   const [kit, setKit] = useState<'' | Kit>('');
   const [focus, setFocus] = useState<'' | Focus>('');
-  const [open, setOpen] = useState<Workout | null>(null);
+  const [params] = useSearchParams();
+  const [open, setOpen] = useState<Workout | null>(() => WORKOUTS.find((w) => w.id === params.get('w')) ?? null);
   const list = WORKOUTS.filter((w) => (!time || w.minutes <= time) && (!level || w.level === level) && (!kit || w.kit === kit) && (!focus || w.focus === focus));
   return (
     <section aria-label="Ready-made workouts" className="space-y-3">

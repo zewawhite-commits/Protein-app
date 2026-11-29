@@ -12,6 +12,7 @@ import { useCoachContext } from '@/pages/Coach';
 import { SignInButtons } from './SignIn';
 import { GuideSheet } from './ExerciseGuide';
 import { PlanBadge } from './PlanBadge';
+import { WORKOUTS, KIT_NAMES } from '@/data/workouts';
 import { cx } from './ui';
 import { haptic, toast } from './fx';
 
@@ -78,11 +79,8 @@ export function WorkoutView() {
 
   return (
     <div className="space-y-4 pb-6">
-      <Link to="/train" className="card flex items-center gap-3 p-4 transition active:scale-[.99]">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary"><Dumbbell size={20} /></span>
-        <span className="min-w-0 flex-1"><span className="block font-bold">Workouts and exercise library</span><span className="block text-[13px] text-silver">Ready-made workouts, 900+ exercises with photos, your history. Free.</span></span>
-        <ChevronRight size={18} className="shrink-0 text-dim" />
-      </Link>
+      <FreeWorkouts />
+      <h2 className="px-1 pt-2 text-[18px] font-bold">Personalised AI plan</h2>
       <PlanBadge needs="plus" what="Personalised AI workout plans" />
       {editing ? (
         <section className="card p-5">
@@ -218,3 +216,34 @@ function DayCard({ day, defaultOpen, index }: { day: WorkoutDay; defaultOpen: bo
     </section>
   );
 }
+
+/** Free for everyone: ready-made workouts that say exactly what to do, saved workouts, and the full library. */
+function FreeWorkouts() {
+  const routines = useStore((s) => s.routines);
+  const picks = ['starter_full', 'home_full_20', 'core_15', 'cardio_easy_10', 'lower_body_25', 'upper_home'].map((id) => WORKOUTS.find((w) => w.id === id)).filter((w): w is (typeof WORKOUTS)[number] => !!w);
+  return (
+    <section data-testid="free-workouts">
+      <div className="flex items-center justify-between px-1">
+        <h2 className="text-[18px] font-bold">Free workouts</h2>
+        <span className="rounded-full bg-good/12 px-2.5 py-0.5 text-[12px] font-bold text-good">FREE</span>
+      </div>
+      <p className="mt-1 px-1 text-[14px] text-silver">Step-by-step: every exercise tells you the starting position, the steps, breathing, how many and common mistakes.</p>
+      <div className="mt-3 grid gap-2">
+        {picks.map((w) => (
+          <Link key={w.id} to={`/train?tab=workouts&w=${w.id}`} className="card flex items-center gap-3 p-3.5 transition active:scale-[.99]">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent"><Dumbbell size={20} /></span>
+            <span className="min-w-0 flex-1"><span className="block truncate font-bold">{w.name}</span><span className="block text-[13px] text-silver">{w.minutes} min · {w.level === 1 ? 'Beginner' : w.level === 2 ? 'Intermediate' : 'Advanced'} · {KIT_NAMES[w.kit]} · {w.moves.length} exercises</span></span>
+            <ChevronRight size={18} className="shrink-0 text-dim" />
+          </Link>
+        ))}
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <Link to="/train?tab=workouts" className="btn-ghost !h-11 text-[14px]">All {WORKOUTS.length} workouts</Link>
+        <Link to="/train?tab=exercises" className="btn-ghost !h-11 text-[14px]">Exercise library</Link>
+        <Link to="/train?tab=saved" className="btn-ghost !h-11 text-[14px]">My workouts{routines.length ? ` (${routines.length})` : ''}</Link>
+        <Link to="/workout" className="btn-ghost !h-11 text-[14px]">Start empty workout</Link>
+      </div>
+    </section>
+  );
+}
+

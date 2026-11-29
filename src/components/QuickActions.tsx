@@ -11,7 +11,7 @@ export function QuickActions({ dateQuery = '' }: { dateQuery?: string }) {
     { to: `/barcode${dateQuery}`, icon: ScanBarcode, label: 'Barcode' },
     { to: join('/add', 'tab=saved'), icon: Bookmark, label: 'Saved meals' },
     { to: '/recipes', icon: ChefHat, label: 'Recipes' },
-    { to: '/train', icon: Dumbbell, label: 'Exercises' },
+    { to: '/train', icon: Dumbbell, label: 'Workouts' },
   ];
   return (
     <div className="mb-6">

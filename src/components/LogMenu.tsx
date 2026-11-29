@@ -36,7 +36,8 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
     ] },
     { title: 'Create', items: [
       { icon: PlusSquare, label: 'Create food', sub: 'Your own numbers', to: `/add?create=1${q ? `&${q.slice(1)}` : ''}` },
-      { icon: Layers, label: 'Create recipe', sub: 'Ingredients → per serving', to: '/recipe' },
+      { icon: Layers, label: 'Build a meal', sub: 'Several foods, one tap', to: `/meal${q}` },
+      { icon: ChefHat, label: 'Create recipe', sub: 'Ingredients → per serving', to: '/recipe' },
       { icon: Download, label: 'Import recipe', sub: 'Link, text or photo', to: '/recipe?import=1' },
     ] },
     { title: 'Activity', items: [

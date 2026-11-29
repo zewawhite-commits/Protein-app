@@ -361,7 +361,11 @@ function searchTerms(terms: string[], opts: SearchOptions): Food[] {
     if (it.food.source === 'custom') score += 8;
     if (quickPickIds.has(it.food.id)) score += 14;
     // A dish people ask for by name ("jollof rice", "moin moin") — not when the word is incidental ("toast" in beans on toast).
-    if (it.food.source === 'recipe' && (firstPos === 0 || firstPos >= it.nameWords) && !(isIngredient && it.nameWords > 1)) score += 12;
+    // Also when the whole phrase is in the dish's own name ("fried rice" → "Egg fried rice", "Chicken fried rice"), wherever it sits.
+    // …only when the dish is a kind of it: the name ends with the phrase ("Egg fried rice"), not "Peanut butter sandwich".
+    const named = terms.length > 1 && it.food.source === 'recipe' && !/^(vegan|vegetarian|high-protein|fresh|homemade|plain|classic|simple|mini|easy) /.test(it.lower) && (it.lower.split(' (')[0].endsWith(phrase) || it.norm.split(' (')[0].endsWith(phrase));
+    if (it.food.source === 'recipe' && (firstPos === 0 || firstPos >= it.nameWords || named) && !(isIngredient && it.nameWords > 1)) score += 12;
+    if (named && it.food.source === 'recipe') score += 20;
     // The exact phrase appears in the name ("sesame seeds" → "Seeds, sesame seeds, whole", not sesame paste).
     if (terms.length > 1 && (it.lower.includes(phrase) || it.norm.includes(phrase))) score += 10;
     // Food tables name things the other way round: "brown rice" is "Rice, brown", "whole milk" is "Milk, whole".
