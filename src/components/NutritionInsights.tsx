@@ -101,7 +101,7 @@ export function PlantNutrients() {
   const profile = useStore((s) => s.profile);
   const goal = profile ? dailyGoal(profile) : 0;
   const level = plantLevel(profile?.diet);
-  const show = !!level || profile?.diet === 'flexitarian';
+  const show = !!level; // only for people who chose vegetarian, vegan or plant-based
   const { items, loggedDays } = useMemo(() => (show ? plantNutrients(entries, todayKey(), goal) : { items: [], loggedDays: 0 }), [entries, goal, show]);
   if (!show) return null;
   return (
@@ -134,9 +134,10 @@ export function PlantNutrients() {
 /** How many different plant foods you ate this week and month, to encourage variety. Everyone sees it. */
 export function PlantDiversity() {
   const entries = useStore((s) => s.entries);
+  const plantDiet = useStore((s) => !!plantLevel(s.profile?.diet));
   const d = useMemo(() => plantDiversity(entries, todayKey()), [entries]);
   const [all, setAll] = useState(false);
-  if (!d.week.length && !d.month) return null;
+  if (!plantDiet || (!d.week.length && !d.month)) return null;
   const diff = d.week.length - d.lastWeek;
   return (
     <section className="card mt-4 p-5" aria-label="Plant variety" data-testid="plant-diversity">

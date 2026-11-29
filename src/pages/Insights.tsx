@@ -1,7 +1,7 @@
 import { FastingCard } from '@/components/Fasting';
 import { GoalsSummary } from './Goals';
 import { MEAL_LABELS, MEAL_ORDER } from '@/lib/meals';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ActivitySummary } from '@/components/ActivitySummary';
 import { MovementWeek } from '@/components/Movement';
 import { WeightHistory } from '@/components/WeightHistory';
@@ -33,6 +33,8 @@ const METRICS: { value: Metric; label: string; unit: string }[] = [
 ];
 
 export default function Insights() {
+  const [fastParams] = useSearchParams();
+  const showFasting = useStore((st) => (st.fasts?.length ?? 0) > 0) || fastParams.get('fast') === '1';
   const [range, setRange] = useState<Range>('7');
   const [metric, setMetric] = useState<Metric>('kcal');
   const unit = METRICS.find((m) => m.value === metric)!.unit;
@@ -197,7 +199,7 @@ export default function Insights() {
         <BeyondTheScale />
         <Measurements />
         <ProgressPhotos />
-        <FastingCard />
+        {showFasting && <div id="fasting"><FastingCard /></div>}
       </div>
 
       {/* Plus extras: one quiet line instead of a teaser card in every section. */}

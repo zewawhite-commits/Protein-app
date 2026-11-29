@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarPlus, Bookmark, ScanText, Camera, Mic, ChefHat, Dumbbell, PenLine, ScanBarcode, Search, Trash2, Footprints, BookOpen, Layers, Zap } from 'lucide-react';
+import { CalendarPlus, Bookmark, ScanText, Camera, Mic, ChefHat, Dumbbell, PenLine, ScanBarcode, Search, Trash2, Footprints, BookOpen, Layers, Zap, Timer } from 'lucide-react';
 import { StepsSheet } from './Movement';
 import { QuickCalories } from './QuickCalories';
 import { useStore } from '@/store/useStore';
@@ -41,6 +41,7 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
     { title: 'Activity', items: [
       { icon: Dumbbell, label: 'Log workout', sub: 'Start, follow or record', run: () => { haptic(); onClose(); setPick(true); } },
       { icon: Footprints, label: 'Steps', sub: 'Steps & movement', run: () => { haptic(); onClose(); setStepsOpen(true); } },
+      { icon: Timer, label: 'Fasting timer', sub: 'Start or end a fast', to: '/insights?fast=1#fasting' },
     ] },
   ];
   return (
