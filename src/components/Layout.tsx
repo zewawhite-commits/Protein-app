@@ -60,17 +60,17 @@ export function Layout() {
       {/* Bottom bar (phones and tablets) */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-32 bg-gradient-to-t from-bg via-bg/80 to-transparent" />
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-lg items-center gap-3 px-5"
+        className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-lg items-center gap-3 px-3 min-[380px]:px-5"
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }}
         aria-label="Main"
       >
-        <div className="card relative flex h-[68px] flex-1 items-center justify-around !rounded-full px-2">
+        <div className="card relative flex h-[68px] flex-1 items-center justify-around !rounded-full px-1">
           {[tabs[0], tabs[1], tabs[2], null, tabs[3], tabs[4]].map((t) => t ? (
             <NavLink
               key={t.to}
               to={t.to}
               end={t.to === '/'}
-              className={({ isActive }) => cx('flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[12px] font-semibold transition', isActive ? 'text-ink' : 'text-dim')}
+              className={({ isActive }) => cx('flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition min-[380px]:text-[12px]', isActive ? 'text-ink' : 'text-dim')}
             >
               {({ isActive }) => (
                 <>
@@ -83,7 +83,7 @@ export function Layout() {
             <span key="add" className="flex flex-1 justify-center">
               <button
                 onClick={() => setMenu(true)}
-                className="-mt-7 grid h-[64px] w-[64px] place-items-center rounded-full bg-primary text-on-primary transition active:scale-95"
+                className="-mt-7 grid h-[58px] w-[58px] place-items-center rounded-full bg-primary text-on-primary transition active:scale-95"
                 style={{ boxShadow: '0 10px 26px -8px rgb(var(--primary) / 0.55)' }}
                 aria-label="Log food"
               >

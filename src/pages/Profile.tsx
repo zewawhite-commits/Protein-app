@@ -151,7 +151,11 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
       {isSettings && !sec && (
         <div className="mt-3 card p-1.5" data-testid="settings-menu">
           {SETTINGS_SECTIONS.filter(([k]) => k !== 'admin' || isOwner).map(([k, label, sub]) => (
-            <Link key={k} to={`/settings?s=${k}`} className="block"><Row icon={SECTION_ICON[k]} label={label} chevron><span className="text-sm text-silver">{sub}</span></Row></Link>
+            <Link key={k} to={`/settings?s=${k}`} className="flex items-center gap-3 rounded-2xl px-3 py-3 transition active:bg-raised" data-testid="settings-row">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised">{SECTION_ICON[k]}</span>
+              <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-snug">{label}</span><span className="block text-[14px] leading-snug text-silver">{sub}</span></span>
+              <ChevronRight size={18} className="shrink-0 text-dim" />
+            </Link>
           ))}
           <p className="px-4 pb-2 pt-3 text-center text-xs font-medium text-dim">Nutivili AI {__APP_VERSION__}</p>
         </div>
