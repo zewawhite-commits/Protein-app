@@ -4,7 +4,7 @@ import { WaterCard } from '@/components/Water';
 import { Logo } from '@/components/Logo';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, ChevronRight, Copy, Download, Droplet, Drumstick, Flame, Plus, Wheat } from 'lucide-react';
+import { Check, ChevronRight, Copy, Droplet, Drumstick, Flame, Plus, Wheat } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { useDay, useFoodLookup } from '@/lib/hooks';
 import { addDays, fromKey, relativeDay, todayKey, weekOf } from '@/lib/dates';
@@ -15,7 +15,6 @@ import type { Food, LogEntry } from '@/lib/types';
 import { SleepCard } from '@/components/Sleep';
 import { MovementCard } from '@/components/Movement';
 import { FastingCard } from '@/components/Fasting';
-import { downloadDailyReport } from '@/lib/dailyReport';
 import type { HomeNutrient } from '@/lib/types';
 import { HomeInsights } from '@/components/HomeInsights';
 import { Pill, Ring, Sheet, cx, fmt } from '@/components/ui';
@@ -23,6 +22,7 @@ import { BrandName, CountUp, haptic, toast } from '@/components/fx';
 import { loggingStreak } from '@/lib/streak';
 import { EntryRow } from '@/components/EntryRow';
 import { PlanCheckSheet, PlanDueCard } from '@/components/PlanCheck';
+import { HomeRecipes, HomeWorkout } from '@/components/HomeDiscover';
 import { Suggestions } from '@/components/Suggestions';
 import { QuickActions } from '@/components/QuickActions';
 import { FoodSheet } from '@/components/FoodSheet';
@@ -64,6 +64,8 @@ export default function Today() {
   const lookup = useFoodLookup();
   const [editing, setEditing] = useState<LogEntry | null>(null);
   const [checking, setChecking] = useState<LogEntry | null>(null);
+  // Fasting shows on Home only while a fast is running (start one from the + menu or Progress).
+  const fastRunning = useStore((s) => (s.fasts ?? []).some((f) => !f.end));
   const { streak } = useGoalStats(date);
   void streak;
   const allEntries = useStore((s) => s.entries);
@@ -164,13 +166,14 @@ export default function Today() {
       </section>
       </div>
 
+      {isToday && <HomeRecipes />}
+      {isToday && <HomeWorkout />}
       <ExerciseList date={date} />
-      <button onClick={() => void downloadDailyReport(date)} className="btn-ghost mt-4 w-full"><Download size={16} /> Download this day’s full report</button>
       {isToday && !quietAi && <div className="mt-2"><Suggestions remaining={Math.max(0, goal - totals.protein)} kcalLeft={targets ? targets.kcal - totals.kcal : undefined} /></div>}
       <WaterCard date={date} />
       <SleepCard date={date} />
       <MovementCard date={date} />
-      {isToday && <FastingCard />}
+      {isToday && fastRunning && <FastingCard />}
 
       <PlanCheckSheet entry={checking} onClose={() => setChecking(null)} />
       <FoodSheet food={editing ? entryAsFood(editing, lookup) : null} entry={editing ?? undefined} date={date} onClose={() => setEditing(null)} />

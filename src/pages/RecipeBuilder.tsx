@@ -14,8 +14,10 @@ import { haptic, toast } from '@/components/fx';
 import { RecipeImport, type ImportResult } from '@/components/RecipeImport';
 import { standardRecipe } from '@/lib/recipe';
 import { CreateFood } from '@/components/CreateFood';
-import { todayKey } from '@/lib/dates';
-import { FoodSheet } from '@/components/FoodSheet';
+import { addDays, fromKey, mealForNow, todayKey } from '@/lib/dates';
+import { MEAL_LABELS, defaultMeal } from '@/lib/meals';
+import type { Meal } from '@/lib/types';
+import { BookOpen, CalendarPlus, Apple } from 'lucide-react';
 import { plateParts } from '@/lib/plate';
 
 export { recipePer100 } from '@/lib/recipeMath';
@@ -144,24 +146,45 @@ export default function RecipeBuilder() {
   /** Ingredients with a gap in the main numbers: saved as they are and flagged, never filled with zero. */
   const gaps = items.filter((i) => i.per100.kcal == null || i.per100.carbs == null || i.per100.fat == null);
   const foodOf = (id: string): Food | undefined => db?.byId.get(id) ?? custom.find((c) => c.id === id);
-  // Saving and logging are separate: save keeps the recipe; "Add to diary" / "Add to meal plan" open the
-  // normal amount, meal and date picker for the saved recipe, so nothing is logged without choosing to.
-  const [after, setAfter] = useState<{ food: Food; plan: boolean } | null>(null);
-  function save(next: 'none' | 'diary' | 'plan' = 'none') {
-    const food = upsert({
-      id: existing?.id,
-      name: name.trim(),
-      category: 'My recipes',
-      state: 'cooked',
-      per100,
-      portions: [{ label: `1 ${unitName.trim() || 'serving'}`, grams: Math.round(servingGrams) }],
-      sourceNote: `My recipe, ${Math.round(cookedGrams)} g cooked: ${items.map((i) => `${Math.round(i.grams)} g ${i.name}`).join('; ')}`,
-      recipe: { ingredients: items, cookedGrams: Math.round(cookedGrams), servings: nServings, ...(steps.trim() ? { steps: steps.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 40) } : {}) },
-    });
-    if (!food) return;
-    toast(existing ? 'Recipe updated' : 'Saved to My recipes');
-    if (next !== 'none') { setAfter({ food, plan: next === 'plan' }); return; }
-    navigate('/recipes?tab=mine', { replace: true });
+  // Three independent choices: keep it in My recipes, keep it in My foods, and/or log servings now.
+  // Nothing is logged unless "Add to food diary" is ticked.
+  const addEntry = useStore((s) => s.addEntry);
+  const [toRecipes, setToRecipes] = useState(true);
+  const [toFoods, setToFoods] = useState(false);
+  const [toDiary, setToDiary] = useState(false);
+  const [dDate, setDDate] = useState(params.get('date') ?? todayKey());
+  const [dMeal, setDMeal] = useState<Meal>(() => defaultMeal(mealForNow()));
+  const [dServ, setDServ] = useState('1');
+  const nEat = Math.max(0, Number(dServ.replace(',', '.')) || 0);
+  function save() {
+    if (!toRecipes && !toFoods && !toDiary) { toast('Choose at least one option'); return; }
+    const portions = [{ label: `1 ${unitName.trim() || 'serving'}`, grams: Math.round(servingGrams) }];
+    let logFood: Food | undefined;
+    const done: string[] = [];
+    if (toRecipes) {
+      logFood = upsert({
+        id: existing?.id, name: name.trim(), category: 'My recipes', state: 'cooked', per100, portions,
+        sourceNote: `My recipe, ${Math.round(cookedGrams)} g cooked: ${items.map((i) => `${Math.round(i.grams)} g ${i.name}`).join('; ')}`,
+        recipe: { ingredients: items, cookedGrams: Math.round(cookedGrams), servings: nServings, ...(steps.trim() ? { steps: steps.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 40) } : {}) },
+      });
+      done.push(existing ? 'recipe updated' : 'saved to My recipes');
+    }
+    if (toFoods) {
+      // One My foods copy per name: saving again updates it instead of making duplicates.
+      const same = custom.find((c) => !c.recipe && !c.archived && c.name.trim().toLowerCase() === name.trim().toLowerCase());
+      const f = upsert({ id: same?.id, name: name.trim(), category: 'My foods', state: 'cooked', per100, portions, sourceNote: `Made from my recipe (${items.length} ingredients, ${Math.round(cookedGrams)} g cooked)` });
+      logFood ??= f;
+      done.push('saved to My foods');
+    }
+    if (toDiary && nEat > 0) {
+      const food: Food = logFood ?? { id: `once:${crypto.randomUUID()}`, name: name.trim(), source: 'custom', state: 'cooked', per100, portions } as Food;
+      const future = dDate > todayKey();
+      addEntry({ date: dDate, meal: dMeal, food, grams: Math.round(servingGrams * nEat), planned: future });
+      done.push(future ? `planned for ${fromKey(dDate).toLocaleDateString(undefined, { weekday: 'long' })}` : `${fmt(nEat, 1)} ${unitName.trim() || 'serving'}${nEat === 1 ? '' : 's'} added to ${MEAL_LABELS[dMeal]}`);
+    }
+    haptic([10, 30, 10]);
+    toast(done.join(' · ').replace(/^./, (c) => c.toUpperCase()));
+    navigate(toDiary && !toRecipes && !toFoods ? '/' : toRecipes ? '/recipes?tab=mine' : '/add?tab=myfoods', { replace: true });
   }
 
   return (
@@ -291,13 +314,32 @@ export default function RecipeBuilder() {
 
       <label className="label mt-5" htmlFor="rb-steps">Method (optional)</label>
       <textarea id="rb-steps" value={steps} onChange={(e) => setSteps(e.target.value)} rows={5} maxLength={6000} placeholder={'One step per line\n1. Wash the rice…'} className="field !h-auto resize-y py-3 text-[15px]" />
-      <button onClick={() => save('none')} disabled={!valid} className="btn-primary mt-6 w-full" data-testid="save-recipe">{existing ? 'Save changes' : 'Save to My recipes'}</button>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <button onClick={() => save('diary')} disabled={!valid} className="btn-ghost !h-12 text-sm">Save + add to diary</button>
-        <button onClick={() => save('plan')} disabled={!valid} className="btn-ghost !h-12 text-sm">Save + add to meal plan</button>
-      </div>
-      <p className="mt-2 text-center text-xs text-dim">Saving never logs food. To log it, choose the amount, meal and day in the next step.</p>
-      <FoodSheet food={after?.food ?? null} date={todayKey()} preset={after?.plan ? { plan: true } : undefined} onClose={() => { setAfter(null); navigate('/recipes?tab=mine', { replace: true }); }} onSaved={() => { setAfter(null); navigate('/', { replace: true }); }} />
+      <section className="card mt-6 p-4" data-testid="save-options">
+        <p className="text-[17px] font-bold">Save your creation</p>
+        <p className="mt-0.5 text-[13px] text-silver">Choose one or more. Saving never logs food.</p>
+        <div className="mt-3 grid gap-2">
+          <Choice on={toRecipes} set={setToRecipes} icon={<BookOpen size={18} />} title={existing ? 'Update in My recipes' : 'Save to My recipes'} sub="Ingredients, method, servings and nutrition, to cook again" tag="Reusable recipe" testid="opt-recipes" />
+          <Choice on={toFoods} set={setToFoods} icon={<Apple size={18} />} title="Save to My foods" sub="The finished dish and its numbers, for quick logging and search" tag="Reusable food" testid="opt-foods" />
+          <Choice on={toDiary} set={setToDiary} icon={<CalendarPlus size={18} />} title="Add to food diary" sub="Choose the day, meal and how many servings you ate" tag="Logs what you ate" testid="opt-diary" />
+        </div>
+        {toDiary && (
+          <div className="mt-3 space-y-3 rounded-2xl bg-raised p-3">
+            <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
+              {[-1, 0, 1, 2, 3, 4, 5, 6].map((d) => addDays(todayKey(), d)).map((d) => <button key={d} onClick={() => setDDate(d)} aria-pressed={dDate === d} className={cx('chip !h-9 shrink-0 text-[13px]', dDate === d && 'chip-on')}>{d === todayKey() ? 'Today' : d === addDays(todayKey(), -1) ? 'Yesterday' : fromKey(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</button>)}
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">{(['breakfast', 'lunch', 'dinner', 'snack'] as Meal[]).map((m) => <button key={m} onClick={() => setDMeal(m)} aria-pressed={dMeal === m} className={cx('chip !h-9 justify-center text-[13px]', dMeal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
+            <label className="flex items-center gap-3">
+              <span className="flex-1 text-[14px] font-semibold">{(unitName.trim() || 'serving').replace(/^./, (c) => c.toUpperCase())}s eaten</span>
+              <input inputMode="decimal" value={dServ} onChange={(e) => setDServ(e.target.value.replace(/[^\d.,]/g, '').slice(0, 4))} className="field !h-10 !w-20 text-center" aria-label="Servings eaten" data-testid="servings-eaten" />
+            </label>
+            <p className="num text-[14px]">{fmt(servingGrams * nEat)} g · <b>{perServing(per100.kcal) == null ? '–' : fmt(perServing(per100.kcal)! * nEat)} kcal</b> · {perServing(per100.protein) == null ? '–' : fmt(perServing(per100.protein)! * nEat, 1)} g protein</p>
+            {dDate > todayKey() && <p className="text-[12px] text-dim">A future day is planned, not counted, until you say you ate it.</p>}
+          </div>
+        )}
+        <button onClick={save} disabled={!valid || (!toRecipes && !toFoods && !toDiary) || (toDiary && nEat <= 0)} className="btn-primary mt-4 w-full" data-testid="save-recipe">
+          {[toRecipes && (existing ? 'Update recipe' : 'Save recipe'), toFoods && 'save to My foods', toDiary && (dDate > todayKey() ? 'plan it' : 'add to diary')].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()) || 'Choose an option'}
+        </button>
+      </section>
       {base && <p className="mt-2 text-center text-xs text-dim">The original {base} stays as it is; this saves as your own meal.</p>}
       {existing && (
         <button onClick={() => { if (confirm('Delete this recipe? Meals you already logged with it stay in your history.')) { archive(existing.id, true); toast('Recipe deleted'); navigate('/add?tab=custom', { replace: true }); } }} className="mt-3 w-full text-sm font-semibold text-danger">Delete recipe</button>
@@ -305,3 +347,13 @@ export default function RecipeBuilder() {
     </div>
   );
 }
+
+function Choice({ on, set, icon, title, sub, tag, testid }: { on: boolean; set: (v: boolean) => void; icon: React.ReactNode; title: string; sub: string; tag: string; testid: string }) {
+  return (
+    <button role="checkbox" aria-checked={on} onClick={() => { haptic(); set(!on); }} data-testid={testid} className={cx('flex items-start gap-3 rounded-2xl border-2 p-3 text-left transition', on ? 'border-accent bg-accent/8' : 'border-line bg-surface')}>
+      <span className={cx('mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 text-[14px] font-bold', on ? 'border-accent bg-accent text-white' : 'border-line')}>{on ? '✓' : ''}</span>
+      <span className="min-w-0 flex-1"><span className="flex items-center gap-2 font-bold"><span className="text-accent">{icon}</span>{title}</span><span className="mt-0.5 block text-[13px] text-silver">{sub}</span><span className="mt-1.5 inline-block rounded-full bg-accent/10 px-2 py-0.5 text-[12px] font-semibold text-accent">{tag}</span></span>
+    </button>
+  );
+}
+

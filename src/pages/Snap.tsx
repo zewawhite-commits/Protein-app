@@ -491,17 +491,16 @@ export default function Snap() {
                 <p className="mt-2 text-[12px] text-dim">Per 100 {label.unit}, using the UK traffic-light thresholds. Fine in a balanced day — just good to know.</p>
               </div>
             ); })()}
-            <button
-              disabled={label.name.trim().length < 2}
-              onClick={() => {
-                const food = upsertCustomFood({ name: label.name.trim(), category: 'My foods', state: 'na', per100: label.per100, portions: label.servingGrams > 0 ? [{ label: '1 serving', grams: Math.round(label.servingGrams) }] : [], sourceNote: 'Read from a photo of the nutrition label, checked by you' });
-                toast('Saved to My recipes & foods');
-                setPick({ food, grams: label.servingGrams > 0 ? Math.round(label.servingGrams) : undefined, label: food.name, index: 0 });
-              }}
-              className="btn-primary mt-4 w-full"
-            >
-              {label.name.trim().length < 2 ? 'Add the product name' : 'Save and log'}
-            </button>
+            {(() => {
+              const keep = () => upsertCustomFood({ name: label.name.trim(), category: 'My foods', state: 'na', per100: label.per100, portions: label.servingGrams > 0 ? [{ label: '1 serving', grams: Math.round(label.servingGrams) }] : [], sourceNote: 'Read from a photo of the nutrition label, checked by you' });
+              const off = label.name.trim().length < 2;
+              return (
+                <div className="mt-4 grid gap-2">
+                  <button disabled={off} onClick={() => { keep(); toast('Saved to My foods'); }} className="btn-ghost w-full">{off ? 'Add the product name' : 'Save to My foods'}</button>
+                  <button disabled={off} onClick={() => { const food = keep(); toast('Saved to My foods. Choose how much you had'); setPick({ food, grams: label.servingGrams > 0 ? Math.round(label.servingGrams) : undefined, label: food.name, index: 0 }); }} className="btn-primary w-full">Save + add to diary</button>
+                </div>
+              );
+            })()}
           </div>
           {logged.size > 0 && <button onClick={back} className="btn-ghost mt-3 w-full">Done</button>}
         </div>

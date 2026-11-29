@@ -1,3 +1,4 @@
+import { FastingCard } from '@/components/Fasting';
 import { EverythingElse } from './History';
 import { GoalsSummary } from './Goals';
 import { MEAL_LABELS, MEAL_ORDER } from '@/lib/meals';
@@ -197,6 +198,7 @@ export default function Insights() {
         <BeyondTheScale />
         <Measurements />
         <ProgressPhotos />
+        <FastingCard />
       </div>
 
       {/* Plus extras: one quiet line instead of a teaser card in every section. */}

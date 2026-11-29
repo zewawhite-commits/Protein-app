@@ -253,7 +253,7 @@ export default function AddFood() {
         <div className="card mt-1 p-2">
           {groups.map((g) => (
             <div key={g.food.id}>
-              <FoodRow food={g.food} onClick={() => setSelected(g.food)} />
+              <FoodRow food={g.food} onClick={() => (!searching && (tab === 'myfoods' || tab === 'custom') && g.food.source === 'custom' ? nav(`/my/${encodeURIComponent(g.food.id)}`) : setSelected(g.food))} />
               {g.others.length > 0 && (
                 <button onClick={() => setOpenGroup((o) => (o === g.food.id ? null : g.food.id))} className={cx('mb-1 ml-[86px] mr-3 block text-left text-[12px] font-semibold', g.conflict ? 'text-warn' : 'text-silver')}>
                   {openGroup === g.food.id ? 'Hide' : 'Also in'} {g.others.length} other table{g.others.length > 1 ? 's' : ''}{g.conflict ? ` · calories differ (${Math.round(Math.min(...[g.food, ...g.others].map((x) => x.per100.kcal ?? 0)))}–${Math.round(Math.max(...[g.food, ...g.others].map((x) => x.per100.kcal ?? 0)))} per 100 g) — compare before choosing` : ' · values agree'}

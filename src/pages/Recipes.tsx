@@ -33,6 +33,8 @@ export default function Recipes() {
   const [saved, setSaved] = useState<string[]>(readSaved);
   const toggleSave = (id: string) => setSaved((s) => { const n = s.includes(id) ? s.filter((x) => x !== id) : [id, ...s]; try { localStorage.setItem(SAVED_KEY, JSON.stringify(n)); } catch { /* storage blocked */ } toast(s.includes(id) ? 'Removed from saved recipes' : 'Saved to your recipes'); return n; });
   const [open, setOpen] = useState<IndexedRecipe | null>(null);
+  // Opened from a link (Home recipe ideas): show that dish.
+  useEffect(() => { const id = params.get('open'); if (id && index) { const r = index.find((x) => x.food.id === id); if (r) { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); } } }, [index, params, writtenByName]);
   const [openWritten, setOpenWritten] = useState<LibraryRecipe | null>(null);
   const allCustom = useStore((s) => s.customFoods);
   const custom = useMemo(() => allCustom.filter((c) => c.recipe && !c.archived), [allCustom]);
@@ -53,9 +55,9 @@ export default function Recipes() {
         <section className="mt-4">
           {custom.length === 0 ? <div className="card p-5 text-[15px] text-silver">Recipes you create or import appear here, ready to log a serving or add to your meal plan. <Link to="/recipe" className="font-semibold text-accent">Create your first recipe</Link>.</div> : (
             <div className="card p-2">{custom.map((c) => (
-              <Link key={c.id} to={`/recipe?id=${encodeURIComponent(c.id)}`} className="flex items-center gap-3 rounded-2xl px-2 py-2.5">
+              <Link key={c.id} to={`/my/${encodeURIComponent(c.id)}`} className="flex items-center gap-3 rounded-2xl px-2 py-2.5" data-testid="my-recipe">
                 <FoodVisual name={c.name} size={48} />
-                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.name}</span><span className="text-[13px] text-silver">{c.recipe?.ingredients.length ?? 0} ingredients · {fmt(c.per100.kcal ?? 0)} kcal / 100 g</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.name}</span><span className="num text-[13px] text-silver">{fmt(((c.per100.kcal ?? 0) * (c.portions?.[0]?.grams ?? 100)) / 100)} kcal · {fmt((c.per100.protein * (c.portions?.[0]?.grams ?? 100)) / 100)} g protein per {(c.portions?.[0]?.label ?? '100 g').replace(/^1 /, '')} · {c.recipe?.servings ?? 1} servings</span></span>
               </Link>
             ))}</div>
           )}
