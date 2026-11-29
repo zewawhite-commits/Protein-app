@@ -26,6 +26,7 @@ import Onboarding from './pages/Onboarding';
 const Insights = lazy(() => import('./pages/Insights'));
 const Planner = lazy(() => import('./pages/Planner'));
 const Plants = lazy(() => import('./pages/Plants'));
+const Streak = lazy(() => import('./pages/Streak'));
 const Admin = lazy(() => import('./pages/Admin'));
 const Owner = lazy(() => import('./pages/Owner'));
 const Landing = lazy(() => import('./pages/Landing'));
@@ -93,6 +94,7 @@ export default function App() {
         <Route path="premium" element={<Premium />} />
         <Route path="recipe" element={<RecipeBuilder />} />
         <Route path="plants" element={<Plants />} />
+        <Route path="streak" element={<Streak />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
         <Route path="refunds" element={<Refunds />} />

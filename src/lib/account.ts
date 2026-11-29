@@ -100,8 +100,17 @@ export function useSession(): Session | null | undefined {
   return session;
 }
 
+/** The sign-in token for API calls, refreshed first if it has expired or is about to (e.g. after the phone slept),
+ * so signed-in people are never asked to sign in again. */
 export async function accessToken(): Promise<string | undefined> {
-  return (await supabase?.auth.getSession())?.data.session?.access_token;
+  if (!supabase) return undefined;
+  const s = (await supabase.auth.getSession()).data.session;
+  if (!s) return undefined;
+  if ((s.expires_at ?? 0) * 1000 - Date.now() < 60_000) {
+    const r = await supabase.auth.refreshSession().catch(() => null);
+    return r?.data.session?.access_token ?? s.access_token;
+  }
+  return s.access_token;
 }
 
 // ---------- cloud sync ----------

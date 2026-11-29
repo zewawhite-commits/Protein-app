@@ -20,6 +20,7 @@ import type { HomeNutrient } from '@/lib/types';
 import { HomeInsights } from '@/components/HomeInsights';
 import { Pill, Ring, Sheet, cx, fmt } from '@/components/ui';
 import { BrandName, CountUp, haptic, toast } from '@/components/fx';
+import { loggingStreak } from '@/lib/streak';
 import { EntryRow } from '@/components/EntryRow';
 import { Suggestions } from '@/components/Suggestions';
 import { QuickActions } from '@/components/QuickActions';
@@ -62,6 +63,9 @@ export default function Today() {
   const lookup = useFoodLookup();
   const [editing, setEditing] = useState<LogEntry | null>(null);
   const { streak } = useGoalStats(date);
+  void streak;
+  const allEntries = useStore((s) => s.entries);
+  const logStreak = useMemo(() => loggingStreak(allEntries, todayKey()).current, [allEntries]);
   const gentle = useStore((s) => !!s.settings.gentle);
   const simple = useStore((s) => s.settings.tracking === 'simple');
   const photoDiary = useStore((s) => s.settings.tracking === 'photo');
@@ -80,10 +84,10 @@ export default function Today() {
           <span className="flex items-center gap-2">
             <ColourDots />
             {!gentle && (
-              <Link to="/insights" aria-label={`${streak}-day streak — see your progress`} className="transition active:scale-95">
+              <Link to="/streak" aria-label={`${logStreak}-day logging streak`} data-testid="streak-icon" className="transition active:scale-95">
                 <Pill>
                   <Flame size={15} className="text-accent" fill="currentColor" fillOpacity={0.2} />
-                  <span className="num">{streak}</span>
+                  <span className="num">{logStreak}</span>
                 </Pill>
               </Link>
             )}

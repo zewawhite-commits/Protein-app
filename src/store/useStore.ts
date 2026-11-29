@@ -290,7 +290,7 @@ export const useStore = create<State>()(
       saveProfile: (p) =>
         set((s) => ({ profile: p, goalHistory: { ...s.goalHistory, [todayKey()]: dailyGoal(p) } })),
 
-      updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+      updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch, updatedAt: Date.now() } })),
 
       addEntry: ({ date, meal, food, grams, photoId, note, planned }) => {
         const entry: LogEntry = {

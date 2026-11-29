@@ -58,7 +58,7 @@ export default function Messages() {
   const nameOf = (id: string) => list?.find((c) => c.with === id)?.profile.display_name ?? 'Chat';
 
   return (
-    <Shell back={() => nav(-1)} right={<Link to="/privacy-settings" className="chip !h-10">Privacy</Link>}>
+    <Shell back={() => nav(-1)}>
       {sendingName && <p className="mb-3 rounded-2xl bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">Choose who to send “{sendingName}” to.</p>}
       {postId && <p className="mb-3 rounded-2xl bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">Choose who to send the post “{postTitle}” to.</p>}
       <div className="flex gap-2">

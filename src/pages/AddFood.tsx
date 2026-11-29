@@ -100,7 +100,12 @@ export default function AddFood() {
   const methodRe = METHODS.find((m) => m.value === method)?.re;
   // Vegetarian / vegan filter: starts from the person's own diet, can be switched off any time.
   const [plantOnly, setPlantOnly] = useState<'all' | 'vegetarian' | 'vegan'>(() => plantLevel(diet) ?? 'all');
-  const list = (searching ? results : browse).filter((f) => (!completeOnly || hasCoreNutrition(f)) && (!methodRe || methodRe.test(f.name)) && (plantOnly === 'all' || fitsDiet(f, plantOnly)));
+  const base = (searching ? results : browse).filter((f) => (!completeOnly || hasCoreNutrition(f)) && (!methodRe || methodRe.test(f.name)));
+  // The diet filter never hides foods silently: in a search, show how many matches it hid and let the person see them.
+  const hiddenByDiet = plantOnly === 'all' ? [] : base.filter((f) => !fitsDiet(f, plantOnly));
+  const [showHidden, setShowHidden] = useState(false);
+  useEffect(() => setShowHidden(false), [dq]);
+  const list = plantOnly === 'all' || (searching && showHidden) ? base : base.filter((f) => fitsDiet(f, plantOnly));
   const groups = useMemo(() => (searching ? groupDuplicates(list) : list.map((food) => ({ food, others: [] as Food[], conflict: false }))), [list, searching]);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const back = () => nav(date === todayKey() ? '/' : `/?date=${date}`);
@@ -217,7 +222,13 @@ export default function AddFood() {
         </Link>
       )}
       {searching && plantOnly !== 'all' && (
-        <p className="mb-2 px-1 text-[13px] text-silver">Showing {plantOnly} foods only. <Link to="/settings#diet" className="font-semibold text-accent">You can change your dietary preference anytime in Settings.</Link></p>
+        <p className="mb-2 px-1 text-[13px] text-silver" data-testid="diet-note">
+          {searching && hiddenByDiet.length > 0
+            ? showHidden
+              ? <>Showing all matches, including {hiddenByDiet.length} that aren’t {plantOnly}. <button onClick={() => setShowHidden(false)} className="font-semibold text-accent">Hide them</button></>
+              : <>{hiddenByDiet.length} {hiddenByDiet.length === 1 ? 'match isn’t' : 'matches aren’t'} {plantOnly} (e.g. {splitName(hiddenByDiet[0].name).title}). <button onClick={() => setShowHidden(true)} className="font-semibold text-accent" data-testid="show-hidden">Show {hiddenByDiet.length === 1 ? 'it' : 'them'}</button></>
+            : <>Showing {plantOnly} foods only. <Link to="/settings#diet" className="font-semibold text-accent">Change your dietary preference in Settings.</Link></>}
+        </p>
       )}
       {searching && varietiesFor(dq) && (
         <div className="mb-2 mt-1" role="group" aria-label={`Types of ${varietiesFor(dq)!.group}`}>

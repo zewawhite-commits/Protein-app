@@ -198,6 +198,8 @@ export interface Reminders {
 
 export interface Settings {
   theme: Theme;
+  /** When a setting was last changed here (so syncing keeps the latest choice, e.g. the colour). */
+  updatedAt?: number;
   /** Personal goals that are switched on (see lib/myGoals). */
   goals?: GoalSettings;
   /** Accent colour (green by default); works with light and dark. */

@@ -55,6 +55,12 @@ function mergeByDay<T extends { updatedAt?: number }>(a: Record<string, T> = {},
   return out;
 }
 
+const settingsStamp = (s: unknown) => (s && typeof s === 'object' && typeof (s as { updatedAt?: unknown }).updatedAt === 'number' ? (s as { updatedAt: number }).updatedAt : 0);
+function pickSettings(a: unknown, b: unknown, fallback: unknown): unknown {
+  const ta = settingsStamp(a), tb = settingsStamp(b);
+  return ta === tb ? fallback ?? a ?? b : ta > tb ? a : b;
+}
+
 /** Merge this device's copy with the cloud copy. `localTime`/`remoteTime`: when each last changed. */
 export function mergeSnapshots(local: SyncSnapshot, remote: SyncSnapshot, localTime: number, remoteTime: number, now = Date.now()): SyncSnapshot {
   const newer = remoteTime > localTime ? remote : local;
@@ -88,6 +94,8 @@ export function mergeSnapshots(local: SyncSnapshot, remote: SyncSnapshot, localT
     sleep: mergeByDay(local.sleep, remote.sleep),
     recentFoodIds: [...new Set([...(newer.recentFoodIds ?? []), ...(older.recentFoodIds ?? [])])].slice(0, 24),
     profile: newer.profile ?? older.profile,
+    // Settings (colour, theme, units…): the copy where a setting was changed last wins, whichever copy is newer overall.
+    settings: pickSettings(local.settings, remote.settings, newer.settings),
     deleted,
   };
 }

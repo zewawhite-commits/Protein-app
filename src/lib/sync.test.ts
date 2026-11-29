@@ -30,3 +30,13 @@ describe('merging two devices', () => {
     expect(m.weights!.map((w) => w.date)).toEqual(['2026-11-01', '2026-11-02', '2026-11-03']);
   });
 });
+
+describe('settings sync', () => {
+  it('keeps the colour you just picked even when the cloud copy is newer overall', async () => {
+    const { mergeSnapshots } = await import('./sync');
+    const local = { settings: { theme: 'light', accent: 'pink', updatedAt: 2000 } };
+    const remote = { settings: { theme: 'light', accent: 'green', updatedAt: 1000 } };
+    expect((mergeSnapshots(local, remote, 1500, 3000).settings as { accent: string }).accent).toBe('pink');
+    expect((mergeSnapshots(local, { settings: { accent: 'green', updatedAt: 5000 } }, 1500, 3000).settings as { accent: string }).accent).toBe('green');
+  });
+});

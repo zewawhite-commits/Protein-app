@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Loader2, Search } from 'lucide-react';
-import { useAllFoods } from '@/lib/hooks';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ChevronRight, Loader2, Search } from 'lucide-react';
+import { useAllFoods, useDay } from '@/lib/hooks';
+import { closeGap, regionFor, stapleProteins } from '@/lib/plantCoach';
+
 import { fitsDiet, plantLevel } from '@/lib/goals';
 import { foodAllergens } from '@/lib/allergens';
-import { splitName } from '@/lib/foods';
+import { searchFoods, splitName } from '@/lib/foods';
 import { PLANT_GROUPS, plantProtein, servingOf, type PlantPick } from '@/lib/plantProtein';
 import { COUNTRY_DISHES } from '@/data/countryDishes';
 import { todayKey } from '@/lib/dates';
@@ -15,7 +17,7 @@ import { FoodSheet } from '@/components/FoodSheet';
 import { Segmented, cx, fmt } from '@/components/ui';
 import type { Food } from '@/lib/types';
 
-type Tab = 'protein' | 'dishes' | 'guide';
+type Tab = 'coach' | 'protein' | 'dishes' | 'guide';
 const REGIONS = ['Africa', 'Asia', 'Europe', 'North America & Caribbean', 'South America', 'Oceania'] as const;
 const REGION_LABEL: Record<string, string> = { 'North America & Caribbean': 'Americas & Caribbean', 'South America': 'Latin America' };
 
@@ -32,7 +34,7 @@ const regionOf = (f: Food) => {
 export default function Plants() {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
-  const tab = (params.get('tab') as Tab) || 'protein';
+  const tab = (params.get('tab') as Tab) || 'coach';
   const setTab = (t: Tab) => setParams({ tab: t }, { replace: true });
   const foods = useAllFoods();
   const [open, setOpen] = useState<Food | null>(null);
@@ -42,8 +44,9 @@ export default function Plants() {
         <button onClick={() => (history.length > 1 ? nav(-1) : nav('/'))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
         <h1 className="text-[24px] font-extrabold tracking-tight">Plant-based</h1>
       </header>
-      <Segmented<Tab> full value={tab} onChange={setTab} options={[{ value: 'protein', label: 'Protein finder' }, { value: 'dishes', label: 'World dishes' }, { value: 'guide', label: 'Guide' }]} />
+      <Segmented<Tab> full value={tab} onChange={setTab} options={[{ value: 'coach', label: 'Coach' }, { value: 'protein', label: 'Protein' }, { value: 'dishes', label: 'Dishes' }, { value: 'guide', label: 'Guide' }]} />
       {!foods && tab !== 'guide' ? <p className="mt-8 flex items-center justify-center gap-2 text-sm text-silver"><Loader2 size={16} className="animate-spin" /> Loading foods…</p>
+        : tab === 'coach' ? <ProteinCoach onPick={setOpen} />
         : tab === 'protein' ? <ProteinFinder foods={foods!} onPick={setOpen} />
         : tab === 'dishes' ? <WorldDishes foods={foods!} onPick={setOpen} />
         : <Guide onTab={setTab} />}
@@ -63,6 +66,55 @@ function Row({ food, line, onPick }: { food: Food; line: React.ReactNode; onPick
         <span className="block text-[13px] text-silver">{line}</span>
       </span>
     </button>
+  );
+}
+
+/** Plant Protein Coach: today's protein gap closed with cheap staples from the person's region. Free. */
+function ProteinCoach({ onPick }: { onPick: (f: Food) => void }) {
+  const profile = useStore((s) => s.profile);
+  const { totals, goal } = useDay(todayKey());
+  const diet = profile?.diet;
+  const picks = useMemo(() => stapleProteins(profile?.country, diet, (q) => searchFoods(q, { limit: 6 })), [profile?.country, diet]);
+  const gap = Math.max(0, Math.round(goal - totals.protein));
+  const plan = closeGap(gap, picks);
+  const planned = plan.reduce((a, p) => a + p.protein, 0);
+  const region = regionFor(profile?.country);
+  return (
+    <section className="mt-4 space-y-4" data-testid="protein-coach">
+      <div className="card p-5">
+        <p className="text-[15px] font-semibold text-silver">Today’s protein</p>
+        <p className="mt-1"><span className="num text-[34px] font-extrabold">{fmt(totals.protein, 0)}</span> <span className="text-silver">of {fmt(goal, 0)} g</span></p>
+        <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (totals.protein / (goal || 1)) * 100)}%` }} /></div>
+        {gap > 0 ? (
+          <>
+            <p className="mt-4 text-[15px]"><b>{gap} g to go.</b> One way to get there with {plantLevel(diet) === 'vegetarian' ? 'vegetarian' : 'plant'} staples that are usually cheap in {profile?.country || region}:</p>
+            <ul className="mt-2 divide-y divide-line">
+              {plan.map((p) => (
+                <li key={p.food.id}><button onClick={() => onPick(p.food)} className="flex w-full items-center gap-3 py-2.5 text-left">
+                  <FoodVisual name={p.food.name} category={p.food.category} size={40} />
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{splitName(p.food.name).title}</span><span className="block text-[13px] text-silver">{p.serving.label}{p.kcal != null ? ` · ${fmt(p.kcal, 0)} kcal` : ''}</span></span>
+                  <span className="num shrink-0 font-bold">+{fmt(p.protein, 0)} g</span>
+                </button></li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[13px] text-silver">That adds about {fmt(planned, 0)} g. Tap any food to log it or change the amount. Spread protein across your meals; mixing beans, grains, nuts and soy over the day covers all the amino acids you need.</p>
+          </>
+        ) : <p className="mt-3 text-[15px] font-semibold text-accent">You’ve reached today’s protein target. Nice work.</p>}
+      </div>
+      <div className="card p-5">
+        <p className="text-[17px] font-bold">Affordable protein near you</p>
+        <p className="mt-1 text-[14px] text-silver">Everyday staples in {region}, most protein per serving first. Dried beans and lentils, peanuts, oats and soy are usually the cheapest protein per gram anywhere.</p>
+        <ul className="mt-2 divide-y divide-line">
+          {picks.map((p) => (
+            <li key={p.food.id}><button onClick={() => onPick(p.food)} className="flex w-full items-center gap-3 py-2.5 text-left">
+              <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{splitName(p.food.name).title}</span><span className="block text-[13px] text-silver">{p.serving.label}</span></span>
+              <span className="num shrink-0 text-[14px]"><b>{fmt(p.protein, 0)} g</b> protein</span>
+            </button></li>
+          ))}
+        </ul>
+      </div>
+      <Link to="/coach" className="card flex items-center justify-between p-4 text-[15px] font-semibold">Ask the coach, e.g. “How do I get 100 g of protein without meat?”<ChevronRight size={18} className="text-dim" /></Link>
+    </section>
   );
 }
 
