@@ -374,6 +374,7 @@ function Chat() {
               {m.activities && <SaveActivities items={m.activities} />}
               {m.logText && <CoachLogCard text={m.logText} />}
               {m.cookedText && <CoachCookedCard text={m.cookedText} />}
+              <button onClick={() => setMsgs((all) => all.filter((_, j) => j !== i))} className="flex items-center gap-1 text-[12px] text-dim" aria-label="Delete this message"><Trash2 size={12} /> Delete</button>
             </div>
           </div>
         ) : (
@@ -383,6 +384,7 @@ function Chat() {
               {m.premium && <Link to="/premium" className="mt-2 block font-semibold text-accent">See plans →</Link>}
               {m.signIn && <div className="mt-3"><SignInButtons /></div>}
             </div>
+            <button onClick={() => setMsgs((all) => all.filter((_, j) => j !== i))} className="mt-1 flex items-center gap-1 px-1 text-[12px] text-dim" aria-label="Delete this reply"><Trash2 size={12} /> Delete</button>
             {!!m.foods?.length && <FoodCards foods={m.foods} estimate={m.fromPhoto} onOpen={(food, grams, plan) => setOpen({ food, grams, photo: m.fromPhoto, plan })} />}
             {!!m.updates?.length && (
               <div className="mt-2 rounded-[20px] bg-accent/10 p-4">

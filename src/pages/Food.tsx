@@ -37,10 +37,10 @@ export default function Food() {
         <ChevronRight size={18} className="text-dim" />
       </Link>
 
-      <Link to="/recipes" onClick={() => haptic()} className="mt-3 block overflow-hidden rounded-[24px] bg-primary p-5 text-on-primary transition active:scale-[.99]" data-testid="food-recipes">
-        <ChefHat size={26} />
-        <p className="mt-2 text-[20px] font-extrabold">Recipes</p>
-        <p className="text-[14px] opacity-85">12,000+ recipes from every region: breakfast, lunch, dinner, desserts and snacks. Create, import or make one with AI.</p>
+      <Link to="/recipes" onClick={() => haptic()} className={`${row} mt-3`} data-testid="food-recipes">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent"><ChefHat size={20} /></span>
+        <span className="min-w-0 flex-1"><span className="block font-bold">Recipes</span><span className="block text-[13px] text-silver">Discover, create, import and save recipes</span></span>
+        <ChevronRight size={18} className="text-dim" />
       </Link>
 
       <h2 className="mt-6 px-1 text-[18px] font-bold">Your food library</h2>
