@@ -24,3 +24,19 @@ export function FoodVisual({ name, category, photoId, size = 52, className, dish
     </div>
   );
 }
+
+/**
+ * A recipe's photo, only when a real photo of that dish exists. No placeholder box or icon otherwise:
+ * a missing picture takes no space (or shows `fallback`).
+ */
+export function DishPhoto({ name, category, className, width = 320, fallback = null }: { name: string; category?: string; className?: string; width?: number; fallback?: React.ReactNode }) {
+  const key = photoKeyFor(name, category) ?? dishKey(name);
+  const photo = useSyncExternalStore((f) => subscribePhoto(key, f), () => photoFor(key));
+  const [failed, setFailed] = useState(false);
+  if (!photo || failed) return <>{fallback}</>;
+  return (
+    <div className={cx('overflow-hidden bg-raised', className)}>
+      <img src={sizedPhoto(photo.url, width)} onError={() => setFailed(true)} alt="" className="h-full w-full object-cover" loading="lazy" />
+    </div>
+  );
+}

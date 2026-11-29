@@ -6,7 +6,7 @@ import { useAllFoods } from '@/lib/hooks';
 import { buildIndex } from '@/lib/recipeIndex';
 import { fitsDiet } from '@/lib/goals';
 import { WORKOUTS } from '@/data/workouts';
-import { FoodVisual } from './FoodIcon';
+import { DishPhoto } from './FoodIcon';
 import { fmt } from './ui';
 
 const n = (v: number | null | undefined) => v ?? 0;
@@ -34,7 +34,7 @@ export function HomeRecipes() {
           const g = r.food.portions?.[0]?.grams ?? 300;
           return (
             <Link key={r.food.id} to={`/recipes?open=${encodeURIComponent(r.food.id)}`} className="card w-[156px] shrink-0 overflow-hidden transition active:scale-[.98]">
-              <div className="grid h-[104px] place-items-center overflow-hidden bg-raised"><FoodVisual name={r.food.name} category={r.food.category} size={156} dish className="!rounded-none" /></div>
+              <DishPhoto name={r.food.name} category={r.food.category} className="h-[104px] w-full" />
               <div className="p-3">
                 <p className="line-clamp-2 text-[14px] font-bold leading-snug">{r.name}</p>
                 <p className="mt-1 truncate text-[12px] text-silver">{r.country ?? r.cuisine}</p>

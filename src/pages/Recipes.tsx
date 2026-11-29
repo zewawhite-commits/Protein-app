@@ -9,7 +9,7 @@ import { fitsDiet, plantLevel } from '@/lib/goals';
 import { foodAllergens } from '@/lib/allergens';
 import { CUISINES, MEAL_TYPES, cuisinesOf, buildIndex, type IndexedRecipe, type MealType } from '@/lib/recipeIndex';
 import { loadLibrary, RecipeSheet, type LibraryRecipe } from '@/components/RecipeLibrary';
-import { FoodVisual } from '@/components/FoodIcon';
+import { DishPhoto } from '@/components/FoodIcon';
 import { FoodSheet } from '@/components/FoodSheet';
 import { useAvoid } from '@/components/Allergy';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
@@ -69,7 +69,7 @@ export default function Recipes() {
           {custom.length === 0 ? <div className="card p-5 text-[15px] text-silver">Recipes you create or import appear here, ready to log a serving or add to your meal plan. <Link to="/recipe" className="font-semibold text-accent">Create your first recipe</Link>.</div> : (
             <div className="card p-2">{custom.map((c) => (
               <Link key={c.id} to={`/my/${encodeURIComponent(c.id)}`} className="flex items-center gap-3 rounded-2xl px-2 py-2.5" data-testid="my-recipe">
-                <FoodVisual name={c.name} size={48} dish />
+                <DishPhoto name={c.name} className="h-12 w-12 shrink-0 rounded-2xl" width={96} />
                 <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.name}</span><span className="num text-[13px] text-silver">{fmt(((c.per100.kcal ?? 0) * (c.portions?.[0]?.grams ?? 100)) / 100)} kcal · {fmt((c.per100.protein * (c.portions?.[0]?.grams ?? 100)) / 100)} g protein per {(c.portions?.[0]?.label ?? '100 g').replace(/^1 /, '')} · {c.recipe?.servings ?? 1} servings</span></span>
               </Link>
             ))}</div>
@@ -150,7 +150,7 @@ function List({ items, empty, onOpen, saved, onSave, hasMethod }: { items: Index
           return (
             <li key={r.food.id} className="card flex items-center gap-3 p-3">
               <button onClick={() => { haptic(); onOpen(r); }} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                <FoodVisual name={r.food.name} size={64} dish />
+                <DishPhoto name={r.food.name} className="h-16 w-16 shrink-0 rounded-2xl" width={128} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[16px] font-bold">{r.name}</span>
                   <span className="block truncate text-[13px] text-silver">{r.country ?? r.cuisine} · {r.type} · {hasMethod(r) ? 'full method' : 'ingredients only'}</span>
@@ -178,7 +178,7 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
   return (
     <Sheet open onClose={onClose} title={r.name}>
       <div className="flex items-center gap-3">
-        <FoodVisual name={r.food.name} size={84} dish />
+        <DishPhoto name={r.food.name} className="h-[84px] w-[84px] shrink-0 rounded-2xl" width={168} />
         <div className="min-w-0 text-[14px] text-silver">
           <p className="font-semibold text-ink">{r.country ?? r.cuisine}{r.country && r.cuisine && !r.cuisine.includes(r.country) ? ` · ${r.cuisine}` : ''}</p>
           <p>{r.type}{r.yieldGrams ? ` · makes about ${servings} ${servings === 1 ? 'serving' : 'servings'} (${fmt(r.yieldGrams)} g cooked)` : ''}</p>
@@ -234,7 +234,7 @@ function Shelves({ index, diet, onOpen }: { index: IndexedRecipe[]; diet?: strin
           const g = r.food.portions?.[0]?.grams ?? 300;
           return (
             <button key={r.food.id} onClick={() => { haptic(); onOpen(r); }} className="card w-[148px] shrink-0 overflow-hidden text-left transition active:scale-[.98]">
-              <div className="grid h-[96px] place-items-center overflow-hidden bg-raised"><FoodVisual name={r.food.name} category={r.food.category} size={148} dish className="!rounded-none" /></div>
+              <DishPhoto name={r.food.name} category={r.food.category} className="h-[96px] w-full" />
               <div className="p-2.5">
                 <p className="line-clamp-2 text-[14px] font-bold leading-snug">{r.name}</p>
                 <p className="num mt-1 text-[12px] text-silver">{fmt(((r.food.per100.kcal ?? 0) * g) / 100)} kcal · {fmt((r.food.per100.protein * g) / 100)} g protein</p>
