@@ -184,6 +184,10 @@ export interface Profile {
   /** When the weekly check last ran. */
   adaptiveCheckedAt?: number;
   calorieGoal?: number;
+  /** Iron support answers (optional, free); see lib/iron. */
+  iron?: import('./iron.js').IronInfo;
+  /** Main focus plus any secondary ones and a goal in their own words; follow-up answers by question id. */
+  focus?: { primary?: string; secondary?: string[]; custom?: string; answers?: Record<string, string>; updatedAt?: number };
 }
 
 export type FitnessGoal = 'muscle' | 'fatloss' | 'maintain' | 'performance' | 'health';
@@ -268,7 +272,7 @@ export interface MeasurementEntry { id: string; date: string; site: string; cm: 
 export interface ProgressPhoto { id: string; photoId: string; date: string; kg?: number }
 
 /** Personal goals (see lib/myGoals). */
-export type GoalKind = 'weight' | 'protein' | 'calories' | 'water' | 'workouts' | 'distance' | 'strength';
+export type GoalKind = 'weight' | 'protein' | 'calories' | 'water' | 'workouts' | 'distance' | 'strength' | 'iron';
 export interface GoalSetting { on: boolean; paused?: boolean; done?: boolean; target?: number; deadline?: string; updatedAt?: number }
 export type GoalSettings = Partial<Record<GoalKind, GoalSetting>>;
 

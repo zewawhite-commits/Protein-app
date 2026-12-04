@@ -24,6 +24,10 @@ import { nutrientsFor } from '@/lib/nutrition';
 import { todayKey, addDays } from '@/lib/dates';
 import type { CoachContext, CoachFood, CoachReply, ChatTurn, ProfileUpdate } from '@/lib/coach';
 import { partialReply } from '@/lib/coach';
+import { ironForCoach } from '@/lib/iron';
+import { focusForCoach } from '@/lib/focus';
+import { sumEntries } from '@/lib/nutrition';
+const st0 = () => useStore.getState();
 import type { Food } from '@/lib/types';
 import { FoodSheet } from '@/components/FoodSheet';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
@@ -98,6 +102,8 @@ export function useCoachContext(): CoachContext {
     const progress: string[] = [`Logged food on ${new Set(week.map((e) => e.date)).size} of the last 7 days.`];
     // The goals they've chosen, so advice fits what they're working towards.
     for (const g of goalsForCoach()) progress.push(`Goal — ${g}`);
+    { const day = sumEntries(st0().entries.filter((e) => e.date === todayKey() && !e.planned)); progress.push(...ironForCoach(st0().profile, day.iron, day.incomplete.iron)); }
+    progress.unshift(...focusForCoach(st0().profile));
     const mean = (a: string, b: string) => { const v = weights.filter((w) => w.date > a && w.date <= b).map((w) => w.kg); return v.length ? v.reduce((s, n) => s + n, 0) / v.length : null; };
     const now = mean(from, todayKey()), prev = mean(addDays(todayKey(), -14), from);
     const st = useStore.getState();

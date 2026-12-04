@@ -25,6 +25,7 @@ import { poultryVariants, weighGuide } from '@/lib/variants';
 import { allFoods } from '@/lib/foods';
 import { standardRecipe } from '@/lib/recipe';
 import { AllergyBanner } from './Allergy';
+import { ironRich, isHaem } from '@/lib/iron';
 import { fromKey, mealForNow, todayKey } from '@/lib/dates';
 import { Ring, Segmented, Sheet, StateBadge, cx, fmt } from './ui';
 import { FoodVisual } from './FoodIcon';
@@ -458,6 +459,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
       )}
 
       <AllergyBanner food={food} className="mb-3" />
+      <IronNote food={food} />
       {/* Result */}
       <div className="card p-5">
         <div className="flex items-center gap-4">
@@ -764,3 +766,17 @@ function LibraryActions({ food, onEdit, onClose }: { food: Food; onEdit: () => v
   );
 }
 
+
+/** With iron support on: say plainly how much iron this food has (or that it's unknown), plus the vitamin C tip for plant iron. */
+function IronNote({ food }: { food: Food }) {
+  const on = useStore((s) => !!s.settings.goals?.iron?.on && !s.settings.goals.iron.paused);
+  if (!on) return null;
+  const v = food.per100.iron;
+  return (
+    <p className="mb-3 rounded-2xl bg-raised px-4 py-2.5 text-[13px] text-silver" data-testid="iron-note">
+      <span className="font-semibold text-ink">Iron: </span>
+      {v == null ? 'not listed for this food.' : `${Math.round(v * 10) / 10} mg per 100 g${ironRich(food) ? ' — a good source.' : '.'}`}
+      {v != null && ironRich(food) && !isHaem(food) ? ' Add vitamin C (citrus, peppers, tomatoes) to the same meal to absorb more.' : ''}
+    </p>
+  );
+}

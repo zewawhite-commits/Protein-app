@@ -9,6 +9,7 @@ import { addDays, todayKey } from './dates';
 import { calorieGoal } from './energy';
 import { sumEntries } from './nutrition';
 import { goalOn } from '@/store/useStore';
+import { ironTarget } from './iron';
 
 import type { GoalKind, GoalSetting, GoalSettings } from './types';
 export type { GoalKind, GoalSetting, GoalSettings };
@@ -21,6 +22,7 @@ export const GOAL_INFO: Record<GoalKind, { title: string; what: string; unit: st
   workouts: { title: 'Work out regularly', what: 'Workouts a week', unit: 'workouts', period: 'week' },
   distance: { title: 'Run, walk or cycle', what: 'Distance a week', unit: 'km', period: 'week' },
   strength: { title: 'Strength training', what: 'Strength sessions a week', unit: 'sessions', period: 'week' },
+  iron: { title: 'Iron support', what: 'Iron from food each day', unit: 'mg', period: 'day' },
 };
 export const GOAL_KINDS = Object.keys(GOAL_INFO) as GoalKind[];
 
@@ -81,6 +83,12 @@ export function goalProgress(kind: GoalKind): GoalProgress {
       const km = s.exercises.filter((e) => thisWeek(e.date) && e.km).reduce((a, e) => a + (e.km ?? 0), 0) + s.workoutLogs.filter((w) => thisWeek(w.date)).reduce((a, w) => a + w.exercises.reduce((b, x) => b + (x.km ?? 0), 0), 0);
       return res(g?.target ?? null, Math.round(km * 10) / 10, 'This week (Mon–Sun)');
     }
+    case 'iron': {
+      const t = g?.target ?? ironTarget(p);
+      const day = sumEntries(s.entries.filter((e) => e.date === today && !e.planned));
+      const r = res(t, Math.round(day.iron * 10) / 10, day.incomplete.iron ? 'Today (some foods have no iron value)' : 'Today');
+      return r;
+    }
     case 'strength': {
       const days = new Set([...s.workoutLogs.filter((w) => thisWeek(w.date) && w.exercises.some((e) => e.kind === 'strength' && e.sets.some((x) => x.done))).map((w) => w.date), ...s.exercises.filter((e) => thisWeek(e.date) && e.type === 'weights').map((e) => e.date)]);
       return res(g?.target ?? null, days.size, 'This week (Mon–Sun)');
@@ -104,5 +112,5 @@ export function goalsForCoach(): string[] {
 }
 
 /** Sensible bounds, so a typo can't set an unsafe target. */
-export const GOAL_LIMITS: Partial<Record<GoalKind, [number, number]>> = { distance: [1, 300], strength: [1, 7] };
+export const GOAL_LIMITS: Partial<Record<GoalKind, [number, number]>> = { distance: [1, 300], strength: [1, 7], iron: [5, 60] };
 
