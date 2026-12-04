@@ -1,4 +1,4 @@
-import { CustomAvoid } from '@/components/Allergy';
+import { AvoidChips, CustomAvoid } from '@/components/Allergy';
 import { useState } from 'react';
 import type { Profile } from '@/lib/types';
 import { dailyGoal, fromKg, round1, toKg } from '@/lib/nutrition';
@@ -215,9 +215,7 @@ export function ProfileForm({ initial, submitLabel, onSaved }: { initial?: Profi
           {CUISINES.map((c) => <button type="button" key={c} onClick={() => toggle(setCuisines, c)} className={cx('chip !h-9', cuisines.includes(c) && 'chip-on')}>{c}</button>)}
         </div>
         <span className="label mt-4">Allergies or foods you avoid</span>
-        <div className="flex flex-wrap gap-2">
-          {AVOIDS.map((c) => <button type="button" key={c} onClick={() => toggle(setAvoid, c)} className={cx('chip !h-9', avoid.includes(c) && '!bg-danger/15 !text-danger')}>{c}</button>)}
-        </div>
+        <AvoidChips avoid={avoid} setAvoid={setAvoid} />
         <CustomAvoid avoid={avoid} setAvoid={setAvoid} known={AVOIDS} />
       </div>
 

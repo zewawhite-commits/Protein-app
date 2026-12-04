@@ -4,6 +4,7 @@
  * suggested food to a database record and calculates the numbers itself.
  */
 import type Anthropic from '@anthropic-ai/sdk';
+import { allergensInAll, avoidSet } from './allergens.js';
 
 export interface ChatTurn { role: 'user' | 'assistant'; content: string }
 export interface ChatImage { data: string; mediaType: 'image/jpeg' | 'image/png' | 'image/webp' }
@@ -112,6 +113,9 @@ export function contextText(c: CoachContext): string {
     `- Dietary rules: follow exactly the diet and avoids listed here and nothing else. Never assume or mention other restrictions (do not call meals gluten-free, dairy-free, low-carb, keto, halal etc.) unless listed above or the person asks.`,
     `- Cuisines they enjoy: ${c.cuisines?.length ? c.cuisines.join(', ') : 'not given (offer a varied mix)'}`,
     `- Allergies / avoids (never suggest these): ${c.avoid?.length ? c.avoid.join(', ') : 'none given'}`,
+    ...(c.avoid?.length ? [
+      `- Allergy rules: these are hard exclusions, never preferences. Never override them, even when asked for high-protein, low-calorie, cheap or quick meals; if they ask for something that contains one, say it conflicts with their allergy profile and offer a safe alternative. Check hidden sources too: Shellfish = crustaceans (shrimp, prawn, crab, lobster, crayfish, shrimp paste, crayfish powder, dried shrimp) and molluscs (oyster, mussel, clam, scallop, squid, octopus, snail, periwinkle, oyster sauce); seafood or shellfish stock counts. Fish is separate (fish sauce, anchovy, stockfish, dashi). Peanuts include groundnut, suya spice (yaji), satay and kuli kuli. If you can't tell whether a dish or sauce contains one, say so and ask them to check — never call it safe. Avoiding an ingredient isn't protection from cross-contact; mention that when someone has a severe allergy.`,
+    ] : []),
     `- What they most want: ${c.aim || 'not given'}`,
     `- What gets in their way: ${c.obstacles?.length ? c.obstacles.join(', ') : 'not given'}`,
     `- Exercise they do or want to try: ${c.training?.length ? c.training.join(', ') : 'not given'}`,
@@ -164,10 +168,17 @@ function finish(stop: string | null | undefined, text: string | undefined): Coac
   return sanitizeReply(JSON.parse(text));
 }
 
+/** Allergy guard after the AI answers: suggested foods that hit the avoid list are dropped, whatever was asked. */
+export function guardFoods(r: CoachReply, c: Pick<CoachContext, 'avoid'>): CoachReply {
+  const avoid = avoidSet({ avoid: c.avoid });
+  if (!avoid.length || !r.foods.length) return r;
+  return { ...r, foods: r.foods.filter((f) => !allergensInAll([f.name, f.localName, ...f.searchQueries], avoid).length) };
+}
+
 export async function coachWithClient(client: Anthropic, turns: ChatTurn[], context: CoachContext, image?: ChatImage, opts: { pro?: boolean } = {}): Promise<CoachReply> {
   const response = await client.beta.messages.create(coachParams(turns, context, image, opts) as never) as Anthropic.Beta.BetaMessage;
   const text = response.content.find((b) => b.type === 'text');
-  return finish(response.stop_reason, text && text.type === 'text' ? text.text : undefined);
+  return guardFoods(finish(response.stop_reason, text && text.type === 'text' ? text.text : undefined), context);
 }
 
 /**
@@ -179,7 +190,7 @@ export async function coachStream(client: Anthropic, turns: ChatTurn[], context:
   stream.on('text', (piece: string) => onText(piece));
   const msg = await stream.finalMessage();
   const text = msg.content.find((b) => b.type === 'text');
-  return finish(msg.stop_reason, text && text.type === 'text' ? text.text : undefined);
+  return guardFoods(finish(msg.stop_reason, text && text.type === 'text' ? text.text : undefined), context);
 }
 
 /** The "reply" text so far, from partial JSON like {"reply":"Hi Ada, try a…  (for live display). */

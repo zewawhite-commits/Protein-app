@@ -7,10 +7,12 @@ import { isAlcoholic } from './alcohol';
 import type { Food } from './types';
 
 const BASE = 'https://world.openfoodfacts.org';
-const FIELDS = 'code,product_name,generic_name,brands,quantity,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags';
+const FIELDS = 'code,product_name,generic_name,brands,quantity,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags';
 
 interface OffProduct {
   ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[];
+  /** Declared allergens and "may contain" (cross-contact) traces, as taxonomy tags like "en:milk". */
+  allergens_tags?: string[]; traces_tags?: string[];
   code: string;
   /** When the product's data was last changed (unix seconds). */
   last_modified_t?: number;
@@ -32,10 +34,14 @@ const mg = (v: unknown) => { const x = n(v); return x == null ? null : Math.roun
 const ug = (v: unknown) => { const x = n(v); return x == null ? null : Math.round(Number(v) * 1e8) / 100; };
 
 /** Ingredient list and diet labels from the pack, for the "Is this vegan?" check. */
-const lbl = (p: { ingredients_text_en?: string; ingredients_text?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[] }) => {
+const tagNames = (t?: string[]) => (t ?? []).map((x) => x.replace(/^[a-z]{2}:/, '')).filter(Boolean).slice(0, 20);
+const lbl = (p: Pick<OffProduct, 'ingredients_text_en' | 'ingredients_text' | 'labels_tags' | 'ingredients_analysis_tags' | 'allergens_tags' | 'traces_tags'>) => {
   const ingredients = (p.ingredients_text_en || p.ingredients_text || '').slice(0, 2000) || undefined;
   const tags = [...(p.labels_tags ?? []), ...(p.ingredients_analysis_tags ?? [])].filter((t) => /vegan|vegetarian/.test(t)).slice(0, 10);
-  return ingredients || tags.length ? { ...(ingredients && { ingredients }), ...(tags.length && { tags }) } : undefined;
+  const allergens = tagNames(p.allergens_tags), traces = tagNames(p.traces_tags);
+  return ingredients || tags.length || allergens.length || traces.length
+    ? { ...(ingredients && { ingredients }), ...(tags.length && { tags }), ...(allergens.length && { allergens }), ...(traces.length && { traces }) }
+    : undefined;
 };
 export function offToFood(p: OffProduct): Food | null {
   const nu = p.nutriments ?? {};

@@ -1,4 +1,4 @@
-import { CustomAvoid } from '@/components/Allergy';
+import { AvoidChips, CustomAvoid } from '@/components/Allergy';
 import { FREE_SHORT, PLUS_SHORT } from '@/lib/plans';
 import { trackStep } from '@/lib/feedback';
 import { Logo } from '@/components/Logo';
@@ -290,13 +290,7 @@ export default function Onboarding() {
               ))}
             </div>
             <p className="label mt-6">Allergies or foods you avoid</p>
-            <div className="flex flex-wrap gap-2">
-              {AVOIDS.map((c) => (
-                <button key={c} onClick={() => { haptic(); setAvoid((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c])); }} className={cx('chip !h-11', avoid.includes(c) && '!bg-danger/15 !text-danger')}>
-                  {avoid.includes(c) && <Check size={15} strokeWidth={3} />}{c}
-                </button>
-              ))}
-            </div>
+            <AvoidChips big avoid={avoid} setAvoid={(f) => { haptic(); setAvoid(f); }} />
             <CustomAvoid avoid={avoid} setAvoid={setAvoid} known={AVOIDS} />
             <div className="flex-1" />
             <button onClick={next} className="btn-primary mt-6 w-full">{cuisines.length ? `Continue · ${cuisines.length} picked` : 'Skip for now'}</button>

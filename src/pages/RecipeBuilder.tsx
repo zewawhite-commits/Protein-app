@@ -21,7 +21,7 @@ import type { Meal } from '@/lib/types';
 import { BookOpen, CalendarPlus, Apple } from 'lucide-react';
 import { plateParts } from '@/lib/plate';
 import { useAvoid } from '@/components/Allergy';
-import { ALLERGEN_NAMES, allergensInAll } from '@/lib/allergens';
+import { ALLERGEN_NAMES, allergensInAll, unsureIngredients } from '@/lib/allergens';
 
 export { recipePer100 } from '@/lib/recipeMath';
 import { recipePer100 } from '@/lib/recipeMath';
@@ -185,8 +185,13 @@ export default function RecipeBuilder() {
   const [dMeal, setDMeal] = useState<Meal | undefined>(() => (params.get('meal') as Meal) || undefined);
   const [dServ, setDServ] = useState('1');
   const nEat = Math.max(0, Number(dServ.replace(',', '.')) || 0);
+  // Allergy guard: a recipe with anything on the avoid list needs a second, deliberate tap to save.
+  const avoid = useAvoid();
+  const recipeHits = useMemo(() => allergensInAll([name, ...items.map((i) => i.name), ...(check?.lines ?? [])], avoid), [name, items, check, avoid]);
+  const [saveAnyway, setSaveAnyway] = useState(false);
   function save() {
     if (!toRecipes && !toFoods && !toDiary) { toast('Choose at least one option'); return; }
+    if (recipeHits.length && !saveAnyway) { setSaveAnyway(true); haptic([10, 40, 10]); toast(`Contains ${recipeHits.join(', ').toLowerCase()}, on your avoid list. Swap it, or tap again to save anyway.`, { ms: 5000 }); return; }
     const portions = [{ label: `1 ${unitName.trim() || 'serving'}`, grams: Math.round(servingGrams) }];
     let logFood: Food | undefined;
     const done: string[] = [];
@@ -369,8 +374,8 @@ export default function RecipeBuilder() {
             {dDate > todayKey() && <p className="text-[12px] text-dim">A future day is planned, not counted, until you say you ate it.</p>}
           </div>
         )}
-        <button onClick={save} disabled={!valid || (!toRecipes && !toFoods && !toDiary) || (toDiary && (nEat <= 0 || !dMeal))} className="btn-primary mt-4 w-full" data-testid="save-recipe">
-          {toDiary && !dMeal && nEat > 0 ? 'Choose a meal above' : [toRecipes && (existing ? 'Update recipe' : 'Save recipe'), toFoods && 'save to My foods', toDiary && (dDate > todayKey() ? 'plan it' : 'add to diary')].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()) || 'Choose an option'}
+        <button onClick={save} disabled={!valid || (!toRecipes && !toFoods && !toDiary) || (toDiary && (nEat <= 0 || !dMeal))} className={cx('btn-primary mt-4 w-full', saveAnyway && recipeHits.length > 0 && '!bg-danger !text-white')} data-testid="save-recipe">
+          {saveAnyway && recipeHits.length > 0 ? `Save anyway · contains ${recipeHits[0].toLowerCase()}` : toDiary && !dMeal && nEat > 0 ? 'Choose a meal above' : [toRecipes && (existing ? 'Update recipe' : 'Save recipe'), toFoods && 'save to My foods', toDiary && (dDate > todayKey() ? 'plan it' : 'add to diary')].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()) || 'Choose an option'}
         </button>
       </section>
       {base && <p className="mt-2 text-center text-xs text-dim">The original {base} stays as it is; this saves as your own meal.</p>}
@@ -415,7 +420,9 @@ function ImportAllergens({ lines }: { lines: string[] }) {
   const avoid = useAvoid();
   const mine = useMemo(() => allergensInAll(lines, avoid), [lines, avoid]);
   const common = useMemo(() => allergensInAll(lines, ALLERGEN_NAMES).filter((a) => !mine.includes(a)), [lines, mine]);
-  if (!mine.length && !common.length) return null;
+  // Stock, curry paste, "sauce"…: can't tell what's in them, so never assume they're safe.
+  const unsure = useMemo(() => unsureIngredients(lines, avoid), [lines, avoid]);
+  if (!mine.length && !common.length && !unsure.length) return null;
   return (
     <div className="mb-3 space-y-2" data-testid="import-allergens">
       {mine.length > 0 && (
@@ -424,6 +431,7 @@ function ImportAllergens({ lines }: { lines: string[] }) {
           <p className="text-[14px] font-semibold leading-snug">Contains {mine.join(', ').toLowerCase()}, on your avoid list.<span className="block font-normal opacity-90">Swap or remove those ingredients before you save or plan it.</span></p>
         </div>
       )}
+      {unsure.length > 0 && <p className="rounded-2xl bg-warn/15 px-4 py-3 text-[14px]" data-testid="import-unsure"><b>Can’t confirm these are free of {avoid.join(', ').toLowerCase()}:</b> {unsure.slice(0, 8).join('; ')}. Check their labels; this recipe isn’t marked safe until you have.</p>}
       {common.length > 0 && <p className="rounded-2xl bg-raised px-4 py-3 text-[14px]"><b>May contain:</b> {common.join(', ')}. <span className="text-silver">From the ingredient names; check packaged ingredients’ labels.</span></p>}
     </div>
   );

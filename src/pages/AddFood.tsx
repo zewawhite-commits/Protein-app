@@ -1,8 +1,9 @@
 import { mealLabel } from '@/lib/meals';
 import { CreateFood } from '@/components/CreateFood';
 import { sendMessage } from '@/lib/feedback';
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { AllergyTag } from '@/components/Allergy';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { AllergyTag, useAvoid } from '@/components/Allergy';
+import { foodAllergens } from '@/lib/allergens';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Camera, ChevronRight, Globe2, Heart, Layers, Loader2, Mic, ScanBarcode, Search, Share2, X, Plus, Zap } from 'lucide-react';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
@@ -46,6 +47,7 @@ export default function AddFood() {
   const recentIds = useStore((s) => s.recentFoodIds);
   const favIds = useStore((s) => s.favoriteFoodIds);
   const diet = useStore((s) => s.profile?.diet);
+  const avoid = useAvoid();
 
   const [q, setQ] = useState(params.get('q') ?? '');
   const dq = useDeferredValue(q);
@@ -80,12 +82,12 @@ export default function AddFood() {
   const browse = useMemo(() => {
     const ids = tab === 'recent' ? recentIds : tab === 'favs' ? favIds : [];
     const list =
-      tab === 'picks' ? (db?.quickPicks ?? []).filter((f) => fitsDiet(f, diet))
+      tab === 'picks' ? (db?.quickPicks ?? []).filter((f) => fitsDiet(f, diet) && !foodAllergens(f, avoid).length)
       : tab === 'custom' ? sortCustom(custom.filter((c) => !c.archived && c.recipe), sort, entries)
       : tab === 'myfoods' ? sortCustom(custom.filter((c) => !c.archived && !c.recipe), sort, entries)
       : (ids.map(lookup).filter(Boolean) as Food[]);
     return list;
-  }, [tab, db, custom, recentIds, favIds, lookup, diet, sort, entries]);
+  }, [tab, db, custom, recentIds, favIds, lookup, diet, sort, entries, avoid]);
 
   // Vegetarian / vegan filter: starts from the person's own diet, can be switched off any time.
   const [plantOnly, setPlantOnly] = useState<'all' | 'vegetarian' | 'vegan'>(() => plantLevel(diet) ?? 'all');
@@ -94,7 +96,13 @@ export default function AddFood() {
   const hiddenByDiet = plantOnly === 'all' ? [] : base.filter((f) => !fitsDiet(f, plantOnly));
   const [showHidden, setShowHidden] = useState(false);
   useEffect(() => setShowHidden(false), [dq]);
-  const list = applySort(plantOnly === 'all' || (searching && showHidden) ? base : base.filter((f) => fitsDiet(f, plantOnly)), searching ? sortBy : 'relevance');
+  const afterDiet = plantOnly === 'all' || (searching && showHidden) ? base : base.filter((f) => fitsDiet(f, plantOnly));
+  // Allergy guard: search results with anything on the avoid list are left out unless the person asks to see them.
+  const hitsAvoid = useCallback((f: Food) => avoid.length > 0 && foodAllergens(f, avoid).length > 0, [avoid]);
+  const hiddenByAllergy = useMemo(() => (searching ? afterDiet.filter(hitsAvoid) : []), [searching, afterDiet, hitsAvoid]);
+  const [showAllergens, setShowAllergens] = useState(false);
+  useEffect(() => setShowAllergens(false), [dq]);
+  const list = applySort(searching && !showAllergens && hiddenByAllergy.length ? afterDiet.filter((f) => !hitsAvoid(f)) : afterDiet, searching ? sortBy : 'relevance');
   const groups = useMemo(() => (searching ? groupDuplicates(list) : list.map((food) => ({ food, others: [] as Food[], conflict: false }))), [list, searching]);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const back = () => nav(date === todayKey() ? '/' : `/?date=${date}`);
@@ -202,6 +210,13 @@ export default function AddFood() {
               ? <>Showing all matches, including {hiddenByDiet.length} that aren’t {plantOnly}. <button onClick={() => setShowHidden(false)} className="font-semibold text-accent">Hide them</button></>
               : <>{hiddenByDiet.length} {hiddenByDiet.length === 1 ? 'match isn’t' : 'matches aren’t'} {plantOnly} (e.g. {splitName(hiddenByDiet[0].name).title}). <button onClick={() => setShowHidden(true)} className="font-semibold text-accent" data-testid="show-hidden">Show {hiddenByDiet.length === 1 ? 'it' : 'them'}</button></>
             : <>Showing {plantOnly} foods only. <Link to="/settings#diet" className="font-semibold text-accent">Change your dietary preference in Settings.</Link></>}
+        </p>
+      )}
+      {searching && hiddenByAllergy.length > 0 && (
+        <p className={cx('mb-2 rounded-2xl px-3.5 py-2.5 text-[13px]', showAllergens ? 'bg-danger/10 text-danger' : 'bg-raised text-silver')} data-testid="allergy-hidden">
+          {showAllergens
+            ? <>Showing {hiddenByAllergy.length} {hiddenByAllergy.length === 1 ? 'match' : 'matches'} that may contain {[...new Set(hiddenByAllergy.flatMap((f) => foodAllergens(f, avoid)))].join(', ').toLowerCase()}, on your avoid list. <button onClick={() => setShowAllergens(false)} className="font-semibold underline">Hide them</button></>
+            : <><b className="text-ink">Allergy guard:</b> {hiddenByAllergy.length} {hiddenByAllergy.length === 1 ? 'match' : 'matches'} may contain {[...new Set(hiddenByAllergy.flatMap((f) => foodAllergens(f, avoid)))].join(', ').toLowerCase()}, on your avoid list, so {hiddenByAllergy.length === 1 ? 'it’s' : 'they’re'} hidden. <button onClick={() => setShowAllergens(true)} className="font-semibold text-accent" data-testid="show-allergens">Show anyway</button></>}
         </p>
       )}
       {searching && varietiesFor(dq) && (

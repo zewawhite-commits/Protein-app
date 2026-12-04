@@ -11,38 +11,46 @@
 type Rule = { words: string[]; except?: string[] };
 
 const RULES: Record<string, Rule> = {
-  Peanuts: { words: ['peanut', 'groundnut', 'kuli kuli', 'kuli-kuli', 'satay', 'suya', 'yaji', 'arachis', 'monkey nut'] },
+  Peanuts: { words: ['peanut', 'groundnut', 'kuli kuli', 'kuli-kuli', 'satay', 'suya', 'yaji', 'arachis', 'monkey nut', 'gado gado', 'gado-gado', 'kare-kare', 'maafe', 'mafe', 'domoda', 'nkatenkwan'] },
   'Tree nuts': {
-    words: ['almond', 'cashew', 'walnut', 'pecan', 'hazelnut', 'pistachio', 'macadamia', 'brazil nut', 'pine nut', 'praline', 'marzipan', 'nutella', 'nut', 'mixed nuts', 'nut butter', 'baklava', 'pesto'],
+    words: ['almond', 'cashew', 'walnut', 'pecan', 'hazelnut', 'pistachio', 'macadamia', 'brazil nut', 'pine nut', 'praline', 'marzipan', 'nutella', 'nut', 'mixed nuts', 'nut butter', 'baklava', 'pesto', 'badam', 'kaju', 'akhrot', 'pista'],
     except: ['peanut', 'groundnut', 'coconut', 'doughnut', 'donut', 'nutmeg', 'butternut', 'water chestnut', 'tiger nut', 'nutrition', 'nutritional'],
   },
   Dairy: {
-    words: ['milk', 'cheese', 'butter', 'cream', 'yogurt', 'yoghurt', 'whey', 'casein', 'ghee', 'paneer', 'custard', 'kefir', 'lactose', 'ice cream', 'curd', 'mozzarella', 'cheddar', 'parmesan', 'feta', 'ricotta', 'mascarpone', 'latte', 'cappuccino', 'milkshake', 'labneh', 'wara'],
+    words: ['milk', 'cheese', 'butter', 'cream', 'yogurt', 'yoghurt', 'whey', 'casein', 'ghee', 'paneer', 'custard', 'kefir', 'lactose', 'ice cream', 'curd', 'mozzarella', 'cheddar', 'parmesan', 'feta', 'ricotta', 'mascarpone', 'latte', 'cappuccino', 'milkshake', 'labneh', 'wara', 'nono', 'kindirmo', 'wagashi', 'dahi', 'lassi', 'raita', 'kheer', 'payesh', 'kulfi', 'rasmalai', 'rasgulla', 'sandesh', 'malai', 'khoya', 'khoa', 'doodh', 'queso', 'creme fraiche', 'crème fraîche'],
     except: ['coconut milk', 'almond milk', 'soy milk', 'soya milk', 'oat milk', 'rice milk', 'cashew milk', 'peanut butter', 'nut butter', 'butter beans', 'butter bean', 'cocoa butter', 'shea butter', 'butternut', 'dairy-free', 'dairy free', 'non-dairy', 'cream crackers', 'cream of tartar', 'bean curd', 'soy curd', 'milk thistle', 'groundnut butter', 'apple butter', 'butterfish'],
   },
-  Eggs: { words: ['egg', 'omelet', 'omelette', 'mayonnaise', 'mayo', 'meringue', 'frittata', 'quiche', 'eggnog', 'custard', 'shakshuka', 'scotch egg', 'aioli'], except: ['eggplant', 'egg-free', 'egg free', 'eggless'] },
+  Eggs: { words: ['egg', 'omelet', 'omelette', 'mayonnaise', 'mayo', 'meringue', 'frittata', 'quiche', 'eggnog', 'custard', 'shakshuka', 'scotch egg', 'aioli', 'anda', 'huevo', 'tamago'], except: ['eggplant', 'egg-free', 'egg free', 'eggless'] },
   Fish: {
-    words: ['fish', 'salmon', 'tuna', 'cod', 'sardine', 'mackerel', 'tilapia', 'catfish', 'anchovy', 'anchovies', 'herring', 'trout', 'haddock', 'pollock', 'hake', 'stockfish', 'stock fish', 'panla', 'bonga', 'sushi', 'sashimi', 'fish sauce', 'swordfish', 'snapper', 'sea bass', 'halibut', 'eel', 'caviar', 'roe', 'bonito', 'dashi', 'worcestershire'],
-    except: ['shellfish', 'crayfish', 'fish-free'],
+    words: ['fish', 'salmon', 'tuna', 'cod', 'sardine', 'mackerel', 'tilapia', 'catfish', 'anchovy', 'anchovies', 'herring', 'trout', 'haddock', 'pollock', 'hake', 'stockfish', 'stock fish', 'panla', 'bonga', 'sushi', 'sashimi', 'fish sauce', 'swordfish', 'snapper', 'sea bass', 'halibut', 'eel', 'caviar', 'roe', 'bonito', 'dashi', 'worcestershire', 'nam pla', 'patis', 'garum', 'surimi', 'bottarga', 'ikan bilis', 'katsuobushi', 'ilish', 'hilsa', 'rohu', 'pomfret', 'shutki', 'machh', 'maach', 'taramasalata', 'gefilte', 'kipper', 'pilchard', 'sprat', 'whitebait', 'carp', 'barramundi', 'mahi mahi', 'ngapi'],
+    except: ['shellfish', 'crayfish', 'cuttlefish', 'jellyfish', 'starfish', 'fish-free'],
   },
-  Shellfish: { words: ['shellfish', 'shrimp', 'prawn', 'crab', 'lobster', 'crayfish', 'crawfish', 'oyster', 'mussel', 'clam', 'scallop', 'squid', 'calamari', 'octopus', 'periwinkle', 'langoustine', 'cockle', 'whelk', 'snail', 'escargot', 'abalone', 'seafood', 'paella'] },
+  Shellfish: { words: [] }, // filled below: crustaceans + molluscs
+  Crustaceans: { words: ['shrimp', 'prawn', 'crab', 'lobster', 'crayfish', 'crawfish', 'langoustine', 'langostino', 'scampi', 'krill', 'gambas', 'camaron', 'camarones', 'camarão', 'ebi', 'kani', 'belacan', 'belachan', 'blachan', 'terasi', 'trassi', 'kapi', 'bagoong', 'xo sauce', 'chingri', 'jhinga', 'jinga', 'ngapi', 'shellfish', 'seafood', 'paella', 'bouillabaisse', 'cioppino'] },
+  Molluscs: { words: ['oyster', 'mussel', 'clam', 'scallop', 'squid', 'calamari', 'octopus', 'cuttlefish', 'periwinkle', 'cockle', 'whelk', 'snail', 'escargot', 'abalone', 'conch', 'igbin', 'isam', 'shellfish', 'seafood', 'paella', 'bouillabaisse', 'cioppino'] },
   Gluten: {
-    words: ['wheat', 'bread', 'barley', 'rye', 'pasta', 'spaghetti', 'macaroni', 'noodle', 'couscous', 'semolina', 'seitan', 'bulgur', 'cracker', 'biscuit', 'cake', 'pastry', 'pizza', 'bun', 'bagel', 'croissant', 'chin chin', 'puff puff', 'puff-puff', 'meat pie', 'doughnut', 'donut', 'pancake', 'waffle', 'beer', 'soy sauce', 'malt', 'flour', 'dumpling', 'tortilla', 'pita', 'chapati', 'roti', 'naan', 'samosa', 'spelt', 'farro', 'breadcrumb', 'crouton', 'cookie', 'muffin', 'brownie', 'cereal', 'shawarma', 'burger', 'sandwich', 'wrap', 'semovita', 'udon', 'ramen'],
+    words: ['wheat', 'bread', 'barley', 'rye', 'pasta', 'spaghetti', 'macaroni', 'noodle', 'couscous', 'semolina', 'seitan', 'bulgur', 'cracker', 'biscuit', 'cake', 'pastry', 'pizza', 'bun', 'bagel', 'croissant', 'chin chin', 'puff puff', 'puff-puff', 'meat pie', 'doughnut', 'donut', 'pancake', 'waffle', 'beer', 'soy sauce', 'malt', 'flour', 'dumpling', 'tortilla', 'pita', 'chapati', 'roti', 'naan', 'samosa', 'spelt', 'farro', 'breadcrumb', 'crouton', 'cookie', 'muffin', 'brownie', 'cereal', 'shawarma', 'burger', 'sandwich', 'wrap', 'semovita', 'udon', 'ramen', 'atta', 'maida', 'suji', 'sooji', 'durum', 'paratha', 'puri', 'freekeh', 'kamut', 'triticale'],
     except: ['gluten-free', 'gluten free', 'rice noodle', 'rice noodles', 'glass noodle', 'buckwheat', 'corn tortilla', 'cassava flour', 'rice flour', 'corn flour', 'maize flour', 'plantain flour', 'yam flour', 'almond flour', 'coconut flour', 'chickpea flour', 'gram flour', 'tapioca flour', 'sorghum flour', 'millet flour', 'teff flour', 'breadfruit', 'rice cake', 'corn bread', 'cornbread'],
   },
-  Soy: { words: ['soy', 'soya', 'tofu', 'tempeh', 'edamame', 'miso', 'natto', 'soy sauce', 'teriyaki', 'tamari', 'beske', 'awara'], except: ['soy-free', 'soy free'] },
-  Sesame: { words: ['sesame', 'tahini', 'hummus', 'houmous', 'halva', 'halwa', 'benne', 'beniseed', 'gomasio', 'za\'atar', 'zaatar'] },
+  Soy: { words: ['soy', 'soya', 'tofu', 'tempeh', 'edamame', 'miso', 'natto', 'soy sauce', 'teriyaki', 'tamari', 'beske', 'awara', 'shoyu', 'doenjang', 'yuba', 'okara'], except: ['soy-free', 'soy free'] },
+  Sesame: { words: ['sesame', 'tahini', 'hummus', 'houmous', 'halva', 'halwa', 'benne', 'beniseed', 'gomasio', 'za\'atar', 'zaatar', 'gingelly'] },
   Pork: { words: ['pork', 'bacon', 'ham', 'salami', 'pepperoni', 'chorizo', 'prosciutto', 'lard', 'pancetta', 'gammon', 'pig', 'char siu', 'carnitas'], except: ['hamburger', 'hamachi', 'pork-free'] },
   Beef: { words: ['beef', 'steak', 'veal', 'brisket', 'kilishi', 'ponmo', 'cow', 'oxtail', 'corned beef', 'bresaola', 'pastrami', 'suya'], except: ['cowpea', 'cowpeas', 'beef-free'] },
   Alcohol: { words: ['beer', 'wine', 'vodka', 'whisky', 'whiskey', 'rum', 'gin', 'liqueur', 'alcohol', 'alcoholic', 'cider', 'sake', 'champagne', 'brandy', 'tequila', 'cocktail', 'lager', 'stout', 'ale', 'prosecco', 'mead', 'burukutu', 'pito'], except: ['ginger ale', 'root beer', 'ginger beer', 'non-alcoholic', 'alcohol-free', 'alcohol free', '0%', 'ginger', 'rum raisin', 'wine vinegar', 'vinegar'] },
 };
+RULES.Shellfish.words = [...new Set([...RULES.Crustaceans.words, ...RULES.Molluscs.words])];
+// Wheat on its own: the gluten words without barley, rye, malt and beer.
+RULES.Wheat = { words: RULES.Gluten.words.filter((w) => !['barley', 'rye', 'malt', 'beer'].includes(w)), except: RULES.Gluten.except };
 
 /** Diet preferences that imply avoid-list items. */
 const FROM_PREFS: Record<string, string[]> = {
   'Gluten-free': ['Gluten'], 'Dairy-free': ['Dairy'], Halal: ['Pork', 'Alcohol'], Kosher: ['Pork', 'Shellfish'],
 };
 
-export const ALLERGEN_NAMES = Object.keys(RULES);
+/** The common allergens to list on an imported recipe (Shellfish covers both kinds; Wheat sits inside Gluten). */
+export const ALLERGEN_NAMES = Object.keys(RULES).filter((k) => !['Crustaceans', 'Molluscs', 'Wheat'].includes(k));
+/** Everything a person can pick on their avoid list. */
+export const AVOID_CHOICES = ['Peanuts', 'Tree nuts', 'Dairy', 'Eggs', 'Fish', 'Shellfish', 'Crustaceans', 'Molluscs', 'Wheat', 'Gluten', 'Soy', 'Sesame', 'Pork', 'Beef', 'Alcohol'];
 
 /** Everything this person avoids: their avoid list plus what their diet preferences imply. */
 export function avoidSet(p: { avoid?: string[]; dietPrefs?: string[] } | null | undefined): string[] {
@@ -83,16 +91,50 @@ export function allergensIn(text: string, avoid: string[]): string[] {
   return out;
 }
 
-/** Allergens in a food: its name, plus the ingredients of a recipe or custom dish. */
-export function foodAllergens(food: { name: string; source?: string; sourceNote?: string; recipe?: { ingredients?: { name?: string }[] } }, avoid: string[]): string[] {
+/** Open Food Facts allergen tags → the avoid-list names they mean. */
+const TAGS: Record<string, string[]> = {
+  peanuts: ['Peanuts'], nuts: ['Tree nuts'], milk: ['Dairy'], eggs: ['Eggs'], fish: ['Fish'],
+  crustaceans: ['Crustaceans', 'Shellfish'], molluscs: ['Molluscs', 'Shellfish'], gluten: ['Gluten', 'Wheat'],
+  soybeans: ['Soy'], 'sesame-seeds': ['Sesame'],
+};
+/** Which avoid-list items a set of pack allergen tags covers. */
+export function tagAllergens(tags: string[] | undefined, avoid: string[]): string[] {
+  if (!tags?.length || !avoid.length) return [];
+  return [...new Set(tags.flatMap((t) => TAGS[t] ?? []).filter((a) => avoid.includes(a)))];
+}
+
+type Checked = { name: string; source?: string; sourceNote?: string; recipe?: { ingredients?: { name?: string }[] }; label?: { ingredients?: string; allergens?: string[]; traces?: string[] } };
+
+/** "May contain" (cross-contact) warnings on the pack that hit the avoid list, beyond what the food contains. */
+export function foodTraces(food: Checked, avoid: string[]): string[] {
+  const has = foodAllergens(food, avoid);
+  return tagAllergens(food.label?.traces, avoid).filter((a) => !has.includes(a));
+}
+
+/** Allergens in a food: its name, the ingredients of a recipe or custom dish, and the pack's ingredients and allergen list. */
+export function foodAllergens(food: Checked, avoid: string[]): string[] {
   if (!avoid.length) return [];
   // Standard recipes list their ingredients in the source note ("…: 100 g Melon seed…; 20 g Shrimp, dried…").
   const note = food.source === 'recipe' && food.sourceNote ? food.sourceNote.replace(/\([^)]*(version of|served with) [^)]*\)/, '').replace(/\[[^\]]*\]/g, '').split(/[;:]/) : [];
-  const parts = [food.name, ...(food.recipe?.ingredients ?? []).map((i) => i.name ?? ''), ...note];
-  return [...new Set(parts.flatMap((p) => allergensIn(p, avoid)))];
+  // Pack ingredients: split on commas so "may contain" statements inside them are read as separate items too.
+  const pack = food.label?.ingredients ? food.label.ingredients.split(/[,;()[\]]/) : [];
+  const parts = [food.name, ...(food.recipe?.ingredients ?? []).map((i) => i.name ?? ''), ...note, ...pack];
+  return [...new Set([...parts.flatMap((p) => allergensIn(p, avoid)), ...tagAllergens(food.label?.allergens, avoid)])];
 }
 
 /** Allergens found across several names (e.g. every ingredient of an AI recipe). */
 export function allergensInAll(texts: string[], avoid: string[]): string[] {
   return [...new Set(texts.flatMap((t) => allergensIn(t, avoid)))];
+}
+
+/**
+ * Ingredients that might hide an allergen but don't name one (stock, curry paste, "sauce",
+ * seasoning cubes…). With an avoid list, these are flagged to check rather than assumed safe.
+ */
+const UNSURE = /(^|[^a-z])(stock|broth|bouillon|cubes?|maggi|knorr|seasoning|paste|sauce|dressing|gravy|marinade|flavou?ring|spice mix|stuffing|batter|crumbs?|glaze|filling)(?![a-z])/i;
+// Single-ingredient items that only sound vague.
+const PLAIN = /(tomato (paste|pur[eé]e|sauce)|(ginger[- ]?)?garlic paste|ginger paste|apple ?sauce|ice cubes?|stock ?fish)/gi;
+export function unsureIngredients(texts: string[], avoid: string[]): string[] {
+  if (!avoid.length) return [];
+  return [...new Set(texts.filter((t) => t && UNSURE.test(t.replace(PLAIN, ' ')) && !allergensIn(t, avoid).length).map((t) => t.trim()))];
 }

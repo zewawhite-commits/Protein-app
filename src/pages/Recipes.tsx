@@ -14,7 +14,7 @@ import { CUISINES, MEAL_TYPES, cuisinesOf, buildIndex, type IndexedRecipe, type 
 import { loadLibrary, RecipeSheet, type LibraryRecipe } from '@/components/RecipeLibrary';
 import { DishPhoto } from '@/components/FoodIcon';
 import { FoodSheet } from '@/components/FoodSheet';
-import { useAvoid } from '@/components/Allergy';
+import { AllergyGuard, useAvoid } from '@/components/Allergy';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import type { Food } from '@/lib/types';
@@ -124,6 +124,7 @@ function Discover({ index, writtenByName, onOpen, saved, onSave }: { index: Inde
         <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-silver" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search recipes or ingredients" className="field !pl-11" aria-label="Search recipes" />
       </label>
+      <AllergyGuard className="mt-2" />
       <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5">
         {['All', ...CUISINES.map(([c]) => c)].map((r) => <button key={r} onClick={() => { haptic(); setRegion(r); }} className={cx('chip !h-9 shrink-0 text-[14px]', region === r && 'chip-on')}>{r === 'All' ? 'All cuisines' : r}</button>)}
       </div>
