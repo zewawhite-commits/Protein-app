@@ -1,7 +1,7 @@
 import { RecentlyDeleted } from '@/components/RecentlyDeleted';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, GripVertical, FileText, Images, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed, XCircle } from 'lucide-react';
+import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, GripVertical, FileText, Images, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed, XCircle, CopyPlus, Repeat } from 'lucide-react';
 import { pastChats } from '@/lib/chats';
 import { useStore, goalOn } from '@/store/useStore';
 import { useFoodLookup, usePhotoUrl } from '@/lib/hooks';
@@ -145,6 +145,8 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
     return () => clearTimeout(t);
   }, [focusNutrients, date]);
   const [target, setTarget] = useState<{ kind: 'copy' | 'move'; list: LogEntry[]; meal?: Meal } | null>(null);
+  // Copy a meal or the whole day to several dates at once (each food keeps its meal unless one is given).
+  const [repeat, setRepeat] = useState<{ list: LogEntry[]; meal?: Meal; title: string } | null>(null);
   useEffect(() => { setPicked([]); setSelecting(false); }, [date]);
   const entries = useMemo(() => all.filter((e) => e.date === date), [all, date]);
   // Drag food by its handle to another meal, or up/down into the order it was eaten.
@@ -248,6 +250,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           <StatusPill status={status} />
           {date <= today && eaten.length > 0 && <button onClick={toggleDone} aria-pressed={done} className={cx('chip !h-8 !px-2.5 text-[13px]', done && 'chip-on')} data-testid="day-done"><CheckCircle2 size={14} /> {done ? 'Complete' : 'Mark complete'}</button>}
           <span className="ml-auto flex gap-1.5">
+            {entries.some((e) => !e.skipped) && <button onClick={() => { const src = entries.filter((e) => !e.skipped && (date > today ? e.planned : !e.planned)); if (!src.length) return toast('Nothing to copy yet'); setRepeat({ list: src, title: 'Copy this whole day to…' }); }} aria-label="Copy this whole day" title="Copy this whole day" className="grid h-8 w-8 place-items-center rounded-full bg-raised" data-testid="day-copy"><CopyPlus size={15} /></button>}
             <RecentlyDeleted />
             <button onClick={() => updateSettings({ diaryCompact: !compact })} aria-pressed={compact} aria-label="Compact rows" title="Compact rows" className={cx('grid h-8 w-8 place-items-center rounded-full bg-raised', compact && 'bg-accent text-black')} data-testid="diary-compact"><Rows3 size={15} /></button>
             {entries.length > 0 && <button onClick={() => { setSelecting((x) => !x); setPicked([]); }} aria-pressed={selecting} aria-label={selecting ? 'Done selecting' : 'Select foods'} title="Select foods" className={cx('grid h-8 w-8 place-items-center rounded-full bg-raised', selecting && 'bg-accent text-black')} data-testid="diary-select"><ListChecks size={15} /></button>}
@@ -404,6 +407,8 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
             <div className="px-3 pb-2">
               {date !== today && list.some((e) => !e.planned) && item(<Copy size={18} />, 'Copy to today', () => copyTo(list.filter((e) => !e.planned), today, mealMenu.meal), 'meal-copy-today')}
               {item(<Copy size={18} />, 'Copy meal to another day…', () => setTarget({ kind: 'copy', list, meal: mealMenu.meal }), 'meal-copy')}
+              {date <= today && list.some((e) => !e.planned && !e.skipped) && item(<CopyPlus size={18} />, `Duplicate (add this ${mealMenu.label.toLowerCase()} again)`, () => copyTo(list.filter((e) => !e.planned && !e.skipped), date, mealMenu.meal), 'meal-duplicate')}
+              {item(<Repeat size={18} />, 'Repeat on several days…', () => setRepeat({ list: list.filter((e) => !e.skipped), meal: mealMenu.meal, title: `Repeat ${mealMenu.label.toLowerCase()} on…` }), 'meal-repeat')}
               {item(<MoveRight size={18} />, 'Move meal to another day or meal…', () => setTarget({ kind: 'move', list, meal: mealMenu.meal }), 'meal-move')}
               {date <= today && list.some((e) => e.planned && !e.skipped) && item(<CheckCircle2 size={18} />, 'Ate all planned food in this meal', () => confirmAllPlanned(list), 'meal-ate-all')}
               {list.some((e) => e.planned && !e.skipped) && item(<XCircle size={18} />, 'Skipped this meal (planned food not eaten)', () => skipAllPlanned(list), 'meal-skip')}
@@ -416,6 +421,8 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           );
         })()}
       </Sheet>
+      <RepeatSheet open={!!repeat} title={repeat?.title ?? ''} from={date} count={repeat?.list.length ?? 0} onClose={() => setRepeat(null)}
+        onConfirm={(days) => { if (!repeat) return; for (const d of days) copyTo(repeat.list, d, repeat.meal); if (days.length > 1) toast(`Copied to ${days.length} days`); setRepeat(null); }} />
       <MealDateSheet open={!!target} onClose={() => setTarget(null)} anyDay date={target?.kind === 'copy' ? (date === today ? addDays(today, 1) : today) : date} meal={target?.meal}
         title={target?.kind === 'move' ? 'Move to' : 'Copy to'} cta={target?.kind === 'move' ? 'Move here' : 'Copy here'}
         onConfirm={(meal, d) => { if (!target) return; if (target.kind === 'copy') copyTo(target.list, d, meal); else moveTo(target.list, d, meal); setTarget(null); setPicked([]); setSelecting(false); }}>
@@ -815,5 +822,35 @@ function DaySection({ id, title, children, forceOpen }: { id: string; title: str
       </button>
       {open && <div className="[&>section:first-child]:mt-2">{children}</div>}
     </section>
+  );
+}
+
+/** Pick several dates (this week and next) to copy a meal or a whole day to. Future days are added as planned. */
+function RepeatSheet({ open, onClose, title, from, count, onConfirm }: { open: boolean; onClose: () => void; title: string; from: string; count: number; onConfirm: (days: string[]) => void }) {
+  const today = todayKey();
+  const [picked, setPicked] = useState<string[]>([]);
+  const [extra, setExtra] = useState<string[]>([]);
+  useEffect(() => { if (open) { setPicked([]); setExtra([]); } }, [open]);
+  const base = [addDays(today, -1), ...Array.from({ length: 8 }, (_, i) => addDays(today, i))];
+  const days = [...new Set([...base, ...extra])].filter((d) => d !== from).sort();
+  const toggle = (d: string) => { haptic(); setPicked((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d])); };
+  return (
+    <Sheet open={open} onClose={onClose} title={title}>
+      <div className="px-5" data-testid="repeat-sheet">
+        <p className="text-[14px] text-silver">{count} item{count === 1 ? '' : 's'}. Pick as many days as you like; future days are added as planned, so they only count once you’ve eaten them.</p>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {days.map((d) => (
+            <button key={d} onClick={() => toggle(d)} aria-pressed={picked.includes(d)} className={cx('chip !h-12 flex-col !gap-0 !px-2 text-[13px]', picked.includes(d) && 'chip-on')} data-testid={`repeat-${d}`}>
+              <span className="font-semibold">{d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : d === addDays(today, -1) ? 'Yesterday' : fromKey(d).toLocaleDateString(undefined, { weekday: 'short' })}</span>
+              <span className="text-[11px] opacity-80">{fromKey(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
+            </button>
+          ))}
+        </div>
+        <label className="mt-3 flex items-center gap-2 text-[14px]"><span className="text-silver">Another date</span>
+          <input type="date" onChange={(e) => { const v = e.target.value; if (v && v !== from) { setExtra((x) => [...new Set([...x, v])]); setPicked((p) => [...new Set([...p, v])]); } }} className="field !h-10 !w-auto !py-0 text-[14px]" aria-label="Add another date" />
+        </label>
+        <button disabled={!picked.length} onClick={() => { haptic([10, 30, 10]); onConfirm([...picked].sort()); }} className="btn-primary mt-5 w-full" data-testid="repeat-confirm">{picked.length ? `Copy to ${picked.length} day${picked.length === 1 ? '' : 's'}` : 'Pick at least one day'}</button>
+      </div>
+    </Sheet>
   );
 }

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { addDays, todayKey, weekOf } from '@/lib/dates';
@@ -21,6 +21,9 @@ export default function Cycle() {
   const periods = [...(cycle?.periods ?? [])].sort((a, b) => b.start.localeCompare(a.start));
   const status = cycleStatus(periods, today);
   const avg = avgCycle(periods);
+  // From "Log period" in the + menu: open the log form straight away.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => { if (on && params.get('log') === '1') { setEditing({ i: null, p: { start: today } }); setParams({}, { replace: true }); } }, [on, params, setParams, today]);
 
   function savePeriod() {
     if (!editing) return;

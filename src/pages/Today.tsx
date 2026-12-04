@@ -121,7 +121,7 @@ export default function Today() {
         </div>
       )}
       {date <= today && <div className="mt-4"><QuickActions dateQuery={isToday ? "" : `?date=${date}`} /></div>}
-      {isToday && <Restored />}
+      {isToday && <SwipeAway id="restored"><Restored /></SwipeAway>}
       {isToday && <SwipeAway id={`welcome-${date}`}><WelcomeBack /></SwipeAway>}
 
       <div className="">
