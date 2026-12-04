@@ -3,6 +3,7 @@
  * talks to, so it can later be backed by a server (e.g. Supabase) without
  * touching the screens.
  */
+import { fromTrash, toTrash } from '@/lib/trash';
 import type { WorkoutPlan } from '@/lib/workout';
 import type { Recipe } from '@/lib/recipe';
 import { create } from 'zustand';
@@ -273,6 +274,7 @@ export const useStore = create<State>()(
       setPerks: (perks) => set({ perks }),
       setServerTier: (serverTier) => set({ serverTier }),
       restoreEntry: (e) => set((s) => {
+        fromTrash(e.id);
         const { [e.id]: _gone, ...deleted } = s.deleted ?? {};
         void _gone;
         return { entries: [...s.entries.filter((x) => x.id !== e.id), { ...e, updatedAt: Date.now() }], deleted };
@@ -351,6 +353,8 @@ export const useStore = create<State>()(
         set((s) => {
           const e = s.entries.find((x) => x.id === id);
           if (e?.photoId && !opts?.keepPhoto) void deletePhoto(e.photoId);
+          // A deliberate delete (photo kept) can be restored from Recently deleted; an Undo of an add isn't kept.
+          if (e && opts?.keepPhoto) toTrash(e);
           return { entries: s.entries.filter((x) => x.id !== id), deleted: { ...s.deleted, [id]: Date.now() } };
         }),
 

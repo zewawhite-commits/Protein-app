@@ -1,3 +1,4 @@
+import { RecentlyDeleted } from '@/components/RecentlyDeleted';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, GripVertical, FileText, Images, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed, XCircle } from 'lucide-react';
@@ -235,6 +236,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           <StatusPill status={status} />
           {date <= today && eaten.length > 0 && <button onClick={toggleDone} aria-pressed={done} className={cx('chip !h-8 !px-2.5 text-[13px]', done && 'chip-on')} data-testid="day-done"><CheckCircle2 size={14} /> {done ? 'Complete' : 'Mark complete'}</button>}
           <span className="ml-auto flex gap-1.5">
+            <RecentlyDeleted />
             <button onClick={() => updateSettings({ diaryCompact: !compact })} aria-pressed={compact} aria-label="Compact rows" title="Compact rows" className={cx('grid h-8 w-8 place-items-center rounded-full bg-raised', compact && 'bg-accent text-black')} data-testid="diary-compact"><Rows3 size={15} /></button>
             {entries.length > 0 && <button onClick={() => { setSelecting((x) => !x); setPicked([]); }} aria-pressed={selecting} aria-label={selecting ? 'Done selecting' : 'Select foods'} title="Select foods" className={cx('grid h-8 w-8 place-items-center rounded-full bg-raised', selecting && 'bg-accent text-black')} data-testid="diary-select"><ListChecks size={15} /></button>}
           </span>

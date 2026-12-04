@@ -1,5 +1,7 @@
 import { EXTRA_KEYS, NUTRIENTS, type ExtraKey } from '@/lib/nutrients';
 import { cx, fmt } from './ui';
+import { useStore } from '@/store/useStore';
+import type { HomeNutrient } from '@/lib/types';
 
 export const MACRO_COLOR = { protein: 'bg-accent', carbs: 'bg-[rgb(var(--carbs))]', fat: 'bg-[rgb(var(--fat))]', fiber: 'bg-silver' } as const;
 
@@ -65,3 +67,60 @@ export function NutrientList({ values, incomplete, keys = EXTRA_KEYS as readonly
 }
 
 export const DV_NOTE = '% of the daily value (US FDA reference for adults). * Some foods have no value in the source data, so the real total may be higher.';
+
+const GROUP_TITLE = { carbs: 'Carbs & sugars', fat: 'Fats', minerals: 'Minerals', vitamins: 'Vitamins' } as const;
+
+/**
+ * The full breakdown, the person's priority nutrients first (highlighted), then everything else by group.
+ * `priority` may include macros (protein, carbs…); only the vitamin/mineral/sugar/fat keys are listed here.
+ */
+export function GroupedNutrientList({ values, incomplete, priority = [], compact }: {
+  values: Partial<Record<ExtraKey, number | null>>;
+  incomplete?: Partial<Record<ExtraKey, boolean>>;
+  priority?: readonly string[];
+  compact?: boolean;
+}) {
+  const mine = priority.filter((k): k is ExtraKey => (EXTRA_KEYS as readonly string[]).includes(k));
+  const rest = EXTRA_KEYS.filter((k) => !mine.includes(k));
+  return (
+    <div>
+      {mine.length > 0 && (
+        <section className="rounded-2xl bg-accent/5 px-3 py-1" data-testid="priority-nutrients">
+          <p className="pt-2 text-[12px] font-bold uppercase tracking-wider text-accent">Your nutrients</p>
+          <NutrientList values={values} incomplete={incomplete} keys={mine} compact={compact} />
+        </section>
+      )}
+      {(['carbs', 'fat', 'minerals', 'vitamins'] as const).map((g) => {
+        const keys = rest.filter((k) => NUTRIENTS[k].group === g);
+        if (!keys.length) return null;
+        return (
+          <section key={g} className="mt-3">
+            <p className="text-[12px] font-bold uppercase tracking-wider text-silver">{GROUP_TITLE[g]}</p>
+            <NutrientList values={values} incomplete={incomplete} keys={keys} compact={compact} />
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A one-line glance at the priority nutrients for a portion: "Iron 2.1 mg · Vitamin C 14 mg". */
+export function PriorityGlance({ values, priority }: { values: Partial<Record<ExtraKey, number | null>>; priority: readonly string[] }) {
+  const mine = priority.filter((k): k is ExtraKey => (EXTRA_KEYS as readonly string[]).includes(k)).slice(0, 4);
+  if (!mine.length) return null;
+  return (
+    <p className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[13px]" data-testid="priority-glance">
+      {mine.map((k) => {
+        const v = values[k];
+        return <span key={k}><span className="text-silver">{NUTRIENTS[k].label}</span> <b className="num">{v == null ? 'unknown' : fmtAmount(v, NUTRIENTS[k].unit)}</b></span>;
+      })}
+    </p>
+  );
+}
+
+/** The person's own nutrient priorities (Profile → Nutrients I track), most important first. */
+export function usePriorityNutrients(): HomeNutrient[] {
+  const pri = useStore((s) => s.settings.priorityNutrients);
+  const home = useStore((s) => s.settings.homeNutrients);
+  return pri?.length ? pri : home?.length ? home : ['protein', 'carbs', 'fat', 'fiber'];
+}

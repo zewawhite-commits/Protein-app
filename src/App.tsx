@@ -28,6 +28,7 @@ import Profile from './pages/Profile';
 import Onboarding from './pages/Onboarding';
 
 const Insights = lazy(() => import('./pages/Insights'));
+const NutrientsPage = lazy(() => import('./pages/NutrientsPage'));
 const ReportsPage = lazy(() => import('./pages/Reports'));
 const Plants = lazy(() => import('./pages/Plants'));
 const Streak = lazy(() => import('./pages/Streak'));
@@ -71,6 +72,9 @@ export default function App() {
   const website = path === '/' && (profile ? websiteFirst() : showWebsite(session));
   // Once this tab shows the app (or sign-up), Home stays the app — signing in never bounces to the website.
   useEffect(() => { if (!website) try { sessionStorage.setItem(IN_APP, '1'); } catch { /* storage blocked */ } }, [website]);
+  // Pink is a choice inside the app only: the website and the sign-up screens are always green.
+  const accent = useStore((s) => s.settings.accent ?? 'green');
+  useEffect(() => { document.documentElement.dataset.accent = website || !profile ? 'green' : accent; }, [website, profile, accent]);
   if (!profile && (path === '/privacy' || path === '/terms' || path === '/refunds')) return <Suspense fallback={null}>{path === '/privacy' ? <Privacy /> : path === '/terms' ? <Terms /> : <Refunds />}</Suspense>;
   // Prices are visible before sign-up, so nobody meets a surprise paywall.
   if (!profile && path === '/premium') return <Suspense fallback={null}><Toaster /><Premium /></Suspense>;
@@ -120,6 +124,7 @@ export default function App() {
         <Route path="workout" element={<LiveWorkout />} />
         <Route path="train" element={<Train />} />
         <Route path="goals" element={<Goals />} />
+        <Route path="nutrients" element={<NutrientsPage />} />
         <Route path="wellness/cycle" element={<Cycle />} />
         <Route path="grocery" element={<Grocery />} />
         <Route path="search" element={<SearchPage />} />

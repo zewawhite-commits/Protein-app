@@ -12,7 +12,7 @@ import { Measurements } from '@/components/Measurements';
 import { ProMore } from '@/components/ProOnly';
 import { WeeklyReport } from '@/components/WeeklyReport';
 import { EatingPatterns, NutrientGaps, PlantDiversity, PlantNutrients, TargetCheck } from '@/components/NutritionInsights';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { lastNDays, todayKey, fromKey, formatDay } from '@/lib/dates';
@@ -88,6 +88,12 @@ export default function Insights() {
   }, [entries, goalHistory, profile, range, metric]);
 
   const progressTab = fastParams.get('tab') === 'reports' ? 'reports' : fastParams.get('tab') === 'history' ? 'history' : 'overview';
+  const focus = fastParams.get('focus');
+  useEffect(() => {
+    if (focus !== 'insights') return;
+    const t = window.setTimeout(() => document.getElementById('insights')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
+    return () => window.clearTimeout(t);
+  }, [focus]);
   const tabs = (
     <div className="mb-4"><Segmented full value={progressTab} onChange={(t) => setFastParams(t === 'overview' ? {} : { tab: t }, { replace: true })} options={[{ value: 'overview', label: 'Overview' }, { value: 'reports', label: 'Reports' }, { value: 'history', label: 'History' }]} /></div>
   );
@@ -196,8 +202,8 @@ export default function Insights() {
           </section>
         </div>
       )}
-      {/* 3. How you're eating, beyond the chart. */}
-      <div className="mt-4 space-y-4">
+      {/* 3. How you're eating, beyond the chart. Home's "View all" opens here. */}
+      <div id="insights" className="mt-4 scroll-mt-4 space-y-4">
         <WeeklyReport />
         <TargetCheck />
         <NutrientGaps />

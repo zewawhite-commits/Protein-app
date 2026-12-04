@@ -110,7 +110,7 @@ export default function Today() {
 
       <div className="mb-2 flex items-center justify-between px-1">
         <p className="text-[14px] font-semibold text-silver">{fromKey(date).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</p>
-        <span className="flex items-center gap-4"><Link to="/history?view=calendar" className="hit text-[14px] font-semibold text-accent">View all</Link></span>
+        <span className="flex items-center gap-4"><Link to="/insights?focus=insights" className="hit text-[14px] font-semibold text-accent" data-testid="home-view-all">View all</Link></span>
       </div>
       <WeekStrip date={date} onSelect={setDate} />
       {!isToday && (
@@ -397,15 +397,17 @@ function MacroCards({ totals, goal, targets, simple }: { totals: Totals; goal: n
     return c as Record<HomeNutrient, NonNullable<(typeof c)['protein']>>;
   }, [totals, goal, targets, profile]);
   const PICK_GROUPS: { title: string; keys: HomeNutrient[] }[] = [
-    { title: 'Main', keys: ['fat', 'fiber', 'sugar', 'addedSugar', 'satFat', 'cholesterol', 'sodium', 'monoFat', 'polyFat'] },
-    { title: 'Minerals', keys: ['iron', 'calcium', 'potassium', 'magnesium', 'zinc', 'phosphorus'] },
-    { title: 'Vitamins', keys: ['vitA', 'vitC', 'vitD', 'vitB12', 'folate', 'vitE', 'vitK', 'thiamin', 'riboflavin', 'niacin', 'vitB6'] },
+    { title: 'Main', keys: ['fat', 'fiber', 'sugar', 'addedSugar', 'starch', 'satFat', 'transFat', 'cholesterol', 'sodium', 'monoFat', 'polyFat', 'omega3', 'omega6'] },
+    { title: 'Minerals', keys: ['iron', 'calcium', 'potassium', 'magnesium', 'zinc', 'phosphorus', 'selenium', 'iodine', 'copper', 'manganese'] },
+    { title: 'Vitamins', keys: ['vitA', 'vitC', 'vitD', 'vitB12', 'folate', 'vitE', 'vitK', 'thiamin', 'riboflavin', 'niacin', 'pantothenic', 'vitB6', 'biotin'] },
   ];
   const extras: HomeNutrient[] = chosen.filter((k) => k !== 'protein' && k !== 'carbs');
   const toggle = (k: HomeNutrient) => {
     const on = extras.includes(k);
     if (!on && extras.length >= 4) { toast('Up to 4 extra — remove one first'); return; }
-    updateSettings({ homeNutrients: ['protein', 'carbs', ...(on ? extras.filter((x) => x !== k) : [...extras, k])] });
+    const next: HomeNutrient[] = ['protein', 'carbs', ...(on ? extras.filter((x) => x !== k) : [...extras, k])];
+    const pri = useStore.getState().settings.priorityNutrients;
+    updateSettings({ homeNutrients: next, ...(pri?.length ? { priorityNutrients: on ? pri.filter((x) => x !== k) : [...pri.filter((x) => x !== k), k] } : {}) });
   };
   const all = chosen.map((k) => catalogue[k]).filter(Boolean);
   const items = simple ? [catalogue.protein] : all;
@@ -417,6 +419,7 @@ function MacroCards({ totals, goal, targets, simple }: { totals: Totals; goal: n
           <Sheet open={picking} onClose={() => setPicking(false)} title="Nutrients on Home">
             <div data-testid="nutrient-picker">
               <p className="text-sm text-silver">Protein and carbs always show. Pick up to 4 more ({extras.length} of 4). Everything stays in “All nutrients”.</p>
+              <Link to="/nutrients" onClick={() => setPicking(false)} className="mt-2 inline-block text-sm font-semibold text-accent" data-testid="open-nutrients-page">All nutrients, profiles and order →</Link>
               <div className="mt-3 flex flex-wrap gap-2">
                 <span className="chip chip-on !h-10 opacity-70" aria-disabled="true"><Check size={14} strokeWidth={3} />Protein · always</span>
                 <span className="chip chip-on !h-10 opacity-70" aria-disabled="true"><Check size={14} strokeWidth={3} />Carbs · always</span>

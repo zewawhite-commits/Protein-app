@@ -34,6 +34,16 @@ export interface Per100 {
   phosphorus?: number | null;
   monoFat?: number | null;
   polyFat?: number | null;
+  pantothenic?: number | null;
+  biotin?: number | null;
+  selenium?: number | null;
+  copper?: number | null;
+  manganese?: number | null;
+  iodine?: number | null;
+  transFat?: number | null;
+  omega3?: number | null;
+  omega6?: number | null;
+  starch?: number | null;
 }
 
 export interface Portion {
@@ -271,6 +281,8 @@ export interface Settings {
   dashView?: 'left' | 'eaten';
   /** Nutrients shown as bars on Home (default protein, carbs, fat). */
   homeNutrients?: HomeNutrient[];
+  /** Nutrients the person chose to follow, most important first (Profile → Nutrients I track). */
+  priorityNutrients?: HomeNutrient[];
   /** Hours of sleep to aim for (default 8). */
   sleepGoalH?: number;
 }

@@ -13,7 +13,7 @@ import type { CustomFood, Food, LogEntry, Meal, Per100 } from '@/lib/types';
 import { RecipeInside } from './RecipeInside';
 import { alcoholPer100, nutrientsFor, round1, scale } from '@/lib/nutrition';
 import { EXTRA_KEYS } from '@/lib/nutrients';
-import { MACRO_COLOR, NutrientList } from './Nutrients';
+import { GroupedNutrientList, MACRO_COLOR, PriorityGlance, usePriorityNutrients } from './Nutrients';
 import { boneInFood, counterparts, dataQuality, similarFoods, sourceInfo, splitName } from '@/lib/foods';
 import { fitsDiet } from '@/lib/goals';
 import { foodAllergens } from '@/lib/allergens';
@@ -22,13 +22,13 @@ import { deletePhoto, savePhoto } from '@/lib/photos';
 import { useFoodDb, usePhotoUrl, useDay } from '@/lib/hooks';
 import { dailyTargets } from '@/lib/energy';
 import { useStore } from '@/store/useStore';
-import { boneInQuery, gramsFor, lastAmount, parseAmount } from '@/lib/describe';
+import { boneInQuery, foodHistory, gramsFor, lastAmount, parseAmount } from '@/lib/describe';
 import { poultryVariants, weighGuide } from '@/lib/variants';
 import { allFoods } from '@/lib/foods';
 import { standardRecipe } from '@/lib/recipe';
 import { AllergyBanner } from './Allergy';
 import { ironRich, isHaem } from '@/lib/iron';
-import { fromKey, todayKey } from '@/lib/dates';
+import { fromKey, relativeDay, todayKey } from '@/lib/dates';
 import { Ring, Segmented, Sheet, StateBadge, cx, fmt } from './ui';
 import { FoodVisual } from './FoodIcon';
 import { CountUp, haptic, toast } from './fx';
@@ -103,6 +103,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
   const [unit, setUnitState] = useState<Unit>(() => { try { const u = localStorage.getItem('provora-unit') as Unit | null; return u && groupUnits.includes(u) ? u : groupUnits[0]; } catch { return groupUnits[0]; } });
   // What they had last time is their own number, so a new entry starts there (they can change it).
   const [usual] = useState(() => (entry ? null : lastAmount(useStore.getState().entries, food)));
+  const [history] = useState(() => foodHistory(useStore.getState().entries, food, todayKey()));
   // A new entry starts empty: "Last time" is a shortcut to tap, never assumed as today's portion.
   const [grams, setGrams] = useState(entry ? toUnit(entry.grams, unit) : preset?.grams ? toUnit(preset.grams, unit) : '');
   // The meal is always the person's choice (or the meal they came from); never guessed from the clock.
@@ -115,6 +116,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
   const [busy, setBusy] = useState(false);
   const [showSource, setShowSource] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  const priority = usePriorityNutrients();
   const photoUrl = usePhotoUrl(photoId);
   const camRef = useRef<HTMLInputElement>(null);
   const galRef = useRef<HTMLInputElement>(null);
@@ -410,6 +412,11 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
             </button>
           )}
         </div>
+        {history.last && (
+          <p className="mt-3 text-center text-[13px] text-silver" data-testid="food-history">
+            {history.times > 0 ? `You’ve had this ${history.times === 1 ? 'once' : `${history.times} times`} in the last 30 days · ` : ''}last on {relativeDay(history.last)}
+          </p>
+        )}
       </div>
 
       {(food.source === 'off' || food.source === 'usda-branded' || food.label) && <VeganCheck food={food} onSwitchFood={entry ? undefined : onSwitchFood} />}
@@ -502,6 +509,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
         {split && <p className="mt-2 text-center text-[12px] text-dim">“% kcal” is how much of this food’s calories come from each — not your daily goal.</p>}
         {alcohol != null && <p className="mt-2 rounded-2xl bg-raised px-3 py-2 text-center text-[13px] text-silver"><b className="num text-ink">{fmt((alcohol * g) / 100, 1)} g alcohol</b> · about {fmt((alcohol * 7 * g) / 100)} kcal of this. Worked out from the calories (7 kcal per gram); the food tables don’t list it.</p>}
         <DayWithThis add={n} date={date} entry={entry} />
+        {!showMore && <PriorityGlance priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((k) => [k, scale(per100[k] ?? null, g)]))} />}
         <button onClick={() => setShowMore((s) => !s)} className="mt-3 flex w-full items-center justify-center gap-1 text-xs font-semibold text-accent">
           {showMore ? 'Hide' : 'Show'} vitamins, minerals & sugar <ChevronDown size={14} className={cx('transition', showMore && 'rotate-180')} />
         </button>
@@ -512,7 +520,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
         <CreateFood open={fixing} onClose={() => setFixing(false)} from={food} onSaved={(f) => onSwitchFood?.(f)} />
         {showMore && (
           <div className="mt-1 animate-fade">
-            <NutrientList compact values={Object.fromEntries(EXTRA_KEYS.map((k) => [k, scale(per100[k] ?? null, g)]))} />
+            <GroupedNutrientList compact priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((k) => [k, scale(per100[k] ?? null, g)]))} />
             <p className="mt-2 text-[12px] text-dim">% of the daily value (US FDA reference for adults).</p>
           </div>
         )}

@@ -28,10 +28,7 @@ import { ReminderSettings } from '@/components/Notifications';
 import { calorieGoal } from '@/lib/energy';
 
 const SETTINGS_SECTIONS: [string, string, string][] = [
-  ['diet', 'Food & diet', 'Diet, plant-based guide, recipes'],
   ['appearance', 'Appearance', 'Theme and colour'],
-  ['tracking', 'Tracking & nutrition', 'Units, meals, exercise, calories'],
-  ['notifications', 'Notifications & reminders', 'Meals, water, workouts, weigh-ins'],
   ['account', 'Account & privacy', 'Sign-in, password, delete account'],
   ['data', 'Your data', 'Download, backup, restore'],
   ['help', 'Help & legal', 'Support, privacy policy, terms'],
@@ -69,7 +66,7 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
   const hashSec = ({ notifications: 'notifications', diet: 'diet' } as Record<string, string>)[location.hash.slice(1)];
   const sec = params.get('s') ?? hashSec ?? null;
   const show = (k: string) => sec === k;
-  const secTitle = SETTINGS_SECTIONS.find(([k]) => k === sec)?.[1];
+  const secTitle = SETTINGS_SECTIONS.find(([k]) => k === sec)?.[1] ?? ({ diet: 'Food & diet', tracking: 'Tracking & nutrition', notifications: 'Notifications & reminders' } as Record<string, string>)[sec ?? ''];
 
 
   /** Food history as a CSV that opens in Excel, Numbers or Google Sheets — easy to share with a coach or dietitian. */
@@ -135,14 +132,19 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           <Group title="Quick access">
             <Link to="/history" className="block"><Row icon={<CalendarDays size={18} />} label="Diary" chevron><span className="text-sm text-silver">Every meal, by date</span></Row></Link>
             <Link to="/goals" className="block"><Row icon={<Target size={18} />} label="My goals" chevron><span className="text-sm text-silver">{goalCount ? `${goalCount} active` : 'Weight, protein, water, workouts'}</span></Row></Link>
-            <Link to="/settings?s=notifications" className="block"><Row icon={<Bell size={18} />} label="Reminders" chevron><span className="text-sm text-silver">{settings.reminders?.enabled ? `Meals at ${settings.reminders.breakfast} · ${settings.reminders.lunch} · ${settings.reminders.dinner}` : 'Off'}</span></Row></Link>
             <InviteRow />
           </Group>
-          {profile.sex === 'female' && (
-            <Group title="Wellness">
-              <Link to="/wellness/cycle" className="block" data-testid="wellness-cycle"><Row icon={<CalendarHeart size={18} />} label="Period tracker" chevron><span className="text-sm text-silver">{settings.cycle?.on ? 'On' : 'Optional'}</span></Row></Link>
-            </Group>
-          )}
+          {/* Food, nutrition and reminders live here on Profile (not inside Settings). */}
+          <Group title="Food & nutrition">
+            <Link to="/settings?s=diet" className="block" data-testid="profile-diet"><Row icon={<Utensils size={18} />} label="Food & diet" chevron><span className="text-sm text-silver">Diet, plant-based guide, recipes</span></Row></Link>
+            <Link to="/nutrients" className="block" data-testid="profile-nutrients"><Row icon={<SlidersHorizontal size={18} />} label="Nutrients I track" chevron><span className="text-sm text-silver">Choose and order the vitamins and minerals you see</span></Row></Link>
+            <Link to="/settings?s=tracking" className="block" data-testid="profile-tracking"><Row icon={<Scale size={18} />} label="Tracking & nutrition" chevron><span className="text-sm text-silver">Units, meals, exercise, calories</span></Row></Link>
+            <Link to="/settings?s=notifications" className="block" data-testid="profile-notifications"><Row icon={<Bell size={18} />} label="Notifications & reminders" chevron><span className="text-sm text-silver">{settings.reminders?.enabled ? `Meals at ${settings.reminders.breakfast} · ${settings.reminders.lunch} · ${settings.reminders.dinner}` : 'Off'}</span></Row></Link>
+          </Group>
+          <Group title="Wellness">
+            <Link to="/goals" className="block" data-testid="wellness-iron"><Row icon={<Beef size={18} />} label="Iron support" chevron><span className="text-sm text-silver">{profile.iron?.low || profile.iron?.heavyPeriods || profile.iron?.plantBased ? 'On' : 'Optional · daily iron goal and food tips'}</span></Row></Link>
+            {profile.sex !== 'male' && <Link to="/wellness/cycle" className="block" data-testid="wellness-cycle"><Row icon={<CalendarHeart size={18} />} label="Period tracker" chevron><span className="text-sm text-silver">{settings.cycle?.on ? 'On' : 'Optional'}</span></Row></Link>}
+          </Group>
           <PersonalDetails profile={profile} unit={settings.bodyUnit} dailyKcal={dailyKcal} onEdit={() => setEditing(true)} />
           <PreferencesCard onEdit={() => setEditing(true)} />
           <SubscriptionGroup />
@@ -151,7 +153,7 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           <InviteCard className="mt-5" />
           <OwnerLink />
           <Group title="App">
-            <Link to="/settings" className="block" data-testid="profile-settings"><Row icon={<Settings size={18} />} label="Settings" chevron><span className="text-sm text-silver">Food, appearance, tracking, privacy</span></Row></Link>
+            <Link to="/settings" className="block" data-testid="profile-settings"><Row icon={<Settings size={18} />} label="Settings" chevron><span className="text-sm text-silver">Appearance, account, privacy, your data</span></Row></Link>
           </Group>
         </>
       )}

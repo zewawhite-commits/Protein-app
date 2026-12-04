@@ -8,6 +8,8 @@ export const EXTRA_KEYS = [
   'sugar', 'satFat', 'cholesterol', 'sodium', 'potassium', 'calcium', 'iron',
   'magnesium', 'zinc', 'vitA', 'vitC', 'vitD', 'vitB12', 'folate', 'addedSugar',
   'vitE', 'vitK', 'thiamin', 'riboflavin', 'niacin', 'vitB6', 'phosphorus', 'monoFat', 'polyFat',
+  // Added Dec 2026 (same order as extraFields in public/data/foods.json, see scripts/add-more-nutrients.py).
+  'pantothenic', 'biotin', 'selenium', 'copper', 'manganese', 'iodine', 'transFat', 'omega3', 'omega6', 'starch',
 ] as const;
 export type ExtraKey = (typeof EXTRA_KEYS)[number];
 
@@ -35,7 +37,7 @@ export const NUTRIENTS: Record<ExtraKey, NutrientInfo> = {
   vitC: { label: 'Vitamin C', unit: 'mg', dv: 90, group: 'vitamins' },
   vitD: { label: 'Vitamin D', unit: 'µg', dv: 20, group: 'vitamins' },
   vitB12: { label: 'Vitamin B12', unit: 'µg', dv: 2.4, group: 'vitamins' },
-  folate: { label: 'Folate', unit: 'µg', dv: 400, group: 'vitamins' },
+  folate: { label: 'Folate (B9)', unit: 'µg', dv: 400, group: 'vitamins' },
   // FDA daily value for added sugars is 50 g. Only known for plain foods (none added), pack labels and your own foods.
   addedSugar: { label: 'Added sugar', unit: 'g', dv: 50, limit: true, group: 'carbs' },
   monoFat: { label: 'Monounsaturated fat', unit: 'g', dv: null, group: 'fat' },
@@ -47,6 +49,17 @@ export const NUTRIENTS: Record<ExtraKey, NutrientInfo> = {
   riboflavin: { label: 'Riboflavin (B2)', unit: 'mg', dv: 1.3, group: 'vitamins' },
   niacin: { label: 'Niacin (B3)', unit: 'mg', dv: 16, group: 'vitamins' },
   vitB6: { label: 'Vitamin B6', unit: 'mg', dv: 1.7, group: 'vitamins' },
+  pantothenic: { label: 'Pantothenic acid (B5)', unit: 'mg', dv: 5, group: 'vitamins' },
+  biotin: { label: 'Biotin (B7)', unit: 'µg', dv: 30, group: 'vitamins' },
+  selenium: { label: 'Selenium', unit: 'µg', dv: 55, group: 'minerals' },
+  copper: { label: 'Copper', unit: 'mg', dv: 0.9, group: 'minerals' },
+  manganese: { label: 'Manganese', unit: 'mg', dv: 2.3, group: 'minerals' },
+  iodine: { label: 'Iodine', unit: 'µg', dv: 150, group: 'minerals' },
+  // No FDA daily value for these: amounts are shown, never a made-up percentage.
+  transFat: { label: 'Trans fat', unit: 'g', dv: null, limit: true, group: 'fat' },
+  omega3: { label: 'Omega-3', unit: 'g', dv: null, group: 'fat' },
+  omega6: { label: 'Omega-6', unit: 'g', dv: null, group: 'fat' },
+  starch: { label: 'Starch', unit: 'g', dv: null, group: 'carbs' },
 };
 
 /**

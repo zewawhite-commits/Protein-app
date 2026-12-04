@@ -153,6 +153,20 @@ export function lastAmount(entries: { foodId: string; food: { name: string }; gr
   return best ? best.grams : null;
 }
 
+/** How often this food was eaten in the 30 days up to `today`, and the last day it was eaten (planned food doesn't count). */
+export function foodHistory(entries: { foodId: string; food: { name: string }; date: string; planned?: boolean }[], food: { id?: string; name: string }, today: string): { times: number; last: string | null } {
+  const from = new Date(`${today}T12:00:00`); from.setDate(from.getDate() - 29);
+  const start = `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, '0')}-${String(from.getDate()).padStart(2, '0')}`;
+  let times = 0; let last: string | null = null;
+  for (const e of entries) {
+    if (e.planned || e.date > today) continue;
+    if (!((food.id && e.foodId === food.id) || e.food.name === food.name)) continue;
+    if (e.date >= start) times++;
+    if (!last || e.date > last) last = e.date;
+  }
+  return { times, last };
+}
+
 /**
  * The question to ask when no amount was said, in the way this food is really served
  * (West African measures from docs/portions.md): soups by portion or ladle, swallows by the wrap,

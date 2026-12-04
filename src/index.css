@@ -72,7 +72,9 @@
     letter-spacing: -0.01em;
   }
   input, select, textarea, button { font: inherit; color: inherit; }
-  :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
+  /* Keyboard focus ring on computers only; on phones a tap never leaves a box around the button. */
+  :focus-visible { outline: none; }
+  @media (hover: hover) and (pointer: fine) { :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; } }
   input[type='number']::-webkit-inner-spin-button,
   input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 }
@@ -119,18 +121,17 @@
 /* Taps register straight away on phones (no double-tap-zoom delay), so choice cards feel instant. */
 button, a, [role='radio'], [role='switch'], label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
-/* Tap feedback: every button, link and choice flashes a soft accent (pink/neon) glow when pressed,
-   so a tap always visibly "lands". Added by lib/tapFlash.ts on pointerdown; opt out with data-no-flash. */
+/* Tap feedback: a pressed button or link dims for a moment (like iOS), so a tap visibly lands —
+   no box or outline drawn around it. Added by lib/tapFlash.ts on pointerdown; opt out with data-no-flash. */
 @keyframes tap-glow {
-  0% { box-shadow: 0 0 0 0 rgb(var(--accent) / .75), 0 0 0 0 rgb(var(--accent) / .45); }
-  30% { box-shadow: 0 0 0 3px rgb(var(--accent) / .85), 0 0 22px 4px rgb(var(--accent) / .5); }
-  100% { box-shadow: 0 0 0 6px rgb(var(--accent) / 0), 0 0 28px 8px rgb(var(--accent) / 0); }
+  0% { opacity: .55; }
+  100% { opacity: 1; }
 }
-.tap-flash { animation: tap-glow .45s ease-out; }
+.tap-flash { animation: tap-glow .32s ease-out; }
 @media (prefers-reduced-motion: reduce) { .tap-flash { animation-duration: .2s; } }
 
 /* What's chosen reads as chosen: bold text and an accent ring on selected chips and options. */
-.chip-on, .chip[aria-pressed='true'], .chip[aria-checked='true'] { font-weight: 700; box-shadow: 0 0 0 2px rgb(var(--accent) / .6), 0 0 14px rgb(var(--accent) / .3); }
+.chip-on, .chip[aria-pressed='true'], .chip[aria-checked='true'] { font-weight: 700; box-shadow: 0 0 0 2px rgb(var(--accent) / .6); }
 [role='radio'][aria-checked='true'], [role='tab'][aria-selected='true'], [aria-pressed='true'] { font-weight: 700; }
 
 /* Bottom bar arch: soft upward shadow and the same faint edge as cards. */
