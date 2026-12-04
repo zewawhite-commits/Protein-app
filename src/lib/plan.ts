@@ -123,3 +123,29 @@ export function sanitizePlan(raw: unknown): DayPlan {
     tips: (Array.isArray(r.tips) ? r.tips : []).map((t) => String(t).replace(/\d+(\.\d+)?\s*(g|kcal|%)/gi, '').slice(0, 160)).slice(0, 3),
   };
 }
+
+const MEAL_NAMES = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' } as const;
+
+/** "Swap the lunch in my plan for something vegetarian": a request to change a saved meal plan. */
+export function wantsPlanEdit(q: string): boolean {
+  const t = q.toLowerCase();
+  if (!/\b(meal ?plan|my plan|the plan|plan)\b/.test(t)) return false;
+  if (/\b(workout|training plan|exercise|routine|gym)\b/.test(t)) return false;
+  return /\b(change|swap|replace|remove|add|make|instead|cheaper|vegetarian|vegan|without|less|more|switch|edit|update|lighter|bigger)\b/.test(t);
+}
+
+/** What changed between two versions of a day plan, meal by meal. */
+export function planChanges(before: DayPlan, after: DayPlan): string[] {
+  const out: string[] = [];
+  const n = Math.max(before.meals.length, after.meals.length);
+  for (let i = 0; i < n; i++) {
+    const a = before.meals[i], b = after.meals[i];
+    const label = MEAL_NAMES[(b ?? a)!.meal];
+    if (a && b && a.title !== b.title) out.push(`${label}: ${a.title} → ${b.title}`);
+    else if (!a && b) out.push(`${label}: added ${b.title}`);
+    else if (a && !b) out.push(`${label}: removed ${a.title}`);
+    else if (a && b && JSON.stringify(a.items) !== JSON.stringify(b.items)) out.push(`${label}: ${b.title} (portions changed)`);
+  }
+  return out;
+}
+

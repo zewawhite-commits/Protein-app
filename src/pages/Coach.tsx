@@ -27,10 +27,11 @@ import { partialReply } from '@/lib/coach';
 import type { Food } from '@/lib/types';
 import { FoodSheet } from '@/components/FoodSheet';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
-import { PlanView } from '@/components/PlanView';
+import { PlanView, editPlanAI } from '@/components/PlanView';
+import { planChanges, wantsPlanEdit, type DayPlan } from '@/lib/plan';
 import { APP_NAME, haptic, toast } from '@/components/fx';
 
-interface Msg extends ChatTurn { logText?: string; cookedText?: string; activities?: SaidExercise[]; streaming?: boolean; updates?: ProfileUpdate[]; applied?: boolean; foods?: CoachFood[]; error?: boolean; premium?: boolean; signIn?: boolean; thumb?: string; fromPhoto?: boolean }
+interface Msg extends ChatTurn { logText?: string; cookedText?: string; activities?: SaidExercise[]; streaming?: boolean; updates?: ProfileUpdate[]; applied?: boolean; foods?: CoachFood[]; error?: boolean; planEdit?: { id: string; before: DayPlan; changes: string[]; undone?: boolean }; premium?: boolean; signIn?: boolean; thumb?: string; fromPhoto?: boolean }
 interface Pending { data: string; mediaType: 'image/jpeg'; thumb: string }
 
 /** Apply changes the person confirmed in the chat to their profile. */
@@ -205,11 +206,10 @@ function Chat() {
   // The AI coach is a Plus feature (Free has 0 coach messages).
   const locked = !isPro;
   const sendRef = useRef<(t: string) => Promise<void>>(async () => undefined);
-  const [talk, setTalk] = useState(() => { try { return localStorage.getItem('nutivili-coach-talk') === 'on'; } catch { return false; } });
   const [listening, setListening] = useState(false);
   const rec = useRef<Recognizer | null>(null);
   const spokeLast = useRef(false);
-  const speaking = isPro && talk;
+  const [playing, setPlaying] = useState<number | null>(null);
   const stopVoice = () => { try { rec.current?.abort ? rec.current.abort() : rec.current?.stop(); } catch { /* stopped */ } rec.current = null; setListening(false); try { window.speechSynthesis?.cancel(); } catch { /* none */ } };
   useEffect(() => {
     const hide = () => { if (document.visibilityState === 'hidden') stopVoice(); };
@@ -267,6 +267,23 @@ function Chat() {
     // "How much protein have I got left?": answered from the diary itself, exact, no AI needed.
     const left = remainingAnswer(q, context);
     if (left) { setMsgs((m) => [...m, { role: 'assistant', content: left }]); return; }
+    // "Change my meal plan…": edit the latest saved plan in place, with Undo.
+    if (!photo && wantsPlanEdit(q)) {
+      const plans = useStore.getState().savedPlans;
+      const latest = [...plans].sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt))[0];
+      if (!latest) { setMsgs((m) => [...m, { role: 'assistant', content: 'You don’t have a saved meal plan yet. Make one in Meal plans first, then tell me what to change.' }]); return; }
+      setBusy(true);
+      try {
+        const next = await editPlanAI(context, latest.plan, q);
+        const changes = planChanges(latest.plan, next);
+        useStore.getState().updateSavedPlan(latest.id, next);
+        setMsgs((m) => [...m, { role: 'assistant', content: changes.length ? `I changed “${latest.title}”:\n${changes.map((c) => `• ${c}`).join('\n')}` : `I looked at “${latest.title}” but nothing needed changing for that.`, planEdit: { id: latest.id, before: latest.plan, changes } }]);
+      } catch (e) {
+        const err = e as Error & { premium?: boolean; signIn?: boolean };
+        setMsgs((m) => [...m, { role: 'assistant', content: err.message, error: true, premium: err.premium, signIn: err.signIn && !session }]);
+      } finally { setBusy(false); }
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch('/api/chat?stream=1', {
@@ -285,7 +302,7 @@ function Chat() {
         }
         if (!res.ok) throw new Error(data.error || 'Could not reply.');
         setMsgs((m) => [...m, { role: 'assistant', content: data.reply || 'Done.', foods: data.foods, updates: data.profileUpdates, fromPhoto: !!photo }]);
-        if (speaking) sayReply(data.reply || 'Done.');
+        if (spokeLast.current) sayReply(data.reply || 'Done.');
         return;
       }
       // Live reply: show the words as they're written.
@@ -317,7 +334,7 @@ function Chat() {
       const done = final;
       const msg: Msg = { role: 'assistant', content: done.reply || (done.foods?.length ? `Suggestions: ${done.foods.map((f) => f.name).join(', ')}` : 'Done.'), foods: done.foods, updates: done.profileUpdates, fromPhoto: !!photo };
       setMsgs((m) => (started ? [...m.slice(0, -1), msg] : [...m, msg]));
-      if (speaking) sayReply(msg.content);
+      if (spokeLast.current) sayReply(msg.content);
     } catch (e) {
       setMsgs((m) => [...m, { role: 'assistant', content: (e as Error).message, error: true }]);
     } finally {
@@ -330,24 +347,11 @@ function Chat() {
   return (
     <div className="flex min-h-[calc(100dvh-14rem)] flex-col">
       <div className="mb-2 flex justify-end gap-2">
-        <button
-          onClick={() => {
-            haptic();
-            if (!isPro) { toast('Spoken replies come with Plus — the coach talks back to you.'); return; }
-            const v = !talk; setTalk(v); if (!v) window.speechSynthesis?.cancel();
-            try { localStorage.setItem('nutivili-coach-talk', v ? 'on' : 'off'); } catch { /* storage blocked */ }
-          }}
-          className={cx('chip !h-9', speaking && 'chip-on')}
-          aria-label={speaking ? 'Stop spoken replies' : 'Coach talks back'}
-        >
-          {speaking ? <Volume2 size={14} /> : <VolumeX size={14} />} {speaking ? 'Talking' : 'Talk back'}{!isPro && <span className="text-[11px] font-bold text-accent">PLUS</span>}
-        </button>
-        {pastChats().some((c) => c.id !== chatId) && <button onClick={() => { haptic(); setShowPast(true); }} className="chip !h-9"><History size={14} /> Past chats</button>}
+        <button onClick={() => { haptic(); setShowPast(true); }} className="chip !h-9" data-testid="chat-history"><History size={14} /> Chat history</button>
         {msgs.length > 0 && <button onClick={() => { haptic(); setChatId(crypto.randomUUID()); setMsgs([]); }} className="chip !h-9" aria-label="New chat"><RotateCcw size={14} /> New chat</button>}
       </div>
       <PastChats open={showPast} current={chatId} onClose={() => setShowPast(false)} onPick={(c) => { setShowPast(false); setChatId(c.id); setMsgs(c.msgs); }} />
 
-      <p className="mb-3 rounded-2xl bg-warn/10 px-4 py-2.5 text-[13px] font-medium leading-snug text-ink">For general wellness only — the AI Coach is not medical advice. Talk to a doctor or dietitian about medical conditions, pregnancy, eating disorders or medicines.</p>
       <div className="flex-1 space-y-3 pb-28">
         {msgs.length === 0 && (
           <div className="card p-5">
@@ -355,6 +359,7 @@ function Chat() {
             <p className="mt-1 text-sm text-silver">I can plan meals with foods from {profile?.country || 'where you live'}, check how today is going, or help you hit your targets. Numbers always come from the {APP_NAME} food database.</p>
             <p className="mt-4 text-[13px] font-semibold text-silver">Chat ideas</p>
             <div className="mt-2 flex flex-wrap gap-2">
+              {useStore.getState().savedPlans.length > 0 && <button onClick={() => setText('Change my meal plan: ')} className="chip !h-9 !bg-raised text-[14px]" data-testid="starter-plan-edit">Change my meal plan</button>}
               {STARTERS.map((s) => <button key={s} onClick={() => (s.startsWith('Send a photo') ? fileRef.current?.click() : send(s))} className="chip !h-9 !bg-raised text-[14px]">{s.startsWith('Send a photo') && <ImagePlus size={15} />}{s}</button>)}
             </div>
             {accountsEnabled && session === null && (
@@ -383,8 +388,35 @@ function Chat() {
               {m.content}
               {m.premium && <Link to="/premium" className="mt-2 block font-semibold text-accent">See plans →</Link>}
               {m.signIn && <div className="mt-3"><SignInButtons /></div>}
+              {m.planEdit && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link to={`/coach?view=plan&open=${m.planEdit.id}`} className="chip !h-9 chip-on" data-testid="plan-edit-open">Open meal plan</Link>
+                  {m.planEdit.changes.length > 0 && (m.planEdit.undone ? <span className="chip !h-9">Undone ✓</span> : (
+                    <button onClick={() => { haptic(); useStore.getState().updateSavedPlan(m.planEdit!.id, m.planEdit!.before); setMsgs((all) => all.map((x, j) => (j === i ? { ...x, planEdit: { ...x.planEdit!, undone: true } } : x))); toast('Plan restored'); }} className="chip !h-9" data-testid="plan-edit-undo">Undo</button>
+                  ))}
+                </div>
+              )}
             </div>
-            <button onClick={() => setMsgs((all) => all.filter((_, j) => j !== i))} className="mt-1 flex items-center gap-1 px-1 text-[12px] text-dim" aria-label="Delete this reply"><Trash2 size={12} /> Delete</button>
+            <div className="mt-1 flex items-center gap-3 px-1">
+              {!m.error && !m.streaming && (
+                <button
+                  onClick={() => {
+                    haptic();
+                    if (!('speechSynthesis' in window)) { toast('Your browser can’t read replies aloud.'); return; }
+                    window.speechSynthesis.cancel();
+                    if (playing === i) { setPlaying(null); return; }
+                    const u = utter(m.content.replace(/[*_#`>•]/g, '').replace(/\s+/g, ' ').slice(0, 1500));
+                    u.onend = () => setPlaying((p) => (p === i ? null : p));
+                    setPlaying(i);
+                    window.speechSynthesis.speak(u);
+                  }}
+                  className={cx('flex items-center gap-1 text-[12px]', playing === i ? 'text-accent' : 'text-dim')}
+                  aria-label={playing === i ? 'Stop reading aloud' : 'Read this reply aloud'}
+                  data-testid="reply-speak"
+                >{playing === i ? <VolumeX size={13} /> : <Volume2 size={13} />} {playing === i ? 'Stop' : 'Listen'}</button>
+              )}
+              <button onClick={() => setMsgs((all) => all.filter((_, j) => j !== i))} className="flex items-center gap-1 text-[12px] text-dim" aria-label="Delete this reply"><Trash2 size={12} /> Delete</button>
+            </div>
             {!!m.foods?.length && <FoodCards foods={m.foods} estimate={m.fromPhoto} onOpen={(food, grams, plan) => setOpen({ food, grams, photo: m.fromPhoto, plan })} />}
             {!!m.updates?.length && (
               <div className="mt-2 rounded-[20px] bg-accent/10 p-4">
@@ -465,7 +497,7 @@ function Chat() {
         )}
       </form>
       )}
-      <p className="mt-2 text-center text-[12px] text-dim">AI Coach gives general fitness and nutrition guidance, not medical advice.</p>
+      <p className="mt-2 text-center text-[12px] text-dim" data-testid="coach-disclaimer">ⓘ For general wellness only. Not a substitute for professional medical advice.</p>
 
       <FoodSheet food={open?.food ?? null} date={todayKey()} preset={open?.photo ? { aiEstimate: open?.grams } : { grams: open?.grams, plan: open?.plan }} onClose={() => setOpen(null)} />
     </div>
