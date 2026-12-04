@@ -214,6 +214,10 @@ export interface Settings {
   updatedAt?: number;
   /** Personal goals that are switched on (see lib/myGoals). */
   goals?: GoalSettings;
+  /** Diary days the person marked as fully logged (YYYY-MM-DD → true). */
+  daysDone?: Record<string, boolean>;
+  /** Smaller diary rows so more food fits on screen. */
+  diaryCompact?: boolean;
   /** Accent colour (green by default); works with light and dark. */
   accent?: 'green' | 'pink';
   bodyUnit: BodyUnit;

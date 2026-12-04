@@ -12,9 +12,9 @@ export const MEAL_PARAM = (v: string | null): Meal | undefined =>
  * Where a food goes: which meal and which day. Nothing is picked for the person from the
  * time of day; they choose (a meal passed in from the page they came from is kept).
  */
-export function MealDateSheet({ open, onClose, title, cta, date: date0, meal: meal0, future, onConfirm, children }: {
+export function MealDateSheet({ open, onClose, title, cta, date: date0, meal: meal0, future, anyDay, onConfirm, children }: {
   open: boolean; onClose: () => void; title: string; cta: string;
-  date?: string; meal?: Meal; future?: boolean;
+  date?: string; meal?: Meal; future?: boolean; anyDay?: boolean;
   onConfirm: (meal: Meal, date: string) => void; children?: ReactNode;
 }) {
   const today = todayKey();
@@ -22,7 +22,9 @@ export function MealDateSheet({ open, onClose, title, cta, date: date0, meal: me
   const [date, setDate] = useState(date0 ?? today);
   useEffect(() => { if (open) { setMeal(meal0); setDate(date0 ?? (future ? addDays(today, 1) : today)); } }, [open, meal0, date0, future, today]);
   const meals = useMealOptions(meal);
-  const days = future
+  const days = anyDay
+    ? [{ k: addDays(today, -1), l: 'Yesterday' }, { k: today, l: 'Today' }, { k: addDays(today, 1), l: 'Tomorrow' }]
+    : future
     ? [{ k: today, l: 'Today' }, { k: addDays(today, 1), l: 'Tomorrow' }, { k: addDays(today, 2), l: formatDay(addDays(today, 2), { weekday: 'short' }) }]
     : [{ k: addDays(today, -1), l: 'Yesterday' }, { k: today, l: 'Today' }];
   return (
@@ -40,7 +42,7 @@ export function MealDateSheet({ open, onClose, title, cta, date: date0, meal: me
           {days.map((d) => (
             <button key={d.k} aria-pressed={date === d.k} onClick={() => { haptic(); setDate(d.k); }} className={cx('chip !h-10 text-[14px]', date === d.k && 'chip-on')}>{d.l}</button>
           ))}
-          <input type="date" value={date} max={future ? undefined : today} onChange={(e) => e.target.value && setDate(e.target.value)} className="field !h-10 !w-auto !py-0 text-[14px]" aria-label="Pick a date" />
+          <input type="date" value={date} max={future || anyDay ? undefined : today} onChange={(e) => e.target.value && setDate(e.target.value)} className="field !h-10 !w-auto !py-0 text-[14px]" aria-label="Pick a date" />
         </div>
         <button disabled={!meal} onClick={() => { if (!meal) return; haptic([10, 30, 10]); onConfirm(meal, date); }} className="btn-primary mt-5 w-full" data-testid="meal-date-confirm">
           {meal ? cta : 'Choose a meal'}
