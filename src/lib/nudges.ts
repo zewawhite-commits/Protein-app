@@ -14,6 +14,10 @@ export interface Nudge {
   link?: string;
   /** Picks a more specific icon than the kind's (heart for a like, droplet for water…). */
   icon?: 'like' | 'comment' | 'follow' | 'message' | 'water' | 'streak';
+  /** When it happened or became due (ms), shown as "2 minutes ago". */
+  at?: number;
+  /** Already read on another device (account notices). */
+  read?: boolean;
 }
 
 export const MEAL_TIMES: Record<'breakfast' | 'lunch' | 'dinner', string> = { breakfast: '09:30', lunch: '14:00', dinner: '20:00' };
@@ -29,12 +33,13 @@ export function computeNudges(o: {
 }): Nudge[] {
   const out: Nudge[] = [];
   const nowMin = o.now.getHours() * 60 + o.now.getMinutes();
+  const atMin = (min: number) => { const d = new Date(o.now); d.setHours(Math.floor(min / 60), min % 60, 0, 0); return d.getTime(); };
   const logged = (m: Meal) => o.entries.some((e) => e.meal === m);
   const times = { ...MEAL_TIMES, ...o.times };
   for (const meal of ['breakfast', 'lunch', 'dinner'] as const) {
     // No nagging badge for unlogged meals unless they asked for meal reminders.
     if (o.times?.enabled && nowMin >= minutes(times[meal]) && !logged(meal)) {
-      out.push({ id: `${o.date}:meal:${meal}`, kind: 'meal', title: `Log your ${meal}`, body: `Whenever you’re ready — snap it, say it or search. A few seconds is enough.`, link: '/add' });
+      out.push({ id: `${o.date}:meal:${meal}`, kind: 'meal', at: atMin(minutes(times[meal])), title: `Log your ${meal}`, body: `Whenever you’re ready — snap it, say it or search. A few seconds is enough.`, link: '/add' });
     }
   }
   if (o.times?.workoutOn && !o.workedOut && nowMin >= minutes(o.times.workout ?? EXTRA_TIMES.workout)) {
@@ -64,12 +69,12 @@ export function computeNudges(o: {
     const share = o.water.ml / o.water.goal;
     if ((nowMin >= 15 * 60 && share < 0.5) || (nowMin >= 20 * 60 && share < 0.8)) {
       const l = (ml: number) => `${(Math.round(ml / 100) / 10).toFixed(1)} L`;
-      out.push({ id: `${o.date}:water`, kind: 'tip', title: 'Water check', icon: 'water', body: `${l(o.water.ml)} of ${l(o.water.goal)} so far today. A glass now helps.`, link: '/?water=1' });
+      out.push({ id: `${o.date}:water`, kind: 'tip', at: atMin(nowMin >= 20 * 60 && share < 0.8 ? 20 * 60 : 15 * 60), title: 'Water check', icon: 'water', body: `${l(o.water.ml)} of ${l(o.water.goal)} so far today. A glass now helps.`, link: '/?water=1' });
     }
   }
   // Keep a streak going: nothing logged yet by early evening. Gentle wording, never a guilt trip.
   if (!o.gentle && o.streak >= 2 && o.entries.length === 0 && nowMin >= 18 * 60) {
-    out.push({ id: `${o.date}:streak:keep`, kind: 'meal', title: `Keep your ${o.streak}-day streak going`, icon: 'streak', body: 'Log today’s meals when you’re ready. One meal is a good start.', link: '/add' });
+    out.push({ id: `${o.date}:streak:keep`, kind: 'meal', at: atMin(18 * 60), title: `Keep your ${o.streak}-day streak going`, icon: 'streak', body: 'Log today’s meals when you’re ready. One meal is a good start.', link: '/add' });
   }
   if (!o.gentle && o.streak >= 3 && !out.some((n) => n.id.endsWith(':streak:keep'))) {
     out.push({ id: `${o.date}:win:streak`, kind: 'win', title: `${o.streak}-day streak`, icon: 'streak', body: 'You’ve hit your protein goal several days running. Lovely consistency.' });

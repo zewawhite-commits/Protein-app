@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom';
 import { Bell, BellRing, ChevronRight, Droplet, Dumbbell, Flame, Heart, Lightbulb, MessageCircle, MessageSquareText, PartyPopper, Scale, TriangleAlert, UserPlus, Utensils } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useSession } from '@/lib/account';
-import { markNoticesRead, notices, type Notice } from '@/lib/dm';
+import { deleteNotice, markNoticesRead, notices, type Notice } from '@/lib/dm';
 import { useDay } from '@/lib/hooks';
 import { addDays, todayKey } from '@/lib/dates';
 import { dailyTargets } from '@/lib/energy';
 import { computeNudges, dueExtra, dueReminder, EXTRA_TIMES, MEAL_TIMES, type Nudge } from '@/lib/nudges';
 import type { Reminders } from '@/lib/types';
-import { Segmented, Sheet, cx } from './ui';
+import { Sheet, cx } from './ui';
+import { SwipeAway } from './Swipe';
 import { haptic, toast } from './fx';
 import { useGoalStats } from '@/pages/Today';
 import { waterGoal } from './Water';
@@ -43,10 +44,10 @@ function useNudges(): Nudge[] {
       if (!live) return;
       const name = (n: Notice) => n.who?.display_name ?? 'Someone';
       setSocial(list.slice(0, 20).map((n) => ({
-        id: `n-${n.id}`, kind: 'win' as const,
+        id: `n-${n.id}`, kind: 'win' as const, at: new Date(n.created_at).getTime(), read: !!n.read_at,
         icon: n.kind === 'like' ? 'like' as const : n.kind === 'comment' ? 'comment' as const : n.kind === 'follow' ? 'follow' as const : 'message' as const,
         title: n.kind === 'message' ? `${name(n)} sent you a message` : n.kind === 'request' ? `${name(n)} wants to message you` : n.kind === 'request_accepted' ? `${name(n)} accepted your message request` : n.kind === 'follow' ? `${name(n)} started following you` : n.kind === 'like' ? `${name(n)} reacted to your post` : n.kind === 'comment' ? `${name(n)} commented on your post` : n.body ?? 'Account notice',
-        body: n.kind === 'comment' && n.body ? `“${n.body}”` : new Date(n.created_at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }),
+        body: n.kind === 'comment' && n.body ? `“${n.body}”` : n.kind === 'like' ? 'Tap to see your post.' : n.kind === 'follow' ? 'Tap to see their profile.' : n.kind === 'message' ? 'Open the conversation.' : '',
         link: n.kind === 'message' || n.kind === 'request_accepted' ? `/messages?with=${n.actor}` : n.kind === 'request' ? '/messages?tab=requests' : n.kind === 'follow' && n.actor ? `/feed?user=${n.actor}` : (n.kind === 'like' || n.kind === 'comment') && n.ref ? `/feed?open=${n.ref}` : '/feed',
       })));
     }, () => undefined);
@@ -70,68 +71,131 @@ const ICON = { meal: Utensils, win: PartyPopper, tip: Lightbulb, warn: TriangleA
 const SPECIFIC = { like: Heart, comment: MessageSquareText, follow: UserPlus, message: MessageCircle, water: Droplet, streak: Flame } as const;
 const TONE = { meal: 'bg-accent/10 text-accent', win: 'bg-accent/10 text-accent', tip: 'bg-raised text-ink', warn: 'bg-warn/15 text-warn' } as const;
 
-/** Bell (top right of Home) with today's notices and meal reminder settings. */
+const GONE_KEY = 'nutivili-dismissed';
+const goneSet = (): string[] => { try { return JSON.parse(localStorage.getItem(GONE_KEY) ?? '[]'); } catch { return []; } };
+const saveList = (key: string, ids: string[]) => { try { localStorage.setItem(key, JSON.stringify(ids.slice(-300))); } catch { /* storage unavailable */ } };
+
+/** "Just now", "2 minutes ago", "3 hours ago", "Yesterday", "Mon 4 Dec". */
+export function ago(at: number, now = Date.now()): string {
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 60) return 'Just now';
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} minute${m === 1 ? '' : 's'} ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24 && new Date(at).toDateString() === new Date(now).toDateString()) return `${h} hour${h === 1 ? '' : 's'} ago`;
+  const y = new Date(now); y.setDate(y.getDate() - 1);
+  if (new Date(at).toDateString() === y.toDateString()) return 'Yesterday';
+  return new Date(at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/** Bell (top right of Home): social activity and reminders, with a shortcut to Messages. */
 export function NotificationBell() {
-  const nudges = useNudges();
+  const all = useNudges();
   const [open, setOpen] = useState(false);
   const [read, setRead] = useState<string[]>(readSet);
+  const [gone, setGone] = useState<string[]>(goneSet);
   const [view, setView] = useState<'all' | 'social' | 'app'>('all');
-  const [showReminders, setShowReminders] = useState(false);
+  const nudges = all.filter((n) => !gone.includes(n.id));
   // Account notices have ids "n-…"; messages live in the Messages inbox, not in this list.
   const isAccount = (n: Nudge) => n.id.startsWith('n-');
   const isMessage = (n: Nudge) => isAccount(n) && !!n.link?.startsWith('/messages');
   const isSocial = (n: Nudge) => isAccount(n) && !isMessage(n);
-  const unread = nudges.filter((n) => !read.includes(n.id)).length;
-  const unreadMessages = nudges.filter((n) => isMessage(n) && !read.includes(n.id)).length;
+  const isNew = (n: Nudge) => !n.read && !read.includes(n.id);
+  const unread = nudges.filter(isNew).length;
+  const unreadMessages = nudges.filter((n) => isMessage(n) && isNew(n)).length;
   const list = nudges.filter((n) => !isMessage(n));
   const shown = list.filter((n) => (view === 'all' ? true : view === 'social' ? isSocial(n) : !isSocial(n)));
-  const unreadIn = (v: 'social' | 'app') => list.filter((n) => (v === 'social' ? isSocial(n) : !isSocial(n)) && !read.includes(n.id)).length;
+  const unreadIn = (v: 'social' | 'app') => list.filter((n) => (v === 'social' ? isSocial(n) : !isSocial(n)) && isNew(n)).length;
 
-  function openSheet() {
+  const markRead = (ids: string[]) => { const next = [...new Set([...read, ...ids])]; setRead(next); saveList(READ_KEY, next); };
+  function markAll() {
     haptic();
-    setOpen(true);
-    const ids = [...new Set([...read, ...nudges.map((n) => n.id)])].slice(-200);
-    try { localStorage.setItem(READ_KEY, JSON.stringify(ids)); } catch { /* storage unavailable */ }
+    markRead(nudges.map((n) => n.id));
     void markNoticesRead().catch(() => undefined);
-    // Keep the dots visible while the sheet is open; clear them on close.
   }
+  function dismiss(n: Nudge) {
+    const next = [...new Set([...gone, n.id])];
+    setGone(next); saveList(GONE_KEY, next);
+    if (isAccount(n)) void deleteNotice(Number(n.id.slice(2))).catch(() => undefined);
+    toast('Notification removed', { action: { label: 'Undo', run: () => { const back = goneSet().filter((id) => id !== n.id); setGone(back); saveList(GONE_KEY, back); } }, ms: 5000 });
+  }
+
+  const tabs = [
+    { value: 'all' as const, label: 'All', count: unread - unreadMessages },
+    { value: 'social' as const, label: 'Social', count: unreadIn('social') },
+    { value: 'app' as const, label: 'Reminders', count: unreadIn('app') },
+  ];
+  const empty = view === 'social'
+    ? { title: 'No social activity yet', body: 'Likes, comments and new followers will show up here.' }
+    : view === 'app'
+      ? { title: 'No reminders right now', body: 'Meal, water, goal and streak reminders appear here when they’re due.' }
+      : { title: 'You’re all caught up', body: 'Nothing new right now. Enjoy your day.' };
 
   return (
     <>
-      <button onClick={openSheet} className="relative grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label={`Notifications${unread ? `, ${unread} new` : ''}`}>
+      <button onClick={() => { haptic(); setOpen(true); }} className="relative grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label={`Notifications${unread ? `, ${unread} new` : ''}`}>
         {unread ? <BellRing size={20} className="text-ink" /> : <Bell size={20} />}
         {unread > 0 && <span className="num absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#F472B6] px-1 text-[12px] font-bold text-white" data-testid="bell-unread">{unread > 9 ? '9+' : unread}</span>}
       </button>
-      <Sheet open={open} onClose={() => { setOpen(false); setRead(readSet()); }} title="Notifications">
-        <Link to="/messages" onClick={() => setOpen(false)} className="mb-3 flex items-center gap-3 rounded-[20px] bg-surface p-3.5" style={{ boxShadow: 'var(--shadow)' }} data-testid="open-messages">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><MessageCircle size={18} /></span>
-          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">Messages</span><span className="block text-sm text-silver">{unreadMessages ? `${unreadMessages} unread` : 'Your conversations'}</span></span>
-          {unreadMessages > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-[#F472B6] px-1.5 text-[12px] font-bold text-white">{unreadMessages}</span>}
-          <ChevronRight size={18} className="text-dim" />
-        </Link>
-        <Segmented full value={view} onChange={setView} options={[{ value: 'all', label: 'All' }, { value: 'social', label: unreadIn('social') ? `Social · ${unreadIn('social')}` : 'Social' }, { value: 'app', label: unreadIn('app') ? `Reminders · ${unreadIn('app')}` : 'Reminders' }]} />
-        <div className="mt-3" />
-        {shown.length === 0 ? (
-          <p className="rounded-2xl bg-raised p-4 text-sm text-silver">{view === 'social' ? 'No likes, comments or follows yet. They’ll show here when they happen.' : view === 'app' ? 'All caught up. We’ll nudge you here about meals, water, goals and streaks.' : 'You’re all caught up. Nothing new right now.'}</p>
-        ) : (
-          <ul className="space-y-2">
-            {shown.map((n) => {
-              const Icon = n.icon ? SPECIFIC[n.icon] : ICON[n.kind];
-              const body = (
-                <div className="flex gap-3 rounded-[20px] bg-surface p-3.5" style={{ boxShadow: 'var(--shadow)' }}>
-                  <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-full', n.icon === 'water' ? 'bg-[#4AA3DF]/15 text-[#2F86C4]' : n.icon === 'like' ? 'bg-[#F472B6]/15 text-[#DB2777]' : TONE[n.kind])}><Icon size={18} /></span>
-                  <div className="min-w-0">
-                    <p className="flex items-center gap-2 text-[15px] font-semibold">{n.title}{!read.includes(n.id) && <span className="h-2 w-2 shrink-0 rounded-full bg-[#F472B6]" aria-label="Unread" />}</p>
-                    <p className="mt-0.5 text-sm text-silver">{n.body}</p>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Notifications"
+        action={<button onClick={markAll} disabled={!unread} className={cx('text-sm font-semibold', unread ? 'text-accent' : 'text-dim')} data-testid="mark-all-read">Mark all as read</button>}
+      >
+        <div className="flex gap-2" role="tablist" aria-label="Show">
+          {tabs.map((t) => (
+            <button key={t.value} role="tab" aria-selected={view === t.value} onClick={() => { haptic(); setView(t.value); }} className={cx('flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition', view === t.value ? 'bg-accent text-on-primary' : 'bg-raised text-silver')}>
+              {t.label}
+              {t.count > 0 && <span className={cx('num grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold', view === t.value ? 'bg-white/25 text-on-primary' : 'bg-[#F472B6] text-white')}>{t.count}</span>}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 overflow-hidden rounded-[22px] bg-surface" style={{ boxShadow: 'var(--shadow)' }}>
+          {shown.length === 0 ? (
+            <div className="px-5 py-8 text-center" data-testid="notif-empty">
+              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-accent/10 text-accent"><Bell size={22} /></span>
+              <p className="mt-3 text-[15px] font-semibold">{empty.title}</p>
+              <p className="mt-1 text-sm text-silver">{empty.body}</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-line" data-testid="notif-list">
+              {shown.map((n) => {
+                const Icon = n.icon ? SPECIFIC[n.icon] : ICON[n.kind];
+                const fresh = isNew(n);
+                const row = (
+                  <div className="flex gap-3 bg-surface px-4 py-3.5">
+                    <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-full', n.icon === 'water' ? 'bg-[#4AA3DF]/15 text-[#2F86C4]' : n.icon === 'like' ? 'bg-[#F472B6]/15 text-[#DB2777]' : TONE[n.kind])}><Icon size={18} /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] font-semibold leading-snug">{n.title}</p>
+                      {n.body && <p className="mt-0.5 text-sm text-silver">{n.body}</p>}
+                      {n.at && <p className="mt-1 text-xs text-dim">{ago(n.at)}</p>}
+                    </div>
+                    {fresh && <span className="mt-0.5 h-fit shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent" data-testid="notif-new">New</span>}
                   </div>
-                </div>
-              );
-              return <li key={n.id}>{n.link ? <Link to={n.link} onClick={() => setOpen(false)}>{body}</Link> : body}</li>;
-            })}
-          </ul>
-        )}
-        <button onClick={() => setShowReminders((v) => !v)} className="mt-4 w-full text-center text-sm font-semibold text-accent">{showReminders ? 'Hide reminder settings' : 'Reminder settings'}</button>
-        {showReminders && <ReminderSettings />}
+                );
+                return (
+                  <li key={n.id}>
+                    <SwipeAway action="delete" testId="swipe-notif" className="rounded-none" onSwipe={() => dismiss(n)}>
+                      {n.link
+                        ? <Link to={n.link} onClick={() => { markRead([n.id]); setOpen(false); }} className="block">{row}</Link>
+                        : <button onClick={() => markRead([n.id])} className="block w-full text-left">{row}</button>}
+                    </SwipeAway>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        {shown.length > 0 && <p className="mt-2 text-center text-xs text-dim">Swipe a notification sideways to delete it.</p>}
+        <Link to="/messages" onClick={() => setOpen(false)} className="mt-3 flex items-center gap-3 rounded-[22px] bg-surface px-4 py-3.5" style={{ boxShadow: 'var(--shadow)' }} data-testid="open-messages">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><MessageCircle size={18} /></span>
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">Messages</span>{unreadMessages > 0 && <span className="block text-sm text-silver">{unreadMessages} unread</span>}</span>
+          {unreadMessages > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-[#F472B6] px-1.5 text-[12px] font-bold text-white">{unreadMessages}</span>}
+          <span className="text-sm font-semibold text-accent">Open inbox</span>
+          <ChevronRight size={18} className="-ml-2 text-accent" />
+        </Link>
+        <Link to="/settings?s=notifications" onClick={() => setOpen(false)} className="mt-4 block w-full pb-1 text-center text-sm font-semibold text-accent" data-testid="notif-settings">Notification settings</Link>
       </Sheet>
     </>
   );

@@ -72,7 +72,7 @@ export function Ring({
   );
 }
 
-export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
+export function Sheet({ open, onClose, children, title, action }: { open: boolean; onClose: () => void; children: ReactNode; title?: string; action?: ReactNode }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -96,6 +96,7 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
           <div className="mx-auto h-1 w-9 rounded-full bg-line" />
           <div className="mt-3 flex items-center justify-between">
             <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+            {action && <span className="ml-auto mr-3">{action}</span>}
             <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-ink" aria-label="Close">
               <X size={18} strokeWidth={2.4} />
             </button>

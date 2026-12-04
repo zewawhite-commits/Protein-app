@@ -464,7 +464,7 @@ export function exportData() {
 
 // Look-only mode (sign-up code not entered yet): saving is blocked and the code sheet opens.
 {
-  const WRITES = ['addEntry', 'updateEntry', 'removeEntry', 'addExercise', 'updateExercise', 'logWeight', 'addMeasurement', 'saveMeal', 'savePlan', 'saveRecipe', 'upsertCustomFood', 'addWater', 'saveRoutine', 'saveCustomExercise', 'addProgressPhoto', 'toggleFavorite', 'setActiveWorkout', 'logSleep', 'removeDrink', 'setSteps', 'startFast', 'endFast'] as const;
+  const WRITES = ['addEntry', 'updateEntry', 'removeEntry', 'restoreEntry', 'addExercise', 'updateExercise', 'logWeight', 'addMeasurement', 'saveMeal', 'savePlan', 'saveRecipe', 'upsertCustomFood', 'addWater', 'saveRoutine', 'saveCustomExercise', 'addProgressPhoto', 'toggleFavorite', 'setActiveWorkout', 'logSleep', 'removeDrink', 'setSteps', 'startFast', 'endFast'] as const;
   const s = useStore.getState() as unknown as Record<string, unknown>;
   const patch: Record<string, unknown> = {};
   for (const k of WRITES) {

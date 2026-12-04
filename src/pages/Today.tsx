@@ -1,9 +1,10 @@
 import { PhotoDiary } from '@/components/PhotoDiary';
 import { WaterCard } from '@/components/Water';
+import { SwipeAway } from '@/components/Swipe';
 import { Logo } from '@/components/Logo';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, ChevronRight, Copy, Droplet, Drumstick, Flame, Gem, Leaf, Plus, Wheat, X } from 'lucide-react';
+import { Check, ChevronRight, Copy, Droplet, Drumstick, Flame, Gem, Leaf, Plus, Wheat } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { useDay, useFoodLookup } from '@/lib/hooks';
 import { addDays, fromKey, relativeDay, todayKey, weekOf } from '@/lib/dates';
@@ -121,7 +122,7 @@ export default function Today() {
       )}
       {date <= today && <div className="mt-4"><QuickActions dateQuery={isToday ? "" : `?date=${date}`} /></div>}
       {isToday && <Restored />}
-      {isToday && <WelcomeBack />}
+      {isToday && <SwipeAway id={`welcome-${date}`}><WelcomeBack /></SwipeAway>}
 
       <div className="">
       <div>
@@ -144,11 +145,11 @@ export default function Today() {
             </span>
           )}
         </div>
-        {isToday && <div className="mb-3"><PlanDueCard /></div>}
-        {isToday && <GroceryShortcut />}
+        {isToday && <SwipeAway id={`plan-due-${date}`} className="mb-3"><PlanDueCard /></SwipeAway>}
+        {isToday && <SwipeAway id={`grocery-${date}`}><GroceryShortcut /></SwipeAway>}
         {entries.length === 0 ? (
           <>
-          <SwipeAway id={`empty-${date}`}>
+          <SwipeAway id={`empty-${date}`} close>
             <Link to={`/add${!isToday ? `?date=${date}` : ''}`} draggable={false} className="card flex items-center gap-4 p-4 pr-11 transition active:scale-[.99]" data-testid="empty-card">
               <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-primary text-on-primary"><Plus size={24} strokeWidth={2.6} /></span>
               <span>
@@ -157,18 +158,26 @@ export default function Today() {
               </span>
             </Link>
           </SwipeAway>
-          {isToday && <CopyYesterday />}
+          {isToday && <SwipeAway id={`copy-yesterday-${date}`}><CopyYesterday /></SwipeAway>}
           </>
         ) : (
           <div className="card p-2">
-            {[...entries].reverse().map((e) => <EntryRow key={e.id} entry={e} onClick={() => (e.planned && !e.skipped ? setChecking(e) : setEditing(e))} />)}
+            {[...entries].reverse().map((e) => (
+              <SwipeAway key={e.id} action="delete" testId="swipe-entry" onSwipe={() => {
+                const st = useStore.getState();
+                st.removeEntry(e.id, { keepPhoto: true });
+                toast(`Removed ${e.food.name.split(',')[0]}`, { action: { label: 'Undo', run: () => useStore.getState().restoreEntry(e) }, ms: 6000 });
+              }}>
+                <EntryRow entry={e} onClick={() => (e.planned && !e.skipped ? setChecking(e) : setEditing(e))} />
+              </SwipeAway>
+            ))}
           </div>
         )}
       </section>
       </div>
 
       <ExerciseList date={date} />
-      {isToday && !quietAi && <div className="mt-2"><Suggestions remaining={Math.max(0, goal - totals.protein)} kcalLeft={targets ? targets.kcal - totals.kcal : undefined} /></div>}
+      {isToday && !quietAi && <SwipeAway id={`suggestions-${date}`} className="mt-2"><Suggestions remaining={Math.max(0, goal - totals.protein)} kcalLeft={targets ? targets.kcal - totals.kcal : undefined} /></SwipeAway>}
       <WaterCard date={date} />
       <SleepCard date={date} />
       <MovementCard date={date} />
@@ -184,37 +193,6 @@ export default function Today() {
  * The day's calorie gauge: a clean, flat arc on the green card — a soft track, a solid white
  * fill with round ends (amber when over). Without a calorie goal the track is dotted.
  */
-/** A card that can be swiped sideways (or closed with ×) to hide it for that day. */
-function SwipeAway({ id, children }: { id: string; children: React.ReactNode }) {
-  const key = `nutivili-hide-${id}`;
-  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } });
-  const [dx, setDx] = useState(0);
-  const start = useRef<{ x: number; y: number; on: boolean } | null>(null);
-  const hide = () => { haptic(); setHidden(true); try { localStorage.setItem(key, '1'); } catch { /* storage blocked */ } };
-  if (hidden) return null;
-  return (
-    <div
-      className="relative touch-pan-y"
-      data-testid="swipe-away"
-      style={{ transform: `translateX(${dx}px)`, opacity: 1 - Math.min(0.7, Math.abs(dx) / 260), transition: start.current?.on ? 'none' : 'transform .25s ease, opacity .25s ease' }}
-      onPointerDown={(e) => { start.current = { x: e.clientX, y: e.clientY, on: false }; }}
-      onDragStart={(e) => e.preventDefault()}
-      onPointerMove={(e) => {
-        const s0 = start.current; if (!s0) return;
-        const mx = e.clientX - s0.x, my = e.clientY - s0.y;
-        if (!s0.on && Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my)) { s0.on = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* not supported */ } }
-        if (s0.on) setDx(mx);
-      }}
-      onPointerUp={() => { const s0 = start.current; start.current = null; if (s0?.on && Math.abs(dx) > 90) { hide(); return; } setDx(0); }}
-      onPointerCancel={() => { start.current = null; setDx(0); }}
-      onClickCapture={(e) => { if (Math.abs(dx) > 5) { e.preventDefault(); e.stopPropagation(); setDx(0); } }}
-    >
-      {children}
-      <button onClick={(e) => { e.preventDefault(); hide(); }} className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full text-dim" aria-label="Hide this card" data-testid="swipe-hide"><X size={16} /></button>
-    </div>
-  );
-}
-
 function Gauge({ pct, over, hasGoal }: { pct: number; over: boolean; hasGoal: boolean }) {
   const R = 84, C = Math.PI * R; // half-circle arc length
   const arc = `M ${100 - R} 100 A ${R} ${R} 0 0 1 ${100 + R} 100`;
