@@ -423,7 +423,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
               return (
                 <button key={a.id} onClick={() => { haptic(); onSwitchFood(a); }} className="chip shrink-0 !bg-surface !text-ink" style={{ boxShadow: 'var(--shadow)' }}>
                   <span className="max-w-[12rem] truncate">{splitName(a.name).title}</span>
-                  <span className="num text-[12px] text-silver">{dp >= 0 ? '+' : ''}{fmt(dp, 1)} g P · {dk >= 0 ? '+' : ''}{fmt(dk)} kcal</span>
+                  <span className="num text-[12px] text-silver">{dp >= 0 ? '+' : ''}{fmt(dp, 1)}g protein · {dk >= 0 ? '+' : ''}{fmt(dk)} kcal</span>
                 </button>
               );
             })}
@@ -438,7 +438,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
             {similar.map((a) => (
               <button key={a.id} onClick={() => { haptic(); onSwitchFood(a); }} className="chip shrink-0 !bg-surface !text-ink" style={{ boxShadow: 'var(--shadow)' }}>
                 <span className="max-w-[12rem] truncate">{splitName(a.name).title}</span>
-                <span className="num text-[12px] text-silver">{fmt(a.per100.protein, 0)} g P · {a.per100.kcal != null ? `${fmt(a.per100.kcal)} kcal` : '– kcal'} /100 g</span>
+                <span className="num text-[12px] text-silver">{fmt(a.per100.protein, 0)}g protein · {a.per100.kcal != null ? `${fmt(a.per100.kcal)} kcal` : '– kcal'} /100 g</span>
               </button>
             ))}
           </div>

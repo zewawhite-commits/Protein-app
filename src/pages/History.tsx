@@ -263,7 +263,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
                   <ChevronDown size={16} className={cx('shrink-0 text-dim transition', isClosed && '-rotate-90')} />
                   <span className="min-w-0">
                     <span className="block text-[16px] font-bold">{m.label}{list.length > 0 && <span className="ml-1.5 text-[13px] font-medium text-dim">{list.length}</span>}{m.time && <span className="ml-1.5 text-[12px] font-medium text-dim">· {m.time}</span>}</span>
-                    {list.length > 0 && <span className="num block text-xs text-silver">{fmt(t.kcal)} kcal · {fmt(t.protein)} g protein{detailed ? ` · C ${fmt(t.carbs)} · F ${fmt(t.fat)}` : ''}</span>}
+                    {list.length > 0 && <span className="num block text-xs text-silver">{fmt(t.kcal)} kcal · {fmt(t.protein)} g protein{detailed ? ` · ${fmt(t.carbs)} g carbs · ${fmt(t.fat)} g fat` : ''}</span>}
                   </span>
                 </button>
                 <div className="flex items-center gap-1.5">
@@ -597,7 +597,7 @@ function Days({ query, onOpen }: { query: string; onOpen: (d: string) => void })
                         </div>
                         <div className="shrink-0 text-right">
                           <p className="num text-[16px] font-bold leading-none">{fmt(d.t.kcal)}<span className="text-[11px] text-silver"> kcal</span></p>
-                          <p className="num mt-1 text-[11px] font-semibold text-silver"><span className="text-accent">P {fmt(d.t.protein)}</span> · C {fmt(d.t.carbs)} · F {fmt(d.t.fat)}</p>
+                          <p className="num mt-1 text-[11px] font-semibold leading-snug text-silver"><span className="text-accent">{fmt(d.t.protein)}g protein</span><br />{fmt(d.t.carbs)}g carbs · {fmt(d.t.fat)}g fat</p>
                         </div>
                       </button>
                     );
@@ -683,7 +683,7 @@ function PhotoViewer({ entry, onClose, onEdit, onOpenDay }: { entry: LogEntry | 
         <p className="mt-3 text-[14px] text-silver">{mealLabel(entry.meal)} · {formatDay(entry.date, { weekday: 'long', day: 'numeric', month: 'long' })}{entry.time ? ` · ${entry.time}` : ''}</p>
         {only
           ? <p className="mt-1 text-[14px] text-silver">Photo only: not counted. Log what you ate to add its numbers.</p>
-          : <p className="num mt-1 text-[15px] font-semibold">{fmt(entry.grams)} g · {n.kcal == null ? '— ' : fmt(n.kcal)} kcal · <span className="text-accent">P {fmt(n.protein, 1)}</span>{n.carbs != null && ` · C ${fmt(n.carbs)}`}{n.fat != null && ` · F ${fmt(n.fat)}`}{entry.planned ? ' · planned, not counted' : ''}</p>}
+          : <p className="num mt-1 text-[15px] font-semibold">{fmt(entry.grams)} g · {n.kcal == null ? '— ' : fmt(n.kcal)} kcal · <span className="text-accent">{fmt(n.protein, 1)}g protein</span>{n.carbs != null && ` · ${fmt(n.carbs)}g carbs`}{n.fat != null && ` · ${fmt(n.fat)}g fat`}{entry.planned ? ' · planned, not counted' : ''}</p>}
         <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); update(entry.id, { note: caption.trim() || (only ? 'Photo diary' : undefined) }); toast('Caption saved'); }}>
           <input value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={140} placeholder="Add a caption" className="field min-w-0 flex-1" aria-label="Caption" data-testid="photo-caption" />
           <button className="btn-ghost !h-12 !px-4">Save</button>

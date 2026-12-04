@@ -118,7 +118,7 @@ function FromIngredients({ initialName, onDone }: { initialName?: string; onDone
       recipe: { ingredients: items, cookedGrams: Math.round(weight), servings },
     });
     haptic();
-    toast(`Saved to My foods: ${food.name}`);
+    toast(`Saved to My foods: ${food.name} — tap it to log it`);
     onDone(food);
   }
   return (
@@ -168,7 +168,7 @@ function FromIngredients({ initialName, onDone }: { initialName?: string; onDone
         <p className="num rounded-2xl bg-accent/10 px-3 py-2 text-[13px]" data-testid="per-serving">1 serving ({fmt(weight / servings)} g): <b>{per100.kcal != null ? fmt((per100.kcal * weight) / 100 / servings) : '–'} kcal</b> · Protein {fmt((per100.protein * weight) / 100 / servings, 1)} g · Carbs {per100.carbs != null ? fmt((per100.carbs * weight) / 100 / servings, 1) : '–'} g · Fat {per100.fat != null ? fmt((per100.fat * weight) / 100 / servings, 1) : '–'} g</p>
       )}
       {per100 && (
-        <p className="num rounded-2xl bg-raised px-3 py-2 text-[13px]">All of it ({fmt(weight)} g): <b>{per100.kcal != null ? fmt((per100.kcal * weight) / 100) : '–'} kcal</b> · P {fmt((per100.protein * weight) / 100, 1)} g · C {per100.carbs != null ? fmt((per100.carbs * weight) / 100, 1) : '–'} g · F {per100.fat != null ? fmt((per100.fat * weight) / 100, 1) : '–'} g</p>
+        <p className="num rounded-2xl bg-raised px-3 py-2 text-[13px]">All of it ({fmt(weight)} g): <b>{per100.kcal != null ? fmt((per100.kcal * weight) / 100) : '–'} kcal</b> · {fmt((per100.protein * weight) / 100, 1)}g protein · {per100.carbs != null ? fmt((per100.carbs * weight) / 100, 1) : '–'}g carbs · {per100.fat != null ? fmt((per100.fat * weight) / 100, 1) : '–'}g fat</p>
       )}
       <button disabled={!ok} onClick={save} className="btn-primary w-full">Save to My foods</button>
     </div>
@@ -213,7 +213,7 @@ function Form({ from, onDone, initialName, initialBasis }: { from?: Food; onDone
       sourceNote: mine ? mine.sourceNote : from ? `Your corrected version of “${from.name}”` : perUnit ? `Your numbers, per ${servingLabel} (${sg} g)` : basis === '100ml' ? 'Your numbers, per 100 ml (1 ml counted as 1 g)' : 'Your numbers, per 100 g',
     });
     haptic();
-    toast(`Saved to My foods: ${food.name}`);
+    toast(`Saved to My foods: ${food.name} — tap it to log it`);
     onDone(food);
   }
 
@@ -254,7 +254,7 @@ function Form({ from, onDone, initialName, initialBasis }: { from?: Food; onDone
         <details className="rounded-2xl bg-raised px-4 py-3 text-[13px] text-silver">
           <summary className="cursor-pointer font-semibold text-ink">Earlier values ({mine.changes.length})</summary>
           <ul className="mt-2 space-y-1">
-            {mine.changes.map((c) => <li key={c.at} className="num">{new Date(c.at).toLocaleDateString()}: {c.per100.kcal ?? '–'} kcal · P {c.per100.protein ?? '–'} · C {c.per100.carbs ?? '–'} · F {c.per100.fat ?? '–'} g per 100 g</li>)}
+            {mine.changes.map((c) => <li key={c.at} className="num">{new Date(c.at).toLocaleDateString()}: {c.per100.kcal ?? '–'} kcal · {c.per100.protein ?? '–'}g protein · {c.per100.carbs ?? '–'}g carbs · {c.per100.fat ?? '–'}g fat per 100 g</li>)}
           </ul>
         </details>
       ) : null}

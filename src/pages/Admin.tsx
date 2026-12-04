@@ -106,7 +106,7 @@ export default function Admin() {
                   <p className="truncate text-sm font-medium">{splitName(f.name).title}</p>
                   <p className="truncate text-xs text-silver">{splitName(f.name).detail || f.category}</p>
                   <p className="mt-1 text-[12px] text-dim num">
-                    {sourceInfo(f).label} · {STATE_LABEL[f.state]} · P {fmt(f.per100.protein, 2)} · F {fmt(f.per100.fat, 2)} · C {fmt(f.per100.carbs, 2)} · {fmt(f.per100.kcal)} kcal
+                    {sourceInfo(f).label} · {STATE_LABEL[f.state]} · {fmt(f.per100.protein, 2)}g protein · {fmt(f.per100.fat, 2)}g fat · {fmt(f.per100.carbs, 2)}g carbs · {fmt(f.per100.kcal)} kcal
                   </p>
                 </div>
                 <ExternalLink size={14} className="shrink-0 text-dim" />

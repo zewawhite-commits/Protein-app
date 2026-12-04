@@ -73,6 +73,11 @@ describe('matching AI suggestions to records', () => {
     expect(splitName(chicken.candidates[0].name).title.toLowerCase()).toContain('chicken');
   });
 
+  it('keeps "only" qualifiers after the food name', () => {
+    expect(splitName('Sardines, flesh only, raw').title).toBe('Sardines, flesh only');
+    expect(splitName('Egg, whole, boiled').title).toBe('Whole egg');
+  });
+
   it('never carries nutrient numbers from the AI: candidates are database records', () => {
     const [m] = matchItems(sanitize({ isFood: true, note: '', items: [item({ name: 'Egg', searchQueries: ['egg whole cooked'] })] }), []);
     for (const f of m.candidates) expect(['usda-sr', 'usda-fndds', 'fao-wafct', 'uk-cofid', 'au-afcd', 'recipe', 'custom']).toContain(f.source);

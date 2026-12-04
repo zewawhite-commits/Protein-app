@@ -528,7 +528,7 @@ export function splitName(name: string): { title: string; detail: string } {
   let title = core[0];
   let rest = core.slice(1);
   // Only for one-word heads ("Chicken, breast"); multi-word heads are already natural ("Chicken thigh, skin eaten").
-  if (rest.length && rest[0].split(' ').length <= 2 && !title.includes(' ') && !/\d|%|\(/.test(rest[0]) && !/^(with|and|in|on|or|without|from)\b/i.test(rest[0])) {
+  if (rest.length && rest[0].split(' ').length <= 2 && !title.includes(' ') && !/\d|%|\(/.test(rest[0]) && !/^(with|and|in|on|or|without|from)\b/i.test(rest[0]) && !/\bonly$/i.test(rest[0])) {
     const word = rest[0];
     const isPart = PART.test(word) || (/^egg$/i.test(title) && /^(white|yolk)$/i.test(word));
     // Cuts/parts follow the food ("Chicken breast"); descriptors lead it ("Greek yogurt", "White rice").

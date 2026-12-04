@@ -261,7 +261,7 @@ export default function AddFood() {
           <RequestFood query={dq} />
         </div>
       )}
-      <CreateFood open={creating} onClose={() => setCreating(false)} onSaved={(f) => setSelected(f)} />
+      <CreateFood open={creating} onClose={() => setCreating(false)} onSaved={() => { setQ(''); setTab('myfoods'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
 
       {db && <AboutFoodData db={db} />}
 
@@ -398,7 +398,7 @@ function FoodRow({ food, onClick }: { food: Food; onClick: () => void }) {
           <StateBadge state={food.state} className="shrink-0" />
           <AllergyTag food={food} />
           {/* No country or database tags on ordinary cards: only what kind of food it is when that matters. */}
-          {(food.source === 'off' || food.source === 'usda-branded' || food.source === 'recipe') && <span className="shrink-0 rounded-full bg-raised px-2 text-[12px] font-semibold leading-5 text-silver">{food.source === 'recipe' ? 'Recipe' : 'Brand'}</span>}
+          {food.source === 'recipe' && <span className="shrink-0 rounded-full bg-raised px-2 text-[12px] font-semibold leading-5 text-silver">Recipe</span>}
         </div>
       </div>
     </button>
