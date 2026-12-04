@@ -1,6 +1,6 @@
 import { UpgradePrompt } from './UpgradePrompt';
 import { Logo } from './Logo';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LogMenu } from './LogMenu';
 import { BarChart3, Camera, House, MessageCircle, Plus, UserRound, Users, Utensils } from 'lucide-react';
@@ -27,6 +27,8 @@ export function Layout() {
   const day = new URLSearchParams(loc.search).get('date');
   const q = day ? `?date=${day}` : '';
   const [menu, setMenu] = useState(false);
+  // A new screen starts at the top (going back still restores where you were, via the browser).
+  useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   return (
     <div className="relative min-h-dvh">
       {/* Side menu (large screens) */}

@@ -5,7 +5,7 @@ import { SignInButtons } from '@/components/SignIn';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEffect } from 'react';
-import { Beef, Bell, CalendarHeart, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
+import { Beef, Bell, Settings, CalendarHeart, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
 import { useStore, exportData } from '@/store/useStore';
 import { cancelSubscription, fetchBilling, isPremiumActive, manageSubscription, type Billing } from '@/lib/premium';
 import { SUPPORT_EMAIL } from '@/pages/Legal';
@@ -27,11 +27,11 @@ import { ReminderSettings } from '@/components/Notifications';
 import { calorieGoal } from '@/lib/energy';
 
 const SETTINGS_SECTIONS: [string, string, string][] = [
-  ['diet', 'Food & diet', 'Dietary preference, plant-based guide, recipes'],
+  ['diet', 'Food & diet', 'Diet, plant-based guide, recipes'],
   ['appearance', 'Appearance', 'Theme and colour'],
-  ['tracking', 'Tracking & nutrition', 'Units, tracking style, meals, exercise, calories'],
+  ['tracking', 'Tracking & nutrition', 'Units, meals, exercise, calories'],
   ['notifications', 'Notifications & reminders', 'Meals, water, workouts, weigh-ins'],
-  ['account', 'Account & privacy', 'Sign-in, password, privacy, delete account'],
+  ['account', 'Account & privacy', 'Sign-in, password, delete account'],
   ['data', 'Your data', 'Download, backup, restore'],
   ['help', 'Help & legal', 'Support, privacy policy, terms'],
   ['about', 'About', 'Where our nutrition data comes from'],
@@ -149,8 +149,9 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           <TrialCard className="mt-5" />
           <InviteCard className="mt-5" />
           <OwnerLink />
-          <p className="mt-6 px-1 text-[13px] font-semibold uppercase tracking-wide text-silver">Settings</p>
-          <SettingsMenu isOwner={isOwner} />
+          <Group title="App">
+            <Link to="/settings" className="block" data-testid="profile-settings"><Row icon={<Settings size={18} />} label="Settings" chevron><span className="text-sm text-silver">Food, appearance, tracking, privacy</span></Row></Link>
+          </Group>
         </>
       )}
 
@@ -592,11 +593,11 @@ function OwnerLink() {
 function SettingsMenu({ isOwner }: { isOwner: boolean }) {
   const session = useSession();
   return (
-    <div className="mt-3 space-y-2" data-testid="settings-menu">
+    <div className="mt-1 space-y-1.5" data-testid="settings-menu">
       {SETTINGS_SECTIONS.filter(([k]) => k !== 'admin' || isOwner).map(([k, label, sub]) => (
-        <Link key={k} to={`/settings?s=${k}`} className="flex items-center gap-4 rounded-[20px] bg-surface px-4 py-3.5 transition active:scale-[0.99]" style={{ boxShadow: 'var(--shadow)' }} data-testid="settings-row">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-raised">{SECTION_ICON[k]}</span>
-          <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-snug">{label}</span><span className="mt-0.5 block text-[14px] leading-snug text-silver">{sub}</span></span>
+        <Link key={k} to={`/settings?s=${k}`} className="flex items-center gap-3.5 rounded-[18px] bg-surface px-3.5 py-2 transition active:scale-[0.99]" style={{ boxShadow: 'var(--shadow)' }} data-testid="settings-row">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-raised">{SECTION_ICON[k]}</span>
+          <span className="min-w-0 flex-1"><span className="block text-[15.5px] font-semibold leading-snug">{label}</span><span className="block truncate text-[13.5px] leading-snug text-silver">{sub}</span></span>
           <ChevronRight size={20} className="shrink-0 text-silver" />
         </Link>
       ))}
