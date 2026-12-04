@@ -5,7 +5,7 @@ import { SignInButtons } from '@/components/SignIn';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEffect } from 'react';
-import { Bell, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
+import { Bell, CalendarHeart, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
 import { useStore, exportData } from '@/store/useStore';
 import { cancelSubscription, fetchBilling, isPremiumActive, manageSubscription, type Billing } from '@/lib/premium';
 import { SUPPORT_EMAIL } from '@/pages/Legal';
@@ -135,6 +135,11 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
             <Link to="/settings?s=notifications" className="block"><Row icon={<Bell size={18} />} label="Reminders" chevron><span className="text-sm text-silver">{settings.reminders?.enabled ? `Meals at ${settings.reminders.breakfast} · ${settings.reminders.lunch} · ${settings.reminders.dinner}` : 'Off'}</span></Row></Link>
             <InviteRow />
           </Group>
+          {profile.sex === 'female' && (
+            <Group title="Wellness">
+              <Link to="/wellness/cycle" className="block" data-testid="wellness-cycle"><Row icon={<CalendarHeart size={18} />} label="Period tracker" chevron><span className="text-sm text-silver">{settings.cycle?.on ? 'On' : 'Optional'}</span></Row></Link>
+            </Group>
+          )}
           <PersonalDetails profile={profile} unit={settings.bodyUnit} dailyKcal={dailyKcal} onEdit={() => setEditing(true)} />
           <PreferencesCard onEdit={() => setEditing(true)} />
           <SubscriptionGroup />

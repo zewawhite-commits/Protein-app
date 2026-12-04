@@ -231,6 +231,8 @@ export interface Settings {
   mealsPerDay?: number;
   /** Daily water goal in ml (unset = worked out from body weight). */
   waterGoalMl?: number;
+  /** Optional period tracker (Profile → Wellness). Off unless the person switches it on. */
+  cycle?: import('./cycle.js').CycleSettings;
   /** Workouts per week to aim for (unset or 0 = no goal). */
   workoutsPerWeek?: number;
   /** Daily step goal (default 8,000). */

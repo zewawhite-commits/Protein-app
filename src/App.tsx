@@ -20,6 +20,7 @@ import Today from './pages/Today';
 import AddFood from './pages/AddFood';
 import History from './pages/History';
 import Goals from './pages/Goals';
+const Cycle = lazy(() => import('./pages/Cycle'));
 import Profile from './pages/Profile';
 import Onboarding from './pages/Onboarding';
 
@@ -111,6 +112,7 @@ export default function App() {
         <Route path="workout" element={<LiveWorkout />} />
         <Route path="train" element={<Train />} />
         <Route path="goals" element={<Goals />} />
+        <Route path="wellness/cycle" element={<Cycle />} />
         <Route path="owner" element={<Owner />} />
         <Route path="messages" element={<Messages />} />
         <Route path="privacy-settings" element={<PrivacySettings />} />
