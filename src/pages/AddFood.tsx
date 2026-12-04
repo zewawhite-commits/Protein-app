@@ -183,7 +183,7 @@ export default function AddFood() {
           <Link to={`/barcode${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><ScanBarcode size={15} /> Barcode</Link>
           <Link to={`/meal${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><Layers size={15} /> Build a meal</Link>
           <button onClick={() => setCreating(true)} className="chip !h-10 shrink-0 text-[14px]"><Plus size={15} /> Create a food</button>
-          <button onClick={() => setQuickAdd(true)} className="chip !h-10 shrink-0 text-[14px]" data-testid="quick-add"><Zap size={15} /> Quick add calories</button>
+          <button onClick={() => setQuickAdd(true)} className="chip !h-10 shrink-0 text-[14px]" data-testid="quick-add"><Zap size={15} /> Manual entry</button>
         </div>
       )}
 

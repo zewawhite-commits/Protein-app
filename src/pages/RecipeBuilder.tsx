@@ -40,7 +40,8 @@ export default function RecipeBuilder() {
   const [name, setName] = useState(existing?.name ?? '');
   const [items, setItems] = useState<RecipeDef['ingredients']>(existing?.recipe?.ingredients ?? []);
   const [cooked, setCooked] = useState(existing?.recipe ? String(existing.recipe.cookedGrams) : '');
-  const [servings, setServings] = useState(String(existing?.recipe?.servings ?? 2));
+  const [servings, setServings] = useState(String(existing?.recipe?.servings ?? (params.get('entries') ? 1 : 2)));
+  const [desc, setDesc] = useState(existing?.recipe?.description ?? '');
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
   // Swapping an ingredient: the next food picked replaces it, keeping the amount.
@@ -69,7 +70,16 @@ export default function RecipeBuilder() {
     setBase(title);
   }, [db]); // eslint-disable-line react-hooks/exhaustive-deps
   // While the name is the one we filled in, keep it matching what's added ("Oats with banana and honey").
-  const autoName = useRef(!existing && !params.get('from') && !params.get('plate') && !params.get('import') && !params.get('scan'));
+  const autoName = useRef(!existing && !params.get('from') && !params.get('plate') && !params.get('import') && !params.get('scan') && !params.get('entries'));
+  // "Save as recipe" from a meal already in the Diary: its foods and amounts come across as they were logged.
+  useEffect(() => {
+    const ids = params.get('entries')?.split(',') ?? [];
+    if (!ids.length || existing || items.length) return;
+    const logged = useStore.getState().entries.filter((e) => ids.includes(e.id) && e.foodId !== 'photo-only');
+    if (!logged.length) return;
+    setItems(logged.map((e) => ({ foodId: e.foodId, name: splitName(e.food.name).title, grams: e.grams, per100: e.food.per100, unit: 'g', qty: String(Math.round(e.grams)) })));
+    setName((params.get('name') ?? '').slice(0, 60));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!autoName.current || !items.length) return;
     const [first, ...rest] = items.map((i) => i.name.split(',')[0].toLowerCase());
@@ -182,7 +192,7 @@ export default function RecipeBuilder() {
       logFood = upsert({
         id: existing?.id, name: name.trim(), category: 'My recipes', state: 'cooked', per100, portions,
         sourceNote: `My recipe, ${Math.round(cookedGrams)} g cooked: ${items.map((i) => `${Math.round(i.grams)} g ${i.name}`).join('; ')}`,
-        recipe: { ingredients: items, cookedGrams: Math.round(cookedGrams), servings: nServings, ...(steps.trim() ? { steps: steps.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 40) } : {}) },
+        recipe: { ingredients: items, cookedGrams: Math.round(cookedGrams), servings: nServings, ...(desc.trim() ? { description: desc.trim().slice(0, 500) } : {}), ...(steps.trim() ? { steps: steps.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 40) } : {}) },
       });
       done.push(existing ? 'recipe updated' : 'saved to My recipes');
     }
@@ -330,6 +340,8 @@ export default function RecipeBuilder() {
         </div>
       )}
 
+      <label className="label mt-5" htmlFor="rb-desc">Description (optional)</label>
+      <textarea id="rb-desc" value={desc} onChange={(e) => setDesc(e.target.value)} rows={2} maxLength={500} placeholder="e.g. My usual Sunday breakfast" className="field !h-auto resize-none py-3" />
       <label className="label mt-5" htmlFor="rb-steps">Method (optional)</label>
       <textarea id="rb-steps" value={steps} onChange={(e) => setSteps(e.target.value)} rows={5} maxLength={6000} placeholder={'One step per line\n1. Wash the rice…'} className="field !h-auto resize-y py-3 text-[15px]" />
       <section className="card mt-6 p-4" data-testid="save-options">

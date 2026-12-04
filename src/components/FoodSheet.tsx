@@ -9,7 +9,8 @@ import { aiHeaders } from '@/lib/premium';
 import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, ChevronDown, ExternalLink, Heart, ImagePlus, Minus, Plus, Trash2, Copy, ArrowLeftRight, Scale, Mic, ShoppingBasket } from 'lucide-react';
-import type { Food, LogEntry, Meal } from '@/lib/types';
+import type { CustomFood, Food, LogEntry, Meal, Per100 } from '@/lib/types';
+import { RecipeInside } from './RecipeInside';
 import { alcoholPer100, nutrientsFor, round1, scale } from '@/lib/nutrition';
 import { EXTRA_KEYS } from '@/lib/nutrients';
 import { MACRO_COLOR, NutrientList } from './Nutrients';
@@ -107,7 +108,8 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
   // The meal is always the person's choice (or the meal they came from); never guessed from the clock.
   const [meal, setMeal] = useState<Meal | undefined>(entry?.meal ?? preset?.meal);
   const [needMeal, setNeedMeal] = useState(false);
-  const [time, setTime] = useState(entry?.time ?? '');
+  // Time eaten: starts at the current local time for food logged today (change it freely); the meal is separate.
+  const [time, setTime] = useState(() => entry ? entry.time ?? '' : date === todayKey() && !preset?.plan ? new Date().toTimeString().slice(0, 5) : '');
   const MEALS = useMealOptions(meal);
   const [photoId, setPhotoId] = useState<string | undefined>(entry?.photoId ?? preset?.photoId);
   const [busy, setBusy] = useState(false);
@@ -126,7 +128,10 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
   }, []);
 
   // In edit mode, use the snapshot stored with the entry (what was logged), not today's record.
-  const per100 = entry ? entry.food.per100 : food.per100;
+  // A recipe's ingredients changed for this time only (see RecipeInside).
+  const [adjPer100, setAdjPer100] = useState<Per100 | null>(null);
+  const per100 = adjPer100 ?? (entry ? entry.food.per100 : food.per100);
+  const ownRecipe = !entry && food.source === 'custom' ? (food as CustomFood).recipe : undefined;
   const g = Math.max(0, (Number(grams.replace(',', '.')) || 0) * gPer(unit));
   /** Set the amount from a weight in grams, shown in the current unit. */
   const setG = (v: number) => setGrams(toUnit(v, unit));
@@ -239,7 +244,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
     else {
       // Same food on the same day in the last 2 minutes: probably a double tap, so say so and offer undo.
       const dup = useStore.getState().entries.some((e) => e.date === date && e.foodId === food.id && Date.now() - e.loggedAt < 120_000);
-      const added = addEntry({ date, meal, food, grams: round1(g), photoId, ...(time ? { time } : {}) });
+      const added = addEntry({ date, meal, food: adjPer100 ? { ...food, name: `${food.name} (my amounts)`, per100: adjPer100 } : food, grams: round1(g), photoId, ...(time ? { time } : {}) });
       rememberMeal(meal);
       haptic(12);
       if (dup) toast('You logged this a moment ago too — tap Undo if it was a mistake', { action: { label: 'Undo', run: () => useStore.getState().removeEntry(added.id) }, ms: 6000 });
@@ -521,8 +526,9 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
       {!entry && (
         <button onClick={() => { haptic(); const l = addToActiveList(useStore.getState(), [makeItem(splitName(food.name).title, g > 0 ? g : 100, 'g', { manual: true })], splitName(food.name).title); toast(`Added to “${l.name}”`); }} className="flex items-center gap-1.5 self-start text-[14px] font-semibold text-accent" data-testid="food-to-grocery"><ShoppingBasket size={15} /> Add to grocery list</button>
       )}
+      {ownRecipe && <RecipeInside recipe={ownRecipe} grams={g} onAdjust={(p, ng) => { setAdjPer100(p); if (p) setG(ng); }} />}
       <label className="flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-2.5 text-sm" data-testid="time-row">
-        <span className="font-semibold">Time <span className="font-normal text-dim">(optional)</span></span>
+        <span className="font-semibold">Time eaten <span className="font-normal text-dim">(you can change it)</span></span>
         <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="bg-transparent text-right font-semibold outline-none" aria-label="Time eaten" />
       </label>
       {entry && (

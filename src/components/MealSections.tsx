@@ -22,10 +22,23 @@ export function MealSectionsSheet({ open, onClose }: { open: boolean; onClose: (
   const save = (next: MealSetup) => update({ mealSetup: next });
   const label = (m: Meal) => setup.names?.[m]?.trim() || defaultMealName(m);
   const move = (i: number, d: -1 | 1) => { const o = [...setup.order]; const j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; haptic(); save({ ...setup, order: o }); };
+  const entries = useStore((s) => s.entries);
+  const updateEntry = useStore((s) => s.updateEntry);
+  // Removing a section that has food in it asks where that food goes; nothing is ever deleted.
+  const [removing, setRemoving] = useState<Meal | null>(null);
+  const inSection = (m: Meal) => entries.filter((e) => e.meal === m);
+  const drop = (m: Meal) => { save({ ...setup, order: setup.order.filter((x) => x !== m) }); setRemoving(null); toast(`${label(m)} removed`); };
   const remove = (m: Meal) => {
     if (setup.order.length <= 1) { toast('Keep at least one section'); return; }
-    if (!confirm(`Remove ${label(m)}? Food you already logged there is kept.`)) return;
-    save({ ...setup, order: setup.order.filter((x) => x !== m) });
+    if (inSection(m).length) { setRemoving(m); return; }
+    if (confirm(`Remove ${label(m)}?`)) drop(m);
+  };
+  const moveAll = (from: Meal, to: Meal) => {
+    const list = inSection(from);
+    for (const e of list) updateEntry(e.id, { meal: to });
+    haptic();
+    toast(`Moved ${list.length} food${list.length === 1 ? '' : 's'} to ${label(to)}`);
+    drop(from);
   };
   const free = freeSlots(setup.order);
   const add = (n: string) => {
@@ -76,6 +89,18 @@ export function MealSectionsSheet({ open, onClose }: { open: boolean; onClose: (
         </div>
         {!free.length && <p className="mt-2 text-[13px] text-silver">That’s the most sections (8). Remove one to add another.</p>}
       </div>
+      <Sheet open={!!removing} onClose={() => setRemoving(null)} title={removing ? `Remove ${label(removing)}?` : ''}>
+        {removing && (
+          <div className="space-y-3 pb-2" data-testid="section-remove">
+            <p className="text-[14px] text-silver">{inSection(removing).length} food{inSection(removing).length === 1 ? ' is' : 's are'} logged in {label(removing)}. Where should {inSection(removing).length === 1 ? 'it' : 'they'} go?</p>
+            <div className="flex flex-wrap gap-1.5">
+              {setup.order.filter((x) => x !== removing).map((x) => <button key={x} onClick={() => moveAll(removing, x)} className="chip !h-10 text-[14px]">Move to {label(x)}</button>)}
+            </div>
+            <button onClick={() => drop(removing)} className="btn-ghost w-full">Keep them where they are</button>
+            <p className="text-[12px] text-dim">If you keep them, the section still shows on the days that have food in it. Nothing is deleted.</p>
+          </div>
+        )}
+      </Sheet>
       {settings.mealSetup && <button onClick={() => { if (confirm('Go back to the standard sections? Your logged food is kept.')) { update({ mealSetup: undefined }); onClose(); } }} className="mt-5 w-full text-[14px] font-semibold text-silver">Reset to standard sections</button>}
     </Sheet>
   );

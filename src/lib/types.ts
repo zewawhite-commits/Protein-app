@@ -83,6 +83,8 @@ export interface RecipeDef {
   servings: number;
   /** The method, as written (imported recipes) or typed by the person. */
   steps?: string[];
+  /** A short description in the person's words. */
+  description?: string;
 }
 
 export interface CustomFood extends Food {
