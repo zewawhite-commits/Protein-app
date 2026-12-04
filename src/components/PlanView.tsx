@@ -1,7 +1,7 @@
 import { AllergyTextBanner } from './Allergy';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Bookmark, BookmarkCheck, CalendarDays, ChevronRight, Download, Lightbulb, Loader2, Share2, ShoppingCart, Trash2 } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Bookmark, BookmarkCheck, CalendarDays, ChevronRight, Download, Lightbulb, Loader2, RefreshCw, Share2, ShoppingCart, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useAllFoods, useDay, useFoodDb } from '@/lib/hooks';
 import { buildIndex } from '@/lib/recipeIndex';
@@ -14,6 +14,8 @@ import type { DayPlan, PlanItem } from '@/lib/plan';
 import type { Food } from '@/lib/types';
 import { useCoachContext } from '@/pages/Coach';
 import { aiHeaders } from '@/lib/premium';
+import { useHasTier } from '@/lib/perks';
+import type { CoachContext } from '@/lib/coach';
 import { SignInButtons } from './SignIn';
 import { PlanBadge } from './PlanBadge';
 import { FoodVisual } from './FoodIcon';
@@ -21,6 +23,21 @@ import { FoodSheet } from './FoodSheet';
 import { MacroBar } from './Nutrients';
 import { Sheet, cx, fmt } from './ui';
 import { haptic, toast } from './fx';
+
+/**
+ * Change a plan with AI (Plus): `only` = replace that one meal; otherwise `ask` says what to change.
+ * Used by "New idea" on a meal and by the coach chat. Throws with `premium`/`signIn` set when relevant.
+ */
+export async function editPlanAI(context: CoachContext, current: DayPlan, ask: string, only?: number): Promise<DayPlan> {
+  const res = await fetch('/api/plan', { method: 'POST', headers: await aiHeaders(), signal: AbortSignal.timeout(90_000), body: JSON.stringify({ context, current, request: ask, only }) });
+  const isJson = res.headers.get('content-type')?.includes('application/json');
+  if (!isJson || res.status === 404 || res.status === 501) throw new Error('Plan changes aren’t switched on yet.');
+  const data = (await res.json()) as DayPlan & { error?: string };
+  if (res.status === 401) throw Object.assign(new Error(data.error || 'Sign in first.'), { signIn: true });
+  if (res.status === 402) throw Object.assign(new Error(data.error || 'AI meal ideas come with Plus.'), { premium: true });
+  if (!res.ok) throw new Error(data.error || 'Could not change the plan.');
+  return { title: data.title, meals: data.meals, tips: data.tips };
+}
 
 const MEAL_LABEL = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' } as const;
 const IDEAS = ['Cheap and simple', 'High protein', 'Vegetarian day', 'Training day', 'Quick to cook', 'Mix of world foods'];
@@ -31,6 +48,7 @@ export function PlanView() {
   const saved = useStore((s) => s.savedPlans);
   const savePlan = useStore((s) => s.savePlan);
   const removeSavedPlan = useStore((s) => s.removeSavedPlan);
+  const updateSavedPlan = useStore((s) => s.updateSavedPlan);
   // Opened from History (?open=id): show that one; otherwise the latest.
   const first = saved.find((x) => x.id === new URLSearchParams(location.search).get('open')) ?? saved[0];
   const [plan, setPlan] = useState<DayPlan | null>(first?.plan ?? null);
@@ -141,7 +159,7 @@ export function PlanView() {
             {week.map((d, i) => <button key={d.date} onClick={() => { haptic(); setDayIdx(i); }} className={cx('chip shrink-0', i === dayIdx && 'chip-on')}>{fromKey(d.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</button>)}
           </div>
           <PlanTools plans={week.map((d) => ({ label: fromKey(d.date).toLocaleDateString(undefined, { weekday: 'long' }), plan: d.plan }))} onSaveAll={() => { week.forEach((d) => savePlan({ title: `${fromKey(d.date).toLocaleDateString(undefined, { weekday: 'short' })}: ${d.plan.title}`, plan: d.plan })); toast('Week saved — find each day under Saved plans'); }} />
-          <PlanCard key={week[dayIdx].date} date={week[dayIdx].date} plan={week[dayIdx].plan} savedId={null} onSave={() => { savePlan({ title: week[dayIdx].plan.title, plan: week[dayIdx].plan }); toast('Day saved'); }} onDelete={() => undefined} />
+          <PlanCard key={week[dayIdx].date} date={week[dayIdx].date} plan={week[dayIdx].plan} savedId={null} onSave={() => { savePlan({ title: week[dayIdx].plan.title, plan: week[dayIdx].plan }); toast('Day saved'); }} onDelete={() => undefined} onChange={(next) => setWeek((w) => w && w.map((d, i) => (i === dayIdx ? { ...d, plan: next } : d)))} />
         </section>
       )}
 
@@ -152,13 +170,35 @@ export function PlanView() {
           savedId={savedId}
           onSave={() => { const p = savePlan({ title: plan.title, plan }); setSavedId(p.id); toast('Plan saved'); }}
           onDelete={() => { if (savedId) { removeSavedPlan(savedId); setSavedId(null); toast('Plan removed'); } }}
+          onChange={(next) => { setPlan(next); if (savedId) updateSavedPlan(savedId, next); }}
         />
       )}
     </div>
   );
 }
 
-function PlanCard({ plan, savedId, onSave, onDelete, date = todayKey() }: { plan: DayPlan; savedId: string | null; onSave: () => void; onDelete: () => void; date?: string }) {
+function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey() }: { plan: DayPlan; savedId: string | null; onSave: () => void; onDelete: () => void; onChange: (p: DayPlan) => void; date?: string }) {
+  const nav = useNavigate();
+  const context = useCoachContext();
+  const plus = useHasTier('plus');
+  const [renewing, setRenewing] = useState<number | null>(null);
+  /** A new AI idea for just this meal (Plus); the rest of the day stays as it is. */
+  async function newIdea(i: number) {
+    if (!plus) { toast('New AI meal ideas come with Plus. Swap and Choose a recipe are free.'); nav('/premium'); return; }
+    haptic();
+    setRenewing(i);
+    try {
+      const next = await editPlanAI(context, plan, '', i);
+      onChange(next);
+      const clear = <T,>(x: Record<number, T>) => { const n = { ...x }; delete n[i]; return n; };
+      setSwap(clear); setScale(clear); setDone(clear);
+      toast(`New ${MEAL_LABEL[next.meals[i]?.meal ?? 'lunch'].toLowerCase()}: ${next.meals[i]?.title ?? ''}`);
+    } catch (e) {
+      const err = e as Error & { premium?: boolean };
+      toast(err.name === 'TimeoutError' ? 'That took too long — try again.' : err.message);
+      if (err.premium) nav('/premium');
+    } finally { setRenewing(null); }
+  }
   const { db } = useFoodDb();
   const custom = useStore((s) => s.customFoods);
   const profile = useStore((s) => s.profile);
@@ -252,6 +292,7 @@ function PlanCard({ plan, savedId, onSave, onDelete, date = todayKey() }: { plan
           {m.rows.map(({ it, food }, j) => <PlanRow key={j} item={it} food={food} onOpen={(f) => setOpen({ food: f, grams: it.grams })} />)}
           <div className="flex flex-wrap items-center gap-1.5 px-2 pb-2 pt-1">
             {[0.5, 1, 1.5].map((k) => <button key={k} onClick={() => setScale((x) => ({ ...x, [i]: k }))} aria-pressed={(scale[i] ?? 1) === k} className={cx('chip !h-8 !px-2.5 text-[12px]', (scale[i] ?? 1) === k && 'chip-on')}>{k === 0.5 ? '½' : k === 1.5 ? '1½' : '1'}×</button>)}
+            <button onClick={() => void newIdea(i)} disabled={renewing !== null} className="chip !h-8 !px-2.5 text-[12px]" data-testid="plan-new-idea">{renewing === i ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} New idea{!plus && <span className="text-[10px] font-bold text-accent">PLUS</span>}</button>
             <button onClick={() => swapMeal(i)} className="chip !h-8 !px-2.5 text-[12px]">Swap</button>
             <button onClick={() => { setPq(''); setPicking(i); }} className="chip !h-8 !px-2.5 text-[12px]">Choose a recipe</button>
             <button onClick={() => { const rows = m.rows.filter((r) => r.food); saveMeal(m.title, rows.map((r) => ({ foodId: r.food!.id, food: r.food!, grams: r.it.grams })) as never); toast('Saved to Saved meals'); }} className="chip !h-8 !px-2.5 text-[12px]">Save meal</button>

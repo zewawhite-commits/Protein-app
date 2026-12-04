@@ -75,6 +75,7 @@ interface State {
   removeSavedMeal: (id: string) => void;
   savePlan: (p: Omit<SavedPlan, 'id' | 'createdAt'>) => SavedPlan;
   removeSavedPlan: (id: string) => void;
+  updateSavedPlan: (id: string, plan: import('@/lib/plan').DayPlan) => void;
   /** Signed Premium pass from the server (Paystack subscription). */
   premium: { token: string; exp: number; email: string; plan: string; tier?: 'plus' | 'pro'; scanLimit?: number } | null;
   /** When user data last changed (epoch ms); used to decide which copy wins in cloud sync. */
@@ -244,6 +245,7 @@ export const useStore = create<State>()(
         set((s) => ({ savedPlans: [plan, ...s.savedPlans].slice(0, 1000) }));
         return plan;
       },
+      updateSavedPlan: (id, plan) => set((s) => ({ savedPlans: s.savedPlans.map((p) => (p.id === id ? { ...p, plan, title: plan.title || p.title, updatedAt: Date.now() } : p)) })),
       removeSavedPlan: (id) => set((s) => ({ savedPlans: s.savedPlans.filter((m) => m.id !== id), deleted: { ...s.deleted, [id]: Date.now() } })),
       workoutPlan: null,
       setWorkoutPlan: (plan) => set({ workoutPlan: plan ? { plan, createdAt: Date.now() } : null }),

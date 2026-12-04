@@ -77,6 +77,33 @@ export async function planWithClient(client: Anthropic, context: CoachContext, r
   return sanitizePlan(JSON.parse(text.text));
 }
 
+/**
+ * The message for changing an existing plan: the whole current day as JSON plus what to change.
+ * `only` = one meal (by position) to replace with a different dish; everything else stays the same.
+ */
+export function editRequest(current: DayPlan, ask: string, only?: number): string {
+  const day = JSON.stringify({ title: current.title, meals: current.meals.map((m) => ({ meal: m.meal, title: m.title, items: m.items.map((i) => ({ name: i.name, localName: i.localName, grams: i.grams })) })) });
+  const target = only != null && current.meals[only] ? current.meals[only] : null;
+  return [
+    `This is my current plan for the day: ${day}`,
+    target
+      ? `Replace only the ${target.meal} "${target.title}" with a different dish of about the same calories and protein${ask ? ` (${ask})` : ''}. Return every other meal exactly as it is.`
+      : `Change it like this: ${ask}. Change only what I asked for and return every other meal exactly as it is.`,
+    'Return the whole day.',
+  ].join('\n');
+}
+
+/** Put the AI's answer back into the plan: for a one-meal change, only that meal is taken from it. */
+export function applyEdit(current: DayPlan, next: DayPlan, only?: number): DayPlan {
+  if (only == null || !current.meals[only]) return next.meals.length ? next : current;
+  const kind = current.meals[only].meal;
+  const same = next.meals.filter((m) => m.meal === kind);
+  // Prefer the one that actually changed; the AI returns the others unchanged.
+  const pick = same.find((m) => m.title.trim().toLowerCase() !== current.meals[only].title.trim().toLowerCase()) ?? same[0];
+  if (!pick) return current;
+  return { ...current, meals: current.meals.map((m, i) => (i === only ? pick : m)) };
+}
+
 const MEALS = new Set(['breakfast', 'lunch', 'dinner', 'snack']);
 export function sanitizePlan(raw: unknown): DayPlan {
   const r = (raw ?? {}) as Partial<DayPlan>;

@@ -254,6 +254,7 @@ export interface SavedPlan {
   id: string;
   title: string;
   createdAt: number;
+  updatedAt?: number;
   plan: import('./plan.js').DayPlan;
 }
 

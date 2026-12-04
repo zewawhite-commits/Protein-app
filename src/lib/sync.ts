@@ -20,7 +20,7 @@ export interface SyncSnapshot {
   workoutLogs?: (Stamped & { createdAt?: number })[];
   customFoods?: (Stamped & { updatedAt?: number; createdAt?: number })[];
   savedMeals?: (Stamped & { createdAt?: number })[];
-  savedPlans?: (Stamped & { createdAt?: number })[];
+  savedPlans?: (Stamped & { createdAt?: number; updatedAt?: number })[];
   savedRecipes?: (Stamped & { createdAt?: number })[];
   coachChats?: (Stamped & { updatedAt?: number })[];
   weights?: { date: string; kg: number }[];
