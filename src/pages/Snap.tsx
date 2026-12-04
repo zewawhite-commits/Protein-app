@@ -33,7 +33,7 @@ import { History as HistoryIcon, Bookmark, CalendarPlus, Trash2 } from 'lucide-r
 import { Sheet } from '@/components/ui';
 
 const MEAL_LABEL = (m: Meal) => MEAL_LABELS[m];
-import { recordScan, removeScan, scanHistory, type ScanRecord } from '@/lib/scanHistory';
+import { recordScan, removeScan, scanHistory, scanStatusLabel, setScanStatus, type ScanRecord, type ScanStatus } from '@/lib/scanHistory';
 import { relativeDay } from '@/lib/dates';
 import type { Meal } from '@/lib/types';
 
@@ -60,6 +60,9 @@ export default function Snap() {
   };
   const [historyOpen, setHistoryOpen] = useState(false);
   const scanId = useRef(`s${Date.now()}`);
+  // What happened to this scan (Added to Diary / Saved for later / Planned for …), kept in Scan history.
+  const [scanStatus, setScanStatusState] = useState<ScanStatus | undefined>();
+  const mark = (st: ScanStatus, id = scanId.current) => { if (id === scanId.current) setScanStatusState(st); setScanStatus(id, st); };
 
   const [phase, setPhase] = useState<Phase>(params.get('mode') === 'describe' ? 'describe' : 'camera');
   const [described, setDescribed] = useState(params.get('q') ?? '');
@@ -315,11 +318,11 @@ export default function Snap() {
 
   const sheets = (
     <>
-      <MealDateSheet open={!!ask} onClose={() => setAsk(null)} title={ask?.title ?? ''} cta={ask?.cta ?? ''} meal={meal} date={ask?.future ? undefined : date} future={ask?.future} onConfirm={(m, d) => { const a = ask; setAsk(null); a?.run(m, d); }} />
+      <MealDateSheet open={!!ask} onClose={() => setAsk(null)} title={ask?.title ?? ''} cta={ask?.cta ?? ''} meal={meal} date={ask?.future ? undefined : date} future={ask?.future} onConfirm={(m, d) => { const a = ask; setAsk(null); a?.run(m, d); }}>{ask?.future && <p className="mb-3 text-[14px] text-silver">Choose when you intend to eat it. It shows in the Diary under Planned and isn’t counted until you eat it.</p>}</MealDateSheet>
       <ScanHistorySheet open={historyOpen} onClose={() => setHistoryOpen(false)}
-        onAdd={(r) => { setHistoryOpen(false); setAsk({ title: `Add ${r.dish}`, cta: 'Add to diary', run: (m, d) => { r.items.forEach((x) => addEntry({ date: d, meal: m, food: x.food, grams: x.grams, note: 'From a previous scan — portion estimated' })); toast(`Added to ${MEAL_LABEL(m)} · ${relativeDay(d)}`); setAsk(null); } }); }}
-        onPlan={(r) => { setHistoryOpen(false); setAsk({ title: `Plan ${r.dish}`, cta: 'Add to meal plan', future: true, run: (m, d) => { r.items.forEach((x) => addEntry({ date: d, meal: m, food: x.food, grams: x.grams, planned: true, note: 'Planned from a previous scan' })); toast(`Planned for ${MEAL_LABEL(m)} · ${relativeDay(d)}`); setAsk(null); } }); }}
-        onSave={(r) => { useStore.getState().saveMeal(r.dish, r.items.map((x) => ({ id: '', date, meal: 'snack', foodId: x.food.id, food: x.food, grams: x.grams, createdAt: Date.now() })) as never); toast(`Saved “${r.dish}” to Saved meals`); }}
+        onAdd={(r) => { setHistoryOpen(false); setAsk({ title: `Add ${r.dish}`, cta: 'Add to diary', run: (m, d) => { r.items.forEach((x) => addEntry({ date: d, meal: m, food: x.food, grams: x.grams, note: 'From a previous scan — portion estimated' })); mark({ kind: 'logged', date: d, at: Date.now() }, r.id); toast(`Added to ${MEAL_LABEL(m)} · ${relativeDay(d)}`); setAsk(null); } }); }}
+        onPlan={(r) => { setHistoryOpen(false); setAsk({ title: `Plan ${r.dish}`, cta: 'Add to Week Plan', future: true, run: (m, d) => { r.items.forEach((x) => addEntry({ date: d, meal: m, food: x.food, grams: x.grams, planned: true, note: 'Planned from a previous scan' })); mark({ kind: 'planned', date: d, at: Date.now() }, r.id); toast(`Planned for ${MEAL_LABEL(m)} · ${relativeDay(d)} — shows in the Diary under Planned`); setAsk(null); } }); }}
+        onSave={(r) => { useStore.getState().saveMeal(r.dish, r.items.map((x) => ({ id: '', date, meal: 'snack', foodId: x.food.id, food: x.food, grams: x.grams, createdAt: Date.now() })) as never); mark({ kind: 'saved', at: Date.now() }, r.id); toast(`Saved “${r.dish}” to Saved meals`); }}
       />
     </>
   );
@@ -396,12 +399,14 @@ export default function Snap() {
           dropDiaryEntry();
           rows.forEach((r, k) => addEntry({ date: d, meal: m, food: r.food, grams: r.grams, photoId: k === 0 ? photoId : undefined, note: 'Portion estimated by AI — edit to your real weight' }));
           extras.forEach((x) => addEntry({ date: d, meal: m, food: x.food, grams: x.grams, note: `Added by you to ${x.dish} — usual amount (estimate)` }));
+          mark({ kind: 'logged', date: d, at: Date.now() });
           toast(`Added to ${MEAL_LABEL(m)} · ${relativeDay(d)} — tap any food to set the real weight`);
           setAsk(null); nav(d === todayKey() ? '/' : `/?date=${d}`);
         } })}
-        onPlan={(rows, extras) => setAsk({ title: 'Add to meal plan', cta: 'Add to meal plan', future: true, run: (m, d) => {
+        onPlan={(rows, extras) => setAsk({ title: 'Plan this meal', cta: 'Add to Week Plan', future: true, run: (m, d) => {
           [...rows, ...extras].forEach((r) => addEntry({ date: d, meal: m, food: r.food, grams: r.grams, planned: true, note: 'Planned from a scan' }));
-          toast(`Planned for ${MEAL_LABEL(m)} · ${relativeDay(d)} — not counted until you eat it`);
+          mark({ kind: 'planned', date: d, at: Date.now() });
+          toast(`Planned for ${MEAL_LABEL(m)} · ${relativeDay(d)} — in the Diary under Planned, not counted until you eat it`);
           setAsk(null);
         } })}
         onSaveLater={(rows, extras, name) => {
@@ -409,9 +414,11 @@ export default function Snap() {
           const st = useStore.getState();
           const list = [...rows, ...extras].map((r) => ({ id: '', date, meal: 'snack' as Meal, foodId: r.food.id, food: r.food, grams: r.grams, createdAt: Date.now() }));
           st.saveMeal(name, list as never);
+          mark({ kind: 'saved', at: Date.now() });
           toast(`Saved “${name}” to Saved meals — not counted as eaten`);
         }}
         onHistory={() => setHistoryOpen(true)}
+        status={scanStatus}
         onRecipe={() => nav(`/recipe?scan=${scanId.current}`)}
         onAsk={(q) => nav(`/coach?ask=${encodeURIComponent(q)}`)}
       /></>
@@ -833,7 +840,7 @@ function Camera({ onClose, onCapture, onCaptureMany, mode, onMode, onBarcode, on
         </div>
       )}
 
-      <div className="absolute inset-x-0 top-0 flex items-center justify-between px-5" style={{ paddingTop: 'max(env(safe-area-inset-top), 1.25rem)' }}>
+      <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5" style={{ paddingTop: 'max(env(safe-area-inset-top), 1.25rem)' }}>
         <button onClick={onClose} className="grid h-11 w-11 place-items-center rounded-full bg-black/45 backdrop-blur-md" aria-label="Close camera"><X size={20} /></button>
         <span className="flex items-center gap-1.5 rounded-full bg-black/45 px-3.5 py-2 text-xs font-semibold backdrop-blur-md"><Focus size={13} /> {mode === 'label' ? 'Fit the nutrition table in the frame' : mode === 'menu' ? 'Snap the menu or its QR code' : 'Fit the whole plate in the frame'}</span>
         {torch.supported ? (
@@ -841,8 +848,8 @@ function Camera({ onClose, onCapture, onCaptureMany, mode, onMode, onBarcode, on
         ) : <span className="w-11" />}
       </div>
       {onHistory && (
-        <div className="absolute inset-x-0 flex justify-center" style={{ top: 'calc(max(env(safe-area-inset-top), 1.25rem) + 3.5rem)' }}>
-          <button onClick={onHistory} data-testid="scan-history-open" className="flex h-9 items-center gap-1.5 rounded-full bg-black/45 px-3.5 text-[13px] font-semibold text-white backdrop-blur-md"><HistoryIcon size={14} /> Scan history</button>
+        <div className="pointer-events-none absolute inset-x-0 z-10 flex justify-center" style={{ top: 'calc(max(env(safe-area-inset-top), 1.25rem) + 3.5rem)' }}>
+          <button onClick={onHistory} data-testid="scan-history-open" className="pointer-events-auto flex h-9 items-center gap-1.5 rounded-full bg-black/45 px-3.5 text-[13px] font-semibold text-white backdrop-blur-md"><HistoryIcon size={14} /> Scan history</button>
         </div>
       )}
 
@@ -1192,7 +1199,8 @@ function dishName(names: string[]): string {
  * then Fix results (every food, weight and hidden extra) or Done (logs it all).
  * Numbers come from the matched database records × the AI's weight estimate.
  */
-function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFix, onDone, onFollowUp, onPlan, onSaveLater, onHistory, onRecipe, onAsk }: {
+function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFix, onDone, onFollowUp, onPlan, onSaveLater, onHistory, onRecipe, onAsk, status }: {
+  status?: ScanStatus;
   onPlan: (rows: { food: Food; grams: number }[], extras: { food: Food; grams: number }[]) => void;
   onSaveLater: (rows: { food: Food; grams: number }[], extras: { food: Food; grams: number }[], name: string) => void;
   onHistory: () => void; onRecipe: () => void; onAsk: (q: string) => void;
@@ -1238,7 +1246,7 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
       <div className="relative -mt-7 flex flex-1 animate-fade-up flex-col rounded-t-[28px] bg-bg px-5 pb-44 pt-5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-raised px-2.5 py-1 text-[12px] font-semibold text-silver">{time}</span>
-          <span className="rounded-full bg-raised px-2.5 py-1 text-[12px] font-semibold text-silver">Not logged yet</span>
+          <span className={cx('rounded-full px-2.5 py-1 text-[12px] font-semibold', status ? 'bg-accent/15 text-accent' : 'bg-raised text-silver')} data-testid="scan-status">{status && <Check size={12} strokeWidth={3} className="mr-1 inline -translate-y-px" />}{scanStatusLabel(status)}</span>
           <button onClick={onHistory} className="ml-auto flex items-center gap-1 rounded-full bg-raised px-2.5 py-1 text-[12px] font-semibold text-silver" data-testid="scan-history-open"><HistoryIcon size={12} /> History</button>
           {quality !== 'good' && <span className="rounded-full border border-dashed border-silver/60 px-2.5 py-1 text-[12px] font-semibold text-silver">{quality === 'poor' ? 'Hard photo · rough estimate' : 'Estimate'}</span>}
         </div>
@@ -1321,12 +1329,12 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
         ) : (
           <>
             <div className="flex gap-2">
-              <button onClick={() => onDone(usable, extras)} className="btn-primary flex-[1.6] whitespace-nowrap" data-testid="scan-add-diary">Add to Diary</button>
+              <button onClick={() => onDone(usable, extras)} disabled={status?.kind === 'logged'} className="btn-primary flex-[1.6] whitespace-nowrap" data-testid="scan-add-diary">{status?.kind === 'logged' ? 'Added to Diary' : 'Add to Diary'}</button>
               <button onClick={() => { haptic(); toast('Not added — it’s kept in your scan history'); onClose(); }} className="btn-ghost flex-1 whitespace-nowrap !px-3 text-[15px]" data-testid="scan-just-viewing">Just viewing</button>
             </div>
             <div className="mt-2 grid grid-cols-3 gap-2">
-              <button onClick={() => { onSaveLater(usable, extras, dishName(matches.map((m) => m.item.name))); setSaved(true); }} disabled={saved} className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-raised text-[13px] font-semibold disabled:text-accent" data-testid="scan-save-later"><Bookmark size={15} /> {saved ? 'Saved' : 'Save for later'}</button>
-              <button onClick={() => onPlan(usable, extras)} className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-raised text-[13px] font-semibold" data-testid="scan-plan"><CalendarPlus size={15} /> Plan it</button>
+              <button onClick={() => { onSaveLater(usable, extras, dishName(matches.map((m) => m.item.name))); setSaved(true); }} disabled={saved || status?.kind === 'saved'} className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-raised text-[13px] font-semibold disabled:text-accent" data-testid="scan-save-later"><Bookmark size={15} /> {saved || status?.kind === 'saved' ? 'Saved' : 'Save for later'}</button>
+              <button onClick={() => onPlan(usable, extras)} disabled={status?.kind === 'planned'} className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-raised text-[13px] font-semibold disabled:text-accent" data-testid="scan-plan"><CalendarPlus size={15} /> {status?.kind === 'planned' ? 'Planned' : 'Plan it'}</button>
               <button onClick={() => onFix(servings)} className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-raised text-[13px] font-semibold" data-testid="scan-edit"><Pencil size={15} /> Edit</button>
             </div>
           </>
@@ -1376,13 +1384,14 @@ function ScanHistorySheet({ open, onClose, onAdd, onPlan, onSave }: { open: bool
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15px] font-semibold">{r.dish}</p>
                       <p className="text-[12px] text-silver">{relativeDay(todayKeyOf(r.at))} · {new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ~{fmt(kcal)} kcal · {r.items.length} food{r.items.length > 1 ? 's' : ''}</p>
+                      <span className={cx('mt-1 inline-block rounded-full px-2 py-0.5 text-[11.5px] font-semibold', r.status ? 'bg-accent/15 text-accent' : 'bg-raised text-silver')} data-testid="history-status">{scanStatusLabel(r.status)}</span>
                     </div>
                     <button onClick={() => { removeScan(r.id); setList(scanHistory()); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-dim" aria-label={`Remove ${r.dish} from scan history`}><Trash2 size={15} /></button>
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2">
-                    <button onClick={() => onAdd(r)} className="flex h-10 items-center justify-center rounded-full bg-accent text-[13px] font-semibold text-black" data-testid="history-add">Add to diary</button>
+                    <button onClick={() => onAdd(r)} className="flex h-10 items-center justify-center rounded-full bg-accent text-[13px] font-semibold text-black" data-testid="history-add">{r.status?.kind === 'logged' ? 'Add again' : 'Add to diary'}</button>
                     <button onClick={() => onPlan(r)} className="flex h-10 items-center justify-center rounded-full bg-raised text-[13px] font-semibold">Plan it</button>
-                    <button onClick={() => onSave(r)} className="flex h-10 items-center justify-center rounded-full bg-raised text-[13px] font-semibold">Save meal</button>
+                    <button onClick={() => { onSave(r); setList(scanHistory()); }} className="flex h-10 items-center justify-center rounded-full bg-raised text-[13px] font-semibold">Save meal</button>
                   </div>
                 </li>
               );
