@@ -5,8 +5,8 @@ import { useFoodDb } from '@/lib/hooks';
 import { confidentMatch, searchFoods, splitName } from '@/lib/foods';
 import { gramsFor, parseSaid } from '@/lib/describe';
 import { servingOf } from '@/lib/plantProtein';
-import { addDays, mealForNow, todayKey } from '@/lib/dates';
-import { MEAL_LABELS, defaultMeal } from '@/lib/meals';
+import { addDays, todayKey } from '@/lib/dates';
+import { MEAL_LABELS } from '@/lib/meals';
 import type { Food, Meal } from '@/lib/types';
 import { cx, fmt } from './ui';
 import { haptic, toast } from './fx';
@@ -41,7 +41,7 @@ export function CoachLogCard({ text }: { text: string }) {
   const addEntry = useStore((s) => s.addEntry);
   const plan = /\btomorrow|meal plan|plan\b/i.test(text);
   const date = /\byesterday\b/i.test(text) ? addDays(todayKey(), -1) : /\btomorrow\b/i.test(text) ? addDays(todayKey(), 1) : todayKey();
-  const [meal, setMeal] = useState<Meal>(() => MEAL_WORD.find(([re]) => re.test(text))?.[1] ?? defaultMeal(mealForNow()));
+  const [meal, setMeal] = useState<Meal | undefined>(() => MEAL_WORD.find(([re]) => re.test(text))?.[1]);
   const initial = useMemo<Row[]>(() => {
     if (!db) return [];
     return parseSaid(strip(text)).slice(0, 8).map((p) => {
@@ -58,6 +58,7 @@ export function CoachLogCard({ text }: { text: string }) {
   const kcal = ok.reduce((t, r) => t + ((r.food!.per100.kcal ?? 0) * r.grams) / 100, 0);
   const protein = ok.reduce((t, r) => t + ((r.food!.per100.protein ?? 0) * r.grams) / 100, 0);
   const log = (asPlan: boolean) => {
+    if (!meal) return;
     haptic(15);
     for (const r of ok) addEntry({ date, meal, food: r.food!, grams: r.grams, planned: asPlan || date > todayKey() });
     setDone(true);
@@ -78,8 +79,8 @@ export function CoachLogCard({ text }: { text: string }) {
       <div className="mt-2 grid grid-cols-5 gap-1">{(['breakfast', 'brunch', 'lunch', 'dinner', 'snack'] as Meal[]).map((m) => <button key={m} onClick={() => setMeal(m)} aria-pressed={meal === m} className={cx('chip !h-8 justify-center !px-1 text-[12px]', meal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
       <p className="num mt-2 text-[13px] text-silver">{fmt(kcal)} kcal · {fmt(protein)} g protein · numbers from the food database</p>
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <button onClick={() => log(plan)} disabled={!ok.length} className="btn-primary !h-10 text-[14px]">{plan || date > todayKey() ? 'Add to plan' : 'Log'}</button>
-        <button onClick={() => log(!plan)} disabled={!ok.length} className="btn-ghost !h-10 text-[14px]">{plan || date > todayKey() ? 'I ate it now' : 'Plan instead'}</button>
+        <button onClick={() => log(plan)} disabled={!ok.length || !meal} className="btn-primary !h-10 text-[14px]">{!meal ? 'Choose a meal' : plan || date > todayKey() ? 'Add to plan' : 'Log'}</button>
+        <button onClick={() => log(!plan)} disabled={!ok.length || !meal} className="btn-ghost !h-10 text-[14px]">{plan || date > todayKey() ? 'I ate it now' : 'Plan instead'}</button>
       </div>
     </div>
   );
@@ -90,17 +91,17 @@ const COOKED = /\b(i|we)\s+(just\s+)?(cooked|made|prepared|baked)\b/i;
 export const saysCooked = (text: string) => COOKED.test(text) && !/\?\s*$/.test(text.trim());
 
 export function CoachCookedCard({ text }: { text: string }) {
-  const [answer, setAnswer] = useState<'ate' | 'later' | null>(null);
+  const [answer, setAnswer] = useState<'ate' | 'later' | 'which' | null>(null);
   const { db } = useFoodDb();
   const custom = useStore((s) => s.customFoods);
   const addEntry = useStore((s) => s.addEntry);
   const ateText = text.replace(COOKED, 'I ate');
   if (answer === 'ate') return <CoachLogCard text={ateText} />;
   if (answer === 'later') return <p className="flex items-center gap-1.5 text-[13px] font-semibold text-good"><Check size={15} /> Saved as cooked in your plan. Not counted until you eat it.</p>;
-  const later = () => {
+  const later = (meal: Meal) => {
     if (db) for (const p of parseSaid(strip(ateText)).slice(0, 8)) {
       const food = confidentMatch([p.text], { custom }) ?? searchFoods(p.text, { custom, limit: 1 })[0];
-      if (food) { const e = addEntry({ date: todayKey(), meal: defaultMeal(mealForNow()), food, grams: Math.round(gramsFor(food, p.qty, p.unit, p.size)?.grams ?? servingOf(food).grams), planned: true }); useStore.setState((s) => ({ entries: s.entries.map((x) => (x.id === e.id ? { ...x, cooked: true } : x)) })); }
+      if (food) { const e = addEntry({ date: todayKey(), meal, food, grams: Math.round(gramsFor(food, p.qty, p.unit, p.size)?.grams ?? servingOf(food).grams), planned: true }); useStore.setState((s) => ({ entries: s.entries.map((x) => (x.id === e.id ? { ...x, cooked: true } : x)) })); }
     }
     haptic(); setAnswer('later');
   };
@@ -109,10 +110,22 @@ export function CoachCookedCard({ text }: { text: string }) {
       <p className="text-[14px] font-bold">Nice! Did you eat it?</p>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <button onClick={() => { haptic(); setAnswer('ate'); }} className="btn-primary !h-10 text-[14px]">Yes, log what I ate</button>
-        <button onClick={later} className="btn-ghost !h-10 text-[14px]">Not yet</button>
+        <button onClick={() => { haptic(); setAnswer('which'); }} className="btn-ghost !h-10 text-[14px]">Not yet</button>
       </div>
+      {answer === 'which' && (
+        <div className="mt-2">
+          <p className="text-[13px] text-silver">Which meal is it for?</p>
+          <div className="mt-1.5 grid grid-cols-4 gap-1">{(['breakfast', 'lunch', 'dinner', 'snack'] as Meal[]).map((m) => <button key={m} onClick={() => later(m)} className="chip !h-8 justify-center !px-1 text-[12px]">{MEAL_LABELS[m]}</button>)}</div>
+        </div>
+      )}
     </div>
   );
+}
+
+/** "Hey", "hi there", "good morning": a short hello back, answered on the phone (no AI credit used). */
+export function greetingReply(q: string, name?: string): string | null {
+  if (!/^\s*(h(i|ey+|ello|iya)|yo|hiya|good (morning|afternoon|evening)|sup|what'?s up)( there| coach)?[\s!.,😊👋]*$/i.test(q)) return null;
+  return `Hi${name ? ` ${name.split(' ')[0]}` : ''}! What can I help you with — ideas for a meal, logging something, or checking your day?`;
 }
 
 /** "How much protein / how many calories do I have left?" from the real diary and targets. */

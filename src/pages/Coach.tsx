@@ -13,7 +13,7 @@ import { SR, type Recognizer } from '@/components/VoiceSheet';
 import { useFreePro } from '@/lib/perks';
 import { blobToBase64, resizeImage } from '@/lib/photos';
 import { aiHeaders, isPremiumActive } from '@/lib/premium';
-import { CoachCookedCard, CoachLogCard, remainingAnswer, saysCooked, wantsToLog } from '@/components/CoachLog';
+import { CoachCookedCard, CoachLogCard, greetingReply, remainingAnswer, saysCooked, wantsToLog } from '@/components/CoachLog';
 import { SignInButtons } from '@/components/SignIn';
 import { accountsEnabled, useSession } from '@/lib/account';
 import { useStore } from '@/store/useStore';
@@ -273,6 +273,8 @@ function Chat() {
     const safe = crisisReply(q);
     if (safe) { setMsgs((m) => [...m, { role: 'assistant', content: safe }]); return; }
     // "How much protein have I got left?": answered from the diary itself, exact, no AI needed.
+    const hello = !photo && msgs.length === 0 ? greetingReply(q, useStore.getState().profile?.name) : null;
+    if (hello) { setMsgs((m) => [...m, { role: 'assistant', content: hello }]); return; }
     const left = remainingAnswer(q, context);
     if (left) { setMsgs((m) => [...m, { role: 'assistant', content: left }]); return; }
     // "Change my meal plan…": edit the latest saved plan in place, with Undo.
@@ -360,7 +362,7 @@ function Chat() {
       </div>
       <PastChats open={showPast} current={chatId} onClose={() => setShowPast(false)} onPick={(c) => { setShowPast(false); setChatId(c.id); setMsgs(c.msgs); }} />
 
-      <div className="flex-1 space-y-3 pb-28">
+      <div className="flex-1 space-y-3 pb-6">
         {msgs.length === 0 && (
           <div className="card p-5">
             <p className="text-[15px] font-semibold">Hi{profile?.name ? ` ${profile.name}` : ''}! Ask me anything about food.</p>
@@ -446,7 +448,7 @@ function Chat() {
             {[0, 1, 2].map((d) => <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-silver" style={{ animationDelay: `${d * 0.15}s` }} />)}
           </div>
         )}
-        <div ref={endRef} />
+        <div ref={endRef} style={{ scrollMarginBottom: 'calc(env(safe-area-inset-bottom) + 12.5rem)' }} />
       </div>
 
       {pending && (
@@ -465,11 +467,11 @@ function Chat() {
           </div>
         </div>
       ) : (
+      // The box stays put above the tab bar; messages scroll above it and never sit underneath it.
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-20 pb-1 pt-6" style={{ background: 'linear-gradient(to top, rgb(var(--bg)) 0%, rgb(var(--bg)) 78%, rgb(var(--bg) / 0) 100%)' }}>
       <form
         onSubmit={(e) => { e.preventDefault(); spokeLast.current = false; void send(text); }}
-        className="sticky bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] z-20 flex items-end gap-2 pt-6"
-        // Messages scroll behind the box: fade them out so the box always sits on a clean background.
-        style={{ background: 'linear-gradient(to top, rgb(var(--bg)) 0%, rgb(var(--bg)) 72%, rgb(var(--bg) / 0) 100%)' }}
+        className="flex items-end gap-2"
       >
         <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full bg-surface transition active:scale-95" style={{ boxShadow: 'var(--shadow)' }} aria-label="Add a photo">
           <ImagePlus size={21} />
@@ -504,8 +506,9 @@ function Chat() {
         </button>
         )}
       </form>
+      <p className="mt-1.5 text-center text-[12px] text-dim" data-testid="coach-disclaimer">ⓘ For general wellness only. Not a substitute for professional medical advice.</p>
+      </div>
       )}
-      <p className="mt-2 text-center text-[12px] text-dim" data-testid="coach-disclaimer">ⓘ For general wellness only. Not a substitute for professional medical advice.</p>
 
       <FoodSheet food={open?.food ?? null} date={todayKey()} preset={open?.photo ? { aiEstimate: open?.grams } : { grams: open?.grams, plan: open?.plan }} onClose={() => setOpen(null)} />
     </div>
