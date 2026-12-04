@@ -48,6 +48,21 @@ export function sumEntries(entries: LogEntry[]): Totals {
   return t;
 }
 
+/** Nutrients that no counted food in the list has a value for: show "no data" for these, never 0. */
+export function missingAll(entries: LogEntry[]): Set<string> {
+  const counted = entries.filter((e) => !e.planned && e.foodId !== 'photo-only');
+  const out = new Set<string>();
+  if (!counted.length) return out;
+  for (const k of SUMMED) if (counted.every((e) => e.food.per100[k] == null)) out.add(k);
+  return out;
+}
+
+/** Totals with nutrients nobody has data for set to null (so lists can say "no data"). */
+export function knownTotals(t: Totals, entries: LogEntry[]): Record<string, number | null> {
+  const none = missingAll(entries);
+  return Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'incomplete').map(([k, v]) => [k, none.has(k) ? null : (v as number)]));
+}
+
 /** One nutrient for a weight, or null when the source has no value. */
 export const amountOf = (per100: Per100, key: keyof Per100, grams: number) => scale(per100[key] ?? null, grams);
 

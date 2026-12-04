@@ -7,7 +7,7 @@ import { cx } from '@/components/ui';
 import { usePriorityNutrients } from '@/components/Nutrients';
 import { haptic, toast } from '@/components/fx';
 
-const BASE: Record<'protein' | 'carbs' | 'netCarbs' | 'fat' | 'fiber', string> = { protein: 'Protein', carbs: 'Carbs', netCarbs: 'Net carbs', fat: 'Fat', fiber: 'Fibre' };
+const BASE: Record<'protein' | 'carbs' | 'netCarbs' | 'fat' | 'fiber' | 'water', string> = { protein: 'Protein', carbs: 'Carbs', netCarbs: 'Net carbs', fat: 'Fat', fiber: 'Fibre', water: 'Water' };
 export const nutrientLabel = (k: HomeNutrient) => (k in BASE ? BASE[k as keyof typeof BASE] : NUTRIENTS[k as keyof typeof NUTRIENTS].label);
 
 /** Ready-made sets; people can change any of them afterwards. */
@@ -34,9 +34,9 @@ export default function NutrientsPage() {
   const list = usePriorityNutrients();
   const updateSettings = useStore((s) => s.updateSettings);
   const save = (next: HomeNutrient[]) => {
-    const extras = next.filter((k) => k !== 'protein' && k !== 'carbs').slice(0, 4);
-    // Home keeps protein and carbs and shows your next four priorities.
-    updateSettings({ priorityNutrients: next, homeNutrients: ['protein', 'carbs', ...extras] });
+    const extras = next.filter((k) => k !== 'protein' && k !== 'carbs' && k !== 'fat').slice(0, 2);
+    // Home always shows protein, carbs and fat, plus your top two other priorities.
+    updateSettings({ priorityNutrients: next, homeNutrients: ['protein', 'carbs', 'fat', ...extras] });
   };
   const toggle = (k: HomeNutrient) => { haptic(); save(list.includes(k) ? list.filter((x) => x !== k) : [...list, k]); };
   const move = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= list.length) return; haptic(); const next = [...list]; [next[i], next[j]] = [next[j], next[i]]; save(next); };
@@ -47,7 +47,7 @@ export default function NutrientsPage() {
         <button onClick={() => (window.history.length > 1 ? nav(-1) : nav('/profile'))} className="-ml-2 grid h-11 w-11 place-items-center rounded-full" aria-label="Back"><ArrowLeft size={22} /></button>
         <h1 className="text-[28px] font-extrabold tracking-tight">Nutrients I track</h1>
       </header>
-      <p className="text-[15px] text-silver">Pick what matters to you and put it in order. Your top nutrients show first on Home, on every food and in your reports. Everything else is still under “All nutrients”.</p>
+      <p className="text-[15px] text-silver">Pick what matters to you and put it in order. Protein, carbs and fat are always on Home, with your top two others next to them. Your nutrients also show first on every food and are marked in the Diary’s “All nutrients”.</p>
 
       <h2 className="mb-2 mt-6 px-1 text-[13px] font-semibold uppercase tracking-wider text-silver">Start from a profile</h2>
       <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 no-scrollbar" data-testid="nutrient-profiles">
@@ -67,7 +67,7 @@ export default function NutrientsPage() {
           {list.map((k, i) => (
             <li key={k} className="flex items-center gap-2 px-4 py-2.5">
               <span className="num w-6 text-sm font-bold text-accent">{i + 1}</span>
-              <span className="min-w-0 flex-1 text-[15px] font-semibold">{nutrientLabel(k)}{i < 6 && <span className="ml-2 text-xs font-medium text-dim">{k === 'protein' || k === 'carbs' || list.filter((x) => x !== 'protein' && x !== 'carbs').indexOf(k) < 4 ? 'on Home' : ''}</span>}</span>
+              <span className="min-w-0 flex-1 text-[15px] font-semibold">{nutrientLabel(k)}{(['protein', 'carbs', 'fat'].includes(k) || list.filter((x) => !['protein', 'carbs', 'fat'].includes(x)).indexOf(k) < 2) && <span className="ml-2 text-xs font-medium text-dim">on Home</span>}</span>
               <button onClick={() => move(i, -1)} disabled={i === 0} className="grid h-9 w-9 place-items-center rounded-full bg-raised disabled:opacity-30" aria-label={`Move ${nutrientLabel(k)} up`}><ArrowUp size={16} /></button>
               <button onClick={() => move(i, 1)} disabled={i === list.length - 1} className="grid h-9 w-9 place-items-center rounded-full bg-raised disabled:opacity-30" aria-label={`Move ${nutrientLabel(k)} down`}><ArrowDown size={16} /></button>
               <button onClick={() => toggle(k)} className="grid h-9 w-9 place-items-center rounded-full text-dim" aria-label={`Remove ${nutrientLabel(k)}`}><X size={16} /></button>

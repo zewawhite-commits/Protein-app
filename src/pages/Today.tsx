@@ -1,14 +1,14 @@
 import { PhotoDiary } from '@/components/PhotoDiary';
-import { WaterCard } from '@/components/Water';
+import { WaterCard, waterGoal } from '@/components/Water';
 import { SwipeAway } from '@/components/Swipe';
 import { Logo } from '@/components/Logo';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, ChevronRight, Copy, Droplet, Drumstick, Flame, Gem, Leaf, Plus, Wheat } from 'lucide-react';
+import { Check, ChevronRight, Copy, Droplet, Drumstick, Flame, Gem, GlassWater, Leaf, Plus, Search as SearchIcon, Wheat } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { useDay, useFoodLookup } from '@/lib/hooks';
 import { addDays, fromKey, relativeDay, todayKey, weekOf } from '@/lib/dates';
-import { sumEntries, type Totals } from '@/lib/nutrition';
+import { missingAll, sumEntries, type Totals } from '@/lib/nutrition';
 import { adjustTargets } from '@/lib/dayTargets';
 import { NutrientSources } from '@/components/NutrientSources';
 import { dailyTargets, type Targets } from '@/lib/energy';
@@ -129,7 +129,7 @@ export default function Today() {
       {photoDiary ? <PhotoDiary entries={entries} date={date} /> : (
         <>
           <HeroCard totals={totals} goal={goal} targets={targets} entries={entries} burned={burned} addBurned={addBurned} />
-          <MacroCards totals={totals} goal={goal} targets={targets} simple={simple} />
+          <MacroCards totals={totals} goal={goal} targets={targets} simple={simple} date={date} />
           <div className="mt-2 flex justify-end px-1"><Link to="/settings?edit=1" className="hit text-sm font-semibold text-accent">Edit targets</Link></div>
         </>
       )}
@@ -370,12 +370,24 @@ export const useStreak = () => useGoalStats().streak;
 
 
 /** Protein, carbs and fat as three bars in one card (grams left). */
-function MacroCards({ totals, goal, targets, simple }: { totals: Totals; goal: number; targets: Targets | null; simple?: boolean }) {
+/** Always on Home: protein, carbs and fat. The person picks exactly two more. */
+const CORE: HomeNutrient[] = ['protein', 'carbs', 'fat'];
+const DEFAULT_HOME: HomeNutrient[] = ['protein', 'carbs', 'fat', 'fiber', 'iron'];
+/** Nutrients the user asked for that no food table we use reports yet (shown honestly, never guessed). */
+const NOT_IN_DATA = 'Soluble and insoluble fibre, chromium, molybdenum, fluoride, chloride, choline and caffeine aren’t in our food tables yet, so they can’t be tracked without guessing.';
+
+function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; goal: number; targets: Targets | null; simple?: boolean; date: string }) {
   const eatenView = useStore((s) => s.settings.dashView) === 'eaten';
   const profile = useStore((s) => s.profile);
-  // Protein and carbs always show; up to 4 more can be picked (iron, cholesterol, vitamins…).
-  const saved = useStore((s) => s.settings.homeNutrients) ?? ['protein', 'carbs', 'fat'];
-  const chosen: HomeNutrient[] = ['protein', 'carbs', ...saved.filter((k) => k !== 'protein' && k !== 'carbs')];
+  // Protein, carbs and fat always show; the person picks exactly two more (any nutrient we track).
+  const saved = useStore((s) => s.settings.homeNutrients) ?? DEFAULT_HOME;
+  const extras: HomeNutrient[] = saved.filter((k) => !CORE.includes(k)).slice(0, 2);
+  const chosen: HomeNutrient[] = [...CORE, ...extras];
+  const waterMl = useStore((s) => s.water?.[date] ?? 0);
+  const dayEntries = useStore((s) => s.entries);
+  const noData = useMemo(() => missingAll(dayEntries.filter((e) => e.date === date)), [dayEntries, date]);
+  const waterTarget = waterGoal(profile?.bodyWeightKg, useStore((s) => s.settings.waterGoalMl));
+  const [search, setSearch] = useState('');
   const updateSettings = useStore((s) => s.updateSettings);
   const [picking, setPicking] = useState(false);
   const catalogue = useMemo(() => {
@@ -389,6 +401,7 @@ function MacroCards({ totals, goal, targets, simple }: { totals: Totals; goal: n
       fat: { label: 'Fat', eaten: totals.fat, target: targets?.fat ?? 0, color: 'rgb(var(--fat))', icon: Droplet, unit: 'g', incomplete: totals.incomplete.fat },
       fiber: { label: 'Fibre', eaten: totals.fiber, target: targets?.fiber ?? 0, color: '#4E9F6B', icon: Wheat, unit: 'g', incomplete: totals.incomplete.fiber },
       // Net carbs = carbs minus fibre (never below zero); flagged incomplete if either is missing for a food.
+      water: { label: 'Water', eaten: waterMl, target: waterTarget, color: '#5B8DEF', icon: GlassWater, unit: 'ml' },
       netCarbs: { label: 'Net carbs', eaten: Math.max(0, totals.carbs - totals.fiber), target: targets ? Math.max(0, targets.carbs - targets.fiber) : 0, color: 'rgb(var(--carbs))', icon: Wheat, unit: 'g', incomplete: totals.incomplete.carbs || totals.incomplete.fiber },
     };
     for (const k of EXTRA_KEYS) {
@@ -397,69 +410,94 @@ function MacroCards({ totals, goal, targets, simple }: { totals: Totals; goal: n
       c[k] = { label: n.label, eaten: t[k] ?? 0, target, color: GROUP_COLOR[n.group], icon: GROUP_ICON[n.group], unit: n.unit, limit: n.limit, incomplete: inc[k] };
     }
     return c as Record<HomeNutrient, NonNullable<(typeof c)['protein']>>;
-  }, [totals, goal, targets, profile]);
+  }, [totals, goal, targets, profile, waterMl, waterTarget]);
   const PICK_GROUPS: { title: string; keys: HomeNutrient[] }[] = [
-    { title: 'Main', keys: ['fat', 'fiber', 'netCarbs', 'sugar', 'addedSugar', 'starch', 'satFat', 'transFat', 'cholesterol', 'sodium', 'monoFat', 'polyFat', 'omega3', 'omega6'] },
-    { title: 'Minerals', keys: ['iron', 'calcium', 'potassium', 'magnesium', 'zinc', 'phosphorus', 'selenium', 'iodine', 'copper', 'manganese'] },
-    { title: 'Vitamins', keys: ['vitA', 'vitC', 'vitD', 'vitB12', 'folate', 'vitE', 'vitK', 'thiamin', 'riboflavin', 'niacin', 'pantothenic', 'vitB6', 'biotin'] },
+    { title: 'Macronutrient-related', keys: ['fiber', 'netCarbs', 'sugar', 'addedSugar', 'starch', 'satFat', 'transFat', 'monoFat', 'polyFat', 'omega3', 'omega6', 'cholesterol'] },
+    { title: 'Vitamins', keys: ['vitA', 'vitC', 'vitD', 'vitE', 'vitK', 'thiamin', 'riboflavin', 'niacin', 'pantothenic', 'vitB6', 'biotin', 'folate', 'vitB12'] },
+    { title: 'Minerals', keys: ['calcium', 'iron', 'magnesium', 'phosphorus', 'potassium', 'sodium', 'zinc', 'copper', 'manganese', 'selenium', 'iodine'] },
+    { title: 'Other', keys: ['water'] },
   ];
-  const extras: HomeNutrient[] = chosen.filter((k) => k !== 'protein' && k !== 'carbs');
+  // Exactly two extras: picking a third swaps out the one chosen first.
   const toggle = (k: HomeNutrient) => {
+    haptic();
     const on = extras.includes(k);
-    if (!on && extras.length >= 4) { toast('Up to 4 extra — remove one first'); return; }
-    const next: HomeNutrient[] = ['protein', 'carbs', ...(on ? extras.filter((x) => x !== k) : [...extras, k])];
+    let next: HomeNutrient[];
+    if (on) next = extras.filter((x) => x !== k);
+    else if (extras.length >= 2) { next = [extras[1], k]; toast(`Swapped ${catalogue[extras[0]].label} for ${catalogue[k].label}`); }
+    else next = [...extras, k];
     const pri = useStore.getState().settings.priorityNutrients;
-    updateSettings({ homeNutrients: next, ...(pri?.length ? { priorityNutrients: on ? pri.filter((x) => x !== k) : [...pri.filter((x) => x !== k), k] } : {}) });
+    // Keep "Nutrients I track" in step: the two Home picks lead the person's own list.
+    updateSettings({ homeNutrients: [...CORE, ...next], ...(pri?.length ? { priorityNutrients: [...next, ...pri.filter((x) => !next.includes(x) && x !== k)] } : {}) });
   };
+  const needle = search.trim().toLowerCase();
   const all = chosen.map((k) => catalogue[k]).filter(Boolean);
   const items = simple ? [catalogue.protein] : all;
   return (
-    <div className="card mt-3 space-y-4 p-5">
+    <div className="card mt-3 p-4" data-testid="nutrition-overview">
       {!simple && (
-        <>
-          <button onClick={() => setPicking(true)} className="hit -mb-2 ml-auto block text-[13px] font-semibold text-accent">Choose what shows</button>
-          <Sheet open={picking} onClose={() => setPicking(false)} title="Nutrients on Home">
-            <div data-testid="nutrient-picker">
-              <p className="text-sm text-silver">Protein and carbs always show. Pick up to 4 more ({extras.length} of 4). Everything stays in “All nutrients”.</p>
-              <Link to="/nutrients" onClick={() => setPicking(false)} className="mt-2 inline-block text-sm font-semibold text-accent" data-testid="open-nutrients-page">All nutrients, profiles and order →</Link>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <span className="chip chip-on !h-10 opacity-70" aria-disabled="true"><Check size={14} strokeWidth={3} />Protein · always</span>
-                <span className="chip chip-on !h-10 opacity-70" aria-disabled="true"><Check size={14} strokeWidth={3} />Carbs · always</span>
-              </div>
-              {PICK_GROUPS.map((g) => (
-                <div key={g.title} className="mt-4">
-                  <p className="text-[13px] font-semibold text-silver">{g.title}</p>
-                  <div className="mt-1.5 flex flex-wrap gap-2">
-                    {g.keys.map((k) => {
-                      const on = extras.includes(k);
-                      return <button key={k} aria-pressed={on} onClick={() => toggle(k)} className={cx('chip !h-10', on && 'chip-on', !on && extras.length >= 4 && 'opacity-50')}>{on && <Check size={14} strokeWidth={3} />}{catalogue[k].label}</button>;
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Sheet>
-        </>
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <p className="text-[16px] font-bold">Nutrition overview</p>
+          <button onClick={() => setPicking(true)} className="hit text-[13px] font-semibold text-accent" data-testid="choose-nutrients">Choose what shows</button>
+        </div>
       )}
+      <div className="space-y-2.5">
       {items.map((m) => {
         const left = m.target - m.eaten;
         const star = m.incomplete ? '*' : '';
         const n1 = (v: number) => fmt(v, Math.abs(v) < 10 && v % 1 ? 1 : 0);
+        const unknown = noData.has(chosen[items.indexOf(m)] ?? '');
         return (
           <div key={m.label} data-testid="home-nutrient">
-            <div className="flex items-center gap-2.5">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, ${m.color} 14%, transparent)`, color: m.color }}><m.icon size={16} /></span>
+            <div className="flex items-center gap-2">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, ${m.color} 14%, transparent)`, color: m.color }}><m.icon size={14} /></span>
               <p className="flex-1 text-[15px] font-semibold">{m.label}</p>
-              {m.target && eatenView
+              {unknown
+                ? <p className="text-[14px] text-dim" title="None of today’s foods have a value for this in the source data">no data yet</p>
+                : m.target && eatenView
                 ? <p className="num text-[15px] font-bold">{n1(m.eaten)}{star}<span className="text-[13px] font-medium text-silver"> / {n1(m.target)}{m.unit}{m.limit ? ' limit' : ''}</span></p>
                 : <p className="num text-[15px] font-bold">{m.target ? `${n1(Math.abs(left))}${m.unit}` : `${n1(m.eaten)}${m.unit}`}{star}<span className="ml-1 text-[13px] font-medium text-silver">{m.target ? (left < 0 ? 'over' : m.limit ? 'under limit' : 'left') : 'eaten'}</span></p>}
             </div>
-            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-raised">
+            <div className="ml-9 mt-1 h-1.5 overflow-hidden rounded-full bg-raised">
               <div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.min(100, m.target ? (m.eaten / m.target) * 100 : 0)}%`, backgroundColor: m.color }} />
             </div>
           </div>
         );
       })}
+      </div>
+      {!simple && <Link to={`/history?date=${date}&focus=nutrients`} className="mt-3 block text-center text-[14px] font-semibold text-accent" data-testid="view-all-nutrients">View all nutrients ›</Link>}
+      {!simple && (
+        <>
+          <Sheet open={picking} onClose={() => { setPicking(false); setSearch(''); }} title="Nutrients on Home">
+            <div data-testid="nutrient-picker">
+              <p className="text-sm text-silver">Protein, carbs and fat always show. Pick any <b className="text-ink">two</b> more ({extras.length} of 2). Everything stays in the Diary under “All nutrients”.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {CORE.map((k) => <span key={k} className="chip chip-on !h-10 opacity-70" aria-disabled="true"><Check size={14} strokeWidth={3} />{catalogue[k].label} · always</span>)}
+              </div>
+              <label className="mt-3 flex h-11 items-center gap-2 rounded-2xl bg-raised px-3">
+                <SearchIcon size={16} className="text-silver" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search nutrients (iron, B12, omega-3…)" aria-label="Search nutrients" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" data-testid="nutrient-search" />
+              </label>
+              {PICK_GROUPS.map((g) => {
+                const keys = g.keys.filter((k) => catalogue[k] && (!needle || catalogue[k].label.toLowerCase().includes(needle) || k.toLowerCase().includes(needle)));
+                if (!keys.length) return null;
+                return (
+                  <div key={g.title} className="mt-4">
+                    <p className="text-[13px] font-semibold text-silver">{g.title}</p>
+                    <div className="mt-1.5 flex flex-wrap gap-2">
+                      {keys.map((k) => {
+                        const on = extras.includes(k);
+                        return <button key={k} aria-pressed={on} onClick={() => toggle(k)} className={cx('chip !h-10', on && 'chip-on')} data-testid={`pick-${k}`}>{on && <Check size={14} strokeWidth={3} />}{catalogue[k].label}</button>;
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+              <p className="mt-4 text-[13px] text-dim">{NOT_IN_DATA}</p>
+              <Link to="/nutrients" onClick={() => setPicking(false)} className="mt-3 inline-block text-sm font-semibold text-accent" data-testid="open-nutrients-page">Order your nutrients and profiles →</Link>
+            </div>
+          </Sheet>
+        </>
+      )}
     </div>
   );
 }

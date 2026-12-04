@@ -333,4 +333,4 @@ export interface SleepEntry { hours: number; quality?: 'poor' | 'ok' | 'good'; /
 
 /** Nutrients that can show on Home. Protein and carbs always show; the rest are picked. */
 /** netCarbs = carbs minus fibre, worked out from the two (for low-carb eating). */
-export type HomeNutrient = 'protein' | 'carbs' | 'netCarbs' | 'fat' | 'fiber' | import('./nutrients.js').ExtraKey;
+export type HomeNutrient = 'protein' | 'carbs' | 'netCarbs' | 'fat' | 'fiber' | 'water' | import('./nutrients.js').ExtraKey;

@@ -5,14 +5,14 @@ import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCi
 import { pastChats } from '@/lib/chats';
 import { useStore, goalOn } from '@/store/useStore';
 import { useFoodLookup, usePhotoUrl } from '@/lib/hooks';
-import { sumEntries, nutrientsFor } from '@/lib/nutrition';
+import { knownTotals, sumEntries, nutrientsFor } from '@/lib/nutrition';
 import { addDays, formatDay, fromKey, relativeDay, toKey, todayKey } from '@/lib/dates';
 import { splitName } from '@/lib/foods';
 import type { LogEntry, Meal, Per100 } from '@/lib/types';
 import { Empty, PageHeader, Ring, Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { ActivitySummary } from '@/components/Movement';
 import { ExerciseList } from '@/components/LogMenu';
-import { WaterCard } from '@/components/Water';
+import { WaterCard, waterGoal } from '@/components/Water';
 import { SleepCard } from '@/components/Sleep';
 import { FoodSheet } from '@/components/FoodSheet';
 import { PlanCheckSheet, confirmAllPlanned, skipAllPlanned } from '@/components/PlanCheck';
@@ -22,7 +22,7 @@ import { dailyTargets } from '@/lib/energy';
 import { adjustTargets } from '@/lib/dayTargets';
 import { NutrientSources } from '@/components/NutrientSources';
 import { MealSectionsSheet } from '@/components/MealSections';
-import { NutrientList } from '@/components/Nutrients';
+import { NutrientBreakdown, NutrientList, usePriorityNutrients } from '@/components/Nutrients';
 import { NUTRIENTS } from '@/lib/nutrients';
 import { mealLabel, useMealOptions } from '@/lib/meals';
 import { STATUS_LABEL, copyPlan, dayStatus, eatenOf, groupKey, isPhotoOnly, type DayStatus } from '@/lib/diary';
@@ -132,6 +132,18 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const [sectionsOpen, setSectionsOpen] = useState(false);
   const navigate = useNavigate();
   const [mealNutrients, setMealNutrients] = useState<{ label: string; list: LogEntry[] } | null>(null);
+  const priority = usePriorityNutrients();
+  const homeExtras = (settings.homeNutrients ?? ['fiber', 'iron']).filter((k) => !['protein', 'carbs', 'fat'].includes(k)).slice(0, 2);
+  // Only the person's own picks are marked; protein, carbs and fat are always there anyway.
+  const mine = [...new Set([...homeExtras, ...priority])].filter((k) => !['protein', 'carbs', 'fat'].includes(k));
+  const waterMl = useStore((s) => s.water?.[date] ?? 0);
+  const [focusParams] = useSearchParams();
+  const focusNutrients = focusParams.get('focus') === 'nutrients';
+  useEffect(() => {
+    if (!focusNutrients) return;
+    const t = setTimeout(() => document.querySelector('[data-testid="day-nutrients"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    return () => clearTimeout(t);
+  }, [focusNutrients, date]);
   const [target, setTarget] = useState<{ kind: 'copy' | 'move'; list: LogEntry[]; meal?: Meal } | null>(null);
   useEffect(() => { setPicked([]); setSelecting(false); }, [date]);
   const entries = useMemo(() => all.filter((e) => e.date === date), [all, date]);
@@ -352,6 +364,20 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
       )}
       {date <= today && (
         <div className="mt-5 space-y-3" data-testid="day-more">
+          <DaySection id="nutrients" title="All nutrients" forceOpen={focusNutrients}>
+            {eaten.length === 0
+              ? <p className="mt-2 px-1 text-[14px] text-silver">Log food for this day to see every vitamin, mineral and more.</p>
+              : <div className="mt-2"><NutrientBreakdown values={knownTotals(totals, eaten)} incomplete={totals.incomplete} highlight={mine}
+                  water={{ ml: waterMl, goal: waterGoal(profile?.bodyWeightKg, settings.waterGoalMl) }}
+                  macros={[
+                    ...(settings.hideCalories ? [] : [{ key: 'kcal', label: 'Calories', value: totals.kcal, target: targets?.kcal, unit: 'kcal', incomplete: totals.incomplete.kcal }]),
+                    { key: 'protein', label: 'Protein', value: totals.protein, target: goal || undefined, unit: 'g' },
+                    { key: 'carbs', label: 'Carbohydrates', value: totals.carbs, target: targets?.carbs, unit: 'g', incomplete: totals.incomplete.carbs },
+                    { key: 'netCarbs', label: 'Net carbs', value: Math.max(0, totals.carbs - totals.fiber), unit: 'g', incomplete: totals.incomplete.carbs || totals.incomplete.fiber },
+                    { key: 'fat', label: 'Total fat', value: totals.fat, target: targets?.fat, unit: 'g', incomplete: totals.incomplete.fat },
+                    { key: 'fiber', label: 'Fibre', value: totals.fiber, target: targets?.fiber, unit: 'g', incomplete: totals.incomplete.fiber },
+                  ]} /></div>}
+          </DaySection>
           <DaySection id="activity" title="Activity & workouts"><ActivitySummary date={date} title={date === today ? 'Today’s activity' : 'Activity'} /><ExerciseList date={date} /></DaySection>
           <DaySection id="water" title="Water & sleep"><WaterCard date={date} /><SleepCard date={date} /></DaySection>
         </div>
@@ -415,7 +441,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
         {mealNutrients && (() => { const t = sumEntries(eatenOf(mealNutrients.list)); return (
           <div className="space-y-4 pb-2" data-testid="meal-nutrients-sheet">
             <div className="grid grid-cols-2 gap-2">{stat('Calories', t.kcal, undefined, 'kcal')}{stat('Protein', t.protein)}{stat('Carbs', t.carbs)}{stat('Fat', t.fat)}</div>
-            <NutrientList values={t} incomplete={t.incomplete} />
+            <NutrientList values={knownTotals(t, eatenOf(mealNutrients.list))} incomplete={t.incomplete} />
             <NutrientSources entries={mealNutrients.list} title="Which food gave what" />
           </div>
         ); })()}
@@ -776,9 +802,10 @@ export function EverythingElse({ title = "Everything else", onProgress = false }
 const count = (n: number, word: string) => (n === 0 ? `No ${word}s yet` : `${n} ${word}${n === 1 ? '' : 's'}`);
 
 /** A collapsible part of the day (activity, water, sleep). Remembers open/closed on this device. */
-function DaySection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function DaySection({ id, title, children, forceOpen }: { id: string; title: string; children: ReactNode; forceOpen?: boolean }) {
   const key = `nutivili-diary-${id}`;
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem(key) !== '0'; } catch { return true; } });
+  const [open, setOpen] = useState(() => { if (forceOpen) return true; try { return localStorage.getItem(key) !== '0'; } catch { return true; } });
+  useEffect(() => { if (forceOpen) setOpen(true); }, [forceOpen]);
   const flip = () => { const v = !open; setOpen(v); try { localStorage.setItem(key, v ? '1' : '0'); } catch { /* private mode */ } };
   return (
     <section data-testid={`day-${id}`}>
