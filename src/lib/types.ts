@@ -235,6 +235,8 @@ export interface Reminders {
 
 export interface Settings {
   theme: Theme;
+  /** Grocery: the person's own pantry staples, left off Week Plan lists when they choose (default: salt, pepper, cooking oil, basic seasonings). */
+  groceryStaples?: string[];
   /** When a setting was last changed here (so syncing keeps the latest choice, e.g. the colour). */
   updatedAt?: number;
   /** Personal goals that are switched on (see lib/myGoals). */

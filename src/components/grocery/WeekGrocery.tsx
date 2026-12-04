@@ -34,7 +34,7 @@ export function WeekGrocery({ from, to }: { from: string; to: string }) {
         </ul>
       )}
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <button onClick={() => nav(`/grocery?from=planner&week=${from}`)} className="btn-primary !h-11 text-[14px]" data-testid="week-grocery-make">This week’s list</button>
+        <button onClick={() => { const ex = lists.find((l) => l.source === 'planner' && l.from === from && l.to === to && l.status === 'active'); nav(ex ? `/grocery?list=${ex.id}` : `/grocery?plan=1&week=${from}`); }} className="btn-primary !h-11 text-[14px]" data-testid="week-grocery-make">This week’s list</button>
         <button onClick={() => nav(`/grocery?new=1&start=${from}`)} className="btn-ghost !h-11 text-[14px]" data-testid="week-grocery-new"><Plus size={16} /> New list</button>
       </div>
     </section>

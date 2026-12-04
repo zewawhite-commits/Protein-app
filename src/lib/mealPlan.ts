@@ -51,24 +51,48 @@ export function dueToConfirm(entries: LogEntry[], today: string, hour: number): 
   return entries.filter((e) => e.planned && !e.skipped && (e.date < today || (e.date === today && hour >= (due[e.meal] ?? 12))));
 }
 
-export type Aisle = 'Vegetables' | 'Fruits' | 'Meat, poultry & fish' | 'Dairy & alternatives' | 'Grains & carbohydrates' | 'Beans, nuts & seeds' | 'Spices & herbs' | 'Oils, sauces & condiments' | 'Pantry essentials' | 'Other';
-/** Shelves, checked in order (so "stock cubes" isn't meat and "garlic powder" isn't a vegetable). */
+export type Aisle = 'Fruits' | 'Vegetables' | 'Meat' | 'Fish and seafood' | 'Dairy' | 'Grains' | 'Pantry' | 'Snacks' | 'Beverages' | 'Other';
+const SPICES = /\b(black|white|ground) pepper|pepper, (black|white)|\b(spices?|curry powder|paprika|cumin|turmeric|thyme|oregano|basil|parsley|coriander|cilantro|cinnamon|nutmeg|bay leaf|bay leaves|chill?i (powder|flakes)|cayenne|garam masala|mixed herbs|rosemary|dill|sage|tarragon|cardamom|fenugreek|saffron|herbs?|seasoning|suya spice|five spice|allspice|cloves, ground)\b|\b(garlic|ginger|onion) powder|ginger, ground|\bground (ginger|cinnamon|cloves|nutmeg|cumin|coriander)/i;
+/** Shop sections, checked in order (so "stock cubes" isn't meat, "fish sauce" isn't fish and "garlic powder" isn't a vegetable). */
 const AISLES: [RegExp, Aisle][] = [
-  [/\b(peanut|almond|cashew|nut) butter\b/i, 'Beans, nuts & seeds'],
-  [/\b(black|white|ground) pepper|pepper, (black|white)|\b(spices?|curry powder|paprika|cumin|turmeric|thyme|oregano|basil|parsley|coriander|cilantro|cinnamon|nutmeg|bay leaf|bay leaves|chill?i (powder|flakes)|cayenne|garam masala|mixed herbs|rosemary|dill|sage|tarragon|cardamom|fenugreek|saffron|herbs?|seasoning|suya spice|five spice|allspice|cloves, ground)\b|\b(garlic|ginger|onion) powder|ginger, ground|\bground (ginger|cinnamon|cloves|nutmeg|cumin|coriander)/i, 'Spices & herbs'],
-  [/\b(salt|sugar|stock|bouillon|baking powder|baking soda|bicarbonate|yeast|cornstarch|corn starch|gelatin|cocoa powder|stock cubes?)\b/i, 'Pantry essentials'],
-  [/\b(oil|ghee|margarine|sauce|ketchup|mayonnaise|mustard|vinegar|paste|honey|syrup|jam|dressing|relish|salsa|pesto|chutney)\b/i, 'Oils, sauces & condiments'],
-  [/\b(beef|chicken|pork|lamb|goat|mutton|turkey|duck|fish|salmon|tuna|cod|tilapia|mackerel|sardines?|shrimps?|prawns?|crab|sausages?|bacon|ham|meat|liver|catfish|crayfish|stockfish|snails?)\b/i, 'Meat, poultry & fish'],
-  [/\b(soy|soya|oat|almond|rice|coconut) (milk|drink|yogh?urt)\b/i, 'Dairy & alternatives'],
-  [/\b(rice|bread|flour|pasta|noodles?|spaghetti|macaroni|oats?|maize|corn ?meal|semolina|semovita|couscous|bulgur|quinoa|tortillas?|wheat|barley|millet|teff|garri|gari|fufu|pounded yam flour|elubo|cereal|crackers?|wraps?|pitta|pita|naan|chapati)\b/i, 'Grains & carbohydrates'],
-  [/\b(milk|cheese|yogh?urt|cream|eggs?|paneer|kefir|butter|custard)\b/i, 'Dairy & alternatives'],
-  [/\b(beans?|lentils?|chickpeas?|peas|peanuts?|groundnuts?|almonds?|cashews?|nuts?|seeds?|tofu|tempeh|egusi|walnuts?|pistachios?|hazelnuts?|edamame)\b/i, 'Beans, nuts & seeds'],
-  [/\b(bananas?|apples?|oranges?|lemons?|limes?|mangoe?s?|avocados?|berries|strawberries|blueberries|raspberries|grapes?|pineapples?|watermelons?|melons?|plantains?|pears?|peaches?|plums?|kiwis?|papayas?|pawpaw|dates|figs?|fruit|cherries|coconut)\b/i, 'Fruits'],
-  [/\b(onions?|shallots?|tomato\w*|peppers?|carrots?|potato\w*|yams?|cassava|spinach|cabbage|lettuce|cucumbers?|garlic|ginger|okra|eggplant|aubergine|mushrooms?|vegetables?|leaves|greens|kale|broccoli|cauliflower|celery|chill?ies?|chill?i|courgettes?|zucchini|squash|pumpkin|beetroot|beets?|radish|leeks?|asparagus|corn|sweetcorn|scotch bonnet|habanero|jalape\w*|scallions?|spring onions?|ugwu|ewedu|bitterleaf|waterleaf)\b/i, 'Vegetables'],
+  [/\b(lemon|lime) juice\b/i, 'Fruits'],
+  [/\b(fresh|leaves)\b.*\b(basil|parsley|coriander|cilantro|mint|dill)\b|\b(basil|parsley|coriander|cilantro|mint|dill),? (fresh|leaves)\b|^(mint|spring onions?)$/i, 'Vegetables'],
+  [/\b(peanut|almond|cashew|nut) butter\b|\bcoconut (milk|cream)\b/i, 'Pantry'],
+  [SPICES, 'Pantry'],
+  [/\b(salt|sugar|stock|bouillon|baking powder|baking soda|bicarbonate|yeast|cornstarch|corn starch|gelatin|cocoa powder|stock cubes?)\b/i, 'Pantry'],
+  [/\b(oil|ghee|margarine|sauce|ketchup|mayonnaise|mustard|vinegar|paste|honey|syrup|jam|dressing|relish|salsa|pesto|chutney)\b/i, 'Pantry'],
+  [/\b(juices?|water|tea|coffee|soda|soft drinks?|cola|lemonade|cordial|kombucha|energy drinks?|sports drinks?|malt drinks?|zobo|kunu|hot chocolate|drinking chocolate)\b/i, 'Beverages'],
+  [/\b(crisps|chips|crackers?|biscuits?|cookies?|chocolate|popcorn|granola bars?|cereal bars?|protein bars?|sweets|candy|pretzels?|chin chin|trail mix|rice cakes?|raisins|mixed nuts|nuts, mixed)\b/i, 'Snacks'],
+  [/\b(fish|salmon|tuna|cod|tilapia|mackerel|sardines?|shrimps?|prawns?|crabs?|lobsters?|mussels?|clams?|oysters?|squid|octopus|anchov\w*|herring|trout|haddock|hake|pollock|catfish|crayfish|stockfish|seafood|scallops?|calamari)\b/i, 'Fish and seafood'],
+  [/\b(beef|chicken|pork|lamb|goat|mutton|turkey|duck|sausages?|bacon|ham|meat|liver|snails?|veal|venison|mince|steak|tripe|shaki|ponmo|gizzards?)\b/i, 'Meat'],
+  [/\b(soy|soya|oat|almond|rice) (milk|drink|yogh?urt)\b/i, 'Dairy'],
+  [/\b(rice|bread|flour|pasta|noodles?|spaghetti|macaroni|oats?|maize|corn ?meal|semolina|semovita|couscous|bulgur|quinoa|tortillas?|wheat|barley|millet|teff|garri|gari|fufu|pounded yam flour|elubo|cereal|wraps?|pitta|pita|naan|chapati|granola|muesli)\b/i, 'Grains'],
+  [/\b(milk|cheese|yogh?urt|cream|eggs?|paneer|kefir|butter|custard)\b/i, 'Dairy'],
+  [/\b(green beans|runner beans|french beans|edamame|green peas|garden peas|sugar snap|mangetout)\b|^peas\b/i, 'Vegetables'],
+  [/\b(peanuts?|groundnuts?|almonds?|cashews?|walnuts?|pistachios?|hazelnuts?|pecans?|macadamias?|brazil nuts?|nuts)\b/i, 'Snacks'],
+  [/\b(beans?|lentils?|chickpeas?|peas|seeds?|egusi|dried fruit|dates)\b/i, 'Pantry'],
+  [/\b(bananas?|apples?|oranges?|lemons?|limes?|mangoe?s?|avocados?|berries|strawberries|blueberries|raspberries|grapes?|pineapples?|watermelons?|melons?|plantains?|pears?|peaches?|plums?|kiwis?|papayas?|pawpaw|figs?|fruit|cherries|coconut)\b/i, 'Fruits'],
+  [/\b(onions?|shallots?|tomato\w*|peppers?|carrots?|potato\w*|yams?|cassava|spinach|cabbage|lettuce|cucumbers?|garlic|ginger|okra|eggplant|aubergine|mushrooms?|vegetables?|leaves|greens|kale|broccoli|cauliflower|celery|chill?ies?|chill?i|courgettes?|zucchini|squash|pumpkin|beetroot|beets?|radish|leeks?|asparagus|corn|sweetcorn|scotch bonnet|habanero|jalape\w*|scallions?|spring onions?|ugwu|ewedu|bitterleaf|waterleaf|herbs, fresh)\b/i, 'Vegetables'],
 ];
-/** Shelf order on a shopping list. */
-export const AISLE_ORDER: Aisle[] = ['Vegetables', 'Fruits', 'Meat, poultry & fish', 'Dairy & alternatives', 'Grains & carbohydrates', 'Beans, nuts & seeds', 'Spices & herbs', 'Oils, sauces & condiments', 'Pantry essentials', 'Other'];
+/** Category order on a shopping list. */
+export const AISLE_ORDER: Aisle[] = ['Fruits', 'Vegetables', 'Meat', 'Fish and seafood', 'Dairy', 'Grains', 'Pantry', 'Snacks', 'Beverages', 'Other'];
 export const aisleOf = (name: string): Aisle => AISLES.find(([re]) => re.test(name))?.[1] ?? 'Other';
+/** Staples people usually keep at home: the starting list, which each person can change. */
+export const DEFAULT_STAPLES = ['Salt', 'Pepper', 'Cooking oil', 'Basic seasonings'];
+/** What a staple name covers: "Cooking oil" is any oil, "Pepper" is black/white pepper (not bell peppers), "Basic seasonings" is dried spices, herbs and stock cubes. */
+const stapleTest = (term: string): ((name: string) => boolean) => {
+  const t = term.trim().toLowerCase();
+  if (!t) return () => false;
+  if (/^(cooking )?oils?$|^cooking oil$/.test(t)) return (n) => /\boil\b|\bghee\b/i.test(n);
+  if (/^(black |ground |white )?pepper$/.test(t)) return (n) => /\b(black|white|ground) pepper|pepper, (black|white)|^pepper$/i.test(n.trim());
+  if (/^(basic )?(seasonings?|spices?|spices and herbs|dried herbs|herbs and spices)$/.test(t)) return (n) => (SPICES.test(n) && !/\bfresh\b/i.test(n)) || /\b(stock|bouillon) cubes?\b|\bseasoning\b/i.test(n);
+  const words = t.replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).map((w) => w.replace(/(es|s)$/, ''));
+  return (n) => { const l = n.toLowerCase(); return words.every((w) => new RegExp(`\\b${w}(e?s)?\\b`).test(l)); };
+};
+/** Is this ingredient one of the person's pantry staples? */
+export const isStaple = (name: string, staples: string[] = DEFAULT_STAPLES) => staples.some((s) => stapleTest(s)(name));
+/** Tap water in a recipe isn't something to buy. */
+export const isTapWater = (name: string) => /^water\b(?!.*(coconut|sparkling|bottled|mineral|soda|tonic))/i.test(name.trim());
 
 /** Grocery list: dishes broken into ingredients (scaled to the planned amount), duplicates combined, grouped by aisle. */
 export function groceryList(items: LogEntry[], customFoods: CustomFood[]): { aisle: Aisle; items: { name: string; grams: number }[] }[] {

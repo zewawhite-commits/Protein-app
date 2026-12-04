@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Camera, Check, CloudOff, Globe2, Mic, Scale, Search, ShieldCheck } from 'lucide-react';
 import { Logo } from '@/components/Logo';
@@ -28,8 +29,18 @@ const FAQ: [string, string][] = [
 ];
 
 /** The public website: what Nutivili is, for people who haven't signed in yet. */
+/** Scroll to a section without adding #section to the web address. */
+const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
 export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
   const nav = useNavigate();
+  // An old link like nutivili.com/#pricing: go to that part of the page and show the plain address.
+  useEffect(() => {
+    const id = location.hash.slice(1);
+    if (!/^(pricing|faq|how)$/.test(id)) return;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    setTimeout(() => jump(id), 50);
+  }, []);
   // Someone who already uses the app on this device: one tap back into it (this tab then stays in the app).
   const openApp = () => { try { sessionStorage.setItem('nutivili-in-app', '1'); } catch { /* storage blocked */ } nav('/', { replace: true }); };
   return (
@@ -38,8 +49,8 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-3">
           <div className="flex items-center gap-2"><Logo size={30} /><BrandName className="text-lg" /></div>
           <nav className="flex items-center gap-2 text-[14px] font-semibold">
-            <a href="#pricing" className="hidden px-2 text-silver sm:inline">Pricing</a>
-            <a href="#faq" className="hidden px-2 text-silver sm:inline">FAQ</a>
+            <button type="button" onClick={() => jump('pricing')} className="hidden px-2 text-silver sm:inline">Pricing</button>
+            <button type="button" onClick={() => jump('faq')} className="hidden px-2 text-silver sm:inline">FAQ</button>
             {signedIn ? <button onClick={openApp} className="btn-primary !h-10 !px-4 text-[14px]" data-testid="landing-open-app">Open the app</button> : <>
             <Link to="/start?login=1" className="px-2 text-silver">Log in</Link>
             <Link to="/start" className="btn-primary !h-10 !px-4 text-[14px]">Get started</Link></>}
@@ -54,7 +65,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
           <p className="mt-5 max-w-2xl text-[17px] leading-relaxed text-silver">Calories, protein, carbs, vitamins and minerals for the food you actually eat, from any kitchen in the world. Logging a meal takes seconds, not minutes.</p>
           <div className="mt-7 flex flex-wrap gap-3">
             {signedIn ? <button onClick={openApp} className="btn-primary !h-12 !px-6">Open the app</button> : <Link to="/start" className="btn-primary !h-12 !px-6">Start free</Link>}
-            <a href="#how" className="btn-ghost !h-12 !px-6">See how it works</a>
+            <button type="button" onClick={() => jump('how')} className="btn-ghost !h-12 !px-6">See how it works</button>
           </div>
 
         </section>

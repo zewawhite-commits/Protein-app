@@ -10,12 +10,22 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { CHAT_MODEL } from './coach.js';
 import type { CoachContext } from './coach.js';
 
-export const AI_SHELVES = ['Vegetables', 'Fruits', 'Meat, poultry & fish', 'Dairy & alternatives', 'Grains & carbohydrates', 'Beans, nuts & seeds', 'Spices & herbs', 'Oils, sauces & condiments', 'Pantry essentials', 'Other'] as const;
+export const AI_SHELVES = ['Fruits', 'Vegetables', 'Meat', 'Fish and seafood', 'Dairy', 'Grains', 'Pantry', 'Snacks', 'Beverages', 'Other'] as const;
+/** What the person wants the list to help with (AI grocery assistant). */
+export const AI_GOALS = { balanced: 'Balanced eating', protein: 'Higher protein', fibre: 'More fibre', weight: 'Weight management', own: 'My own preferences' } as const;
+export type AiGoal = keyof typeof AI_GOALS;
 export const AI_UNITS = ['g', 'kg', 'ml', 'L', 'pcs', 'dozen', 'tsp', 'tbsp', 'cup', 'pack', 'tin', 'jar', 'bottle', 'bag', 'bunch'] as const;
 
 export interface GroceryAiItem { name: string; qty: number; unit: (typeof AI_UNITS)[number]; shelf: (typeof AI_SHELVES)[number]; why: string; onList: boolean }
 export interface GroceryAiResult { title: string; meals: string[]; items: GroceryAiItem[]; notes: string[] }
-export interface GroceryAiAsk { request: string; people?: number; days?: number; budget?: 'tight' | 'moderate' | 'flexible'; diet?: string[]; current?: string[] }
+export interface GroceryAiAsk {
+  request: string; people?: number; days?: number;
+  /** The person's own words, e.g. "£40" or "about 50 dollars" (never assumed, never a default currency). */
+  budget?: string;
+  goal?: AiGoal; diet?: string[];
+  /** Foods they dislike or want left out. */
+  exclude?: string; current?: string[];
+}
 
 const SCHEMA = {
   type: 'object',
@@ -43,12 +53,13 @@ const SCHEMA = {
 
 const SYSTEM = `You help someone write a grocery shopping list inside Nutivili AI, a nutrition app used worldwide.
 - Nutivili has no alcohol: never include alcoholic drinks or alcohol as an ingredient.
-- Never mention prices, costs, money or any currency. If they want a tight budget, choose cheaper everyday staples (dried beans and lentils, eggs, oats, rice, seasonal vegetables, frozen vegetables, tinned fish, whole chickens) and avoid premium items; you still never state a price.
+- Follow what they asked for. Don't assume what they want to eat: build the list from their description, goal and preferences, not a generic list.
+- Never write prices, costs or any currency in the list or notes. If they give a budget, keep the list within it by choosing cheaper everyday staples (dried beans and lentils, eggs, oats, rice, seasonal or frozen vegetables, tinned fish, whole chickens) and sensible amounts; still never state a price.
 - Respect their diet strictly and never include anything they avoid or are allergic to (check what dishes and sauces contain).
 - Use foods sold in ordinary shops in their country plus the cuisines they enjoy; don't default to one region unless asked.
 - Each item is one real ingredient or product ("Chicken thighs", "Brown rice", "Spinach"), never a vague group ("vegetables", "seasoning", "protein").
 - Amounts are what to buy for the whole household and number of days, in the unit people buy it in: g/kg for loose and packaged food, ml/L for liquids, pcs for things bought by the piece (eggs, onions, bananas), or pack/tin/jar/bottle/bag/bunch.
-- "shelf": the shop section it belongs in. "why": a few words on what it's for ("Breakfast oats", "Tuesday's curry"). Don't state nutrient values.
+- "shelf": the shop section it belongs in. Pantry covers dried and tinned goods, beans and lentils, seeds, spices and herbs, oils, sauces and condiments; Snacks covers nuts, crisps, biscuits and bars; Dairy covers eggs and plant milks. "why": a few words on what it's for ("Breakfast oats", "Tuesday's curry"). Don't state nutrient values.
 - "meals": short names of the meals the list is for (empty if they only listed things to buy).
 - "notes": up to 3 short, practical shopping tips (no prices, no nutrient numbers).
 - "title": a short name for the list.
@@ -59,8 +70,10 @@ export function groceryAiRequest(a: GroceryAiAsk): string {
     a.request ? `What I need: ${a.request}` : 'Suggest a sensible, varied grocery list for me.',
     a.people ? `Household: ${a.people} ${a.people === 1 ? 'person' : 'people'}.` : '',
     a.days ? `It should last ${a.days} day${a.days === 1 ? '' : 's'}.` : '',
-    a.budget ? `Budget: ${a.budget === 'tight' ? 'tight, keep it to cheaper everyday staples' : a.budget === 'moderate' ? 'moderate' : 'flexible'}.` : '',
+    a.goal && a.goal !== 'own' ? `Goal: ${AI_GOALS[a.goal]}.` : '',
+    a.budget ? `My budget (in my own words): ${a.budget}` : '',
     a.diet?.length ? `Diet for this list: ${a.diet.join(', ')}.` : '',
+    a.exclude ? `Leave out: ${a.exclude}` : '',
     a.current?.length ? `Already on my list (current): ${a.current.join('; ')}` : '',
   ].filter(Boolean).join('\n');
 }

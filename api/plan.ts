@@ -1,6 +1,6 @@
 /**
  * POST /api/plan { context, request?, current?, only? } → DayPlan
- * POST /api/plan { context, grocery: { request, people, days, budget, diet, current? } } → suggested
+ * POST /api/plan { context, grocery: { request, goal?, people?, days?, budget?, diet?, exclude?, current? } } → suggested
  * grocery list (optional AI help in Grocery; the app shows it for review first). Counted as an AI meal idea.
  * AI eating plan for one day. With `current`, the existing plan is changed instead (from the coach
  * chat, or `only` = one meal to replace); that's a smaller AI job, counted as an AI meal idea (Plus).
@@ -15,7 +15,7 @@ import { json } from './_lib/premium.js';
 import { allergensInAll, avoidSet } from '../src/lib/allergens.js';
 import { gate } from './_lib/quota.js';
 import { cleanContext } from './_lib/context.js';
-import { groceryWithClient, type GroceryAiAsk } from '../src/lib/groceryAi.js';
+import { AI_GOALS, groceryWithClient, type AiGoal, type GroceryAiAsk } from '../src/lib/groceryAi.js';
 
 export async function POST(request: Request): Promise<Response> {
   if (!process.env.ANTHROPIC_API_KEY) return json({ error: 'Plans aren’t switched on yet.' }, 501);
@@ -55,7 +55,9 @@ async function grocery(request: Request, rawContext: unknown, g0: Record<string,
     request: str(g0.request, 600),
     people: Number.isInteger(g0.people) && (g0.people as number) > 0 && (g0.people as number) <= 20 ? (g0.people as number) : undefined,
     days: Number.isInteger(g0.days) && (g0.days as number) > 0 && (g0.days as number) <= 31 ? (g0.days as number) : undefined,
-    budget: g0.budget === 'tight' || g0.budget === 'moderate' || g0.budget === 'flexible' ? g0.budget : undefined,
+    budget: str(g0.budget, 60) || undefined,
+    goal: typeof g0.goal === 'string' && Object.prototype.hasOwnProperty.call(AI_GOALS, g0.goal) ? (g0.goal as AiGoal) : undefined,
+    exclude: str(g0.exclude, 200) || undefined,
     diet: Array.isArray(g0.diet) ? g0.diet.map((d) => str(d, 30)).filter(Boolean).slice(0, 8) : undefined,
     current: Array.isArray(g0.current) ? g0.current.map((d) => str(d, 60)).filter(Boolean).slice(0, 80) : undefined,
   };

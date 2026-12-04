@@ -105,10 +105,73 @@ describe('grocery lists: periods, units and copies', () => {
     expect(c.id).not.toBe(a.id);
   });
   it('AI suggestions never carry prices or currency', () => {
-    const r = sanitizeGroceryAi({ title: 'Week', meals: [], notes: ['Buy rice in bulk, about ₦2,000', 'Shop seasonal vegetables'], items: [{ name: 'Rice', qty: 2, unit: 'kg', shelf: 'Grains & carbohydrates', why: 'costs $3', onList: false }, { name: 'rice', qty: 1, unit: 'kg', shelf: 'Other', why: '', onList: false }, { name: 'Beans', qty: 1, unit: 'nope', shelf: 'nope', why: 'Lunch', onList: false }] });
+    const r = sanitizeGroceryAi({ title: 'Week', meals: [], notes: ['Buy rice in bulk, about ₦2,000', 'Shop seasonal vegetables'], items: [{ name: 'Rice', qty: 2, unit: 'kg', shelf: 'Grains', why: 'costs $3', onList: false }, { name: 'rice', qty: 1, unit: 'kg', shelf: 'Other', why: '', onList: false }, { name: 'Beans', qty: 1, unit: 'nope', shelf: 'nope', why: 'Lunch', onList: false }] });
     expect(r.notes).toEqual(['Shop seasonal vegetables']);
     expect(r.items).toHaveLength(2);
     expect(r.items[0].why).toBe('');
     expect(r.items[1]).toMatchObject({ unit: 'pcs', shelf: 'Other' });
+  });
+});
+
+import { aisleOf, AISLE_ORDER as ORDER, isStaple } from './mealPlan';
+import { planKey, planNeeds, PLAN_OPTS } from './grocery';
+describe('grocery spec: categories and Week Plan choices', () => {
+  it('uses the ten categories from the spec', () => {
+    expect(ORDER).toEqual(['Fruits', 'Vegetables', 'Meat', 'Fish and seafood', 'Dairy', 'Grains', 'Pantry', 'Snacks', 'Beverages', 'Other']);
+    const cases: [string, string][] = [['Bananas', 'Fruits'], ['Tomatoes', 'Vegetables'], ['Chicken breast', 'Meat'], ['Salmon', 'Fish and seafood'], ['Prawns', 'Fish and seafood'],
+      ['Greek yogurt', 'Dairy'], ['Eggs', 'Dairy'], ['Brown rice', 'Grains'], ['Olive oil', 'Pantry'], ['Lentils', 'Pantry'], ['Fish sauce', 'Pantry'], ['Chicken stock cubes', 'Pantry'],
+      ['Almonds', 'Snacks'], ['Dark chocolate', 'Snacks'], ['Orange juice', 'Beverages'], ['Coffee', 'Beverages'], ['Green beans', 'Vegetables'], ['Foil', 'Other']];
+    for (const [n, a] of cases) expect([n, aisleOf(n)]).toEqual([n, a]);
+    expect(isStaple('Salt')).toBe(true);
+    expect(isStaple('Olive oil')).toBe(true);
+    expect(isStaple('Tomatoes')).toBe(false);
+  });
+  it('combines, keeps amounts, leaves out staples and rejected items as chosen', () => {
+    const a = plan('Tomatoes', 200, { meal: 'lunch' }), b = plan('Tomatoes', 300, { meal: 'dinner', id: 'b' }), s = plan('Salt', 5, { id: 's' }), w = plan('Water', 500, { id: 'w' });
+    const all = planNeeds([a, b, s, w], [], PLAN_OPTS);
+    expect(all.map((x) => [x.name, x.qty])).toEqual([['Tomatoes', 500], ['Salt', 5]]);
+    expect(planNeeds([a, b], [], { ...PLAN_OPTS, combine: false })).toHaveLength(2);
+    expect(planNeeds([a], [], { ...PLAN_OPTS, qty: false })[0].qty).toBe(0);
+    expect(fmtQty({ qty: 0, unit: 'g' })).toBe('');
+    expect(planNeeds([a, s], [], { ...PLAN_OPTS, staples: true }).map((x) => x.name)).toEqual(['Tomatoes']);
+    const key = planKey(PLAN_OPTS)(all[1]);
+    expect(planNeeds([a, s], [], PLAN_OPTS, [key]).map((x) => x.name)).toEqual(['Tomatoes']);
+  });
+  it('an update from the Week Plan keeps purchased ticks and your own items', () => {
+    const mine = makeItem('Foil', 1, 'pcs', { manual: true });
+    const list = [{ ...makeItem('Tomatoes', 200), bought: true }, mine];
+    const out = refreshFromNeeds(list, [makeItem('Tomatoes', 500), makeItem('Onions', 100)]);
+    expect(out.find((x) => x.name === 'Tomatoes')).toMatchObject({ bought: true, qty: 500 });
+    expect(out.some((x) => x.name === 'Foil')).toBe(true);
+    expect(out.filter((x) => x.name === 'Tomatoes')).toHaveLength(1);
+  });
+});
+
+import { applyDiff, planDiff } from './grocery';
+import { isStaple as staple } from './mealPlan';
+describe('grocery: your own staples and Week Plan changes', () => {
+  it('pantry staples are yours to change', () => {
+    expect(staple('Oil, vegetable')).toBe(true);
+    expect(staple('Black pepper')).toBe(true);
+    expect(staple('Peppers, sweet, red')).toBe(false);
+    expect(staple('Curry powder')).toBe(true);
+    expect(staple('Salt', ['Rice'])).toBe(false);
+    expect(staple('Rice, white', ['Rice'])).toBe(true);
+    expect(staple('Brown rice', ['Rice'])).toBe(true);
+  });
+  it('shows what changed and applies only what you accept, keeping ticks and your items', () => {
+    const tom = { ...makeItem('Tomatoes', 200), bought: true }, oni = makeItem('Onions', 100), gone = makeItem('Leeks', 50), mine = makeItem('Foil', 1, 'pcs', { manual: true });
+    const needs = [makeItem('Tomatoes', 500), makeItem('Onions', 100), makeItem('Garlic', 10), makeItem('Spinach', 200)];
+    const d = planDiff([tom, oni, gone, mine], needs);
+    expect(d.added.map((x) => x.name)).toEqual(['Garlic', 'Spinach']);
+    expect(d.changed.map((c) => [c.item.name, c.qty])).toEqual([['Tomatoes', 500]]);
+    expect(d.removed.map((x) => x.name)).toEqual(['Leeks']);
+    const spinach = d.added.find((x) => x.name === 'Spinach')!;
+    const l = applyDiff(newList('W', 'planner', [tom, oni, gone, mine]), d, new Set([spinach.id]));
+    expect(l.items.map((x) => x.name).sort()).toEqual(['Foil', 'Garlic', 'Onions', 'Tomatoes']);
+    expect(l.items.find((x) => x.name === 'Tomatoes')).toMatchObject({ bought: true, qty: 500 });
+    expect(l.skip).toHaveLength(1);
+    // An amount you changed isn't offered again.
+    expect(planDiff([{ ...oni, qty: 300, edited: true }], [makeItem('Onions', 100)]).count).toBe(0);
   });
 });

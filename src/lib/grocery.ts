@@ -5,7 +5,7 @@
  * are added together, and things already at home (the pantry) are marked, not bought twice.
  * Shopping never touches the food diary.
  */
-import { AISLE_ORDER as SHELVES, aisleOf, groceryList, type Aisle } from './mealPlan.js';
+import { AISLE_ORDER as SHELVES, aisleOf, groceryList, isStaple, isTapWater, type Aisle } from './mealPlan.js';
 import { addDays, fromKey } from './dates.js';
 
 export type GroceryUnit = 'g' | 'kg' | 'ml' | 'L' | 'pcs' | 'dozen' | 'tsp' | 'tbsp' | 'cup' | 'pack' | 'tin' | 'jar' | 'bottle' | 'bag' | 'bunch';
@@ -49,6 +49,8 @@ export interface GroceryItem {
   via?: 'db' | 'typed' | 'ai';
   /** AI suggestions: what it's for ("Breakfast oats"). */
   note?: string;
+  /** The person changed this item's name or amount: an update from the Week Plan leaves it as they set it. */
+  edited?: boolean;
 }
 /** A meal chosen in "Help me plan my shopping", kept so it can go into the Meal Planner later. */
 export interface ListMeal { name: string; food: import('./types.js').Food; servingGrams: number; servings: number; /** Day and meal it was picked for (Help me plan). */ day?: string; meal?: string }
@@ -78,7 +80,16 @@ export interface GroceryList {
   period?: ListPeriod;
   /** When it was marked completed. */
   completedAt?: number;
+  /** Week Plan lists: how ingredients are brought in (kept for every update from the plan). */
+  opts?: PlanOpts;
+  /** Week Plan lists: ingredients the person left out at review (item keys), never re-added by an update. */
+  skip?: string[];
+  /** Week Plan lists: planned meals (entry ids) the person chose not to shop for. */
+  skipMeals?: string[];
 }
+/** "Generate from Week Plan" choices. */
+export interface PlanOpts { combine: boolean; qty: boolean; staples: boolean }
+export const PLAN_OPTS: PlanOpts = { combine: true, qty: true, staples: false };
 /** Something at home, optionally with how much there is (then only the rest is bought). */
 export interface PantryItem { id: string; name: string; updatedAt: number; qty?: number; unit?: GroceryUnit }
 
@@ -123,13 +134,14 @@ export function mergeItems(base: GroceryItem[], add: GroceryItem[]): GroceryItem
  * added, bought or marked at home are never removed; an automatic item disappears only when
  * no planned meal needs it any more.
  */
-export function refreshFromNeeds(list: GroceryItem[], needs: GroceryItem[]): GroceryItem[] {
-  const needed = new Map(needs.map((n) => [itemKey(n.name, n.unit), n]));
+export function refreshFromNeeds(list: GroceryItem[], needs: GroceryItem[], key: (x: GroceryItem) => string = (x) => itemKey(x.name, x.unit)): GroceryItem[] {
+  const needed = new Map(needs.map((n) => [key(n), n]));
   const out: GroceryItem[] = [];
   for (const x of list) {
-    const k = itemKey(x.name, x.unit);
+    const k = key(x);
     const n = needed.get(k);
-    if (x.manual) { out.push(x); continue; }
+    // Your own items, and amounts you changed, stay exactly as you set them (and aren't added twice).
+    if (x.manual || x.edited) { out.push(n && !x.manual ? { ...x, from: n.from } : x); needed.delete(k); continue; }
     if (n) { out.push({ ...x, qty: x.bought ? Math.max(x.qty, n.qty) : n.qty, from: n.from }); needed.delete(k); continue; }
     if (x.bought || x.atHome) out.push(x);
   }
@@ -222,6 +234,8 @@ export function grouped(items: GroceryItem[]): { aisle: Aisle; items: GroceryIte
 }
 
 export const fmtQty = (x: Pick<GroceryItem, 'qty' | 'unit'>) => {
+  // No amount (a Week Plan list made without quantities, or none given): just the name is shown.
+  if (!(x.qty > 0)) return '';
   const r = (n: number, d = 4) => Math.round(n * d) / d;
   if (x.unit === 'pcs') return `${r(x.qty, 10)}`;
   if (x.unit === 'g' || x.unit === 'ml') return x.qty >= 1000 ? `${Math.round(x.qty / 100) / 10} ${x.unit === 'g' ? 'kg' : 'L'}` : `${Math.max(1, Math.round(x.qty))} ${x.unit}`;
@@ -270,9 +284,28 @@ export function needsFromPlanned(entries: import('./types.js').LogEntry[], custo
     if (!e.planned || e.skipped) continue;
     // "Chicken stew · Mon dinner": which planned meal needs it.
     const label = `${clean(e.food.name).split(',')[0]} · ${fromKey(e.date).toLocaleDateString('en-GB', { weekday: 'short' })} ${e.meal.startsWith('m-') ? 'meal' : e.meal.replace(/\d$/, '')}`;
-    for (const g of groceryList([e], custom)) for (const x of g.items) out = mergeItems(out, [makeItem(x.name, x.grams, 'g', { from: [label] })]);
+    for (const g of groceryList([e], custom)) for (const x of g.items) if (!isTapWater(x.name)) out = mergeItems(out, [makeItem(x.name, x.grams, 'g', { from: [label] })]);
   }
   return out;
+}
+
+/** Key for a Week Plan item: per ingredient, or per ingredient and meal when duplicates aren't combined. */
+export const planKey = (opts: PlanOpts = PLAN_OPTS) => (x: GroceryItem) => `${itemKey(x.name, x.unit)}${opts.combine ? '' : `|${(x.from?.[0] ?? '').toLowerCase()}`}`;
+
+/**
+ * "Generate from Week Plan": the ingredients for the planned meals, with the person's choices:
+ * duplicates combined (or one line per meal), amounts included (or names only), pantry staples
+ * left out, and anything they rejected at review never added again.
+ */
+export function planNeeds(planned: import('./types.js').LogEntry[], custom: import('./types.js').CustomFood[], opts: PlanOpts = PLAN_OPTS, skip: string[] = [], staples?: string[], skipMeals: string[] = []): GroceryItem[] {
+  const key = planKey(opts);
+  const meals = planned.filter((e) => !skipMeals.includes(e.id));
+  const items = opts.combine ? needsFromPlanned(meals, custom) : meals.flatMap((e) => needsFromPlanned([e], custom));
+  const no = new Set(skip);
+  return items
+    .filter((x) => !(opts.staples && isStaple(x.name, staples)))
+    .map((x) => (opts.qty ? x : { ...x, qty: 0 }))
+    .filter((x) => !no.has(key(x)));
 }
 
 /**
@@ -286,4 +319,36 @@ export function addToActiveList(st: { groceryLists: GroceryList[]; pantry: Pantr
     : newList('Shopping list', 'recipes', applyPantry(items, st.pantry), { madeFrom: [label] });
   st.saveGroceryList(l);
   return l;
+}
+
+/**
+ * What changed in the Week Plan since a list was made: ingredients now needed that aren't on it,
+ * amounts that changed, and automatic items no planned meal needs any more. Your own items, edited
+ * amounts and anything bought or at home are never in "no longer needed".
+ */
+export function planDiff(items: GroceryItem[], needs: GroceryItem[], key: (x: GroceryItem) => string = (x) => itemKey(x.name, x.unit)) {
+  const need = new Map(needs.map((n) => [key(n), n]));
+  const have = new Map(items.map((x) => [key(x), x]));
+  const added = needs.filter((n) => !have.has(key(n)));
+  const changed = items.filter((x) => !x.manual && !x.edited && need.has(key(x)) && Math.abs(need.get(key(x))!.qty - x.qty) > 0.5).map((x) => ({ item: x, qty: need.get(key(x))!.qty, from: need.get(key(x))!.from }));
+  const removed = items.filter((x) => !x.manual && !x.edited && !x.bought && !x.atHome && !need.has(key(x)));
+  return { added, changed, removed, count: added.length + changed.length + removed.length };
+}
+export type PlanDiff = ReturnType<typeof planDiff>;
+
+/**
+ * Apply the changes the person accepted. Additions they turn down are remembered (not offered again),
+ * changes they turn down keep their amount, and items they keep stay on the list. Ticks are kept.
+ */
+export function applyDiff(l: GroceryList, d: PlanDiff, off: Set<string>, key: (x: GroceryItem) => string = (x) => itemKey(x.name, x.unit)): GroceryList {
+  const changed = new Map(d.changed.filter((c) => !off.has(c.item.id)).map((c) => [c.item.id, c]));
+  const keepChanged = new Set(d.changed.filter((c) => off.has(c.item.id)).map((c) => c.item.id));
+  const drop = new Set(d.removed.filter((x) => !off.has(x.id)).map((x) => x.id));
+  const keepRemoved = new Set(d.removed.filter((x) => off.has(x.id)).map((x) => x.id));
+  const items = l.items
+    .filter((x) => !drop.has(x.id))
+    .map((x) => (changed.has(x.id) ? { ...x, qty: x.bought ? Math.max(x.qty, changed.get(x.id)!.qty) : changed.get(x.id)!.qty, from: changed.get(x.id)!.from } : keepChanged.has(x.id) || keepRemoved.has(x.id) ? { ...x, edited: true } : x));
+  const add = d.added.filter((x) => !off.has(x.id));
+  const declined = d.added.filter((x) => off.has(x.id)).map(key);
+  return { ...l, items: [...items, ...add], skip: [...new Set([...(l.skip ?? []), ...declined])] };
 }
