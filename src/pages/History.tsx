@@ -146,8 +146,12 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const detailed = tracking === 'detailed';
   const tiles = (settings.diaryNutrients?.length ? settings.diaryNutrients : detailed ? ['kcal', 'protein', 'carbs', 'fat'] : ['kcal', 'protein']).filter((k) => !(settings.hideCalories && k === 'kcal'));
   const ownSections = !!settings.mealSetup?.order?.length;
+  const skippedList = entries.filter((e) => e.skipped);
+  const fromPlan = entries.filter((e) => !e.planned && e.planGrams != null);
+  const planList = entries.filter((e) => e.planned || e.skipped || e.planGrams != null);
   const shown = ownSections ? meals : meals.filter((m) => m.value === 'breakfast' || m.value === 'lunch' || m.value === 'dinner' || entries.some((e) => e.meal === m.value) || m.value.startsWith('snack'));
   const extra = [...new Set(entries.map((e) => e.meal))].filter((m) => !shown.some((x) => x.value === m));
+  const mealOrder = [...shown, ...extra.map((m) => ({ value: m, label: mealLabel(m), time: undefined as string | undefined }))];
   const photos = entries.filter((e) => e.photoId);
   const progress = progressPhotos.filter((p) => p.date === date);
   const pickedList = entries.filter((e) => picked.includes(e.id));
@@ -178,7 +182,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           {tiles.map((k) => { const info = TILE[k]; if (!info) return null; const t = k === 'kcal' ? targets?.kcal : k === 'protein' ? goal : k === 'carbs' ? targets?.carbs : k === 'fat' ? targets?.fat : k === 'fiber' ? targets?.fiber : undefined; return <button key={k} onClick={() => setSources(k)} className="text-left" aria-label={`${info[0]}: where it came from`}>{stat(info[0], (totals as unknown as Record<string, number>)[k] ?? 0, t, info[1])}</button>; })}
         </div>
         <button onClick={() => setSources(tiles[0] ?? 'protein')} className="mt-2 px-1 text-[13px] font-semibold text-accent" data-testid="diary-sources">Where it came from · choose what you see</button>
-        {planned.length > 0 && <p className="mt-2 px-1 text-[13px] text-silver" data-testid="planned-note">Planned, not counted yet: <span className="num font-semibold text-ink">{fmt(plannedKcal)} kcal</span> in {planned.length} item{planned.length === 1 ? '' : 's'}. Tap one when you’ve eaten it.{date <= today && planned.length > 1 && <> <button onClick={() => confirmAllPlanned(planned)} className="font-semibold text-accent" data-testid="day-ate-all">Ate all as planned</button></>}</p>}
+        {planned.length > 0 && <p className="mt-2 px-1 text-[13px] text-silver" data-testid="planned-note">Planned, not counted yet: <span className="num font-semibold text-ink">{fmt(plannedKcal)} kcal</span> in {planned.length} item{planned.length === 1 ? '' : 's'}. See Planned below.</p>}
         <div className="mt-2 flex items-center gap-1.5">
           <StatusPill status={status} />
           {date <= today && eaten.length > 0 && <button onClick={toggleDone} aria-pressed={done} className={cx('chip !h-8 !px-2.5 text-[13px]', done && 'chip-on')} data-testid="day-done"><CheckCircle2 size={14} /> {done ? 'Complete' : 'Mark complete'}</button>}
@@ -192,15 +196,17 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
       {entries.length === 0 && (
         <div className="card mt-3 p-4 text-[14px] text-silver" data-testid="day-empty">
           <p className="font-semibold text-ink">{date > today ? 'Nothing planned for this day yet.' : 'Nothing logged for this day.'}</p>
-          <p className="mt-0.5">{date > today ? 'Add food to any meal to plan it.' : 'An empty day isn’t counted as 0 kcal. Add what you ate, or leave it.'}</p>
-          <Link to={`/add?date=${date}`} className="btn-primary mt-3 w-full !h-11"><Plus size={16} /> Add food</Link>
+          <p className="mt-0.5">{date > today ? 'Meals you plan in Week Plan show up here.' : 'Food you log with + (search, scan, barcode, voice) shows up here. An empty day isn’t counted as 0 kcal.'}</p>
+          {date > today && <Link to="/coach?view=plan&sub=week" className="mt-2 inline-block font-semibold text-accent" data-testid="day-open-plan">Open Week Plan</Link>}
         </div>
       )}
 
-      <div className={cx('mt-3', compact ? 'space-y-2' : 'space-y-3')}>
-        {[...shown, ...extra.map((m) => ({ value: m, label: mealLabel(m), time: undefined as string | undefined }))].map((m) => {
-          const list = entries.filter((e) => e.meal === m.value);
-          const t = sumEntries(list.filter((e) => !e.planned));
+      {date <= today && <p className="mb-1 mt-4 px-1 text-[13px] font-semibold uppercase tracking-wide text-silver" data-testid="day-consumed">Eaten</p>}
+      <div className={cx(date <= today ? 'mt-1' : 'mt-3', compact ? 'space-y-2' : 'space-y-3')}>
+        {date <= today && mealOrder.map((m) => {
+          const list = entries.filter((e) => e.meal === m.value && !e.planned && !e.skipped);
+          const anyOfMeal = entries.some((e) => e.meal === m.value);
+          const t = sumEntries(list);
           const isClosed = closed.includes(m.value);
           return (
             <section key={m.value} className="card p-2" data-testid={`meal-${m.value}`}>
@@ -216,20 +222,54 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
                   {date !== today && list.some((e) => !e.planned) && !compact && (
                     <button onClick={() => copyTo(list.filter((e) => !e.planned), today, m.value)} className="chip !h-9 !px-3 text-[13px]" aria-label={`Copy ${m.label} to today`}><Copy size={14} /> Copy to today</button>
                   )}
-                  {list.length > 0 && <button onClick={() => setMealMenu({ meal: m.value, label: m.label })} className="grid h-9 w-9 place-items-center rounded-full bg-raised" aria-label={`${m.label} options`} data-testid="meal-menu"><MoreHorizontal size={17} /></button>}
-                  <Link to={`/add?date=${date}&meal=${m.value}`} className="grid h-9 w-9 place-items-center rounded-full bg-primary text-on-primary" aria-label={`Add to ${m.label}`}><Plus size={18} /></Link>
+                  {anyOfMeal && <button onClick={() => setMealMenu({ meal: m.value, label: m.label })} className="grid h-9 w-9 place-items-center rounded-full bg-raised" aria-label={`${m.label} options`} data-testid="meal-menu"><MoreHorizontal size={17} /></button>}
                 </div>
               </div>
               {!isClosed && (list.length === 0
-                ? <p className="flex items-center justify-between px-3 pb-2 pt-1 text-sm text-dim">Nothing logged <Link to={`/add?date=${date}&meal=${m.value}`} className="font-semibold text-accent">+ Add food</Link></p>
+                ? <p className="px-3 pb-2 pt-1 text-sm text-dim">Nothing eaten</p>
                 : list.map((e) => <EntryRow key={e.id} entry={e} compact={compact}
                     selected={picked.includes(e.id)} onSelect={selecting ? () => setPicked((p) => (p.includes(e.id) ? p.filter((x) => x !== e.id) : [...p, e.id])) : undefined}
-                    onClick={() => (e.planned && !e.skipped ? setChecking(e) : setEditing(e))} />))}
+                    onClick={() => setEditing(e)} />))}
             </section>
           );
         })}
       </div>
-      <button onClick={() => setSectionsOpen(true)} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line py-3 text-[14px] font-semibold text-silver" data-testid="edit-sections"><Plus size={16} /> Add or edit meal sections</button>
+
+      {planList.length > 0 && (
+        <section className="card mt-3 p-2" data-testid="day-planned">
+          <div className="flex items-center justify-between gap-2 px-2 pt-1">
+            <div className="min-w-0">
+              <p className="text-[16px] font-bold">Planned</p>
+              <p className="num text-xs text-silver" data-testid="planned-status">{planned.length} to eat · {fromPlan.length} eaten · {skippedList.length} skipped{planned.length ? ` · ${fmt(plannedKcal)} kcal not counted yet` : ''}</p>
+            </div>
+            {date <= today && planned.length > 1 && <button onClick={() => confirmAllPlanned(planned)} className="chip !h-9 shrink-0 !px-3 text-[13px]" data-testid="day-ate-all"><CheckCircle2 size={14} /> Ate all</button>}
+          </div>
+          {mealOrder.filter((m) => planList.some((e) => e.meal === m.value)).map((m) => (
+            <div key={m.value} data-testid={`planned-${m.value}`}>
+              <p className="px-3 pt-2 text-[13px] font-semibold text-silver">{m.label}</p>
+              {planList.filter((e) => e.meal === m.value).map((e) => e.planned ? (
+                <div key={e.id}>
+                  <EntryRow entry={e} compact={compact} onClick={() => (e.skipped ? setEditing(e) : setChecking(e))} />
+                  {!e.skipped && date <= today && (
+                    <div className="flex flex-wrap gap-1.5 px-3 pb-2">
+                      <button onClick={() => confirmAllPlanned([e])} className="chip !h-8 !px-3 text-[13px]" data-testid="plan-mark-eaten"><CheckCircle2 size={14} /> Mark as eaten</button>
+                      <button onClick={() => setChecking(e)} className="chip !h-8 !px-3 text-[13px]" data-testid="plan-other-amount">Different amount</button>
+                      <button onClick={() => skipAllPlanned([e])} className="chip !h-8 !px-3 text-[13px]" data-testid="plan-skip"><XCircle size={14} /> Skipped</button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <button key={e.id} onClick={() => setEditing(e)} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[14px]" data-testid="plan-done-row">
+                  <CheckCircle2 size={16} className="shrink-0 text-accent" />
+                  <span className="min-w-0 flex-1 truncate">{splitName(e.food.name).title}</span>
+                  <span className="num shrink-0 text-silver">eaten {fmt(e.grams)} g{Math.round(e.planGrams!) !== Math.round(e.grams) ? ` (planned ${fmt(e.planGrams!)} g)` : ''}</span>
+                </button>
+              ))}
+            </div>
+          ))}
+        </section>
+      )}
+      <button onClick={() => setSectionsOpen(true)} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line py-3 text-[14px] font-semibold text-silver" data-testid="edit-sections">Edit meal sections</button>
 
       {(photos.length > 0 || progress.length > 0) && (
         <section className="mt-4" data-testid="day-photos">
@@ -533,9 +573,9 @@ function Photos({ onOpen }: { onOpen: (d: string) => void }) {
             {meals.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           </select>
         )}
-        <Link to={kind === 'food' ? '/snap' : '/insights'} className="chip ml-auto !h-10 text-[14px]" data-testid="photos-add"><Camera size={15} /> {kind === 'food' ? 'Add photo' : 'Progress photos'}</Link>
+        {kind !== 'food' && <Link to="/insights" className="chip ml-auto !h-10 text-[14px]" data-testid="photos-add"><Camera size={15} /> Progress photos</Link>}
       </div>
-      {kind === 'food' ? (!withPhotos.length ? <Empty icon={<Images size={22} />} title="No food photos yet" body="Add a photo when you log food, or use Photo diary in the camera. A photo is never counted as food until you log what you ate." /> : (
+      {kind === 'food' ? (!withPhotos.length ? <Empty icon={<Images size={22} />} title="No food photos yet" body="Photos you add when logging food (or with Photo diary in the camera) show up here. A photo is never counted as food until you log what you ate." /> : (
         <div className="space-y-4">
           {[...byDate.entries()].map(([d, list]) => (
             <section key={d}>
