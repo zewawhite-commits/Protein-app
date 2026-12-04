@@ -4,7 +4,7 @@ import { sendMessage } from '@/lib/feedback';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { AllergyTag } from '@/components/Allergy';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Camera, ChevronRight, Globe2, Heart, Layers, Loader2, Mic, ScanBarcode, Search, Share2, X, Plus } from 'lucide-react';
+import { ArrowLeft, Camera, ChevronRight, Globe2, Heart, Layers, Loader2, Mic, ScanBarcode, Search, Share2, X, Plus, Zap } from 'lucide-react';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { haptic, toast } from '@/components/fx';
 import { useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks';
@@ -22,6 +22,7 @@ import { FoodVisual } from '@/components/FoodIcon';
 import { WorldFoods } from '@/components/WorldFoods';
 import { VoiceSheet, canUseVoice } from '@/components/VoiceSheet';
 import { SavedMealsList } from '@/components/SavedMeals';
+import { QuickCalories } from '@/components/QuickCalories';
 import { StateBadge, cx, fmt } from '@/components/ui';
 
 const STATES: { value: PrepState | 'all'; label: string }[] = [
@@ -45,6 +46,7 @@ type Tab = 'picks' | 'recent' | 'favs' | 'saved' | 'myfoods' | 'custom';
 const TABS: [Tab, string][] = [['recent', 'Recent'], ['picks', 'Popular'], ['favs', 'Favourites'], ['myfoods', 'My foods'], ['custom', 'My recipes'], ['saved', 'Saved meals']];
 
 export default function AddFood() {
+  const [quickAdd, setQuickAdd] = useState(false);
   const [creating, setCreating] = useState(() => new URLSearchParams(location.search).get('create') === '1');
   const nav = useNavigate();
   const [params] = useSearchParams();
@@ -115,6 +117,7 @@ export default function AddFood() {
   return (
     <div className="animate-fade-up">
       {voice && <VoiceSheet date={date} onClose={() => setVoice(false)} onSearch={(t) => setQ(t)} />}
+      <QuickCalories open={quickAdd} onClose={() => setQuickAdd(false)} date={date} />
       <header className="pt-safe flex items-center justify-between pb-5">
         <button onClick={back} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back">
           <ArrowLeft size={20} strokeWidth={2.2} />
@@ -177,10 +180,10 @@ export default function AddFood() {
 
       {!searching && !photoId && (
         <div className="-mx-5 mb-3 flex gap-2 overflow-x-auto px-5 no-scrollbar" data-testid="food-actions">
-          <Link to={`/history${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><BookOpen size={15} /> Diary</Link>
           <Link to={`/barcode${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><ScanBarcode size={15} /> Barcode</Link>
           <Link to={`/meal${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><Layers size={15} /> Build a meal</Link>
           <button onClick={() => setCreating(true)} className="chip !h-10 shrink-0 text-[14px]"><Plus size={15} /> Create a food</button>
+          <button onClick={() => setQuickAdd(true)} className="chip !h-10 shrink-0 text-[14px]" data-testid="quick-add"><Zap size={15} /> Quick add calories</button>
         </div>
       )}
 

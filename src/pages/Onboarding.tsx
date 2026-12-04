@@ -707,7 +707,7 @@ async function enableReminders() {
   const current = st.settings.reminders ?? DEFAULT_REMINDERS;
   st.updateSettings({ reminders: { ...current, enabled: true } });
   try {
-    if (!('Notification' in window)) { toast('Reminders on. For phone alerts, add Nutivili AI to your home screen.'); return; }
+    if (!('Notification' in window)) { toast('Reminders on'); return; }
     const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
     toast(perm === 'granted' ? 'Meal reminders on' : 'Reminders on in the app. To get phone alerts, allow notifications in your settings.');
   } catch { /* not supported */ }

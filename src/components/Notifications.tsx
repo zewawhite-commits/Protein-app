@@ -139,7 +139,8 @@ export function ReminderSettings() {
   async function toggle() {
     haptic();
     if (reminders.enabled) return set({ enabled: false });
-    if (!supported) return toast('This browser can’t show notifications. Install Nutivili AI to your home screen and try again.');
+    // Without system notifications, reminders still show in the bell while the app is open.
+    if (!supported) { set({ enabled: true }); return toast('Meal reminders on'); }
     const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
     if (perm !== 'granted') return toast('Notifications are blocked — allow them in your browser settings.');
     set({ enabled: true });
@@ -186,7 +187,6 @@ export function ReminderSettings() {
           <Switch on={!!reminders[onKey]} onClick={() => void toggleExtra(onKey)} label={title} />
         </div>
       ))}
-      <p className="mt-3 text-xs text-dim">Reminders arrive while Nutivili AI is open or running in the background on your phone. They can’t reach you yet when the app is fully closed.</p>
     </section>
   );
 }

@@ -306,9 +306,9 @@ function Row({ icon, label, children, chevron, danger }: { icon: React.ReactNode
   return (
     <div className={cx('flex min-h-[60px] items-center gap-3.5 rounded-[22px] px-3 py-2 text-left', danger && 'text-danger')}>
       <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-full bg-raised', danger ? 'text-danger' : 'text-ink')}>{icon}</span>
-      <span className="shrink-0 whitespace-nowrap font-semibold">{label}</span>
-      <span className="flex min-w-0 flex-1 justify-end text-right">{children}</span>
-      {chevron && <ChevronRight size={16} className="text-dim" />}
+      <span className="min-w-0 shrink font-semibold leading-snug">{label}</span>
+      <span className="ml-auto flex min-w-0 shrink justify-end pl-2 text-right leading-snug">{children}</span>
+      {chevron && <ChevronRight size={16} className="shrink-0 text-dim" />}
     </div>
   );
 }
