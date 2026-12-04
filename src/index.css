@@ -98,7 +98,7 @@
   .label { @apply block text-sm font-semibold mb-2; }
   .eyebrow { @apply text-[13px] font-semibold text-silver; }
   .num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-  .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom) + 7rem); }
+  .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom) + 9rem); }
   .pt-safe { padding-top: max(env(safe-area-inset-top), 1.25rem); }
 }
 
@@ -132,3 +132,9 @@ button, a, [role='radio'], [role='switch'], label { touch-action: manipulation; 
 /* What's chosen reads as chosen: bold text and an accent ring on selected chips and options. */
 .chip-on, .chip[aria-pressed='true'], .chip[aria-checked='true'] { font-weight: 700; box-shadow: 0 0 0 2px rgb(var(--accent) / .6), 0 0 14px rgb(var(--accent) / .3); }
 [role='radio'][aria-checked='true'], [role='tab'][aria-selected='true'], [aria-pressed='true'] { font-weight: 700; }
+
+/* Bottom bar arch: soft upward shadow and the same faint edge as cards. */
+.nav-arch { filter: drop-shadow(0 -6px 10px rgb(30 40 30 / 0.06)); }
+.nav-arch-edge { stroke: rgb(30 40 30 / 0.05); }
+[data-theme='dark'] .nav-arch { filter: drop-shadow(0 -8px 14px rgb(0 0 0 / 0.35)); }
+[data-theme='dark'] .nav-arch-edge { stroke: rgb(255 255 255 / 0.05); }

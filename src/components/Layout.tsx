@@ -7,7 +7,7 @@ import { BarChart3, Camera, House, MessageCircle, Plus, UserRound, Users, Utensi
 import { cx } from './ui';
 import { BrandName } from './fx';
 
-/** Bottom bar: Home, Feed, Coach, (+), Progress, Profile. Home's header keeps only the streak and notifications. */
+/** Bottom bar: Home, Feed, Coach, Progress, Profile, with the + raised in an arch above Coach. Home's header keeps only the streak and notifications. */
 const tabs = [
   { to: '/', label: 'Home', icon: House },
   { to: '/feed', label: 'Feed', icon: Users },
@@ -60,19 +60,35 @@ export function Layout() {
       <UpgradePrompt />
 
       {/* Bottom bar (phones and tablets) */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-32 bg-gradient-to-t from-bg via-bg/80 to-transparent" />
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-40 bg-gradient-to-t from-bg via-bg/80 to-transparent" />
       <nav
         className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-lg items-center gap-3 px-3 min-[380px]:px-5"
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }}
         aria-label="Main"
       >
         <div className="card relative flex h-[68px] flex-1 items-center justify-around !rounded-full px-1">
-          {[tabs[0], tabs[1], tabs[2], null, tabs[3], tabs[4]].map((t) => t ? (
+          {/* Raised arch in the bar's own colour, holding the + above Coach. */}
+          <svg aria-hidden width="140" height="68" viewBox="0 0 140 68" className="nav-arch pointer-events-none absolute left-1/2 -translate-x-1/2" style={{ bottom: 'calc(100% - 1px)' }}>
+            <path d="M0 68 L24.8 68 A12 12 0 0 0 35.9 51.35 A37 37 0 1 1 104.1 51.35 A12 12 0 0 0 115.2 68 L140 68 Z" fill="rgb(var(--surface))" />
+            <path d="M24.8 68 A12 12 0 0 0 35.9 51.35 A37 37 0 1 1 104.1 51.35 A12 12 0 0 0 115.2 68" fill="none" className="nav-arch-edge" strokeWidth="1" />
+          </svg>
+          <button
+            onClick={() => setMenu(true)}
+            className="absolute left-1/2 grid h-[58px] w-[58px] -translate-x-1/2 place-items-center rounded-full bg-primary text-on-primary transition active:scale-95"
+            style={{ bottom: 'calc(100% + 2px)', boxShadow: '0 10px 26px -8px rgb(var(--primary) / 0.55)' }}
+            aria-label="Log food"
+            data-testid="nav-plus"
+          >
+            <Plus size={28} strokeWidth={2.6} />
+          </button>
+          {tabs.map((t) => (
             <NavLink
               key={t.to}
               to={t.to}
               end={t.to === '/'}
-              className={({ isActive }) => cx('flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition min-[380px]:text-[12px]', isActive ? 'text-ink' : 'text-dim')}
+              data-testid={`nav-${t.label.toLowerCase()}`}
+              // Coach sits under the raised +: nudged lower so it has room to breathe.
+              className={({ isActive }) => cx('flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition min-[380px]:text-[12px]', t.to === '/coach' && 'translate-y-[6px]', isActive ? 'text-ink' : 'text-dim')}
             >
               {({ isActive }) => (
                 <>
@@ -81,17 +97,6 @@ export function Layout() {
                 </>
               )}
             </NavLink>
-          ) : (
-            <span key="add" className="flex flex-1 justify-center">
-              <button
-                onClick={() => setMenu(true)}
-                className="-mt-7 grid h-[58px] w-[58px] place-items-center rounded-full bg-primary text-on-primary transition active:scale-95"
-                style={{ boxShadow: '0 10px 26px -8px rgb(var(--primary) / 0.55)' }}
-                aria-label="Log food"
-              >
-                <Plus size={28} strokeWidth={2.6} />
-              </button>
-            </span>
           ))}
         </div>
       </nav>
