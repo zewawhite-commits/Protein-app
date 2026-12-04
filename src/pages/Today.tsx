@@ -8,6 +8,8 @@ import { useStore, goalOn } from '@/store/useStore';
 import { useDay, useFoodLookup } from '@/lib/hooks';
 import { addDays, fromKey, relativeDay, todayKey, weekOf } from '@/lib/dates';
 import { sumEntries, type Totals } from '@/lib/nutrition';
+import { adjustTargets } from '@/lib/dayTargets';
+import { NutrientSources } from '@/components/NutrientSources';
 import { dailyTargets, type Targets } from '@/lib/energy';
 import { DV_NOTE, MacroBar, NutrientList } from '@/components/Nutrients';
 import type { Food, LogEntry } from '@/lib/types';
@@ -54,11 +56,9 @@ export default function Today() {
   const profile = useStore((s) => s.profile);
   const profileWeight = profile?.bodyWeightKg;
   const burned = useStore((s) => s.exercises.filter((e) => e.date === date).reduce((a, e) => a + e.kcal, 0));
-  const addBurned = useStore((s) => s.settings.addBurned ?? false);
-  const targets = useMemo(() => {
-    const t = profile ? dailyTargets(profile, goal) : null;
-    return t && addBurned && burned ? { ...t, kcal: t.kcal + burned } : t;
-  }, [profile, goal, addBurned, burned]);
+  const settings = useStore((s) => s.settings);
+  const addBurned = settings.addBurned ?? false;
+  const targets = useMemo(() => adjustTargets(profile ? dailyTargets(profile, goal) : null, settings, date, burned), [profile, goal, settings, date, burned]);
   const lookup = useFoodLookup();
   const [editing, setEditing] = useState<LogEntry | null>(null);
   const [checking, setChecking] = useState<LogEntry | null>(null);
@@ -195,27 +195,35 @@ function Gauge({ pct, over, hasGoal }: { pct: number; over: boolean; hasGoal: bo
 
 function HeroCard({ totals, goal, targets, entries, burned = 0, addBurned }: { totals: Totals; goal: number; targets: Targets | null; entries: LogEntry[]; burned?: number; addBurned?: boolean }) {
   const [allNutrients, setAllNutrients] = useState(false);
-  void entries;
   // Show what's left (default) or what's been eaten; remembered.
   const view = useStore((s) => s.settings.dashView) ?? 'left';
   const updateSettings = useStore((s) => s.updateSettings);
-  const showLeft = !!targets && view === 'left';
-  const kcalLeft = targets ? targets.kcal - totals.kcal : 0;
-  const kcalPct = targets ? totals.kcal / targets.kcal : 0;
-  const over = targets && kcalLeft < 0;
+  // Nutrient focus: protein takes the calories' place and no calorie number is shown.
+  const noCal = useStore((s) => !!s.settings.hideCalories);
+  const showLeft = (noCal ? goal > 0 : !!targets) && view === 'left';
+  const kcalLeft = noCal ? goal - totals.protein : targets ? targets.kcal - totals.kcal : 0;
+  const kcalPct = noCal ? (goal ? totals.protein / goal : 0) : targets ? totals.kcal / targets.kcal : 0;
+  const over = (noCal ? goal > 0 : !!targets) && kcalLeft < 0;
+  const unitWord = noCal ? 'g protein' : 'kcal';
 
   // Nutivili AI's signature: an evergreen "fuel gauge" for the day.
   const pct = Math.max(0, Math.min(1, kcalPct));
   return (
     <section className="mt-4 overflow-hidden rounded-[28px] px-5 pb-4 pt-4 text-white" style={{ background: 'linear-gradient(140deg, rgb(var(--hero-a)) 0%, rgb(var(--hero-b)) 60%, rgb(var(--hero-c)) 100%)', boxShadow: '0 14px 30px -14px rgb(var(--hero-b) / 0.55)' }}>
       <div className="relative mx-auto w-[200px]">
-        <Gauge pct={pct} over={!!over} hasGoal={!!targets} />
+        <Gauge pct={pct} over={!!over && !noCal} hasGoal={noCal ? goal > 0 : !!targets} />
         <div className="absolute inset-x-0 bottom-0 text-center">
-          <CountUp value={showLeft ? Math.abs(Math.round(kcalLeft)) : Math.round(totals.kcal)} className={cx('num font-extrabold leading-none', Math.abs(kcalLeft) >= 10000 ? 'text-[30px]' : 'text-[36px]')} />
-          <p className="mt-0.5 text-[12px] font-semibold opacity-90">{showLeft ? (over ? 'kcal over' : 'kcal left') : 'kcal eaten'}</p>
+          <CountUp value={showLeft ? Math.abs(Math.round(kcalLeft)) : Math.round(noCal ? totals.protein : totals.kcal)} className={cx('num font-extrabold leading-none', Math.abs(kcalLeft) >= 10000 ? 'text-[30px]' : 'text-[36px]')} />
+          <p className="mt-0.5 text-[12px] font-semibold opacity-90">{showLeft ? (over ? `${unitWord} over` : `${unitWord} left`) : `${unitWord} eaten`}</p>
         </div>
       </div>
-      {targets ? (
+      {noCal ? (
+        <div className="mt-3 grid grid-cols-3 gap-2 text-center" data-testid="hero-nocal">
+          <div><p className="num text-[15px] font-bold leading-tight">{fmt(totals.protein)} g</p><p className="text-xs opacity-85">Protein</p></div>
+          <div className="border-x border-white/25"><p className="num text-[15px] font-bold leading-tight">{goal ? `${fmt(goal)} g` : '—'}</p><p className="text-xs opacity-85">Goal</p></div>
+          <div><p className="num text-[15px] font-bold leading-tight">{fmt(totals.fiber, 1)}{totals.incomplete.fiber && '*'} g</p><p className="text-xs opacity-85">Fibre</p></div>
+        </div>
+      ) : targets ? (
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           {showLeft
             ? <div><p className="num text-[15px] font-bold leading-tight">{fmt(totals.kcal)}{totals.incomplete.kcal && '*'}</p><p className="text-xs opacity-85">Eaten</p></div>
@@ -226,14 +234,14 @@ function HeroCard({ totals, goal, targets, entries, burned = 0, addBurned }: { t
       ) : (
         <Link to="/profile?edit=1" className="mt-3 block text-center text-sm font-semibold underline">Add height & age for a calorie goal</Link>
       )}
-      {targets && (
+      {(noCal ? goal > 0 : targets) && (
         <div className="mx-auto mt-3 flex w-fit rounded-full bg-white/15 p-1" role="group" aria-label="Show calories">
           {(['eaten', 'left'] as const).map((v) => (
             <button key={v} onClick={() => updateSettings({ dashView: v })} aria-pressed={view === v} className={cx('h-8 rounded-full px-4 text-[13px] font-semibold transition', view === v ? 'bg-white text-[rgb(var(--hero-b))]' : 'text-white/90')}>{v === 'eaten' ? 'Consumed' : 'Remaining'}</button>
           ))}
         </div>
       )}
-      {totals.incomplete.kcal && (
+      {totals.incomplete.kcal && !noCal && (
         <p className="mt-2 text-center text-[12px] leading-snug opacity-90">* Some food you logged has no calorie value in its source data, so this total may be low. Tap the food to check or add values.</p>
       )}
       <div className="mt-3 flex items-center justify-between gap-3">
@@ -251,6 +259,7 @@ function HeroCard({ totals, goal, targets, entries, burned = 0, addBurned }: { t
           <MacroBar label="Fibre" value={totals.fiber} target={targets?.fiber} color="fiber" incomplete={totals.incomplete.fiber} />
         </div>
         <div className="mt-4"><NutrientList values={totals} incomplete={totals.incomplete} /></div>
+        <div className="mt-5"><NutrientSources entries={entries} /></div>
         {Object.values(totals.incomplete).some(Boolean) && <p className="mt-3 text-[12px] leading-snug text-silver">* Some foods you logged have no value for this nutrient in their source data, so the total may be lower than what you really ate.</p>}
         <p className="mt-3 text-[12px] leading-snug text-dim">{DV_NOTE}</p>
       </Sheet>

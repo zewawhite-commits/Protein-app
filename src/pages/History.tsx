@@ -7,7 +7,7 @@ import { useFoodLookup, usePhotoUrl } from '@/lib/hooks';
 import { sumEntries, nutrientsFor } from '@/lib/nutrition';
 import { addDays, formatDay, fromKey, relativeDay, toKey, todayKey } from '@/lib/dates';
 import { splitName } from '@/lib/foods';
-import type { LogEntry, Meal } from '@/lib/types';
+import type { LogEntry, Meal, Per100 } from '@/lib/types';
 import { Empty, PageHeader, Ring, Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { ActivitySummary } from '@/components/Movement';
 import { ExerciseList } from '@/components/LogMenu';
@@ -16,6 +16,10 @@ import { PlanCheckSheet, confirmAllPlanned } from '@/components/PlanCheck';
 import { EntryRow } from '@/components/EntryRow';
 import { MealDateSheet } from '@/components/MealDateSheet';
 import { dailyTargets } from '@/lib/energy';
+import { adjustTargets } from '@/lib/dayTargets';
+import { NutrientSources } from '@/components/NutrientSources';
+import { NutrientList } from '@/components/Nutrients';
+import { NUTRIENTS } from '@/lib/nutrients';
 import { mealLabel, useMealOptions } from '@/lib/meals';
 import { STATUS_LABEL, copyPlan, dayStatus, eatenOf, groupKey, isPhotoOnly, type DayStatus } from '@/lib/diary';
 import { entryAsFood } from './Today';
@@ -96,6 +100,12 @@ const BACK_LABEL: Partial<Record<View, string>> = { calendar: 'Back to calendar'
  * day; and every action in place: add, edit, delete, copy or move a food, a whole meal, or a
  * selection, confirm planned meals, and mark the day as fully logged.
  */
+/** Nutrients the Diary's top tiles can show. */
+const TILE: Record<string, [string, string]> = {
+  kcal: ['Calories', 'kcal'], protein: ['Protein', 'g'], carbs: ['Carbohydrates', 'g'], fat: ['Fat', 'g'], fiber: ['Fibre', 'g'],
+  ...Object.fromEntries(Object.entries(NUTRIENTS).map(([k, v]) => [k, [v.label, v.unit]])),
+};
+
 function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: string) => void; back: View | null; onBack: () => void }) {
   const today = todayKey();
   const all = useStore((s) => s.entries);
@@ -114,6 +124,8 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const [picked, setPicked] = useState<string[]>([]);
   const [closed, setClosed] = useState<string[]>([]);
   const [mealMenu, setMealMenu] = useState<{ meal: Meal; label: string } | null>(null);
+  const [sources, setSources] = useState<string | null>(null);
+  const [mealNutrients, setMealNutrients] = useState<{ label: string; list: LogEntry[] } | null>(null);
   const [target, setTarget] = useState<{ kind: 'copy' | 'move'; list: LogEntry[]; meal?: Meal } | null>(null);
   useEffect(() => { setPicked([]); setSelecting(false); }, [date]);
   const entries = useMemo(() => all.filter((e) => e.date === date), [all, date]);
@@ -124,8 +136,10 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const done = !!settings.daysDone?.[date];
   const status = dayStatus(entries, done);
   const goal = goalOn(date, goalHistory, profile);
-  const targets = profile ? dailyTargets(profile, goal) : null;
+  const burned = useStore((s) => s.exercises.filter((e) => e.date === date).reduce((a, e) => a + e.kcal, 0));
+  const targets = adjustTargets(profile ? dailyTargets(profile, goal) : null, settings, date, burned);
   const detailed = tracking === 'detailed';
+  const tiles = (settings.diaryNutrients?.length ? settings.diaryNutrients : detailed ? ['kcal', 'protein', 'carbs', 'fat'] : ['kcal', 'protein']).filter((k) => !(settings.hideCalories && k === 'kcal'));
   const shown = meals.filter((m) => m.value === 'breakfast' || m.value === 'lunch' || m.value === 'dinner' || entries.some((e) => e.meal === m.value) || m.value.startsWith('snack'));
   const extra = [...new Set(entries.map((e) => e.meal))].filter((m) => !shown.some((x) => x.value === m));
   const photos = entries.filter((e) => e.photoId);
@@ -155,11 +169,9 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
 
       <div className="card p-3">
         <div className="grid grid-cols-2 gap-2">
-          {stat('Calories', totals.kcal, targets?.kcal, 'kcal')}
-          {stat('Protein', totals.protein, goal)}
-          {detailed && stat('Carbs', totals.carbs, targets?.carbs)}
-          {detailed && stat('Fat', totals.fat, targets?.fat)}
+          {tiles.map((k) => { const info = TILE[k]; if (!info) return null; const t = k === 'kcal' ? targets?.kcal : k === 'protein' ? goal : k === 'carbs' ? targets?.carbs : k === 'fat' ? targets?.fat : k === 'fiber' ? targets?.fiber : undefined; return <button key={k} onClick={() => setSources(k)} className="text-left" aria-label={`${info[0]}: where it came from`}>{stat(info[0], (totals as unknown as Record<string, number>)[k] ?? 0, t, info[1])}</button>; })}
         </div>
+        <button onClick={() => setSources(tiles[0] ?? 'protein')} className="mt-2 px-1 text-[13px] font-semibold text-accent" data-testid="diary-sources">Where it came from · choose what you see</button>
         {planned.length > 0 && <p className="mt-2 px-1 text-[13px] text-silver" data-testid="planned-note">Planned, not counted yet: <span className="num font-semibold text-ink">{fmt(plannedKcal)} kcal</span> in {planned.length} item{planned.length === 1 ? '' : 's'}. Tap one when you’ve eaten it.{date <= today && planned.length > 1 && <> <button onClick={() => confirmAllPlanned(planned)} className="font-semibold text-accent" data-testid="day-ate-all">Ate all as planned</button></>}</p>}
         <div className="mt-2 flex items-center gap-1.5">
           <StatusPill status={status} />
@@ -246,6 +258,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
               {item(<Copy size={18} />, 'Copy meal to another day…', () => setTarget({ kind: 'copy', list, meal: mealMenu.meal }), 'meal-copy')}
               {item(<MoveRight size={18} />, 'Move meal to another day or meal…', () => setTarget({ kind: 'move', list, meal: mealMenu.meal }), 'meal-move')}
               {date <= today && list.some((e) => e.planned && !e.skipped) && item(<CheckCircle2 size={18} />, 'Ate all planned food in this meal', () => confirmAllPlanned(list), 'meal-ate-all')}
+              {list.some((e) => !e.planned) && item(<BarChart3 size={18} />, 'Nutrients in this meal', () => setMealNutrients({ label: mealMenu.label, list }), 'meal-nutrients')}
               {item(<ListChecks size={18} />, 'Select foods', () => { setSelecting(true); setPicked(list.map((e) => e.id)); })}
               {item(<Trash2 size={18} />, `Delete whole ${mealMenu.label.toLowerCase()}`, () => removeAll(list, mealMenu.label), 'meal-delete', true)}
             </div>
@@ -259,6 +272,28 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
       </MealDateSheet>
       <FoodSheet food={editing ? entryAsFood(editing, lookup) : null} entry={editing ?? undefined} date={date} onClose={() => setEditing(null)} />
       <PlanCheckSheet entry={checking} onClose={() => setChecking(null)} />
+      <Sheet open={!!sources} onClose={() => setSources(null)} title="Your day's nutrients">
+        {sources && (
+          <div className="space-y-5 pb-2">
+            <NutrientSources entries={entries} initial={sources as keyof Per100} />
+            <div data-testid="tile-picker">
+              <p className="text-[15px] font-bold">Show at the top of the Diary</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {Object.entries(TILE).map(([k, [label]]) => { const on = tiles.includes(k); return <button key={k} aria-pressed={on} onClick={() => { const next = on ? tiles.filter((x) => x !== k) : [...tiles, k]; if (next.length) updateSettings({ diaryNutrients: next }); }} className={cx('chip !h-9 text-[13px]', on && 'chip-on')}>{label}</button>; })}
+              </div>
+            </div>
+          </div>
+        )}
+      </Sheet>
+      <Sheet open={!!mealNutrients} onClose={() => setMealNutrients(null)} title={mealNutrients ? `Nutrients in ${mealNutrients.label.toLowerCase()}` : ''}>
+        {mealNutrients && (() => { const t = sumEntries(eatenOf(mealNutrients.list)); return (
+          <div className="space-y-4 pb-2" data-testid="meal-nutrients-sheet">
+            <div className="grid grid-cols-2 gap-2">{stat('Calories', t.kcal, undefined, 'kcal')}{stat('Protein', t.protein)}{stat('Carbs', t.carbs)}{stat('Fat', t.fat)}</div>
+            <NutrientList values={t} incomplete={t.incomplete} />
+            <NutrientSources entries={mealNutrients.list} title="Which food gave what" />
+          </div>
+        ); })()}
+      </Sheet>
     </div>
   );
 }

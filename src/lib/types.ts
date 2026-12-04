@@ -225,6 +225,16 @@ export interface Settings {
   reminders?: Reminders;
   /** Add calories burned by logged exercise to the day's calorie budget. */
   addBurned?: boolean;
+  /** How much of the exercise calories to add (percent, default 100). */
+  burnedPct?: number;
+  /** Training days (0 = Sunday … 6 = Saturday) that get extra calories. */
+  trainingDays?: number[];
+  /** Extra calories on training days. */
+  trainingExtraKcal?: number;
+  /** Nutrient tiles shown at the top of the Diary (default calories, protein, carbs, fat). */
+  diaryNutrients?: string[];
+  /** Nutrient focus: hide calorie numbers on Home and show protein first. */
+  hideCalories?: boolean;
   /** Gentle mode: no streaks and no over-target notices — for people who find them stressful. */
   gentle?: boolean;
   /** 'simple' shows calories and protein only; 'detailed' (default) shows every macro and nutrient. */

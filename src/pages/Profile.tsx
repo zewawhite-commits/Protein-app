@@ -5,7 +5,7 @@ import { SignInButtons } from '@/components/SignIn';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEffect } from 'react';
-import { Bell, CalendarHeart, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
+import { Beef, Bell, CalendarHeart, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
 import { useStore, exportData } from '@/store/useStore';
 import { cancelSubscription, fetchBilling, isPremiumActive, manageSubscription, type Billing } from '@/lib/premium';
 import { SUPPORT_EMAIL } from '@/pages/Legal';
@@ -82,7 +82,7 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
     const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `provora-food-log-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `nutivili-food-log-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
     setMsg(rows.length ? `Downloaded ${rows.length} food entries.` : 'Downloaded — your log is empty so far.');
@@ -193,6 +193,33 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
         <Row icon={<Flame size={18} />} label="Add exercise calories to my budget">
           <Toggle on={!!settings.addBurned} onChange={(v) => updateSettings({ addBurned: v })} label="Add exercise calories" />
         </Row>
+        {settings.addBurned && (
+          <div className="px-4 pb-3" data-testid="burned-pct">
+            <p className="text-[13px] text-silver">How much of it to add</p>
+            <div className="mt-1.5 flex gap-1.5">
+              {[25, 50, 75, 100].map((n) => <button key={n} onClick={() => updateSettings({ burnedPct: n })} aria-pressed={(settings.burnedPct ?? 100) === n} className={cx('chip !h-9 flex-1 justify-center text-[14px]', (settings.burnedPct ?? 100) === n && 'chip-on')}>{n}%</button>)}
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-dim">Burn estimates from exercise are rough, so many people add only half.</p>
+          </div>
+        )}
+        <Row icon={<CalendarDays size={18} />} label="More calories on training days">
+          <Toggle on={!!settings.trainingDays?.length} onChange={(v) => updateSettings(v ? { trainingDays: [1, 3, 5], trainingExtraKcal: settings.trainingExtraKcal || 250 } : { trainingDays: [] })} label="More calories on training days" />
+        </Row>
+        {!!settings.trainingDays?.length && (
+          <div className="px-4 pb-3" data-testid="training-days">
+            <div className="flex gap-1">
+              {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => { const on = settings.trainingDays!.includes(i); return <button key={i} aria-pressed={on} aria-label={['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][i]} onClick={() => { const next = on ? settings.trainingDays!.filter((x) => x !== i) : [...settings.trainingDays!, i].sort(); updateSettings({ trainingDays: next }); }} className={cx('chip !h-9 flex-1 justify-center !px-0 text-[14px]', on && 'chip-on')}>{d}</button>; })}
+            </div>
+            <div className="mt-2 flex gap-1.5">
+              {[150, 250, 400, 600].map((n) => <button key={n} onClick={() => updateSettings({ trainingExtraKcal: n })} aria-pressed={settings.trainingExtraKcal === n} className={cx('chip !h-9 flex-1 justify-center !px-0 text-[14px]', settings.trainingExtraKcal === n && 'chip-on')}>+{n}</button>)}
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-dim">Extra kcal added to your daily goal on the days you pick; rest days stay as they are.</p>
+          </div>
+        )}
+        <Row icon={<Beef size={18} />} label="Nutrient focus (hide calories)">
+          <Toggle on={!!settings.hideCalories} onChange={(v) => updateSettings({ hideCalories: v })} label="Nutrient focus" />
+        </Row>
+        <p className="px-4 pb-2 text-xs leading-relaxed text-dim">Home shows protein and fibre instead of calorie numbers. Your calories are still saved.</p>
         <Row icon={<HeartHandshake size={18} />} label="Gentle mode">
           <Toggle on={!!settings.gentle} onChange={(v) => updateSettings({ gentle: v })} label="Gentle mode" />
         </Row>

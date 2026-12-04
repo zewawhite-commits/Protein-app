@@ -152,7 +152,8 @@ export default function RecipeBuilder() {
     const st = startMeasure(f);
     const item = { foodId: f.id, name: splitName(f.name).title, grams: st.grams, per100: f.per100, unit: st.unit, qty: st.qty };
     if (swapping != null) {
-      setItems((cur) => cur.map((x, k) => (k === swapping ? item : x)));
+      // Keep the amount of the ingredient being replaced, so the before/after is like for like.
+      setItems((cur) => cur.map((x, k) => (k === swapping ? { ...item, grams: x.grams, unit: 'g', qty: String(Math.round(x.grams)) } : x)));
       toast(`Swapped for ${item.name}`);
       setSwapping(null);
     } else setItems((cur) => [...cur, item]);
@@ -270,6 +271,7 @@ export default function RecipeBuilder() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-semibold">{splitName(f.name).title}</span>
                 <span className="num block text-xs text-silver">{f.state !== 'na' ? `${f.state} · ` : ''}{f.per100.kcal != null ? `${fmt(f.per100.kcal)} kcal` : ''} · {fmt(f.per100.protein, 1)} g protein per 100 g</span>
+                {swapping != null && items[swapping] && <SwapDelta from={items[swapping]} to={f} servings={nServings} />}
               </span>
             </button>
           ))}
@@ -373,3 +375,19 @@ function Choice({ on, set, icon, title, sub, tag, testid }: { on: boolean; set: 
   );
 }
 
+
+/** Before → after for one serving if this food replaces the ingredient (same weight). Unknown stays unknown. */
+function SwapDelta({ from, to, servings }: { from: { grams: number; per100: Food['per100'] }; to: Food; servings: number }) {
+  const row = (label: string, k: 'kcal' | 'protein' | 'carbs' | 'fat', unit: string) => {
+    const a = from.per100[k], b = to.per100[k];
+    if (a == null || b == null) return <span key={k}>{label} ?</span>;
+    const d = ((b - a) * from.grams) / 100 / servings;
+    const r = Math.round(d * (unit === 'kcal' ? 1 : 10)) / (unit === 'kcal' ? 1 : 10);
+    return <span key={k} className={r > 0 ? 'text-ink' : r < 0 ? 'text-silver' : ''}>{label} {r > 0 ? '+' : ''}{r} {unit}</span>;
+  };
+  return (
+    <span className="num mt-0.5 flex flex-wrap gap-x-2 text-[12px] font-semibold text-accent" data-testid="swap-delta">
+      <span className="text-dim">Per serving:</span>{row('Calories', 'kcal', 'kcal')}{row('Protein', 'protein', 'g')}{row('Carbs', 'carbs', 'g')}{row('Fat', 'fat', 'g')}
+    </span>
+  );
+}

@@ -5,7 +5,9 @@ import { todayKey } from '@/lib/dates';
 import { cx, fmt } from './ui';
 import { haptic, toast } from './fx';
 
-const SITES = ['Waist', 'Hips', 'Chest', 'Arms', 'Thighs', 'Neck'];
+const SITES = ['Waist', 'Hips', 'Chest', 'Arms', 'Thighs', 'Neck', 'Body fat'];
+/** Body fat is a percentage (from a smart scale or a caliper test), never converted to inches. */
+const PCT = 'Body fat';
 const IN = 2.54;
 
 /** Optional, private body measurements: add one in seconds, see the change since the first. */
@@ -14,8 +16,8 @@ export function Measurements() {
   const add = useStore((s) => s.addMeasurement);
   const remove = useStore((s) => s.removeMeasurement);
   const inches = useStore((s) => s.settings.bodyUnit === 'lb');
-  const unit = inches ? 'in' : 'cm';
-  const show = (cm: number) => fmt(inches ? cm / IN : cm, 1);
+  const unitOf = (s: string) => (s === PCT ? '%' : inches ? 'in' : 'cm');
+  const show = (cm: number, s = '') => fmt(inches && s !== PCT ? cm / IN : cm, 1);
   const [site, setSite] = useState('Waist');
   const [custom, setCustom] = useState('');
   const [value, setValue] = useState('');
@@ -31,11 +33,12 @@ export function Measurements() {
 
   const name = site === 'Other' ? custom.trim() : site;
   const num = Number(value.replace(',', '.'));
-  const ok = name.length > 0 && num > 0 && num < (inches ? 120 : 300);
+  const unit = unitOf(name);
+  const ok = name.length > 0 && num > 0 && (name === PCT ? num < 75 : num < (inches ? 120 : 300));
 
   function save() {
     if (!ok) return;
-    add({ date: todayKey(), site: name, cm: Math.round((inches ? num * IN : num) * 10) / 10 });
+    add({ date: todayKey(), site: name, cm: Math.round((inches && name !== PCT ? num * IN : num) * 10) / 10 });
     haptic(); toast(`${name} saved`);
     setValue(''); setOpen(false);
   }
@@ -46,7 +49,7 @@ export function Measurements() {
         <h2 className="flex items-center gap-2 text-lg font-bold"><Ruler size={18} className="text-accent" /> Body measurements</h2>
         <button onClick={() => setOpen((v) => !v)} className="chip !h-9">{open ? 'Close' : '+ Add'}</button>
       </div>
-      <p className="mt-1 text-sm text-silver">Optional and private. Measure at the same time of day for a fair comparison.</p>
+      <p className="mt-1 text-sm text-silver">Optional and private. Measure at the same time of day for a fair comparison. Body fat is in %, from a smart scale or a test.</p>
 
       {open && (
         <div className="mt-4 space-y-3">
@@ -73,15 +76,15 @@ export function Measurements() {
               <div key={s} className="py-2.5">
                 <button onClick={() => setHistory(history === s ? null : s)} className="flex w-full items-center gap-3 text-left">
                   <span className="flex-1 font-semibold">{s}</span>
-                  <span className="num font-bold">{show(last.cm)} {unit}</span>
-                  {rows.length > 1 && <span className={cx('num w-16 text-right text-sm font-semibold', Math.abs(diff) < 0.05 ? 'text-silver' : 'text-accent')}>{diff > 0 ? '+' : diff < 0 ? '−' : ''}{show(Math.abs(diff))}</span>}
+                  <span className="num font-bold">{show(last.cm, s)} {unitOf(s)}</span>
+                  {rows.length > 1 && <span className={cx('num w-16 text-right text-sm font-semibold', Math.abs(diff) < 0.05 ? 'text-silver' : 'text-accent')}>{diff > 0 ? '+' : diff < 0 ? '−' : ''}{show(Math.abs(diff), s)}</span>}
                 </button>
                 {history === s && (
                   <ul className="mt-2 space-y-1">
                     {[...rows].reverse().map((r) => (
                       <li key={r.id} className="flex items-center gap-3 text-sm text-silver">
                         <span className="flex-1">{new Date(`${r.date}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                        <span className="num font-semibold text-ink">{show(r.cm)} {unit}</span>
+                        <span className="num font-semibold text-ink">{show(r.cm, s)} {unitOf(s)}</span>
                         <button onClick={() => { remove(r.id); toast('Removed'); }} className="grid h-8 w-8 place-items-center rounded-full text-dim" aria-label={`Delete ${s} on ${r.date}`}><Trash2 size={15} /></button>
                       </li>
                     ))}

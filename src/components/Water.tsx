@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Droplet, GlassWater, Plus, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { BOTTLES, DAY_PARTS, dayPartNow, fmtMl, type DayPart } from '@/lib/water';
-import { formatTime } from '@/lib/dates';
+import { addDays, formatTime, fromKey } from '@/lib/dates';
 import { haptic, toast } from './fx';
 import { Sheet, cx, fmt } from './ui';
 
@@ -93,6 +93,7 @@ export function WaterSheet({ date, open, onClose }: { date: string; open: boolea
       ) : (
         <button onClick={() => setShowCustom(true)} className="btn-ghost mt-3 w-full">Enter custom amount</button>
       )}
+      <WaterTrend date={date} />
       {(drinks.length > 0 || untracked > 0) && (
         <>
           <p className="mt-6 text-[15px] font-bold">Logged today · {fmt(total / 1000, 2)} L</p>
@@ -108,5 +109,33 @@ export function WaterSheet({ date, open, onClose }: { date: string; open: boolea
         </>
       )}
     </Sheet>
+  );
+}
+
+/** Hydration over the last 7 or 30 days: daily bars against the goal, the average and goal days. */
+function WaterTrend({ date }: { date: string }) {
+  const water = useStore((s) => s.water);
+  const goal = waterGoal(useStore((s) => s.profile?.bodyWeightKg), useStore((s) => s.settings.waterGoalMl));
+  const [span, setSpan] = useState<7 | 30>(7);
+  const days = Array.from({ length: span }, (_, i) => addDays(date, i - span + 1));
+  const vals = days.map((d) => water?.[d] ?? 0);
+  const logged = vals.filter((v) => v > 0);
+  if (!logged.length) return null;
+  const avg = logged.reduce((a, b) => a + b, 0) / logged.length;
+  const hit = vals.filter((v) => v >= goal).length;
+  const top = Math.max(goal, ...vals);
+  return (
+    <section className="mt-6" data-testid="water-trend">
+      <div className="flex items-center justify-between">
+        <p className="text-[15px] font-bold">Your water trend</p>
+        <div className="flex gap-1">{([7, 30] as const).map((n) => <button key={n} onClick={() => setSpan(n)} aria-pressed={span === n} className={cx('chip !h-8 !px-3 text-[13px]', span === n && 'chip-on')}>{n} days</button>)}</div>
+      </div>
+      <div className="relative mt-3 flex h-24 items-end gap-[3px]" role="img" aria-label={`Water over the last ${span} days`}>
+        <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#4AA3DF]/60" style={{ bottom: `${(goal / top) * 100}%` }} />
+        {vals.map((v, i) => <div key={days[i]} title={`${fromKey(days[i]).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}: ${fmtMl(v)}`} className={cx('flex-1 rounded-t', v >= goal ? 'bg-[#4AA3DF]' : 'bg-[#4AA3DF]/45')} style={{ height: `${Math.max(v ? 3 : 1, (v / top) * 100)}%` }} />)}
+      </div>
+      {span === 7 && <div className="mt-1 flex gap-[3px] text-center text-[11px] text-dim">{days.map((d) => <span key={d} className="flex-1">{fromKey(d).toLocaleDateString(undefined, { weekday: 'narrow' })}</span>)}</div>}
+      <p className="mt-2 text-[13px] text-silver">Average <b className="num text-ink">{fmt(avg / 1000, 1)} L</b> on days you logged · goal reached on <b className="num text-ink">{hit}</b> of {span} days</p>
+    </section>
   );
 }
