@@ -10,7 +10,7 @@ import { sumEntries, dailyGoal } from '@/lib/nutrition';
 import { dailyTargets } from '@/lib/energy';
 import { splitName } from '@/lib/foods';
 import { Segmented, cx, fmt } from '@/components/ui';
-import { downloadDailyReport } from '@/lib/dailyReport';
+import { downloadReport, reportFileName } from '@/lib/dailyReport';
 import { activityName } from '@/lib/exercise';
 import { fmtSleep } from '@/components/Sleep';
 
@@ -116,39 +116,8 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
   const maxBar = Math.max(targets?.kcal ?? 0, ...bars.map((b) => b.kcal ?? 0), 1);
   const askReport = () => nav(`/coach?ask=${encodeURIComponent(`About my ${period === 'day' ? 'day' : period} (${r.label}): I logged ${now.logged} of ${length} days, averaging ${now.kcal == null ? '?' : Math.round(now.kcal)} kcal and ${now.protein == null ? '?' : Math.round(now.protein)} g protein. `)}`);
   const kind = period === 'day' ? 'daily' : period === 'week' ? 'weekly' : period === 'month' ? 'monthly' : period === 'year' ? 'yearly' : 'custom';
-  /** A real PDF file saved to the phone (share sheet on phones, download on computers). */
-  const savePdf = async () => {
-    const { jsPDF } = await import('jspdf');
-    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
-    let y = 56;
-    const line = (t: string, size = 11, bold = false, gap = 18) => { if (y > 790) { doc.addPage(); y = 56; } doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.text(t, 48, y); y += gap; };
-    line(`Nutivili AI ${kind} report`, 20, true, 26);
-    line(r.label, 13, false, 26);
-    if (now.logged === 0) line('No food logged in this period. Missing days are not counted as zero.');
-    else {
-      line(`Daily averages on the ${now.logged} of ${length} days you logged (change vs previous ${periodWord})`, 11, true, 22);
-      for (const [label, value, change] of rows) line(`${label}: ${value}${change ? `   (${change})` : ''}`);
-      y += 8;
-      line('Highlights', 11, true, 22);
-      line(`Days hitting protein: ${now.proteinDays} of ${now.logged}`);
-      line(`Workouts: ${now.workouts} · ${now.minutes} min${now.km ? ` · ${fmt(now.km, 1)} km` : ''}`);
-      line(`Latest weight: ${now.lastWeight ? w(now.lastWeight) : '—'}`);
-      line(`Weight change: ${now.weightChange == null ? '—' : `${now.weightChange >= 0 ? '+' : '−'}${w(Math.abs(now.weightChange))}`}`);
-      if (now.top.length) { y += 8; line('Most logged foods', 11, true, 22); now.top.forEach(([f, c], i) => line(`${i + 1}. ${f} — ${c}×`)); }
-    }
-    y += 12;
-    line('General wellness information from your own logs, not medical advice. Scanned portions are estimates.', 9, false);
-    if (now.logged) { y += 8; line(period === 'month' ? 'Three priorities for next month' : 'Recommendations', 11, true, 22); advice.forEach((a) => doc.splitTextToSize(`• ${a}`, 500).forEach((t: string) => line(t, 10, false, 15))); }
-    if (bars.length && now.logged) { y += 8; line('Day by day', 11, true, 22); for (const b of bars) line(`${fmtDay(b.d)}: ${b.kcal == null ? 'not logged' : `${fmt(b.kcal)} kcal`}`, 10, false, 15); }
-    const name = `Nutivili_${kind[0].toUpperCase()}${kind.slice(1)}_Report_${r.from}.pdf`;
-    const file = new File([doc.output('blob')], name, { type: 'application/pdf' });
-    try {
-      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: `Nutivili ${kind} report` }); return; }
-    } catch (e) { if ((e as Error).name === 'AbortError') return; }
-    const url = URL.createObjectURL(file);
-    const a = document.createElement('a'); a.href = url; a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-  };
+  /** The full report for the chosen period (overview, chart, day-by-day table, every day in detail) as a PDF. */
+  const savePdf = () => downloadReport(r.from, r.to, kind);
 
   /** Every month with food logged, one summary each, in a single PDF. */
   const saveAllPdf = async () => {
@@ -182,7 +151,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
       <header className={embedded ? 'flex items-center justify-end gap-3 pb-3 print:hidden' : 'pt-safe flex items-center gap-3 pb-4 print:hidden'}>
         {!embedded && <button onClick={() => nav(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>}
         {!embedded && <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Reports</h1>}
-        <button onClick={() => void (period === 'day' ? downloadDailyReport(day) : savePdf())} className="chip !h-10"><Download size={15} /> PDF</button>
+        <button onClick={() => void savePdf()} className="chip !h-10" data-testid="report-pdf"><Download size={15} /> PDF</button>
         <button onClick={() => void saveAllPdf()} className="chip !h-10" data-testid="report-all"><Download size={15} /> All</button>
       </header>
       <div className="print:hidden"><Segmented full value={period} onChange={(p) => { setPeriod(p); setOffset(0); }} options={[{ value: 'day', label: 'Daily' }, { value: 'week', label: 'Weekly' }, { value: 'month', label: 'Monthly' }, { value: 'year', label: 'Yearly' }, { value: 'custom', label: 'Custom' }]} /></div>
@@ -190,8 +159,6 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
       {period === 'day' && (
         <div className="mt-4 print:hidden">
           <label className="text-xs font-semibold text-silver">Day<input type="date" aria-label="Day" className="field mt-1" value={day} max={todayKey()} onChange={(e) => e.target.value && setDay(e.target.value)} /></label>
-          <button onClick={() => void downloadDailyReport(day)} className="btn-primary mt-3 w-full"><Download size={17} /> Download full daily report (PDF)</button>
-          <p className="mt-2 text-xs text-dim">Every food with amounts and macros, meal totals, all vitamins and minerals, water by time of day, sleep, steps, activities and weight.</p>
         </div>
       )}
       {period === 'custom' && (
@@ -205,6 +172,8 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
         <p className="text-center font-bold">Nutivili AI {kind} report · {r.label}</p>
         <button disabled={period === 'day' ? day >= todayKey() : offset === 0 || period === 'custom'} onClick={() => (period === 'day' ? setDay((d) => addDays(d, 1)) : setOffset((o) => Math.max(0, o - 1)))} className="grid h-10 w-10 place-items-center rounded-full bg-surface disabled:opacity-30 print:hidden" aria-label="Next"><ChevronRight size={18} /></button>
       </div>
+      <button onClick={() => void savePdf()} className="btn-primary mt-3 w-full print:hidden" data-testid="report-download"><Download size={17} /> Download {kind} report (PDF)</button>
+      <p className="mt-1.5 text-center text-xs text-dim print:hidden">{reportFileName(kind, r.from, r.to)} · overview, charts, every day’s food, water, sleep, activity, plan and weight</p>
 
       {now.logged === 0 ? (
         <p className="card mt-4 p-5 text-sm text-silver">No food logged in this {periodWord}. Missing days aren’t counted as zero, so there’s nothing to report yet.</p>

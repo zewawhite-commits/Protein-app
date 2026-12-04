@@ -35,7 +35,7 @@ const NAV: [RegExp, string, string][] = [
   [/^(?:my |the )?(?:grocery|shopping)(?: list)?s?$/, '/grocery', 'Grocery lists'],
   [/^(?:my |the )?pantry$/, '/grocery?pantry=1', 'Pantry'],
   [/^(?:my )?(?:food )?diary$/, '/history', 'Food diary'],
-  [/^(?:my )?reports?$/, '/insights?tab=reports', 'Reports'],
+  [/^(?:my )?reports?$/, '/reports', 'Reports'],
   [/^(?:my )?(?:workouts?|exercises?|training)$/, '/train', 'Workouts'],
   [/^(?:my )?settings$/, '/settings', 'Settings'],
   [/^(?:the )?coach$|^nutivili ai$/, '/coach', 'Coach'],

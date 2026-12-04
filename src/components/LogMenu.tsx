@@ -39,7 +39,7 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
               </button>
             ))}
           </div>
-          <button onClick={() => go('/insights?tab=reports')} className="mt-3 flex w-full items-center gap-3 rounded-[22px] bg-raised px-4 py-3 text-left" data-testid="menu-reports">
+          <button onClick={() => go('/reports')} className="mt-3 flex w-full items-center gap-3 rounded-[22px] bg-raised px-4 py-3 text-left" data-testid="menu-reports">
             <BarChart3 size={18} className="text-accent" /><span className="flex-1 font-semibold">Reports</span><span className="text-sm text-silver">Daily, weekly, monthly</span>
           </button>
         </div>

@@ -27,6 +27,7 @@ import Profile from './pages/Profile';
 import Onboarding from './pages/Onboarding';
 
 const Insights = lazy(() => import('./pages/Insights'));
+const ReportsPage = lazy(() => import('./pages/Reports'));
 const Plants = lazy(() => import('./pages/Plants'));
 const Streak = lazy(() => import('./pages/Streak'));
 const Recipes = lazy(() => import('./pages/Recipes'));
@@ -109,7 +110,7 @@ export default function App() {
         <Route path="refunds" element={<Refunds />} />
         <Route path="credits" element={<Credits />} />
         <Route path="help" element={<Help />} />
-        <Route path="reports" element={<Navigate to="/insights?tab=reports" replace />} />
+        <Route path="reports" element={<ReportsPage />} />
         <Route path="routines" element={<Routines />} />
         <Route path="workout" element={<LiveWorkout />} />
         <Route path="train" element={<Train />} />
