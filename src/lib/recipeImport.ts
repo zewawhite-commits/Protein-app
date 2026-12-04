@@ -20,7 +20,11 @@ export interface ImportedIngredient {
   /** True when the recipe gives no quantity and the grams are a guess. */
   guessed: boolean;
 }
-export interface ImportedRecipe { isRecipe: boolean; title: string; servings: number; ingredients: ImportedIngredient[]; steps: string[]; note: string }
+export interface ImportedRecipe {
+  isRecipe: boolean; title: string; servings: number; ingredients: ImportedIngredient[]; steps: string[]; note: string;
+  /** Titles of the other recipes in the same document or text (a cookbook PDF), so the person can pick one. */
+  otherRecipes?: string[];
+}
 
 const SCHEMA = {
   type: 'object',
@@ -46,8 +50,9 @@ const SCHEMA = {
     },
     steps: { type: 'array', items: { type: 'string' } },
     note: { type: 'string' },
+    otherRecipes: { type: 'array', items: { type: 'string' } },
   },
-  required: ['isRecipe', 'title', 'servings', 'ingredients', 'steps', 'note'],
+  required: ['isRecipe', 'title', 'servings', 'ingredients', 'steps', 'note', 'otherRecipes'],
   additionalProperties: false,
 } as const;
 
@@ -59,12 +64,17 @@ const SYSTEM = `You read recipes for a nutrition app. Extract the ingredient lis
 - "servings": the number of servings stated, else a sensible estimate (at least 1).
 - If the text or photo is not a recipe, set isRecipe false, leave ingredients empty and explain in "note". Otherwise "note" is "" or one short sentence about anything unclear.
 - "steps": the method/instructions as written, one step per entry, in order (empty if the recipe has none). Copy them; don't rewrite or add steps.
+- Ingredients and method are separate: never put a cooking instruction in the ingredient list, never put an ingredient line in the steps, and keep the steps in their original order.
+- Several recipes in one document (a cookbook or a page of recipes): extract only ONE — the one named after "Recipe to extract:" if given, otherwise the first — and list the titles of all the others in "otherRecipes" (empty when there's only one).
 - Never invent ingredients or amounts that aren't in the recipe.`;
 
-export async function importRecipeWithClient(client: Anthropic, input: { text?: string; image?: { data: string; mediaType: 'image/jpeg' | 'image/png' | 'image/webp' } }): Promise<ImportedRecipe> {
-  const content = input.image
-    ? [{ type: 'image' as const, source: { type: 'base64' as const, media_type: input.image.mediaType, data: input.image.data } }, { type: 'text' as const, text: 'Extract this recipe.' }]
-    : `Extract this recipe:\n\n${(input.text ?? '').slice(0, 15000)}`;
+export async function importRecipeWithClient(client: Anthropic, input: { text?: string; image?: { data: string; mediaType: 'image/jpeg' | 'image/png' | 'image/webp' }; pdf?: { data: string }; pick?: string }): Promise<ImportedRecipe> {
+  const ask = `Extract this recipe.${input.pick ? `\nRecipe to extract: ${input.pick.slice(0, 120)}` : ''}`;
+  const content = input.pdf
+    ? [{ type: 'document' as const, source: { type: 'base64' as const, media_type: 'application/pdf' as const, data: input.pdf.data } }, { type: 'text' as const, text: ask }]
+    : input.image
+    ? [{ type: 'image' as const, source: { type: 'base64' as const, media_type: input.image.mediaType, data: input.image.data } }, { type: 'text' as const, text: ask }]
+    : `${ask}\n\n${(input.text ?? '').slice(0, 15000)}`;
   const res = await client.beta.messages.create({
     model: RECOGNITION_MODEL,
     max_tokens: 6000,
@@ -97,6 +107,7 @@ export function cleanImported(raw: unknown): ImportedRecipe {
       form: (['raw', 'cooked', 'dry', 'na'] as const).includes(i?.form as never) ? i.form : 'na',
       guessed: i?.guessed === true,
     })).filter((i) => i.name),
+    otherRecipes: (Array.isArray(r.otherRecipes) ? r.otherRecipes : []).map((x) => s(x, 80)).filter(Boolean).slice(0, 60),
   };
 }
 

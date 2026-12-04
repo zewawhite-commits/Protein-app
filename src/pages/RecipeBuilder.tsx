@@ -4,7 +4,7 @@ import { IngredientAmount } from '@/components/IngredientAmount';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Lock, Plus, Search, Trash2, Share2 } from 'lucide-react';
+import { ArrowLeft, Lock, Plus, Search, Trash2, Share2, TriangleAlert } from 'lucide-react';
 import { useHasTier } from '@/lib/perks';
 import { useStore } from '@/store/useStore';
 import { useFoodDb } from '@/lib/hooks';
@@ -20,6 +20,8 @@ import { MEAL_LABELS } from '@/lib/meals';
 import type { Meal } from '@/lib/types';
 import { BookOpen, CalendarPlus, Apple } from 'lucide-react';
 import { plateParts } from '@/lib/plate';
+import { useAvoid } from '@/components/Allergy';
+import { ALLERGEN_NAMES, allergensInAll } from '@/lib/allergens';
 
 export { recipePer100 } from '@/lib/recipeMath';
 import { recipePer100 } from '@/lib/recipeMath';
@@ -140,9 +142,9 @@ export default function RecipeBuilder() {
   }, [db]); // eslint-disable-line react-hooks/exhaustive-deps
   const imported = (r: ImportResult) => {
     // The recipe's own title wins over a name we made up from the ingredients; a name you typed stays.
-    if (r.title && (!name.trim() || autoName.current)) { autoName.current = false; setName(r.title.slice(0, 60)); }
+    if (r.title && (!name.trim() || autoName.current || r.replace)) { autoName.current = false; setName(r.title.slice(0, 60)); }
     if (r.servings) setServings(String(r.servings));
-    setItems((cur) => [...cur, ...r.items]);
+    setItems((cur) => (r.replace ? r.items : [...cur, ...r.items]));
     if (r.steps.length) setSteps(r.steps.join('\n'));
     setCheck(r);
     toast(`${r.items.length} ingredient${r.items.length === 1 ? '' : 's'} added`);
@@ -230,6 +232,7 @@ export default function RecipeBuilder() {
         </div>
       )}
       {!existing && !base && <div className="mb-5" ref={(el) => { if (el && params.get('import') && !importScrolled.current) { importScrolled.current = true; el.scrollIntoView({ block: 'start' }); } }}><RecipeImport onImported={imported} /></div>}
+      {check && <ImportAllergens lines={[...check.lines, ...check.unmatched, ...check.items.map((i) => i.name)]} />}
       {check && (check.unmatched.length > 0 || check.guessed.length > 0 || check.missing.length > 0 || check.note) && (
         <div className="mb-5 rounded-[20px] bg-warn/15 p-4 text-sm">
           <p className="font-bold">Please check</p>
@@ -401,5 +404,27 @@ function SwapDelta({ from, to, servings }: { from: { grams: number; per100: Food
     <span className="num mt-0.5 flex flex-wrap gap-x-2 text-[12px] font-semibold text-accent" data-testid="swap-delta">
       <span className="text-dim">Per serving:</span>{row('Calories', 'kcal', 'kcal')}{row('Protein', 'protein', 'g')}{row('Carbs', 'carbs', 'g')}{row('Fat', 'fat', 'g')}
     </span>
+  );
+}
+
+/**
+ * Allergens in an imported recipe, from every ingredient line. Anything on the person's avoid list
+ * is a red warning; the common allergens are always listed so nobody has to read every line.
+ */
+function ImportAllergens({ lines }: { lines: string[] }) {
+  const avoid = useAvoid();
+  const mine = useMemo(() => allergensInAll(lines, avoid), [lines, avoid]);
+  const common = useMemo(() => allergensInAll(lines, ALLERGEN_NAMES).filter((a) => !mine.includes(a)), [lines, mine]);
+  if (!mine.length && !common.length) return null;
+  return (
+    <div className="mb-3 space-y-2" data-testid="import-allergens">
+      {mine.length > 0 && (
+        <div role="alert" className="flex items-start gap-3 rounded-[20px] bg-danger/10 px-4 py-3 text-danger">
+          <TriangleAlert size={18} className="mt-0.5 shrink-0" />
+          <p className="text-[14px] font-semibold leading-snug">Contains {mine.join(', ').toLowerCase()}, on your avoid list.<span className="block font-normal opacity-90">Swap or remove those ingredients before you save or plan it.</span></p>
+        </div>
+      )}
+      {common.length > 0 && <p className="rounded-2xl bg-raised px-4 py-3 text-[14px]"><b>May contain:</b> {common.join(', ')}. <span className="text-silver">From the ingredient names; check packaged ingredients’ labels.</span></p>}
+    </div>
   );
 }

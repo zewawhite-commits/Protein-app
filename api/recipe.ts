@@ -16,7 +16,7 @@ import { cleanContext } from './_lib/context.js';
 
 export async function POST(request: Request): Promise<Response> {
   if (!process.env.ANTHROPIC_API_KEY) return json({ error: 'Recipes aren’t switched on yet.' }, 501);
-  const body = (await request.json().catch(() => null)) as { context?: unknown; request?: unknown; import?: { text?: unknown; url?: unknown; image?: { data?: unknown; mediaType?: unknown } } } | null;
+  const body = (await request.json().catch(() => null)) as { context?: unknown; request?: unknown; import?: { text?: unknown; url?: unknown; image?: { data?: unknown; mediaType?: unknown }; pdf?: { data?: unknown }; pick?: unknown } } | null;
   // Importing a recipe (pasted text, a link or a photo) has its own allowance (Free: 1 a day).
   if (body?.import) return importRecipe(request, body.import);
   const g = await gate(request, 'recipe');
@@ -40,14 +40,14 @@ export async function POST(request: Request): Promise<Response> {
   }
 }
 
-async function importRecipe(request: Request, input: { text?: unknown; url?: unknown; image?: { data?: unknown; mediaType?: unknown } }): Promise<Response> {
+async function importRecipe(request: Request, input: { text?: unknown; url?: unknown; image?: { data?: unknown; mediaType?: unknown }; pdf?: { data?: unknown }; pick?: unknown }): Promise<Response> {
   // The same recipe (text, link or photo) imported again recently: the saved answer, free and not counted.
   const me = (await whoIs(request)).user;
-  const ck = me ? cacheKey(me.id, 'import', JSON.stringify({ t: input.text, u: input.url, i: typeof input.image?.data === 'string' ? input.image.data : '' })) : null;
+  const ck = me ? cacheKey(me.id, 'import', JSON.stringify({ t: input.text, u: input.url, i: typeof input.image?.data === 'string' ? input.image.data : '', d: typeof input.pdf?.data === 'string' ? input.pdf.data : '', p: input.pick })) : null;
   if (ck) { const saved = await cacheGet<Record<string, unknown>>(ck); if (saved) return json({ ...saved, cached: true }); }
   const g = await gate(request, 'import'); // Unlimited for everyone, no credits: only the burst throttle and duplicate guard.
   if (!g.ok) return json(g.body, g.status);
-  if (await isDuplicate(g.who.userId, JSON.stringify({ t: input.text, u: input.url, i: typeof input.image?.data === 'string' ? input.image.data.slice(0, 4096) : '' }))) return refundOnError(g, json({ error: 'Already reading that recipe. Give it a moment.', duplicate: true }, 409));
+  if (await isDuplicate(g.who.userId, JSON.stringify({ t: input.text, u: input.url, i: typeof input.image?.data === 'string' ? input.image.data.slice(0, 4096) : '', d: typeof input.pdf?.data === 'string' ? input.pdf.data.slice(0, 4096) : '', p: input.pick }))) return refundOnError(g, json({ error: 'Already reading that recipe. Give it a moment.', duplicate: true }, 409));
   try {
     let text = typeof input.text === 'string' ? input.text.trim() : '';
     if (!text && typeof input.url === 'string') {
@@ -62,8 +62,11 @@ async function importRecipe(request: Request, input: { text?: unknown; url?: unk
     const img = input.image;
     const image = img && typeof img.data === 'string' && ['image/jpeg', 'image/png', 'image/webp'].includes(String(img.mediaType)) && img.data.length < 7_000_000
       ? { data: img.data, mediaType: img.mediaType as 'image/jpeg' } : undefined;
-    if (!text && !image) return refundOnError(g, json({ error: 'Paste a recipe, add a link or a photo.' }, 400));
-    const imported = await importRecipeWithClient(aiClient('import', g.who), { text, image });
+    // A PDF (cookbook page, downloaded recipe, scanned page): read as it is, up to about 3 MB.
+    const pdf = typeof input.pdf?.data === 'string' && input.pdf.data.length < 4_200_000 && /^[A-Za-z0-9+/=]+$/.test(input.pdf.data.slice(0, 200)) ? { data: input.pdf.data } : undefined;
+    const pick = typeof input.pick === 'string' ? input.pick.trim().slice(0, 120) : undefined;
+    if (!text && !image && !pdf) return refundOnError(g, json({ error: 'Paste a recipe, add a link, a photo or a document.' }, 400));
+    const imported = await importRecipeWithClient(aiClient('import', g.who), { text, image, pdf, pick });
     if (ck && imported.isRecipe) await cacheSet(ck, imported, 7 * 24 * 3600);
     return json(imported);
   } catch (e) {
