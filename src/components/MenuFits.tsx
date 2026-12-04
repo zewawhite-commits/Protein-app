@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
-import { ChevronRight, Utensils } from 'lucide-react';
+import { ChevronRight, MessageCircle, Utensils } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { isPremiumActive } from '@/lib/premium';
 import { useStore } from '@/store/useStore';
 import { useDay } from '@/lib/hooks';
 import { dailyTargets } from '@/lib/energy';
@@ -16,6 +18,8 @@ export function MenuFits({ matches, date, onPick }: { matches: MatchedItem[]; da
   const profile = useStore((s) => s.profile);
   const { totals, goal } = useDay(date);
   const avoid = useAvoid();
+  const nav = useNavigate();
+  const plus = useStore((s) => isPremiumActive(s.premium) || s.serverTier === 'plus' || s.serverTier === 'pro');
   const t = profile ? dailyTargets(profile, goal) : null;
   const kcalLeft = t ? t.kcal - totals.kcal : null;
   const proteinLeft = Math.max(0, goal - totals.protein);
@@ -54,6 +58,11 @@ export function MenuFits({ matches, date, onPick }: { matches: MatchedItem[]; da
       </ul>
       {ranked.some((r) => r.allergens.length) && <p className="mt-2 text-[12px] text-danger">Dishes that may contain something on your avoid list aren’t suggested.</p>}
       <p className="mt-2 text-[12px] text-dim">Restaurant recipes vary — ask how a dish is cooked, and check the full list below.</p>
+      <button
+        onClick={() => nav(`/coach?ask=${encodeURIComponent(`I'm at a restaurant. The menu has: ${matches.map((m) => m.item.name).slice(0, 40).join(', ')}. What should I order for my goals, and how should I ask for it to be made?`)}`)}
+        className="chip mt-3 !h-10 w-full justify-center text-[14px]" data-testid="menu-ask-coach">
+        <MessageCircle size={15} /> Ask Coach what to order{!plus && <span className="ml-1 text-[10px] font-bold text-accent">PLUS</span>}
+      </button>
     </section>
   );
 }

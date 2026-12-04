@@ -1321,7 +1321,10 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
           <button onClick={() => onFix(servings)} className="btn-primary w-full">Pick matches</button>
         ) : (
           <>
-            <button onClick={() => onDone(usable, extras)} className="btn-primary w-full" data-testid="scan-add-diary">Add to diary</button>
+            <div className="flex gap-2">
+              <button onClick={() => onDone(usable, extras)} className="btn-primary flex-[1.6] whitespace-nowrap" data-testid="scan-add-diary">Add to Diary</button>
+              <button onClick={() => { haptic(); toast('Not added — it’s kept in your scan history'); onClose(); }} className="btn-ghost flex-1 whitespace-nowrap !px-3 text-[15px]" data-testid="scan-just-viewing">Just viewing</button>
+            </div>
             <div className="mt-2 grid grid-cols-3 gap-2">
               <button onClick={() => { onSaveLater(usable, extras, dishName(matches.map((m) => m.item.name))); setSaved(true); }} disabled={saved} className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-raised text-[13px] font-semibold disabled:text-accent" data-testid="scan-save-later"><Bookmark size={15} /> {saved ? 'Saved' : 'Save for later'}</button>
               <button onClick={() => onPlan(usable, extras)} className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-raised text-[13px] font-semibold" data-testid="scan-plan"><CalendarPlus size={15} /> Plan it</button>
