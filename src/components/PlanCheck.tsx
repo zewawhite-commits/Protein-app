@@ -66,6 +66,22 @@ export function PlanCheckSheet({ entry, onClose }: { entry: LogEntry | null; onC
 }
 
 /** On Home: planned meals whose time has passed (last 3 days), one card, asked once each. */
+/**
+ * Confirm several planned foods at once ("I ate everything as planned"), with Undo. Only food
+ * on today or earlier; each keeps its planned amount so planned vs eaten stays visible.
+ */
+export function confirmAllPlanned(list: LogEntry[]) {
+  const today = todayKey();
+  const due = list.filter((e) => e.planned && !e.skipped && e.date <= today);
+  if (!due.length) return 0;
+  const { updateEntry } = useStore.getState();
+  const before = due.map((e) => ({ id: e.id, patch: { planned: e.planned, skipped: e.skipped, planGrams: e.planGrams, grams: e.grams, date: e.date } }));
+  for (const e of due) updateEntry(e.id, answers.ate(e, e.planGrams ?? e.grams, today) as never);
+  haptic([10, 30, 10]);
+  toast(`${due.length} planned item${due.length === 1 ? '' : 's'} added to your diary`, { action: { label: 'Undo', run: () => before.forEach((b) => updateEntry(b.id, b.patch as never)) } });
+  return due.length;
+}
+
 export function PlanDueCard() {
   const entries = useStore((s) => s.entries);
   const [open, setOpen] = useState<LogEntry | null>(null);
@@ -83,6 +99,7 @@ export function PlanDueCard() {
           </li>
         ))}
       </ul>
+      {due.length > 1 && <button onClick={() => confirmAllPlanned(due)} className="btn-ghost mt-3 w-full !h-10 text-[14px]" data-testid="plan-due-all"><Check size={16} /> Ate all as planned</button>}
       <PlanCheckSheet entry={open} onClose={() => setOpen(null)} />
     </section>
   );

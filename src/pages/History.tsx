@@ -12,7 +12,7 @@ import { Empty, PageHeader, Ring, Segmented, Sheet, cx, fmt } from '@/components
 import { ActivitySummary } from '@/components/Movement';
 import { ExerciseList } from '@/components/LogMenu';
 import { FoodSheet } from '@/components/FoodSheet';
-import { PlanCheckSheet } from '@/components/PlanCheck';
+import { PlanCheckSheet, confirmAllPlanned } from '@/components/PlanCheck';
 import { EntryRow } from '@/components/EntryRow';
 import { MealDateSheet } from '@/components/MealDateSheet';
 import { dailyTargets } from '@/lib/energy';
@@ -160,7 +160,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           {detailed && stat('Carbs', totals.carbs, targets?.carbs)}
           {detailed && stat('Fat', totals.fat, targets?.fat)}
         </div>
-        {planned.length > 0 && <p className="mt-2 px-1 text-[13px] text-silver" data-testid="planned-note">Planned, not counted yet: <span className="num font-semibold text-ink">{fmt(plannedKcal)} kcal</span> in {planned.length} item{planned.length === 1 ? '' : 's'}. Tap one when you’ve eaten it.</p>}
+        {planned.length > 0 && <p className="mt-2 px-1 text-[13px] text-silver" data-testid="planned-note">Planned, not counted yet: <span className="num font-semibold text-ink">{fmt(plannedKcal)} kcal</span> in {planned.length} item{planned.length === 1 ? '' : 's'}. Tap one when you’ve eaten it.{date <= today && planned.length > 1 && <> <button onClick={() => confirmAllPlanned(planned)} className="font-semibold text-accent" data-testid="day-ate-all">Ate all as planned</button></>}</p>}
         <div className="mt-2 flex items-center gap-1.5">
           <StatusPill status={status} />
           {date <= today && eaten.length > 0 && <button onClick={toggleDone} aria-pressed={done} className={cx('chip !h-8 !px-2.5 text-[13px]', done && 'chip-on')} data-testid="day-done"><CheckCircle2 size={14} /> {done ? 'Complete' : 'Mark complete'}</button>}
@@ -245,6 +245,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
               {date !== today && list.some((e) => !e.planned) && item(<Copy size={18} />, 'Copy to today', () => copyTo(list.filter((e) => !e.planned), today, mealMenu.meal), 'meal-copy-today')}
               {item(<Copy size={18} />, 'Copy meal to another day…', () => setTarget({ kind: 'copy', list, meal: mealMenu.meal }), 'meal-copy')}
               {item(<MoveRight size={18} />, 'Move meal to another day or meal…', () => setTarget({ kind: 'move', list, meal: mealMenu.meal }), 'meal-move')}
+              {date <= today && list.some((e) => e.planned && !e.skipped) && item(<CheckCircle2 size={18} />, 'Ate all planned food in this meal', () => confirmAllPlanned(list), 'meal-ate-all')}
               {item(<ListChecks size={18} />, 'Select foods', () => { setSelecting(true); setPicked(list.map((e) => e.id)); })}
               {item(<Trash2 size={18} />, `Delete whole ${mealMenu.label.toLowerCase()}`, () => removeAll(list, mealMenu.label), 'meal-delete', true)}
             </div>

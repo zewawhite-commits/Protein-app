@@ -41,7 +41,7 @@ const GROUPS: [string, RegExp][] = [
   ['Dishes & meals', /dish|mixed|meal|entree|soup|pizza|burger|sandwich|restaurant|fast food/i],
 ];
 
-interface Filters { maxKcal?: number; minProtein?: number; maxCarbs?: number; maxFat?: number; group?: string; cuisine?: string; diet?: Diet }
+interface Filters { complete?: boolean; maxKcal?: number; minProtein?: number; maxCarbs?: number; maxFat?: number; group?: string; cuisine?: string; diet?: Diet }
 
 const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
 const nameHas = (name: string, q: string) => { const n = words(name); const t = words(q); return t.length > 0 && t.every((w) => n.some((x) => x.startsWith(w) || (w.length > 3 && x.startsWith(w.replace(/s$/, ''))))); };
@@ -84,7 +84,7 @@ export default function SearchPage() {
   const pantry = useStore((s) => s.pantry);
   const diet = useStore((s) => s.profile?.diet);
   const toggleFav = useStore((s) => s.toggleFavorite);
-  const nFilters = Object.values(filters).filter((v) => v != null && v !== '' && v !== 'all').length;
+  const nFilters = Object.values(filters).filter((v) => v != null && v !== '' && v !== 'all' && v !== false).length;
 
   const listen = () => {
     if (!SR) { toast('Voice isn’t available in this browser'); return; }
@@ -108,7 +108,8 @@ export default function SearchPage() {
     const p = parsed;
     const passFood = (f: Food) => {
       const n = f.per100;
-      return (filters.maxKcal == null || (n.kcal != null && n.kcal <= filters.maxKcal))
+      return (!filters.complete || (n.kcal != null && n.carbs != null && n.fat != null && n.fiber != null))
+        && (filters.maxKcal == null || (n.kcal != null && n.kcal <= filters.maxKcal))
         && (filters.minProtein == null || n.protein >= filters.minProtein)
         && (filters.maxCarbs == null || (n.carbs != null && n.carbs <= filters.maxCarbs))
         && (filters.maxFat == null || (n.fat != null && n.fat <= filters.maxFat))
@@ -494,6 +495,8 @@ function FiltersSheet({ open, onClose, value, onChange }: { open: boolean; onClo
         <div className="grid grid-cols-2 gap-3">
           {num('maxKcal', 'Max calories')}{num('minProtein', 'Min protein (g)')}{num('maxCarbs', 'Max carbs (g)')}{num('maxFat', 'Max fat (g)')}
         </div>
+        <label className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-3 text-[14px]"><span>Only foods with full numbers<span className="block text-[12px] text-silver">Hide records missing calories, carbs, fat or fibre</span></span>
+          <input type="checkbox" checked={!!v.complete} onChange={(e) => setV({ ...v, complete: e.target.checked })} className="h-5 w-5 accent-[var(--accent)]" data-testid="filter-complete" /></label>
         <label className="mt-3 block"><span className="text-[13px] font-semibold text-silver">Food category</span>
           <select value={v.group ?? ''} onChange={(e) => setV({ ...v, group: e.target.value || undefined })} className="field mt-1 !h-11"><option value="">Any</option>{GROUPS.map(([g]) => <option key={g}>{g}</option>)}</select>
         </label>
