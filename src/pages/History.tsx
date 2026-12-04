@@ -12,6 +12,7 @@ import { Empty, PageHeader, Ring, Segmented, cx, fmt } from '@/components/ui';
 import { ActivitySummary } from '@/components/Movement';
 import { ExerciseList } from '@/components/LogMenu';
 import { FoodSheet } from '@/components/FoodSheet';
+import { PlanCheckSheet } from '@/components/PlanCheck';
 import { EntryRow } from '@/components/EntryRow';
 import { dailyTargets } from '@/lib/energy';
 import { mealLabel, useMealOptions } from '@/lib/meals';
@@ -68,6 +69,7 @@ function DayDiary({ initial }: { initial: string }) {
   const meals = useMealOptions();
   const lookup = useFoodLookup();
   const [editing, setEditing] = useState<LogEntry | null>(null);
+  const [checking, setChecking] = useState<LogEntry | null>(null);
   const entries = useMemo(() => all.filter((e) => e.date === date), [all, date]);
   const eaten = entries.filter((e) => !e.planned);
   const totals = sumEntries(eaten);
@@ -120,13 +122,14 @@ function DayDiary({ initial }: { initial: string }) {
                   <Link to={`/add?date=${date}&meal=${m.value}`} className="grid h-9 w-9 place-items-center rounded-full bg-primary text-on-primary" aria-label={`Add to ${m.label}`}><Plus size={18} /></Link>
                 </div>
               </div>
-              {list.length === 0 ? <p className="px-3 pb-3 pt-1 text-sm text-dim">Nothing logged</p> : list.map((e) => <EntryRow key={e.id} entry={e} onClick={() => setEditing(e)} />)}
+              {list.length === 0 ? <p className="px-3 pb-3 pt-1 text-sm text-dim">Nothing logged</p> : list.map((e) => <EntryRow key={e.id} entry={e} onClick={() => (e.planned && !e.skipped ? setChecking(e) : setEditing(e))} />)}
             </section>
           );
         })}
       </div>
       {date <= today && <div className="mt-5"><ActivitySummary date={date} title={date === today ? 'Today’s activity' : 'Activity'} /><ExerciseList date={date} /></div>}
       <FoodSheet food={editing ? entryAsFood(editing, lookup) : null} entry={editing ?? undefined} date={date} onClose={() => setEditing(null)} />
+      <PlanCheckSheet entry={checking} onClose={() => setChecking(null)} />
     </div>
   );
 }

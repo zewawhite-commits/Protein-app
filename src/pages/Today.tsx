@@ -20,6 +20,7 @@ import { BrandName, CountUp, haptic, toast } from '@/components/fx';
 import { loggingStreak } from '@/lib/streak';
 import { EntryRow } from '@/components/EntryRow';
 import { PlanCheckSheet, PlanDueCard } from '@/components/PlanCheck';
+import { GroceryShortcut } from '@/components/GroceryShortcut';
 import { Suggestions } from '@/components/Suggestions';
 import { QuickActions } from '@/components/QuickActions';
 import { FoodSheet } from '@/components/FoodSheet';
@@ -142,6 +143,7 @@ export default function Today() {
           )}
         </div>
         {isToday && <div className="mb-3"><PlanDueCard /></div>}
+        {isToday && <GroceryShortcut />}
         {entries.length === 0 ? (
           <>
           <Link to={`/add${!isToday ? `?date=${date}` : ''}`} className="card flex items-center gap-4 p-4 transition active:scale-[.99]">

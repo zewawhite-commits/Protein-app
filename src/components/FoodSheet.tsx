@@ -1,3 +1,4 @@
+import { addToActiveList, makeItem } from '@/lib/grocery';
 import { densityOf, measuresFor, groupOf, unitName, GROUP_NAMES, WEIGHT_BY_GROUP, parseQty, fmtQty } from '@/lib/units';
 import { VeganCheck } from './VeganCheck';
 import { CreateFood } from './CreateFood';
@@ -7,7 +8,7 @@ import { rememberMeal } from '@/lib/meals';
 import { aiHeaders } from '@/lib/premium';
 import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, ChevronDown, ExternalLink, Heart, ImagePlus, Minus, Plus, Trash2, Copy, ArrowLeftRight, Scale, Mic } from 'lucide-react';
+import { Camera, ChevronDown, ExternalLink, Heart, ImagePlus, Minus, Plus, Trash2, Copy, ArrowLeftRight, Scale, Mic, ShoppingBasket } from 'lucide-react';
 import type { Food, LogEntry, Meal } from '@/lib/types';
 import { alcoholPer100, nutrientsFor, round1, scale } from '@/lib/nutrition';
 import { EXTRA_KEYS } from '@/lib/nutrients';
@@ -517,6 +518,9 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
         <p className="mb-2 text-[14px] font-semibold">Which meal?{!meal && <span className="font-normal text-silver"> Choose one</span>}</p>
         <MealPicker value={meal} onChange={(m) => { setMeal(m); setNeedMeal(false); }} options={MEALS} />
       </div>
+      {!entry && (
+        <button onClick={() => { haptic(); const l = addToActiveList(useStore.getState(), [makeItem(splitName(food.name).title, g > 0 ? g : 100, 'g', { manual: true })], splitName(food.name).title); toast(`Added to “${l.name}”`); }} className="flex items-center gap-1.5 self-start text-[14px] font-semibold text-accent" data-testid="food-to-grocery"><ShoppingBasket size={15} /> Add to grocery list</button>
+      )}
       <label className="flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-2.5 text-sm" data-testid="time-row">
         <span className="font-semibold">Time <span className="font-normal text-dim">(optional)</span></span>
         <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="bg-transparent text-right font-semibold outline-none" aria-label="Time eaten" />

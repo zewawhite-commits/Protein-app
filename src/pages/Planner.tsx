@@ -10,7 +10,7 @@ import { splitName } from '@/lib/foods';
 import type { LogEntry, Meal } from '@/lib/types';
 import { Sheet, cx, fmt } from '@/components/ui';
 import { PlanCheckSheet } from '@/components/PlanCheck';
-import { groceryList, planStatus, plannedVsActual } from '@/lib/mealPlan';
+import { planStatus, plannedVsActual } from '@/lib/mealPlan';
 import { haptic, toast } from '@/components/fx';
 
 const SLOTS: { meal: Meal; label: string }[] = [
@@ -28,7 +28,6 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
   const plus = useHasTier('plus');
   const today = todayKey();
   const [day, setDay] = useState(today);
-  const [shop, setShop] = useState(false);
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
   const entries = useStore((s) => s.entries);
   const profile = useStore((s) => s.profile);
@@ -73,8 +72,8 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
   return (
     <div className={embedded ? '' : 'mx-auto max-w-lg animate-fade-up px-5 pb-16'}>
       {embedded
-        ? <div className="mb-3 flex items-center justify-between"><p className="text-[17px] font-bold">This week’s planned meals</p><button onClick={() => setShop(true)} className="chip !h-10"><ShoppingBasket size={15} /> Grocery list</button></div>
-        : <Header onBack={() => nav(-1)} onShop={() => setShop(true)} />}
+        ? <div className="mb-3 flex items-center justify-between"><p className="text-[17px] font-bold">This week’s planned meals</p><button onClick={() => nav(`/grocery?from=planner&week=${week[0]}`)} className="chip !h-10" data-testid="planner-grocery"><ShoppingBasket size={15} /> Grocery list</button></div>
+        : <Header onBack={() => nav(-1)} onShop={() => nav(`/grocery?from=planner&week=${week[0]}`)} />}
       <div className="flex items-center justify-between">
         <button onClick={() => setDay(addDays(day, -7))} className="grid h-10 w-10 place-items-center rounded-full bg-surface" aria-label="Previous week"><ChevronLeft size={18} /></button>
         <p className="font-semibold">{fromKey(week[0]).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – {fromKey(week[6]).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</p>
@@ -148,7 +147,6 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
           {week.filter((d) => d !== copyFrom).map((d) => <button key={d} onClick={() => { copy(copyFrom!, d); setCopyFrom(null); }} className="btn-ghost w-full">{fromKey(d).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}</button>)}
         </div>
       </Sheet>
-      <ShoppingList open={shop} onClose={() => setShop(false)} items={planned} />
       <PlanCheckSheet entry={checking} onClose={() => setChecking(null)} />
     </div>
   );
@@ -164,41 +162,3 @@ function Header({ onBack, onShop }: { onBack: () => void; onShop?: () => void })
   );
 }
 
-/** Everything planned this week, added up by food, ready to copy or share. */
-function ShoppingList({ open, onClose, items }: { open: boolean; onClose: () => void; items: LogEntry[] }) {
-  const [got, setGot] = useState<string[]>([]);
-  const custom = useStore((s) => s.customFoods);
-  const groups = useMemo(() => groceryList(items, custom), [items, custom]);
-  const amt = (g: number) => (g >= 1000 ? `${fmt(g / 1000, 1)} kg` : `${fmt(g)} g`);
-  const text = `Nutivili grocery list\n${groups.map((g) => `\n${g.aisle}\n${g.items.map((x) => `• ${x.name}: ${amt(x.grams)}`).join('\n')}`).join('\n')}`;
-  const share = async () => {
-    try { if (navigator.share) { await navigator.share({ title: 'Grocery list', text }); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(text); toast('Grocery list copied'); } catch { toast('Couldn’t copy. Select the list and copy it.'); }
-  };
-  return (
-    <Sheet open={open} onClose={onClose} title="Grocery list for this week">
-      {groups.length === 0 ? <p className="text-silver">Plan some meals first and the list fills itself in.</p> : (
-        <>
-          {groups.map((g) => (
-            <section key={g.aisle} className="mb-2">
-              <p className="mt-2 text-[13px] font-bold uppercase tracking-wide text-dim">{g.aisle}</p>
-              <ul className="divide-y divide-line">
-                {g.items.map(({ name: n, grams }) => (
-                  <li key={n}>
-                    <label className="flex items-center gap-3 py-2.5">
-                      <input type="checkbox" checked={got.includes(n)} onChange={() => setGot((x) => (x.includes(n) ? x.filter((y) => y !== n) : [...x, n]))} className="h-5 w-5 accent-[rgb(var(--accent))]" />
-                      <span className={cx('flex-1', got.includes(n) && 'text-dim line-through')}>{n}</span>
-                      <span className="num font-semibold">{amt(grams)}</span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-          <p className="mt-2 text-[12px] text-dim">Dishes are split into their ingredients and the same ingredient is added up across the week. Skipped and already-eaten meals aren’t included.</p>
-          <button onClick={() => void share()} className="btn-primary mt-4 w-full">Share or copy list</button>
-        </>
-      )}
-    </Sheet>
-  );
-}

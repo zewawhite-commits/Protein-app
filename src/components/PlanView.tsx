@@ -1,3 +1,4 @@
+import { applyPantry, makeItem, mergeItems, newList } from '@/lib/grocery';
 import { AllergyTextBanner } from './Allergy';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -401,6 +402,12 @@ function PlanTools({ plans, onSaveAll }: { plans: { label: string; plan: DayPlan
         <button onClick={() => void pdf()} className="chip !h-10"><Download size={15} /> PDF</button>
         <button onClick={async () => { const text = asText(); try { if (navigator.share) { await navigator.share({ title: 'My meal plan', text }); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; } await navigator.clipboard.writeText(text); toast('Plan copied — paste it anywhere'); }} className="chip !h-10"><Share2 size={15} /> Share</button>
         {onSaveAll && <button onClick={onSaveAll} className="chip !h-10 !bg-accent/10 !text-accent"><Bookmark size={15} /> Save week</button>}
+        <button onClick={() => {
+          const st = useStore.getState();
+          const l = newList(`${plans.length > 1 ? 'Week plan' : plans[0]?.plan.title ?? 'Meal plan'} shopping`, 'plan', applyPantry(mergeItems([], items.map(([n, g]) => makeItem(n, g, 'g'))), st.pantry), { madeFrom: plans.flatMap((p) => p.plan.meals.map((m) => m.title)).slice(0, 20) });
+          st.saveGroceryList(l); haptic();
+          toast('Shopping list saved to Grocery list', { action: { label: 'View', run: () => { window.location.href = `/grocery?list=${l.id}`; } } });
+        }} className="chip !h-10" data-testid="plan-save-grocery"><ShoppingCart size={15} /> Save to Grocery list</button>
       </div>
       {list && (
         <ul className="mt-3 space-y-1">

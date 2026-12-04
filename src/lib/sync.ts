@@ -22,6 +22,8 @@ export interface SyncSnapshot {
   savedMeals?: (Stamped & { createdAt?: number })[];
   savedPlans?: (Stamped & { createdAt?: number; updatedAt?: number })[];
   savedRecipes?: (Stamped & { createdAt?: number })[];
+  groceryLists?: (Stamped & { createdAt?: number; updatedAt?: number })[];
+  pantry?: (Stamped & { updatedAt?: number })[];
   coachChats?: (Stamped & { updatedAt?: number })[];
   weights?: { date: string; kg: number }[];
   goalHistory?: Record<string, number>;
@@ -86,6 +88,8 @@ export function mergeSnapshots(local: SyncSnapshot, remote: SyncSnapshot, localT
     savedMeals: mergeList(local.savedMeals, remote.savedMeals, deleted),
     savedPlans: mergeList(local.savedPlans, remote.savedPlans, deleted),
     savedRecipes: mergeList(local.savedRecipes, remote.savedRecipes, deleted),
+    groceryLists: mergeList(local.groceryLists, remote.groceryLists, deleted),
+    pantry: mergeList(local.pantry, remote.pantry, deleted),
     coachChats: mergeList(local.coachChats, remote.coachChats, deleted),
     weights: [...weights.values()].sort((a, b) => a.date.localeCompare(b.date)),
     goalHistory: { ...(older.goalHistory ?? {}), ...(newer.goalHistory ?? {}) },

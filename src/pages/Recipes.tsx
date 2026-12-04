@@ -1,7 +1,10 @@
+import { MealPrepSheet } from '@/components/MealPrep';
+import { addToActiveList, makeItem } from '@/lib/grocery';
+import { splitName } from '@/lib/foods';
 import { RecipeView } from '@/components/RecipeView';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, CalendarPlus, ChefHat, Download, Heart, Plus, Search } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarPlus, ChefHat, Download, Heart, Plus, Search, ShoppingBasket } from 'lucide-react';
 import { useAllFoods } from '@/lib/hooks';
 import { useStore } from '@/store/useStore';
 import { todayKey } from '@/lib/dates';
@@ -169,8 +172,10 @@ function List({ items, empty, onOpen, saved, onSave, hasMethod }: { items: Index
 
 /** A database dish as a recipe: ingredients with amounts, nutrition per serving, log or plan it. */
 function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: () => void; saved: boolean; onSave: () => void }) {
+  const nav = useNavigate();
   const [log, setLog] = useState<{ food: Food; plan: boolean } | null>(null);
   const [count, setCount] = useState(1);
+  const [prep, setPrep] = useState(false);
   const serv = r.food.portions?.[0] ?? { label: '100 g', grams: 100 };
   const per = (v: number | null | undefined) => ((v ?? 0) * serv.grams * count) / 100;
   const servings = r.yieldGrams ? Math.max(1, Math.round(r.yieldGrams / serv.grams)) : 1;
@@ -205,6 +210,13 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
       <ul className="mt-2 divide-y divide-line text-[15px]">
         {r.ingredients.map((i, k) => <li key={k} className="flex justify-between gap-3 py-2"><span className="min-w-0">{i.name.split(',').slice(0, 3).join(',')}</span><span className="num shrink-0 text-silver">{fmt(i.grams)} g</span></li>)}
       </ul>
+      <button onClick={() => {
+        const f = r.yieldGrams ? (serv.grams * count) / r.yieldGrams : 1;
+        const l = addToActiveList(useStore.getState(), r.ingredients.map((i) => makeItem(i.name, i.grams * f, 'g', { from: [splitName(r.food.name).title] })), splitName(r.food.name).title);
+        toast(`Ingredients for ${count} serving${count === 1 ? '' : 's'} added to “${l.name}”`, { action: { label: 'View', run: () => nav(`/grocery?list=${l.id}`) } });
+      }} className="btn-ghost mt-3 w-full !h-11 text-sm" data-testid="recipe-to-grocery"><ShoppingBasket size={16} /> Add ingredients to grocery list</button>
+      <button onClick={() => setPrep(true)} className="btn-ghost mt-2 w-full !h-11 text-sm" data-testid="recipe-meal-prep"><CalendarPlus size={16} /> Meal prep: plan over several days</button>
+      <MealPrepSheet food={r.food} servingGrams={serv.grams} maxServings={r.yieldGrams ? servings : undefined} open={prep} onClose={() => setPrep(false)} />
       <p className="mt-4 rounded-2xl bg-raised p-3 text-[13px] leading-relaxed text-silver"><ChefHat size={14} className="mr-1 inline" />Step-by-step method isn’t written for this dish yet. Ingredients and amounts are the measured standard recipe; cook it your usual way, or tap <b>Plan</b> to add it to a day.</p>
     </Sheet>
   );

@@ -21,6 +21,7 @@ import AddFood from './pages/AddFood';
 import History from './pages/History';
 import Goals from './pages/Goals';
 const Cycle = lazy(() => import('./pages/Cycle'));
+const Grocery = lazy(() => import('./pages/Grocery'));
 import Profile from './pages/Profile';
 import Onboarding from './pages/Onboarding';
 
@@ -113,6 +114,7 @@ export default function App() {
         <Route path="train" element={<Train />} />
         <Route path="goals" element={<Goals />} />
         <Route path="wellness/cycle" element={<Cycle />} />
+        <Route path="grocery" element={<Grocery />} />
         <Route path="owner" element={<Owner />} />
         <Route path="messages" element={<Messages />} />
         <Route path="privacy-settings" element={<PrivacySettings />} />
