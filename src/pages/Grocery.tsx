@@ -35,7 +35,7 @@ export default function Grocery() {
   const [params, setParams] = useSearchParams();
   const lists = useStore((s) => s.groceryLists);
   const save = useStore((s) => s.saveGroceryList);
-  const [pantryOpen, setPantryOpen] = useState(false);
+  const [pantryOpen, setPantryOpen] = useState(() => params.get('pantry') === '1');
   const [recipesOpen, setRecipesOpen] = useState(false);
   const openId = params.get('list');
 

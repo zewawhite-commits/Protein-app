@@ -22,6 +22,7 @@ import History from './pages/History';
 import Goals from './pages/Goals';
 const Cycle = lazy(() => import('./pages/Cycle'));
 const Grocery = lazy(() => import('./pages/Grocery'));
+const SearchPage = lazy(() => import('./pages/Search'));
 import Profile from './pages/Profile';
 import Onboarding from './pages/Onboarding';
 
@@ -115,6 +116,7 @@ export default function App() {
         <Route path="goals" element={<Goals />} />
         <Route path="wellness/cycle" element={<Cycle />} />
         <Route path="grocery" element={<Grocery />} />
+        <Route path="search" element={<SearchPage />} />
         <Route path="owner" element={<Owner />} />
         <Route path="messages" element={<Messages />} />
         <Route path="privacy-settings" element={<PrivacySettings />} />
