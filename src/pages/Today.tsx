@@ -388,6 +388,8 @@ function MacroCards({ totals, goal, targets, simple }: { totals: Totals; goal: n
       carbs: { label: 'Carbs', eaten: totals.carbs, target: targets?.carbs ?? 0, color: 'rgb(var(--carbs))', icon: Wheat, unit: 'g', incomplete: totals.incomplete.carbs },
       fat: { label: 'Fat', eaten: totals.fat, target: targets?.fat ?? 0, color: 'rgb(var(--fat))', icon: Droplet, unit: 'g', incomplete: totals.incomplete.fat },
       fiber: { label: 'Fibre', eaten: totals.fiber, target: targets?.fiber ?? 0, color: '#4E9F6B', icon: Wheat, unit: 'g', incomplete: totals.incomplete.fiber },
+      // Net carbs = carbs minus fibre (never below zero); flagged incomplete if either is missing for a food.
+      netCarbs: { label: 'Net carbs', eaten: Math.max(0, totals.carbs - totals.fiber), target: targets ? Math.max(0, targets.carbs - targets.fiber) : 0, color: 'rgb(var(--carbs))', icon: Wheat, unit: 'g', incomplete: totals.incomplete.carbs || totals.incomplete.fiber },
     };
     for (const k of EXTRA_KEYS) {
       const n = NUTRIENTS[k];
@@ -397,7 +399,7 @@ function MacroCards({ totals, goal, targets, simple }: { totals: Totals; goal: n
     return c as Record<HomeNutrient, NonNullable<(typeof c)['protein']>>;
   }, [totals, goal, targets, profile]);
   const PICK_GROUPS: { title: string; keys: HomeNutrient[] }[] = [
-    { title: 'Main', keys: ['fat', 'fiber', 'sugar', 'addedSugar', 'starch', 'satFat', 'transFat', 'cholesterol', 'sodium', 'monoFat', 'polyFat', 'omega3', 'omega6'] },
+    { title: 'Main', keys: ['fat', 'fiber', 'netCarbs', 'sugar', 'addedSugar', 'starch', 'satFat', 'transFat', 'cholesterol', 'sodium', 'monoFat', 'polyFat', 'omega3', 'omega6'] },
     { title: 'Minerals', keys: ['iron', 'calcium', 'potassium', 'magnesium', 'zinc', 'phosphorus', 'selenium', 'iodine', 'copper', 'manganese'] },
     { title: 'Vitamins', keys: ['vitA', 'vitC', 'vitD', 'vitB12', 'folate', 'vitE', 'vitK', 'thiamin', 'riboflavin', 'niacin', 'pantothenic', 'vitB6', 'biotin'] },
   ];

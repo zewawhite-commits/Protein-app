@@ -75,6 +75,9 @@ export default function App() {
   // Pink is a choice inside the app only: the website and the sign-up screens are always green.
   const accent = useStore((s) => s.settings.accent ?? 'green');
   useEffect(() => { document.documentElement.dataset.accent = website || !profile ? 'green' : accent; }, [website, profile, accent]);
+  // Bigger text, a choice inside the app (the website keeps its own size).
+  const textSize = useStore((s) => s.settings.textSize ?? 'md');
+  useEffect(() => { document.documentElement.dataset.text = website || !profile ? 'md' : textSize; }, [website, profile, textSize]);
   if (!profile && (path === '/privacy' || path === '/terms' || path === '/refunds')) return <Suspense fallback={null}>{path === '/privacy' ? <Privacy /> : path === '/terms' ? <Terms /> : <Refunds />}</Suspense>;
   // Prices are visible before sign-up, so nobody meets a surprise paywall.
   if (!profile && path === '/premium') return <Suspense fallback={null}><Toaster /><Premium /></Suspense>;

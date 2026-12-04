@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, ArchiveRestore, BarChart3, CalendarDays, ChefHat, Copy, Dumbbell, FolderOpen, Footprints, GraduationCap, HelpCircle, MoreHorizontal, Pencil, RefreshCw, Search, Shuffle, Sparkles, Trash2, Utensils, UtensilsCrossed, Wand2, X } from 'lucide-react';
+import { Archive, ArchiveRestore, BarChart3, Refrigerator, Repeat, Wallet, CalendarDays, ChefHat, Copy, Dumbbell, FolderOpen, Footprints, GraduationCap, HelpCircle, MoreHorizontal, Pencil, RefreshCw, Search, Shuffle, Sparkles, Trash2, Utensils, UtensilsCrossed, Wand2, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useDay } from '@/lib/hooks';
 import { todayKey } from '@/lib/dates';
@@ -122,6 +122,10 @@ const MORE: { title: string; note: string; icon: typeof Utensils; ask: string }[
   { title: 'Workout adjuster', note: 'Change training for today', icon: Dumbbell, ask: 'Adjust my workout today because ' },
   { title: 'Explain my progress', note: 'Why the numbers moved', icon: HelpCircle, ask: 'Explain my progress — why has my weight and intake changed?' },
   { title: 'Food learning', note: 'Learn about a food or nutrient', icon: GraduationCap, ask: 'Teach me about ' },
+  { title: 'What’s missing?', note: 'Nutrients you’re low on, and foods for them', icon: Search, ask: 'What’s missing from what I’ve eaten lately? Which nutrients am I low on, and which foods would fix it?' },
+  { title: 'Budget meal ideas', note: 'Cheap meals that still fit your goal', icon: Wallet, ask: 'Give me budget meal ideas that fit my goal. My budget is ' },
+  { title: 'Leftover assistant', note: 'Turn what you have into a meal', icon: Refrigerator, ask: 'I have these leftovers: ' },
+  { title: 'Habit builder', note: 'One small habit to start this week', icon: Repeat, ask: 'Help me build one small habit this week that fits my goal and how I’ve been eating.' },
 ];
 
 /** "Other things you can ask Coach": tiles that send the question, or start it for you to finish. */

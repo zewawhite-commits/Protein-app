@@ -258,6 +258,17 @@ export function ReminderSettings() {
           <Switch on={!!reminders[onKey]} onClick={() => void toggleExtra(onKey)} label={title} />
         </div>
       ))}
+      <h3 className="mb-1 mt-6 text-[13px] font-semibold uppercase tracking-wider text-silver">In the bell</h3>
+      <p className="text-sm text-silver">Turn off any kind you don’t want. Messages and social activity always show.</p>
+      {([['waterOn', 'Water check', 'Only if you track water: a nudge when you’re under your goal.', Droplet], ['streakOn', 'Streak reminders', '“Keep your streak going” and streak celebrations.', Flame], ['tipsOn', 'Nutrition tips', 'Protein to go, low fibre, salt and bigger-day notices.', Lightbulb]] as const).map(([key, title, sub, Icon]) => (
+        <div key={key} className="mt-4 flex items-center gap-3" data-testid={`bell-${key}`}>
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-2 text-[15px] font-semibold"><Icon size={16} className="text-accent" /> {title}</p>
+            <p className="text-sm text-silver">{sub}</p>
+          </div>
+          <Switch on={reminders[key] !== false} onClick={() => { haptic(); set({ [key]: reminders[key] === false }); }} label={title} />
+        </div>
+      ))}
     </section>
   );
 }

@@ -17,7 +17,7 @@ import { MessageCircle } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { lastNDays, todayKey, fromKey, formatDay } from '@/lib/dates';
 import { nutrientsFor } from '@/lib/nutrition';
-import { dailyTargets } from '@/lib/energy';
+import { dailyTargets, maintenanceKcal, measuredBurn } from '@/lib/energy';
 import { splitName } from '@/lib/foods';
 import type { Meal } from '@/lib/types';
 import { PageHeader, Segmented, fmt } from '@/components/ui';
@@ -126,6 +126,7 @@ export default function Insights() {
       <div className="mb-2"><Segmented full value={metric === 'kcal' ? 'kcal' : 'macros'} onChange={(v) => setMetric(v === 'kcal' ? 'kcal' : 'protein')} options={[{ value: 'kcal', label: 'Calories' }, { value: 'macros', label: 'Macros' }]} /></div>
       {metric !== 'kcal' && <MacroAverages range={Number(range)} />}
       {metric !== 'kcal' && <div className="mb-4 flex justify-center"><Segmented value={metric} onChange={setMetric} options={METRICS.filter((m) => m.value !== 'kcal').map(({ value, label }) => ({ value, label }))} /></div>}
+      {metric === 'kcal' && <EnergyBalance range={Number(range)} />}
       {metric === 'kcal' && <div className="mb-4" />}
 
       {data.loggedDays === 0 ? (
@@ -280,6 +281,68 @@ function BarChart({ series, unit, highlight }: { series: { date: string; protein
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * Energy balance: what they ate on average against what they burn (measured from their own
+ * weigh-ins when there's enough data, otherwise the estimate from their details), as a daily
+ * surplus or deficit and the weight change that would mean. Hidden in gentle / no-calories mode.
+ */
+function EnergyBalance({ range }: { range: number }) {
+  const entries = useStore((s) => s.entries);
+  const weights = useStore((s) => s.weights);
+  const profile = useStore((s) => s.profile);
+  const quiet = useStore((s) => !!s.settings.gentle || !!s.settings.hideCalories);
+  const unit = useStore((s) => s.settings.bodyUnit);
+  const v = useMemo(() => {
+    if (!profile) return null;
+    const today = todayKey();
+    const set = new Set(lastNDays(today, range));
+    const perDay = new Map<string, number>();
+    let unknown = 0;
+    for (const e of entries) {
+      // Today isn't finished yet, so it would make the average look low.
+      if (!set.has(e.date) || e.planned || e.date === today) continue;
+      if (e.food.per100.kcal == null) { unknown++; continue; }
+      perDay.set(e.date, (perDay.get(e.date) ?? 0) + (e.food.per100.kcal * e.grams) / 100);
+    }
+    const days = [...perDay.values()];
+    if (days.length < 3) return { days: days.length } as const;
+    const eaten = days.reduce((a, b) => a + b, 0) / days.length;
+    const measured = measuredBurn(entries, weights, today, maintenanceKcal(profile));
+    const burn = measured?.kcal ?? maintenanceKcal(profile);
+    if (!burn) return { days: days.length } as const;
+    const diff = eaten - burn;
+    return { days: days.length, eaten, burn, diff, measured: !!measured, kgWeek: (diff * 7) / 7700, unknown };
+  }, [entries, weights, profile, range]);
+  if (quiet || !v) return null;
+  if (!('diff' in v)) {
+    return <section className="card mb-3 p-5" data-testid="energy-balance"><p className="text-[15px] font-bold">Energy balance</p><p className="mt-1 text-sm text-silver">Log at least 3 full days to see whether you’re eating above or below what you burn (today counts once it’s over). {v.days ? `${v.days} so far.` : ''}</p></section>;
+  }
+  const even = Math.abs(v.diff!) < 100;
+  const kgW = Math.abs(v.kgWeek!);
+  const perWeek = unit === 'lb' ? `${fmt(kgW * 2.20462, 1)} lb` : `${fmt(kgW, 2)} kg`;
+  return (
+    <section className="card mb-3 p-5" data-testid="energy-balance" aria-label="Energy balance">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-[15px] font-bold">Energy balance</p>
+        <p className="text-[12px] text-silver">{v.days} logged {v.days === 1 ? 'day' : 'days'}</p>
+      </div>
+      <p className="num mt-2 text-[26px] font-extrabold leading-tight" data-testid="energy-balance-value">
+        {even ? 'About even' : `${fmt(Math.abs(v.diff!))} kcal`}
+        {!even && <span className="ml-1.5 text-[15px] font-semibold text-silver">{v.diff! < 0 ? 'deficit' : 'surplus'} a day</span>}
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-2 text-[14px]">
+        <div className="rounded-2xl bg-raised p-3"><p className="text-[12px] text-silver">Eaten, average</p><p className="num font-bold">{fmt(v.eaten!)} kcal</p></div>
+        <div className="rounded-2xl bg-raised p-3"><p className="text-[12px] text-silver">{v.measured ? 'You burn (measured)' : 'You burn (estimate)'}</p><p className="num font-bold">{fmt(v.burn!)} kcal</p></div>
+      </div>
+      <p className="mt-3 text-sm text-silver">
+        {even ? 'That’s close to maintenance: your weight should stay about the same.' : `If this continues, about ${perWeek} ${v.diff! < 0 ? 'down' : 'up'} a week.`}
+        {' '}{v.measured ? 'Your burn is worked out from your own food log and weigh-ins.' : 'Your burn is estimated from your details until there are 2 weeks of logs and weigh-ins.'}
+        {' '}Days with meals left out make this look lower than it is.{v.unknown ? ` ${v.unknown} ${v.unknown === 1 ? 'food has' : 'foods have'} no calorie value and ${v.unknown === 1 ? 'isn’t' : 'aren’t'} counted.` : ''}
+      </p>
+    </section>
   );
 }
 

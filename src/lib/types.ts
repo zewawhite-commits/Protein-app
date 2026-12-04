@@ -224,6 +224,12 @@ export interface Reminders {
   /** Optional weigh-in reminder (HH:MM) — skipped once today's weight is logged. */
   weighOn?: boolean;
   weigh?: string;
+  /** Water check in the bell (on unless switched off). */
+  waterOn?: boolean;
+  /** "Keep your streak going" and streak celebrations (on unless switched off). */
+  streakOn?: boolean;
+  /** Nutrition tips and notices: protein to go, low fibre, salt, a bigger day (on unless switched off). */
+  tipsOn?: boolean;
 }
 
 export interface Settings {
@@ -242,6 +248,10 @@ export interface Settings {
   coachCreations?: Record<string, { name?: string; archived?: boolean }>;
   /** Accent colour (green by default); works with light and dark. */
   accent?: 'green' | 'pink';
+  /** The + menu: the order of its shortcuts and the ones switched off (ids from LogMenu). */
+  logMenu?: { order: string[]; hidden: string[] };
+  /** Text size inside the app: default, larger or largest (scales the whole app evenly). */
+  textSize?: 'md' | 'lg' | 'xl';
   bodyUnit: BodyUnit;
   adminMode: boolean;
   reminders?: Reminders;
@@ -322,4 +332,5 @@ export type GoalSettings = Partial<Record<GoalKind, GoalSetting>>;
 export interface SleepEntry { hours: number; quality?: 'poor' | 'ok' | 'good'; /** Bed and wake times (HH:MM) when entered that way. */ bed?: string; wake?: string; updatedAt: number }
 
 /** Nutrients that can show on Home. Protein and carbs always show; the rest are picked. */
-export type HomeNutrient = 'protein' | 'carbs' | 'fat' | 'fiber' | import('./nutrients.js').ExtraKey;
+/** netCarbs = carbs minus fibre, worked out from the two (for low-carb eating). */
+export type HomeNutrient = 'protein' | 'carbs' | 'netCarbs' | 'fat' | 'fiber' | import('./nutrients.js').ExtraKey;

@@ -6,7 +6,7 @@ import { SignInButtons } from '@/components/SignIn';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEffect } from 'react';
-import { Beef, Bell, Settings, CalendarHeart, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
+import { Beef, Bell, Type, Settings, CalendarHeart, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
 import { useStore, exportData } from '@/store/useStore';
 import { cancelSubscription, fetchBilling, isPremiumActive, manageSubscription, type Billing } from '@/lib/premium';
 import { SUPPORT_EMAIL } from '@/pages/Legal';
@@ -28,7 +28,7 @@ import { ReminderSettings } from '@/components/Notifications';
 import { calorieGoal } from '@/lib/energy';
 
 const SETTINGS_SECTIONS: [string, string, string][] = [
-  ['appearance', 'Appearance', 'Theme and colour'],
+  ['appearance', 'Appearance', 'Theme, colour and text size'],
   ['account', 'Account & privacy', 'Sign-in, password, delete account'],
   ['data', 'Your data', 'Download, backup, restore'],
   ['help', 'Help & legal', 'Support, privacy policy, terms'],
@@ -176,6 +176,9 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
         </Row>
         <Row icon={<Palette size={18} />} label="Colour">
           <Segmented<'green' | 'pink'> value={settings.accent ?? 'green'} onChange={(a) => updateSettings({ accent: a })} options={[{ value: 'green', label: 'Green' }, { value: 'pink', label: 'Pink' }]} />
+        </Row>
+        <Row icon={<Type size={18} />} label="Text size">
+          <Segmented<'md' | 'lg' | 'xl'> value={settings.textSize ?? 'md'} onChange={(t) => updateSettings({ textSize: t })} options={[{ value: 'md', label: 'Aa' }, { value: 'lg', label: 'Aa+' }, { value: 'xl', label: 'Aa++' }]} />
         </Row>
       </Group>}
 

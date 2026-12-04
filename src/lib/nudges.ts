@@ -26,7 +26,7 @@ const minutes = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); 
 
 export function computeNudges(o: {
   date: string; now: Date; entries: LogEntry[]; totals: Totals; proteinGoal: number; targets: Targets | null; streak: number;
-  times?: Partial<Record<'breakfast' | 'lunch' | 'dinner', string>> & { enabled?: boolean; workoutOn?: boolean; workout?: string; weighOn?: boolean; weigh?: string };
+  times?: Partial<Record<'breakfast' | 'lunch' | 'dinner', string>> & { enabled?: boolean; workoutOn?: boolean; workout?: string; weighOn?: boolean; weigh?: string; waterOn?: boolean; streakOn?: boolean; tipsOn?: boolean };
   workedOut?: boolean; weighed?: boolean; gentle?: boolean;
   /** Today's water against the goal; `tracks` = they log water (a goal set or water logged this week). */
   water?: { ml: number; goal: number; tracks: boolean };
@@ -49,23 +49,25 @@ export function computeNudges(o: {
     out.push({ id: `${o.date}:weigh`, kind: 'tip', title: 'Weigh-in', body: 'Log today’s weight to keep your trend line up to date. One number, ten seconds.', link: '/insights' });
   }
   const p = o.totals.protein;
-  if (o.proteinGoal > 0 && p >= o.proteinGoal) {
+  // Each kind can be switched off on its own in Notifications & reminders.
+  const tips = o.times?.tipsOn !== false; const waterOn = o.times?.waterOn !== false; const streakOn = o.times?.streakOn !== false;
+  if (!tips) { /* no nutrition tips or notices */ } else if (o.proteinGoal > 0 && p >= o.proteinGoal) {
     out.push({ id: `${o.date}:win:protein`, kind: 'win', title: 'Protein goal hit', body: `${Math.round(p)} g of ${o.proteinGoal} g today. Nice work.` });
   } else if (o.entries.length > 0 && o.proteinGoal > 0 && nowMin >= 17 * 60 && p < o.proteinGoal * 0.75) {
     // Only a tip for days they're actually tracking — never a badge for a day off.
     out.push({ id: `${o.date}:tip:protein`, kind: 'tip', title: `${Math.round(o.proteinGoal - p)} g protein to go`, body: 'A protein-rich dinner or snack can close the gap. Ask the coach for ideas.', link: '/coach' });
   }
-  if (!o.gentle && o.targets && o.totals.kcal > o.targets.kcal * 1.1) {
+  if (tips && !o.gentle && o.targets && o.totals.kcal > o.targets.kcal * 1.1) {
     out.push({ id: `${o.date}:warn:kcal`, kind: 'warn', title: 'A bigger day today', body: `About ${Math.round(o.totals.kcal - o.targets.kcal)} kcal above your target. One day doesn’t change your trend — it’s the week that counts.` });
   }
-  if (o.totals.sodium > 2300) {
+  if (tips && o.totals.sodium > 2300) {
     out.push({ id: `${o.date}:warn:sodium`, kind: 'warn', title: 'Salt is high today', body: `About ${Math.round(o.totals.sodium)} mg sodium (daily value 2,300 mg). Water and fresh foods help.` });
   }
-  if (o.targets && nowMin >= 18 * 60 && o.entries.length >= 2 && o.totals.fiber < o.targets.fiber * 0.5) {
+  if (tips && o.targets && nowMin >= 18 * 60 && o.entries.length >= 2 && o.totals.fiber < o.targets.fiber * 0.5) {
     out.push({ id: `${o.date}:tip:fiber`, kind: 'tip', title: 'Low on fibre', body: 'Beans, lentils, vegetables, fruit or whole grains would help.', link: '/add?q=beans cooked' });
   }
   // Water: only for people who track it, mid-afternoon if under half, evening if under 80%.
-  if (o.water?.tracks && o.water.goal > 0) {
+  if (waterOn && o.water?.tracks && o.water.goal > 0) {
     const share = o.water.ml / o.water.goal;
     if ((nowMin >= 15 * 60 && share < 0.5) || (nowMin >= 20 * 60 && share < 0.8)) {
       const l = (ml: number) => `${(Math.round(ml / 100) / 10).toFixed(1)} L`;
@@ -73,10 +75,10 @@ export function computeNudges(o: {
     }
   }
   // Keep a streak going: nothing logged yet by early evening. Gentle wording, never a guilt trip.
-  if (!o.gentle && o.streak >= 2 && o.entries.length === 0 && nowMin >= 18 * 60) {
+  if (streakOn && !o.gentle && o.streak >= 2 && o.entries.length === 0 && nowMin >= 18 * 60) {
     out.push({ id: `${o.date}:streak:keep`, kind: 'meal', at: atMin(18 * 60), title: `Keep your ${o.streak}-day streak going`, icon: 'streak', body: 'Log today’s meals when you’re ready. One meal is a good start.', link: '/add' });
   }
-  if (!o.gentle && o.streak >= 3 && !out.some((n) => n.id.endsWith(':streak:keep'))) {
+  if (streakOn && !o.gentle && o.streak >= 3 && !out.some((n) => n.id.endsWith(':streak:keep'))) {
     out.push({ id: `${o.date}:win:streak`, kind: 'win', title: `${o.streak}-day streak`, icon: 'streak', body: 'You’ve hit your protein goal several days running. Lovely consistency.' });
   }
   return out;

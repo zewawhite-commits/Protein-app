@@ -7,7 +7,7 @@ import { cx } from '@/components/ui';
 import { usePriorityNutrients } from '@/components/Nutrients';
 import { haptic, toast } from '@/components/fx';
 
-const BASE: Record<'protein' | 'carbs' | 'fat' | 'fiber', string> = { protein: 'Protein', carbs: 'Carbs', fat: 'Fat', fiber: 'Fibre' };
+const BASE: Record<'protein' | 'carbs' | 'netCarbs' | 'fat' | 'fiber', string> = { protein: 'Protein', carbs: 'Carbs', netCarbs: 'Net carbs', fat: 'Fat', fiber: 'Fibre' };
 export const nutrientLabel = (k: HomeNutrient) => (k in BASE ? BASE[k as keyof typeof BASE] : NUTRIENTS[k as keyof typeof NUTRIENTS].label);
 
 /** Ready-made sets; people can change any of them afterwards. */
@@ -17,11 +17,12 @@ export const NUTRIENT_PROFILES: { id: string; title: string; note: string; keys:
   { id: 'digestive', title: 'Digestive wellness', note: 'Fibre and sugars', keys: ['fiber', 'sugar', 'addedSugar', 'starch', 'magnesium', 'protein'] },
   { id: 'micro', title: 'Micronutrient focus', note: 'Vitamins and minerals often low', keys: ['iron', 'calcium', 'vitD', 'vitB12', 'folate', 'zinc', 'iodine', 'magnesium'] },
   { id: 'iron', title: 'Iron support', note: 'Iron and what helps you use it', keys: ['iron', 'vitC', 'folate', 'vitB12', 'protein'] },
+  { id: 'lowcarb', title: 'Low carb', note: 'Net carbs, fibre and sugars', keys: ['netCarbs', 'fiber', 'sugar', 'protein', 'fat'] },
   { id: 'heart', title: 'Heart-conscious', note: 'Fats, salt and fibre', keys: ['satFat', 'transFat', 'cholesterol', 'sodium', 'omega3', 'potassium', 'fiber'] },
 ];
 
 const GROUPS: { title: string; keys: HomeNutrient[] }[] = [
-  { title: 'Macros', keys: ['protein', 'carbs', 'fat', 'fiber'] },
+  { title: 'Macros', keys: ['protein', 'carbs', 'netCarbs', 'fat', 'fiber'] },
   { title: 'Carbs & sugars', keys: EXTRA_KEYS.filter((k) => NUTRIENTS[k].group === 'carbs') },
   { title: 'Fats', keys: EXTRA_KEYS.filter((k) => NUTRIENTS[k].group === 'fat') },
   { title: 'Vitamins', keys: EXTRA_KEYS.filter((k) => NUTRIENTS[k].group === 'vitamins') },

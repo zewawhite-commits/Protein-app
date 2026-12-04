@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BarChart3, CalendarPlus, Bookmark, Mic, ChefHat, Dumbbell, PenLine, Search, Trash2, BookOpen, Layers, CalendarDays, ShoppingCart } from 'lucide-react';
+import { ArrowDown, ArrowUp, BarChart3, Barcode, Camera, CalendarPlus, Bookmark, Droplet, Mic, ChefHat, Dumbbell, PenLine, Search, Trash2, BookOpen, Layers, CalendarDays, ShoppingCart } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { todayKey } from '@/lib/dates';
 import { EXERCISES, HAS_DISTANCE, HAS_STEPS, burnedKcal, parseExercise, type ExerciseType, type Intensity, type SaidExercise } from '@/lib/exercise';
@@ -16,25 +16,59 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
   const q = date && date !== todayKey() ? `?date=${date}` : '';
   const go = (to: string) => { haptic(); onClose(); nav(to); };
   const and = (path: string, extra: string) => `${path}?${extra}${q ? `&${q.slice(1)}` : ''}`;
-  type Item = { icon: typeof Search; label: string; sub: string; to?: string; run?: () => void };
-  // Eight shortcuts into features that already exist; scanning, barcode, labels, voice and quick add live inside them.
-  const items: Item[] = [
-    { icon: Search, label: 'Search food', sub: 'Foods, recipes, your foods', to: `/add${q}` },
-    { icon: Layers, label: 'Build a meal', sub: 'Combine foods, see totals', to: `/meal${q}` },
-    { icon: ChefHat, label: 'Create a recipe', sub: 'Ingredients → per serving', to: '/recipe' },
-    { icon: CalendarPlus, label: 'Add to meal plan', sub: 'Pick a day and meal', to: and('/add', 'plan=1') },
-    { icon: Bookmark, label: 'Saved meals', sub: 'Log in one tap', to: and('/add', 'tab=saved') },
-    { icon: Dumbbell, label: 'Log workout', sub: 'Start, follow or record', run: () => { haptic(); onClose(); setPick(true); } },
-    { icon: CalendarDays, label: 'Week Plan', sub: 'Plan and organise meals', to: '/coach?view=plan&sub=week' },
-    { icon: ShoppingCart, label: 'Grocery list', sub: 'From your planned meals', to: '/grocery' },
+  const [editing, setEditing] = useState(false);
+  const menu = useStore((s) => s.settings.logMenu);
+  const updateSettings = useStore((s) => s.updateSettings);
+  type Item = { id: string; icon: typeof Search; label: string; sub: string; to?: string; run?: () => void };
+  // Shortcuts into features that already exist. People can reorder them, hide any, or add the extras (scan, voice, barcode, water).
+  const all: Item[] = [
+    { id: 'search', icon: Search, label: 'Search food', sub: 'Foods, recipes, your foods', to: `/add${q}` },
+    { id: 'meal', icon: Layers, label: 'Build a meal', sub: 'Combine foods, see totals', to: `/meal${q}` },
+    { id: 'recipe', icon: ChefHat, label: 'Create a recipe', sub: 'Ingredients → per serving', to: '/recipe' },
+    { id: 'plan', icon: CalendarPlus, label: 'Add to meal plan', sub: 'Pick a day and meal', to: and('/add', 'plan=1') },
+    { id: 'saved', icon: Bookmark, label: 'Saved meals', sub: 'Log in one tap', to: and('/add', 'tab=saved') },
+    { id: 'workout', icon: Dumbbell, label: 'Log workout', sub: 'Start, follow or record', run: () => { haptic(); onClose(); setPick(true); } },
+    { id: 'week', icon: CalendarDays, label: 'Week Plan', sub: 'Plan and organise meals', to: '/coach?view=plan&sub=week' },
+    { id: 'grocery', icon: ShoppingCart, label: 'Grocery list', sub: 'From your planned meals', to: '/grocery' },
+    { id: 'scan', icon: Camera, label: 'Scan food', sub: 'Photo of your plate', to: `/snap${q}` },
+    { id: 'voice', icon: Mic, label: 'Say what you ate', sub: 'Speak or type it', to: and('/add', 'voice=1') },
+    { id: 'barcode', icon: Barcode, label: 'Scan a barcode', sub: 'Packaged food', to: '/barcode' },
+    { id: 'water', icon: Droplet, label: 'Log water', sub: 'Glass or bottle', to: '/?water=1' },
   ];
+  const EXTRAS = ['scan', 'voice', 'barcode', 'water'];
+  const order = [...(menu?.order ?? []).filter((id) => all.some((x) => x.id === id)), ...all.map((x) => x.id).filter((id) => !(menu?.order ?? []).includes(id))];
+  const hidden = new Set(menu?.hidden ?? EXTRAS);
+  const sorted = order.map((id) => all.find((x) => x.id === id)!);
+  const items = sorted.filter((x) => !hidden.has(x.id));
+  const saveMenu = (o: string[], h: Set<string>) => updateSettings({ logMenu: { order: o, hidden: [...h] } });
+  const move = (id: string, d: -1 | 1) => { const k = order.indexOf(id); const t = k + d; if (t < 0 || t >= order.length) return; haptic(); const next = [...order]; [next[k], next[t]] = [next[t], next[k]]; saveMenu(next, hidden); };
+  const flip = (id: string) => { haptic(); const h = new Set(hidden); if (h.has(id)) h.delete(id); else if (order.length - h.size > 1) h.add(id); else return toast('Keep at least one shortcut'); saveMenu(order, h); };
   return (
     <>
-      <Sheet open={open} onClose={onClose} title="Log">
+      <Sheet open={open} onClose={() => { setEditing(false); onClose(); }} title={editing ? 'Edit menu' : 'Log'} action={<button onClick={() => { haptic(); setEditing((e) => !e); }} className="text-[15px] font-semibold text-accent" data-testid="menu-edit">{editing ? 'Done' : 'Edit'}</button>}>
+        {editing ? (
+          <div className="pb-1" data-testid="menu-editor">
+            <p className="text-[14px] text-silver">Put your shortcuts in the order you like and switch off the ones you don’t use.</p>
+            <ul className="mt-3 divide-y divide-line overflow-hidden rounded-[22px] bg-surface" style={{ boxShadow: 'var(--shadow)' }}>
+              {sorted.map((i, k) => (
+                <li key={i.id} className="flex items-center gap-3 px-3.5 py-2.5" data-testid={`menu-row-${i.id}`}>
+                  <span className={cx('grid h-9 w-9 shrink-0 place-items-center rounded-full', hidden.has(i.id) ? 'bg-raised text-dim' : 'bg-primary text-on-primary')}><i.icon size={17} /></span>
+                  <span className={cx('min-w-0 flex-1 truncate font-semibold', hidden.has(i.id) && 'text-dim')}>{i.label}</span>
+                  <button onClick={() => move(i.id, -1)} disabled={k === 0} aria-label={`Move ${i.label} up`} className="grid h-9 w-9 place-items-center rounded-full bg-raised disabled:opacity-30"><ArrowUp size={16} /></button>
+                  <button onClick={() => move(i.id, 1)} disabled={k === sorted.length - 1} aria-label={`Move ${i.label} down`} className="grid h-9 w-9 place-items-center rounded-full bg-raised disabled:opacity-30"><ArrowDown size={16} /></button>
+                  <button onClick={() => flip(i.id)} role="switch" aria-checked={!hidden.has(i.id)} aria-label={`Show ${i.label}`} className={cx('relative h-7 w-12 shrink-0 rounded-full transition', hidden.has(i.id) ? 'bg-line' : 'bg-accent')}>
+                    <span className={cx('absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all', hidden.has(i.id) ? 'left-0.5' : 'left-[22px]')} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button onClick={() => { haptic(); updateSettings({ logMenu: undefined }); toast('Menu reset'); }} className="mt-3 w-full py-2 text-center text-[14px] font-semibold text-silver" data-testid="menu-reset">Reset to the usual menu</button>
+          </div>
+        ) : (
         <div className="pb-1" data-testid="log-menu">
           <div className="grid grid-cols-2 gap-2.5">
             {items.map((i) => (
-              <button key={i.label} onClick={() => (i.run ? i.run() : go(i.to!))} className="flex flex-col items-start rounded-[22px] bg-surface p-3.5 text-left transition active:scale-[.97]" style={{ boxShadow: 'var(--shadow)' }}>
+              <button key={i.id} onClick={() => (i.run ? i.run() : go(i.to!))} className="flex flex-col items-start rounded-[22px] bg-surface p-3.5 text-left transition active:scale-[.97]" style={{ boxShadow: 'var(--shadow)' }} data-testid={`menu-${i.id}`}>
                 <span className="grid h-11 w-11 place-items-center rounded-full bg-primary text-on-primary"><i.icon size={20} /></span>
                 <span className="mt-2 font-bold">{i.label}</span>
                 <span className="text-sm text-silver">{i.sub}</span>
@@ -45,6 +79,7 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
             <BarChart3 size={18} className="text-accent" /><span className="flex-1 font-semibold">Reports</span><span className="text-sm text-silver">Daily, weekly, monthly</span>
           </button>
         </div>
+        )}
       </Sheet>
       <Sheet open={pick} onClose={() => setPick(false)} title="Exercises">
         <div className="grid gap-2.5">
