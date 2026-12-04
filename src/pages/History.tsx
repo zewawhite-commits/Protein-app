@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, FileText, Images, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed, XCircle } from 'lucide-react';
 import { pastChats } from '@/lib/chats';
@@ -11,6 +11,8 @@ import type { LogEntry, Meal, Per100 } from '@/lib/types';
 import { Empty, PageHeader, Ring, Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { ActivitySummary } from '@/components/Movement';
 import { ExerciseList } from '@/components/LogMenu';
+import { WaterCard } from '@/components/Water';
+import { SleepCard } from '@/components/Sleep';
 import { FoodSheet } from '@/components/FoodSheet';
 import { PlanCheckSheet, confirmAllPlanned, skipAllPlanned } from '@/components/PlanCheck';
 import { EntryRow } from '@/components/EntryRow';
@@ -238,7 +240,12 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           </div>
         </section>
       )}
-      {date <= today && <div className="mt-5"><ActivitySummary date={date} title={date === today ? 'Today’s activity' : 'Activity'} /><ExerciseList date={date} /></div>}
+      {date <= today && (
+        <div className="mt-5 space-y-3" data-testid="day-more">
+          <DaySection id="activity" title="Activity & workouts"><ActivitySummary date={date} title={date === today ? 'Today’s activity' : 'Activity'} /><ExerciseList date={date} /></DaySection>
+          <DaySection id="water" title="Water & sleep"><WaterCard date={date} /><SleepCard date={date} /></DaySection>
+        </div>
+      )}
 
       {selecting && (
         <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-30 px-4" data-testid="select-bar">
@@ -657,3 +664,19 @@ export function EverythingElse({ title = "Everything else", onProgress = false }
 }
 
 const count = (n: number, word: string) => (n === 0 ? `No ${word}s yet` : `${n} ${word}${n === 1 ? '' : 's'}`);
+
+/** A collapsible part of the day (activity, water, sleep). Remembers open/closed on this device. */
+function DaySection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  const key = `nutivili-diary-${id}`;
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(key) !== '0'; } catch { return true; } });
+  const flip = () => { const v = !open; setOpen(v); try { localStorage.setItem(key, v ? '1' : '0'); } catch { /* private mode */ } };
+  return (
+    <section data-testid={`day-${id}`}>
+      <button onClick={flip} aria-expanded={open} className="flex w-full items-center justify-between px-1 py-1 text-left">
+        <span className="text-[15px] font-semibold">{title}</span>
+        <ChevronDown size={18} className={open ? 'rotate-180 text-silver transition' : 'text-silver transition'} />
+      </button>
+      {open && <div className="[&>section:first-child]:mt-2">{children}</div>}
+    </section>
+  );
+}
