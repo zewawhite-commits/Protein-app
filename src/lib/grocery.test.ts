@@ -41,3 +41,30 @@ describe('grocery lists', () => {
     expect(more[1].atHome).toBeUndefined();
   });
 });
+
+import { newList, recipeNeeds, reuseList, sourcesOf } from './grocery';
+describe('grocery sources and reuse', () => {
+  it('names every source of an item', () => {
+    const planner = newList('Week', 'planner', []);
+    const x = makeItem('Tomatoes', 200, 'g', { from: ['Jollof rice', 'Chicken stew'] });
+    expect(sourcesOf(x, planner)).toEqual(['Meal Planner – Jollof rice', 'Meal Planner – Chicken stew']);
+    const mine = newList('Mine', 'recipes', []);
+    expect(sourcesOf(makeItem('Rice', 500, 'g', { manual: true, via: 'db' }), mine)).toEqual(['Nutivili food database']);
+    expect(sourcesOf(makeItem('Foil', 1, 'pcs', { manual: true, via: 'typed' }), mine)).toEqual(['Added by you']);
+    expect(sourcesOf(makeItem('Onions', 100, 'g', { from: ['Stir-fry'] }), mine)).toEqual(['Recipe – Stir-fry']);
+  });
+  it('scales a measured recipe to the servings chosen', () => {
+    // Whole recipe: 1000 g cooked from 600 g rice + 400 g chicken; 2 servings of 250 g = half.
+    const items = recipeNeeds('Rice and chicken', [{ name: 'Rice, white', grams: 600 }, { name: 'Chicken breast', grams: 400 }], 250, 2, 1000);
+    expect(items.map((i) => [i.name, Math.round(i.qty)])).toEqual([['Rice, white', 300], ['Chicken breast', 200]]);
+    expect(items[0].from).toEqual(['Rice and chicken']);
+  });
+  it('shops again from a fresh copy and leaves the old list as it was', () => {
+    const old = { ...newList('Week 1', 'manual', [makeItem('Eggs', 12, 'pcs', { bought: true, manual: true })]), status: 'completed' as const };
+    const copy = reuseList(old);
+    expect(copy.id).not.toBe(old.id);
+    expect(copy.status).toBe('active');
+    expect(copy.items[0].bought).toBe(false);
+    expect(old.items[0].bought).toBe(true);
+  });
+});

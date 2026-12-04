@@ -21,8 +21,14 @@ export interface GroceryItem {
   manual?: boolean;
   /** Which planned meals or recipes need it (names, for "why is this here?"). */
   from?: string[];
+  /** Added by hand: picked from Nutivili's food database, or typed in. */
+  via?: 'db' | 'typed';
 }
-export type GrocerySource = 'planner' | 'recipes' | 'plan' | 'manual' | 'coach';
+/** A meal chosen in "Help me plan my shopping", kept so it can go into the Meal Planner later. */
+export interface ListMeal { name: string; food: import('./types.js').Food; servingGrams: number; servings: number }
+export type GrocerySource = 'planner' | 'recipes' | 'plan' | 'manual' | 'coach' | 'help';
+/** How a list was made, in words. */
+export const SOURCE_LABEL: Record<GrocerySource, string> = { planner: 'From your Meal Planner', recipes: 'From chosen recipes', plan: 'From a meal plan', manual: 'Made by hand', coach: 'From the coach', help: 'Help me plan my shopping' };
 export interface GroceryList {
   id: string;
   name: string;
@@ -36,6 +42,8 @@ export interface GroceryList {
   madeFrom?: string[];
   status: 'active' | 'completed' | 'archived';
   items: GroceryItem[];
+  /** Meals picked in "Help me plan my shopping" (servings and serving size), for adding to the planner. */
+  meals?: ListMeal[];
 }
 export interface PantryItem { id: string; name: string; updatedAt: number }
 
@@ -92,6 +100,29 @@ export function applyPantry(items: GroceryItem[], pantry: PantryItem[]): Grocery
   const have = new Set(pantry.map((p) => clean(p.name).toLowerCase()));
   const main = (n: string) => clean(n).split(',')[0].trim().toLowerCase();
   return items.map((x) => (have.has(clean(x.name).toLowerCase()) || have.has(main(x.name)) ? { ...x, atHome: true } : x));
+}
+
+/**
+ * Where an item came from, in words: "Meal Planner – Jollof rice", "Recipe – Chicken stir-fry",
+ * "Nutivili food database", "Added by you". All sources are listed when several meals need it.
+ */
+export function sourcesOf(x: GroceryItem, l: Pick<GroceryList, 'source'>): string[] {
+  const kind = l.source === 'planner' ? 'Meal Planner' : 'Recipe';
+  const out = (x.from ?? []).map((f) => `${kind} – ${f}`);
+  if (x.manual || !out.length) out.push(x.via === 'db' ? 'Nutivili food database' : 'Added by you');
+  return out;
+}
+
+/** A fresh, active copy of a saved list to shop from again (the original stays as it was). */
+export function reuseList(l: GroceryList): GroceryList {
+  return newList(l.name, l.source, l.items.map((x) => ({ ...x, id: uid(), bought: false })), { madeFrom: l.madeFrom, meals: l.meals });
+}
+
+/** Ingredients for some servings of a measured recipe (amounts scaled from the whole recipe). */
+export function recipeNeeds(name: string, ingredients: { name: string; grams: number }[], servingGrams: number, servings: number, yieldGrams?: number): GroceryItem[] {
+  const whole = yieldGrams || ingredients.reduce((a, i) => a + i.grams, 0) || 1;
+  const f = (servingGrams * servings) / whole;
+  return mergeItems([], ingredients.map((i) => makeItem(i.name, i.grams * f, 'g', { from: [name] })));
 }
 
 export function grouped(items: GroceryItem[]): { aisle: Aisle; items: GroceryItem[] }[] {

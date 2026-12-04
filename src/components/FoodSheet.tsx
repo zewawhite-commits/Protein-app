@@ -536,7 +536,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
         <MealPicker value={meal} onChange={(m) => { setMeal(m); setNeedMeal(false); }} options={MEALS} />
       </div>
       {!entry && (
-        <button onClick={() => { haptic(); const l = addToActiveList(useStore.getState(), [makeItem(splitName(food.name).title, g > 0 ? g : 100, 'g', { manual: true })], splitName(food.name).title); toast(`Added to “${l.name}”`); }} className="flex items-center gap-1.5 self-start text-[14px] font-semibold text-accent" data-testid="food-to-grocery"><ShoppingBasket size={15} /> Add to grocery list</button>
+        <button onClick={() => { haptic(); const l = addToActiveList(useStore.getState(), [makeItem(splitName(food.name).title, g > 0 ? g : 100, 'g', { manual: true, via: 'db' })], splitName(food.name).title); toast(`Added to “${l.name}”`); }} className="flex items-center gap-1.5 self-start text-[14px] font-semibold text-accent" data-testid="food-to-grocery"><ShoppingBasket size={15} /> Add to grocery list</button>
       )}
       {ownRecipe && <RecipeInside recipe={ownRecipe} grams={g} onAdjust={(p, ng) => { setAdjPer100(p); if (p) setG(ng); }} />}
       <label className="flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-2.5 text-sm" data-testid="time-row">
