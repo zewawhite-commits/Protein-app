@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BarChart3, BookOpen, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, FileText, Images, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed } from 'lucide-react';
+import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, FileText, Images, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed } from 'lucide-react';
 import { pastChats } from '@/lib/chats';
 import { useStore, goalOn } from '@/store/useStore';
 import { useFoodLookup, usePhotoUrl } from '@/lib/hooks';
@@ -18,6 +18,7 @@ import { MealDateSheet } from '@/components/MealDateSheet';
 import { dailyTargets } from '@/lib/energy';
 import { adjustTargets } from '@/lib/dayTargets';
 import { NutrientSources } from '@/components/NutrientSources';
+import { MealSectionsSheet } from '@/components/MealSections';
 import { NutrientList } from '@/components/Nutrients';
 import { NUTRIENTS } from '@/lib/nutrients';
 import { mealLabel, useMealOptions } from '@/lib/meals';
@@ -125,6 +126,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const [closed, setClosed] = useState<string[]>([]);
   const [mealMenu, setMealMenu] = useState<{ meal: Meal; label: string } | null>(null);
   const [sources, setSources] = useState<string | null>(null);
+  const [sectionsOpen, setSectionsOpen] = useState(false);
   const [mealNutrients, setMealNutrients] = useState<{ label: string; list: LogEntry[] } | null>(null);
   const [target, setTarget] = useState<{ kind: 'copy' | 'move'; list: LogEntry[]; meal?: Meal } | null>(null);
   useEffect(() => { setPicked([]); setSelecting(false); }, [date]);
@@ -140,7 +142,8 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const targets = adjustTargets(profile ? dailyTargets(profile, goal) : null, settings, date, burned);
   const detailed = tracking === 'detailed';
   const tiles = (settings.diaryNutrients?.length ? settings.diaryNutrients : detailed ? ['kcal', 'protein', 'carbs', 'fat'] : ['kcal', 'protein']).filter((k) => !(settings.hideCalories && k === 'kcal'));
-  const shown = meals.filter((m) => m.value === 'breakfast' || m.value === 'lunch' || m.value === 'dinner' || entries.some((e) => e.meal === m.value) || m.value.startsWith('snack'));
+  const ownSections = !!settings.mealSetup?.order?.length;
+  const shown = ownSections ? meals : meals.filter((m) => m.value === 'breakfast' || m.value === 'lunch' || m.value === 'dinner' || entries.some((e) => e.meal === m.value) || m.value.startsWith('snack'));
   const extra = [...new Set(entries.map((e) => e.meal))].filter((m) => !shown.some((x) => x.value === m));
   const photos = entries.filter((e) => e.photoId);
   const progress = progressPhotos.filter((p) => p.date === date);
@@ -192,7 +195,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
       )}
 
       <div className={cx('mt-3', compact ? 'space-y-2' : 'space-y-3')}>
-        {[...shown, ...extra.map((m) => ({ value: m, label: mealLabel(m) }))].map((m) => {
+        {[...shown, ...extra.map((m) => ({ value: m, label: mealLabel(m), time: undefined as string | undefined }))].map((m) => {
           const list = entries.filter((e) => e.meal === m.value);
           const t = sumEntries(list.filter((e) => !e.planned));
           const isClosed = closed.includes(m.value);
@@ -202,7 +205,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
                 <button onClick={() => setClosed((c) => (c.includes(m.value) ? c.filter((x) => x !== m.value) : [...c, m.value]))} className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left" aria-expanded={!isClosed}>
                   <ChevronDown size={16} className={cx('shrink-0 text-dim transition', isClosed && '-rotate-90')} />
                   <span className="min-w-0">
-                    <span className="block text-[16px] font-bold">{m.label}{list.length > 0 && <span className="ml-1.5 text-[13px] font-medium text-dim">{list.length}</span>}</span>
+                    <span className="block text-[16px] font-bold">{m.label}{list.length > 0 && <span className="ml-1.5 text-[13px] font-medium text-dim">{list.length}</span>}{m.time && <span className="ml-1.5 text-[12px] font-medium text-dim">· {m.time}</span>}</span>
                     {list.length > 0 && <span className="num block text-xs text-silver">{fmt(t.kcal)} kcal · {fmt(t.protein)} g protein{detailed ? ` · C ${fmt(t.carbs)} · F ${fmt(t.fat)}` : ''}</span>}
                   </span>
                 </button>
@@ -215,7 +218,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
                 </div>
               </div>
               {!isClosed && (list.length === 0
-                ? <p className="px-3 pb-2 pt-1 text-sm text-dim">Nothing logged</p>
+                ? <p className="flex items-center justify-between px-3 pb-2 pt-1 text-sm text-dim">Nothing logged <Link to={`/add?date=${date}&meal=${m.value}`} className="font-semibold text-accent">+ Add food</Link></p>
                 : list.map((e) => <EntryRow key={e.id} entry={e} compact={compact}
                     selected={picked.includes(e.id)} onSelect={selecting ? () => setPicked((p) => (p.includes(e.id) ? p.filter((x) => x !== e.id) : [...p, e.id])) : undefined}
                     onClick={() => (e.planned && !e.skipped ? setChecking(e) : setEditing(e))} />))}
@@ -223,6 +226,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           );
         })}
       </div>
+      <button onClick={() => setSectionsOpen(true)} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line py-3 text-[14px] font-semibold text-silver" data-testid="edit-sections"><Plus size={16} /> Add or edit meal sections</button>
 
       {(photos.length > 0 || progress.length > 0) && (
         <section className="mt-4" data-testid="day-photos">
@@ -258,6 +262,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
               {item(<Copy size={18} />, 'Copy meal to another day…', () => setTarget({ kind: 'copy', list, meal: mealMenu.meal }), 'meal-copy')}
               {item(<MoveRight size={18} />, 'Move meal to another day or meal…', () => setTarget({ kind: 'move', list, meal: mealMenu.meal }), 'meal-move')}
               {date <= today && list.some((e) => e.planned && !e.skipped) && item(<CheckCircle2 size={18} />, 'Ate all planned food in this meal', () => confirmAllPlanned(list), 'meal-ate-all')}
+              {list.length > 0 && item(<Bookmark size={18} />, 'Save as a meal to reuse', () => { const name = prompt('Name this meal', `My ${mealMenu.label.toLowerCase()}`); if (!name?.trim()) return; useStore.getState().saveMeal(name.trim().slice(0, 60), list); toast('Saved — find it under Saved meals when you add food'); }, 'meal-save')}
               {list.some((e) => !e.planned) && item(<BarChart3 size={18} />, 'Nutrients in this meal', () => setMealNutrients({ label: mealMenu.label, list }), 'meal-nutrients')}
               {item(<ListChecks size={18} />, 'Select foods', () => { setSelecting(true); setPicked(list.map((e) => e.id)); })}
               {item(<Trash2 size={18} />, `Delete whole ${mealMenu.label.toLowerCase()}`, () => removeAll(list, mealMenu.label), 'meal-delete', true)}
@@ -272,6 +277,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
       </MealDateSheet>
       <FoodSheet food={editing ? entryAsFood(editing, lookup) : null} entry={editing ?? undefined} date={date} onClose={() => setEditing(null)} />
       <PlanCheckSheet entry={checking} onClose={() => setChecking(null)} />
+      <MealSectionsSheet open={sectionsOpen} onClose={() => setSectionsOpen(false)} />
       <Sheet open={!!sources} onClose={() => setSources(null)} title="Your day's nutrients">
         {sources && (
           <div className="space-y-5 pb-2">

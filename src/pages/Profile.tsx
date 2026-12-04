@@ -22,6 +22,7 @@ import { ProfileHero } from '@/components/ProfileHero';
 import { InviteCard, InviteRow, TrialCard } from '@/components/FreePro';
 import { CreditsCard } from '@/components/CreditsCard';
 import { PageHeader, Segmented, Sheet, cx, fmt } from '@/components/ui';
+import { MealSectionsSheet } from '@/components/MealSections';
 import { ReminderSettings } from '@/components/Notifications';
 import { calorieGoal } from '@/lib/energy';
 
@@ -43,6 +44,7 @@ const SECTION_ICON: Record<string, React.ReactNode> = {
 };
 
 export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'settings' }) {
+  const [sections, setSections] = useState(false);
   // Links like /settings#notifications open at that section.
   useEffect(() => { const id = location.hash.slice(1); if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 50); }, [mode]);
   const isSettings = mode === 'settings';
@@ -185,7 +187,9 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
         <Row icon={<Utensils size={18} />} label="Meals per day" />
         <div className="px-3 pb-2">
           <Segmented full value={String(settings.mealsPerDay ?? 4)} onChange={(v) => updateSettings({ mealsPerDay: Number(v) })} options={['4', '5', '6', '7'].map((n) => ({ value: n, label: n }))} />
-          <p className="mt-2 text-xs leading-relaxed text-dim">4 is breakfast, snack, lunch and dinner. More adds afternoon and evening snacks and a late meal.</p>
+          <p className="mt-2 text-xs leading-relaxed text-dim">4 is breakfast, snack, lunch and dinner. More adds afternoon and evening snacks and a late meal.{settings.mealSetup ? ' You use your own sections, so this is not used.' : ''}</p>
+          <button onClick={() => setSections(true)} className="mt-2 text-[14px] font-semibold text-accent" data-testid="settings-sections">Name, order and time your own meal sections →</button>
+          <MealSectionsSheet open={sections} onClose={() => setSections(false)} />
         </div>
       </Group>
 

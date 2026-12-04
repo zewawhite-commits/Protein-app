@@ -6,9 +6,29 @@ import { useMemo } from 'react';
 import { useStore } from '@/store/useStore';
 import type { Meal } from './types';
 
-export const MEAL_LABELS: Record<Meal, string> = {
+const DEFAULT_LABELS: Record<Meal, string> = {
   breakfast: 'Breakfast', brunch: 'Brunch', snack: 'Snack', lunch: 'Lunch', snack2: 'Afternoon snack', dinner: 'Dinner', snack3: 'Evening snack', extra: 'Late meal',
 };
+/** Meal names, including the person's own names for their sections (kept in step with Settings). */
+export const MEAL_LABELS: Record<Meal, string> = { ...DEFAULT_LABELS };
+export const defaultMealName = (m: Meal) => DEFAULT_LABELS[m];
+
+/**
+ * The person's own Diary sections: which of the eight slots they use, in their order, with their
+ * own names ("Pre-workout", "Morning snack") and usual times. Unset = the standard sections.
+ */
+export interface MealSetup { order: Meal[]; names?: Partial<Record<Meal, string>>; times?: Partial<Record<Meal, string>> }
+export function applyMealSetup(setup?: MealSetup) {
+  for (const k of Object.keys(DEFAULT_LABELS) as Meal[]) MEAL_LABELS[k] = setup?.names?.[k]?.trim() || DEFAULT_LABELS[k];
+}
+applyMealSetup(useStore.getState().settings.mealSetup);
+useStore.subscribe((s, prev) => { if (s.settings.mealSetup !== prev.settings.mealSetup) applyMealSetup(s.settings.mealSetup); });
+/** Slots not in use yet, for a new section. */
+export const freeSlots = (order: Meal[]) => MEAL_ORDER.filter((m) => !order.includes(m));
+/** Sections in the person's order (their own setup, or the standard list for their meals per day). */
+export function sectionsFor(setup: MealSetup | undefined, perDay = 4): Meal[] {
+  return setup?.order?.length ? setup.order : mealsFor(perDay);
+}
 /** Day order. */
 export const MEAL_ORDER: Meal[] = ['breakfast', 'brunch', 'snack', 'lunch', 'snack2', 'dinner', 'snack3', 'extra'];
 export const EXTRA_MEALS: Meal[] = ['snack2', 'snack3', 'extra'];
@@ -25,11 +45,12 @@ export function mealsFor(perDay = 4): Meal[] {
 
 export function useMealOptions(current?: Meal) {
   const perDay = useStore((s) => s.settings.mealsPerDay ?? 4);
+  const setup = useStore((s) => s.settings.mealSetup);
   return useMemo(() => {
-    const list = mealsFor(perDay);
-    if (current && !list.includes(current)) list.splice(MEAL_ORDER.indexOf(current), 0, current);
-    return list.map((value) => ({ value, label: MEAL_LABELS[value] }));
-  }, [perDay, current]);
+    const list = [...sectionsFor(setup, perDay)];
+    if (current && !list.includes(current)) list.push(current);
+    return list.map((value) => ({ value, label: setup?.names?.[value]?.trim() || DEFAULT_LABELS[value], time: setup?.times?.[value] }));
+  }, [perDay, current, setup]);
 }
 
 const LAST = 'nutivili-last-meal';
