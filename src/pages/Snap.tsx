@@ -412,6 +412,8 @@ export default function Snap() {
           toast(`Saved “${name}” to Saved meals — not counted as eaten`);
         }}
         onHistory={() => setHistoryOpen(true)}
+        onRecipe={() => nav(`/recipe?scan=${scanId.current}`)}
+        onAsk={(q) => nav(`/coach?ask=${encodeURIComponent(q)}`)}
       /></>
     );
   }
@@ -1191,10 +1193,10 @@ function dishName(names: string[]): string {
  * then Fix results (every food, weight and hidden extra) or Done (logs it all).
  * Numbers come from the matched database records × the AI's weight estimate.
  */
-function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFix, onDone, onFollowUp, onPlan, onSaveLater, onHistory }: {
+function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFix, onDone, onFollowUp, onPlan, onSaveLater, onHistory, onRecipe, onAsk }: {
   onPlan: (rows: { food: Food; grams: number }[], extras: { food: Food; grams: number }[]) => void;
   onSaveLater: (rows: { food: Food; grams: number }[], extras: { food: Food; grams: number }[], name: string) => void;
-  onHistory: () => void;
+  onHistory: () => void; onRecipe: () => void; onAsk: (q: string) => void;
   matches: MatchedItem[]; photoUrl?: string; quality: 'good' | 'fair' | 'poor'; note: string;
   onClose: () => void; onRetake: () => void; onFix: (servings: number) => void; onFollowUp: (said: string) => Promise<boolean>;
   onDone: (rows: { food: Food; grams: number }[], extras: { food: Food; grams: number; dish: string }[]) => void;
@@ -1284,6 +1286,24 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
                 </button>
               ))}
             </div>
+          </div>
+        )}
+        {usable.length > 1 && t.protein > 0 && (
+          <div className="mt-4" data-testid="scan-protein-split">
+            <p className="text-[14px] font-semibold">Where the protein comes from</p>
+            <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-raised">
+              {usable.map((r, i) => { const g = (r.food.per100.protein * r.grams) / 100; return <span key={i} style={{ width: `${(g / t.protein) * 100}%`, opacity: 1 - i * 0.18 }} className="h-full bg-accent" />; })}
+            </div>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-silver">
+              {usable.map((r) => ({ n: r.name, g: (r.food.per100.protein * r.grams) / 100 })).sort((a, b) => b.g - a.g).map((x) => `${x.n} ${fmt(x.g)} g (${Math.round((x.g / t.protein) * 100)}%)`).join(' · ')}
+            </p>
+          </div>
+        )}
+        {!missing && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button onClick={onRecipe} className="chip !h-10 text-[14px]" data-testid="scan-recipe">Create recipe</button>
+            <button onClick={() => onAsk(`About my scanned meal "${dishName(matches.map((m) => m.item.name))}": ${usable.map((r) => `${r.name} ~${r.grams} g`).join(', ')}. How does it fit my day, and what could I change?`)} className="chip !h-10 text-[14px]" data-testid="scan-ask">Ask Coach about it</button>
+            <button onClick={() => { const txt = `${dishName(matches.map((m) => m.item.name))}: ${fmt(t.kcal)} kcal · ${fmt(t.protein)} g protein · ${fmt(t.carbs)} g carbs · ${fmt(t.fat)} g fat (estimate, Nutivili AI)`; if (navigator.share) void navigator.share({ text: txt }).catch(() => undefined); else void navigator.clipboard?.writeText(txt).then(() => toast('Nutrition copied')); }} className="chip !h-10 text-[14px]">Share nutrition</button>
           </div>
         )}
         <div className="mt-4">

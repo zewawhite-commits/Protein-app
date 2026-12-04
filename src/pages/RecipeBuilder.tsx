@@ -1,3 +1,4 @@
+import { scanHistory } from '@/lib/scanHistory';
 import { startMeasure } from '@/lib/units';
 import { IngredientAmount } from '@/components/IngredientAmount';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
@@ -68,7 +69,7 @@ export default function RecipeBuilder() {
     setBase(title);
   }, [db]); // eslint-disable-line react-hooks/exhaustive-deps
   // While the name is the one we filled in, keep it matching what's added ("Oats with banana and honey").
-  const autoName = useRef(!existing && !params.get('from') && !params.get('plate') && !params.get('import'));
+  const autoName = useRef(!existing && !params.get('from') && !params.get('plate') && !params.get('import') && !params.get('scan'));
   useEffect(() => {
     if (!autoName.current || !items.length) return;
     const [first, ...rest] = items.map((i) => i.name.split(',')[0].toLowerCase());
@@ -92,6 +93,20 @@ export default function RecipeBuilder() {
     setBase(null);
     toast(`${title} added. Now add what you put with it`);
   }, [db]); // eslint-disable-line react-hooks/exhaustive-deps
+  // "Create recipe from scan" (?scan=<id>): the scanned foods with their estimated weights, all editable.
+  useEffect(() => {
+    const id = params.get('scan');
+    if (!id || existing || items.length) return;
+    const r = scanHistory().find((x) => x.id === id);
+    if (!r) return;
+    setItems(r.items.map((x) => ({ foodId: x.food.id, name: splitName(x.food.name).title, grams: Math.round(x.grams), per100: x.food.per100 })));
+    setName(r.dish.replace(/^\w/, (c) => c.toUpperCase()).slice(0, 60));
+    autoName.current = false;
+    setServings('1');
+    setUnitName('serving');
+    setBase(null);
+    toast('Made from your scan. Weights are estimates — adjust them to your recipe');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // "Build this plate" from search: find each part, add it with a typical portion, all editable.
   const [missingParts, setMissingParts] = useState<string[]>([]);
   useEffect(() => {
