@@ -35,8 +35,8 @@ describe('meal plan', () => {
     const items = [e('a', { planned: true, food: dish, grams: 500 }), e('b', { planned: true, foodId: 'my', food: food('My bowl', 1, 1), grams: 100 }), e('c', { planned: true, skipped: true, food: dish, grams: 500 })];
     const g = groceryList(items, [own]);
     const flat = Object.fromEntries(g.flatMap((x) => x.items.map((i) => [i.name, [x.aisle, Math.round(i.grams)]])));
-    expect(flat['Tomatoes, raw']).toEqual(['Fruit & veg', 200]);
-    expect(flat['Rice, white']).toEqual(['Grains, bread & pasta', 200]);
-    expect(flat['Oil, vegetable'][0]).toBe('Oils, sauces & spices');
+    expect(flat['Tomatoes, raw']).toEqual(['Vegetables', 200]);
+    expect(flat['Rice, white']).toEqual(['Grains & carbohydrates', 200]);
+    expect(flat['Oil, vegetable'][0]).toBe('Oils, sauces & condiments');
   });
 });

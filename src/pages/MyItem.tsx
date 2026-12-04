@@ -1,5 +1,6 @@
 import { MealPrepSheet } from '@/components/MealPrep';
-import { addToActiveList, makeItem } from '@/lib/grocery';
+import { makeItem } from '@/lib/grocery';
+import { useAddToGrocery } from '@/components/grocery/AddToGrocery';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CalendarPlus, Copy, Heart, Pencil, Plus, ShoppingBasket, Trash2 } from 'lucide-react';
@@ -20,6 +21,7 @@ const n = (v: number | null | undefined) => v ?? 0;
  * add to the meal plan, edit, duplicate, favourite, delete. Saving never logged it; logging is your choice.
  */
 export default function MyItem() {
+  const [toGrocery, grocerySheet] = useAddToGrocery();
   const { id = '' } = useParams();
   const nav = useNavigate();
   const item = useStore((s) => s.customFoods.find((c) => c.id === decodeURIComponent(id)));
@@ -83,10 +85,11 @@ export default function MyItem() {
               {r.ingredients.map((i, k) => <li key={k} className="flex justify-between gap-3 px-3 py-2.5 text-[15px]"><span className="min-w-0">{i.name}</span><span className="num shrink-0 font-semibold">{fmt(i.grams * scale)} g</span></li>)}
             </ul>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <button onClick={() => { haptic(); const l = addToActiveList(useStore.getState(), r.ingredients.map((i) => makeItem(i.name, i.grams * scale, 'g', { from: [item.name] })), item.name); toast(`Ingredients for ${sv} serving${sv === 1 ? '' : 's'} added to “${l.name}”`, { action: { label: 'View', run: () => nav(`/grocery?list=${l.id}`) } }); }} className="btn-ghost !h-11 text-[14px]" data-testid="my-recipe-grocery"><ShoppingBasket size={15} /> Grocery list</button>
+              <button onClick={() => { haptic(); toGrocery(r.ingredients.map((i) => makeItem(i.name, i.grams * scale, 'g', { from: [item.name] })), item.name, (n) => `Ingredients for ${sv} serving${sv === 1 ? '' : 's'} added to “${n}”`); }} className="btn-ghost !h-11 text-[14px]" data-testid="my-recipe-grocery"><ShoppingBasket size={15} /> Grocery list</button>
               <button onClick={() => setPrep(true)} className="btn-ghost !h-11 text-[14px]" data-testid="my-recipe-prep"><CalendarPlus size={15} /> Meal prep</button>
             </div>
             <MealPrepSheet food={item} servingGrams={serving.grams} maxServings={r.servings} open={prep} onClose={() => setPrep(false)} />
+            {grocerySheet}
             <p className="mt-1 px-1 text-[12px] text-dim">Ingredient weights are as added (raw). The finished dish weighs {fmt(r.cookedGrams * scale)} g for {sv} serving{sv === 1 ? '' : 's'}.</p>
             <h2 className="mt-5 text-[18px] font-bold">Method</h2>
             {r.steps?.length ? <ol className="mt-2 space-y-2.5">{r.steps.map((s, k) => <li key={k} className="flex gap-3 text-[15px] leading-relaxed"><span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full bg-raised text-[13px] font-bold">{k + 1}</span><span>{s.replace(/^\d+[.)]\s*/, '')}</span></li>)}</ol>

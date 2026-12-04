@@ -17,6 +17,7 @@ import { entryAsFood } from './Today';
 import { planStatus, plannedVsActual } from '@/lib/mealPlan';
 import { haptic, toast } from '@/components/fx';
 import { useAllergens } from '@/components/Allergy';
+import { WeekGrocery } from '@/components/grocery/WeekGrocery';
 
 
 /**
@@ -60,6 +61,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
           <Link to="/premium" className="btn-primary mt-5 w-full">Explore Plus</Link>
           <p className="mt-3 text-[13px] text-dim">On Free you can still plan any single future day from Home: tap a day in the week strip, then “+ Plan food”.</p>
         </div>
+        <WeekGrocery from={week[0]} to={week[6]} />
       </div>
     );
   }
@@ -154,6 +156,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
           </section>
         );
       })}
+      <WeekGrocery from={week[0]} to={week[6]} />
       <p className="mt-6 text-[12px] leading-relaxed text-dim">Planned food isn’t counted as eaten. When you have it, tap “Did you make it?” and enter how much you ate: your diary gets what you actually ate, and the plan keeps what you planned.</p>
 
       <Sheet open={!!copyFrom} onClose={() => setCopyFrom(null)} title="Copy this day to…">

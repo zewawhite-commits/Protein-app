@@ -1,5 +1,6 @@
 import { MealPrepSheet } from '@/components/MealPrep';
-import { addToActiveList, makeItem } from '@/lib/grocery';
+import { makeItem } from '@/lib/grocery';
+import { useAddToGrocery } from '@/components/grocery/AddToGrocery';
 import { splitName } from '@/lib/foods';
 import { RecipeView } from '@/components/RecipeView';
 import { useEffect, useMemo, useState } from 'react';
@@ -173,7 +174,7 @@ function List({ items, empty, onOpen, saved, onSave, hasMethod }: { items: Index
 
 /** A database dish as a recipe: ingredients with amounts, nutrition per serving, log or plan it. */
 function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: () => void; saved: boolean; onSave: () => void }) {
-  const nav = useNavigate();
+  const [toGrocery, grocerySheet] = useAddToGrocery();
   const [log, setLog] = useState<{ food: Food; plan: boolean } | null>(null);
   const [count, setCount] = useState(1);
   const [prep, setPrep] = useState(false);
@@ -213,11 +214,11 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
       </ul>
       <button onClick={() => {
         const f = r.yieldGrams ? (serv.grams * count) / r.yieldGrams : 1;
-        const l = addToActiveList(useStore.getState(), r.ingredients.map((i) => makeItem(i.name, i.grams * f, 'g', { from: [splitName(r.food.name).title] })), splitName(r.food.name).title);
-        toast(`Ingredients for ${count} serving${count === 1 ? '' : 's'} added to “${l.name}”`, { action: { label: 'View', run: () => nav(`/grocery?list=${l.id}`) } });
+        toGrocery(r.ingredients.map((i) => makeItem(i.name, i.grams * f, 'g', { from: [splitName(r.food.name).title] })), splitName(r.food.name).title, (n) => `Ingredients for ${count} serving${count === 1 ? '' : 's'} added to “${n}”`);
       }} className="btn-ghost mt-3 w-full !h-11 text-sm" data-testid="recipe-to-grocery"><ShoppingBasket size={16} /> Add ingredients to grocery list</button>
       <button onClick={() => setPrep(true)} className="btn-ghost mt-2 w-full !h-11 text-sm" data-testid="recipe-meal-prep"><CalendarPlus size={16} /> Meal prep: plan over several days</button>
       <MealPrepSheet food={r.food} servingGrams={serv.grams} maxServings={r.yieldGrams ? servings : undefined} open={prep} onClose={() => setPrep(false)} />
+      {grocerySheet}
       <p className="mt-4 rounded-2xl bg-raised p-3 text-[13px] leading-relaxed text-silver"><ChefHat size={14} className="mr-1 inline" />Step-by-step method isn’t written for this dish yet. Ingredients and amounts are the measured standard recipe; cook it your usual way, or tap <b>Plan</b> to add it to a day.</p>
     </Sheet>
   );

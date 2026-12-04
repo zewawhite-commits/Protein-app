@@ -6,7 +6,8 @@ import { FoodVisual } from '@/components/FoodIcon';
 import { goalsForCoach } from '@/lib/myGoals';
 import { archiveChat, pastChats, removeChat, type PastChat } from '@/lib/chats';
 import { mealLabel } from '@/lib/meals';
-import { addToActiveList, makeItem } from '@/lib/grocery';
+import { makeItem } from '@/lib/grocery';
+import { useAddToGrocery } from '@/components/grocery/AddToGrocery';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowUp, Bookmark, ChevronRight, FolderOpen, History, ImagePlus, MessageCircle, Mic, RotateCcw, Trash2, Volume2, VolumeX, X } from 'lucide-react';
@@ -567,6 +568,7 @@ function PastChats({ open, current, onClose, onPick }: { open: boolean; current:
 }
 
 function FoodCards({ foods, onOpen, estimate }: { foods: CoachFood[]; onOpen: (f: Food, grams?: number, plan?: boolean) => void; estimate?: boolean }) {
+  const [toGrocery, grocerySheet] = useAddToGrocery();
   const { db } = useFoodDb();
   const custom = useStore((s) => s.customFoods);
   const rows = useMemo(
@@ -596,7 +598,8 @@ function FoodCards({ foods, onOpen, estimate }: { foods: CoachFood[]; onOpen: (f
           <div className="mt-2 flex gap-2 pl-[60px]">
             <button onClick={() => { haptic(); onOpen(match, f.portionGrams || undefined); }} className="chip chip-on !h-8 !px-3 text-[13px]">{estimate ? 'Check & log' : 'Log it'}</button>
             {!estimate && <button onClick={() => { haptic(); onOpen(match, f.portionGrams || undefined, true); }} className="chip !h-8 !px-3 text-[13px]">Plan it</button>}
-            <button onClick={() => { haptic(); const l = addToActiveList(useStore.getState(), [makeItem(splitName(match.name).title, g, 'g', { manual: true })], title); toast(`Added to “${l.name}”`); }} className="chip !h-8 !px-3 text-[13px]" data-testid="coach-food-grocery">+ Grocery</button>
+            <button onClick={() => { haptic(); toGrocery([makeItem(splitName(match.name).title, g, 'g', { manual: true })], title); }} className="chip !h-8 !px-3 text-[13px]" data-testid="coach-food-grocery">+ Grocery</button>
+            {grocerySheet}
           </div>
           </div>
         ) : (

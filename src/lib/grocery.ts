@@ -5,9 +5,31 @@
  * are added together, and things already at home (the pantry) are marked, not bought twice.
  * Shopping never touches the food diary.
  */
-import { aisleOf, groceryList, type Aisle } from './mealPlan.js';
+import { AISLE_ORDER as SHELVES, aisleOf, groceryList, type Aisle } from './mealPlan.js';
+import { addDays, fromKey } from './dates.js';
 
-export type GroceryUnit = 'g' | 'ml' | 'pcs';
+export type GroceryUnit = 'g' | 'kg' | 'ml' | 'L' | 'pcs' | 'dozen' | 'tsp' | 'tbsp' | 'cup' | 'pack' | 'tin' | 'jar' | 'bottle' | 'bag' | 'bunch';
+export const UNIT_LABEL: Record<GroceryUnit, string> = { g: 'g', kg: 'kg', ml: 'ml', L: 'L', pcs: 'pieces', dozen: 'dozen', tsp: 'tsp', tbsp: 'tbsp', cup: 'cups', pack: 'packs', tin: 'tins', jar: 'jars', bottle: 'bottles', bag: 'bags', bunch: 'bunches' };
+export const UNITS: GroceryUnit[] = ['g', 'kg', 'ml', 'L', 'pcs', 'dozen', 'tsp', 'tbsp', 'cup', 'pack', 'tin', 'jar', 'bottle', 'bag', 'bunch'];
+/** Units that are the same thing at a different size (kg = 1000 g), so they can be added together. */
+const BASE: Partial<Record<GroceryUnit, [GroceryUnit, number]>> = { kg: ['g', 1000], L: ['ml', 1000], dozen: ['pcs', 12] };
+const unitBase = (u: GroceryUnit): [GroceryUnit, number] => BASE[u] ?? [u, 1];
+
+/** How long a list is for. */
+export type ListPeriod = 'day' | 'week' | 'month' | 'custom';
+export const PERIOD_LABEL: Record<ListPeriod, string> = { day: 'Daily', week: 'Weekly', month: 'Monthly', custom: 'Custom dates' };
+/** The dates a list covers: a day, seven days, a calendar month from the start date, or the person's own dates. */
+export function periodRange(kind: ListPeriod, start: string, end?: string): { from: string; to: string } {
+  if (kind === 'day') return { from: start, to: start };
+  if (kind === 'week') return { from: start, to: addDays(start, 6) };
+  if (kind === 'month') {
+    const d = fromKey(start); const next = new Date(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    // 31 Jan → 28/29 Feb: a month never spills into the one after.
+    if (next.getDate() !== d.getDate()) next.setDate(0); else next.setDate(next.getDate() - 1);
+    return { from: start, to: `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}` };
+  }
+  return { from: start, to: end && end >= start ? end : start };
+}
 export interface GroceryItem {
   id: string;
   name: string;
@@ -17,18 +39,22 @@ export interface GroceryItem {
   bought?: boolean;
   /** Already at home: not needed this time. */
   atHome?: boolean;
+  /** How much is in the pantry (same unit), when that's less than needed: only the rest is bought. */
+  pantryQty?: number;
   /** Added by the person (kept when the list updates itself). */
   manual?: boolean;
   /** Which planned meals or recipes need it (names, for "why is this here?"). */
   from?: string[];
-  /** Added by hand: picked from Nutivili's food database, or typed in. */
-  via?: 'db' | 'typed';
+  /** Added by hand: picked from Nutivili's food database, typed in, or an AI suggestion the person accepted. */
+  via?: 'db' | 'typed' | 'ai';
+  /** AI suggestions: what it's for ("Breakfast oats"). */
+  note?: string;
 }
 /** A meal chosen in "Help me plan my shopping", kept so it can go into the Meal Planner later. */
-export interface ListMeal { name: string; food: import('./types.js').Food; servingGrams: number; servings: number }
-export type GrocerySource = 'planner' | 'recipes' | 'plan' | 'manual' | 'coach' | 'help';
+export interface ListMeal { name: string; food: import('./types.js').Food; servingGrams: number; servings: number; /** Day and meal it was picked for (Help me plan). */ day?: string; meal?: string }
+export type GrocerySource = 'planner' | 'recipes' | 'plan' | 'manual' | 'coach' | 'help' | 'ai';
 /** How a list was made, in words. */
-export const SOURCE_LABEL: Record<GrocerySource, string> = { planner: 'From your Meal Planner', recipes: 'From chosen recipes', plan: 'From a meal plan', manual: 'Made by hand', coach: 'From the coach', help: 'Help me plan my shopping' };
+export const SOURCE_LABEL: Record<GrocerySource, string> = { planner: 'From your Meal Planner', recipes: 'From chosen recipes', plan: 'From a meal plan', manual: 'Made by hand', coach: 'From the coach', help: 'Help me plan my shopping', ai: 'AI suggestions you reviewed' };
 export interface GroceryList {
   id: string;
   name: string;
@@ -44,14 +70,30 @@ export interface GroceryList {
   items: GroceryItem[];
   /** Meals picked in "Help me plan my shopping" (servings and serving size), for adding to the planner. */
   meals?: ListMeal[];
+  /** Help me plan: how many people and days it's for, and what it was for ("High-protein meals"). */
+  people?: number;
+  days?: number;
+  goal?: string;
+  /** Daily, weekly, monthly or custom: shown on the list with its dates (from/to). */
+  period?: ListPeriod;
+  /** When it was marked completed. */
+  completedAt?: number;
 }
-export interface PantryItem { id: string; name: string; updatedAt: number }
+/** Something at home, optionally with how much there is (then only the rest is bought). */
+export interface PantryItem { id: string; name: string; updatedAt: number; qty?: number; unit?: GroceryUnit }
 
-export const AISLE_ORDER: Aisle[] = ['Fruit & veg', 'Meat & fish', 'Dairy & eggs', 'Grains, bread & pasta', 'Beans, nuts & seeds', 'Oils, sauces & spices', 'Other'];
+export const AISLE_ORDER: Aisle[] = SHELVES;
 
 /** "Tomatoes, red, ripe, raw" → "tomatoes, red". Same key = same ingredient. */
-export const itemKey = (name: string, unit: GroceryUnit) => `${clean(name).toLowerCase()}|${unit}`;
-export const clean = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, '').split(',').slice(0, 2).join(',').trim();
+export const itemKey = (name: string, unit: GroceryUnit) => `${clean(name).toLowerCase()}|${unitBase(unit)[0]}`;
+const KEEP = /\b(canned|tinned|dried|frozen|smoked|powder|ground|paste|juice|flakes)\b/i;
+/** "Tomatoes, red, ripe, canned" → "Tomatoes, red, canned": the form is kept so tinned and fresh aren't added together. */
+export const clean = (name: string) => {
+  const parts = name.replace(/\s*\([^)]*\)\s*$/, '').split(',').map((x) => x.trim()).filter(Boolean);
+  const head = parts.slice(0, 2);
+  const form = parts.slice(2).find((x) => KEEP.test(x) && !head.some((h) => KEEP.test(h)));
+  return [...head, ...(form ? [form.match(KEEP)![1].toLowerCase()] : [])].join(', ');
+};
 
 const uid = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `g${Date.now()}${Math.random().toString(36).slice(2, 8)}`);
 
@@ -69,7 +111,8 @@ export function mergeItems(base: GroceryItem[], add: GroceryItem[]): GroceryItem
   for (const a of add) {
     const k = itemKey(a.name, a.unit);
     const cur = out.find((x) => itemKey(x.name, x.unit) === k);
-    if (cur) { cur.qty += a.qty; cur.from = [...new Set([...(cur.from ?? []), ...(a.from ?? [])])]; }
+    // 500 g + 1 kg of rice = 1.5 kg: amounts are converted to the unit already on the list.
+    if (cur) { cur.qty += (a.qty * unitBase(a.unit)[1]) / unitBase(cur.unit)[1]; cur.from = [...new Set([...(cur.from ?? []), ...(a.from ?? [])])]; }
     else out.push({ ...a });
   }
   return out;
@@ -94,47 +137,121 @@ export function refreshFromNeeds(list: GroceryItem[], needs: GroceryItem[]): Gro
   return out;
 }
 
-/** Mark items the person keeps at home (pantry) so they aren't bought again. */
+/**
+ * Mark items the person keeps at home (pantry) so they aren't bought again. When the pantry says
+ * how much there is (same unit) and it isn't enough, the item stays on the list for the rest only.
+ */
 export function applyPantry(items: GroceryItem[], pantry: PantryItem[]): GroceryItem[] {
   // "Onions" in the pantry covers "Onions, raw"; "Onions, red" in the pantry only covers red onions.
-  const have = new Set(pantry.map((p) => clean(p.name).toLowerCase()));
   const main = (n: string) => clean(n).split(',')[0].trim().toLowerCase();
-  return items.map((x) => (have.has(clean(x.name).toLowerCase()) || have.has(main(x.name)) ? { ...x, atHome: true } : x));
+  const find = (x: GroceryItem) => pantry.find((p) => clean(p.name).toLowerCase() === clean(x.name).toLowerCase()) ?? pantry.find((p) => clean(p.name).toLowerCase() === main(x.name));
+  return items.map((x) => {
+    const p = find(x);
+    if (!p) return x.pantryQty != null ? { ...x, pantryQty: undefined } : x;
+    const [pu, pf] = unitBase(p.unit ?? 'g'), [xu, xf] = unitBase(x.unit);
+    // 1 kg of rice at home covers 500 g on the list; 300 g leaves 200 g to buy.
+    if (p.qty != null && p.qty > 0 && pu === xu) { const have = (p.qty * pf) / xf; return have >= x.qty ? { ...x, atHome: true, pantryQty: undefined } : { ...x, atHome: false, pantryQty: have }; }
+    return { ...x, atHome: true, pantryQty: undefined };
+  });
+}
+
+/** What's left to buy of an item (the pantry amount taken off). */
+export const toBuy = (x: Pick<GroceryItem, 'qty' | 'pantryQty'>) => Math.max(0, x.qty - (x.pantryQty ?? 0));
+
+/** Typical weight of one item (USDA standard portions), for "about 6 tomatoes". */
+const EACH: [RegExp, number, string][] = [
+  [/^garlic\b(?!.*powder)/i, 3, 'clove'], [/^(tomato|tomatoes)\b(?!.*(paste|canned|sauce|puree|dried|juice))/i, 123, 'medium'], [/^(onion|onions)\b(?!.*powder)/i, 110, 'medium'],
+  [/^(peppers?, (sweet|bell)|bell peppers?|sweet peppers?)/i, 119, ''], [/^(peppers?, hot|scotch bonnet|habanero|chill?i(es)?, (red|green|hot))/i, 10, ''], [/^carrots?\b/i, 61, 'medium'],
+  [/^potato(es)?\b(?!.*(chips|crisps|flakes))/i, 213, 'medium'], [/^sweet potato/i, 130, 'medium'], [/^eggs?\b(?!.*(noodle|powder))/i, 50, 'large'], [/^bananas?\b/i, 118, 'medium'],
+  [/^apples?\b(?!.*(juice|sauce))/i, 182, 'medium'], [/^oranges?\b(?!.*juice)/i, 131, ''], [/^lemons?\b(?!.*juice)/i, 58, ''], [/^limes?\b(?!.*juice)/i, 67, ''],
+  [/^avocados?\b/i, 201, ''], [/^cucumbers?\b/i, 301, ''], [/^plantains?\b/i, 179, ''], [/^(courgettes?|zucchini)\b/i, 196, ''], [/^(eggplant|aubergine)/i, 458, ''],
+  [/^mangoe?s?\b/i, 207, ''], [/^shallots?\b/i, 40, ''], [/^(spring onions?|scallions?|onions, (young|spring))/i, 15, ''], [/stock cubes?|bouillon cubes?/i, 10, 'cube'],
+];
+/** Grams in a teaspoon of common spices and seasonings. */
+const TSP: [RegExp, number][] = [
+  [/\bsalt\b/i, 6], [/\bsugar\b/i, 4.2], [/black pepper|pepper, black|white pepper/i, 2.3], [/curry powder/i, 2], [/paprika/i, 2.3], [/cumin/i, 2.1], [/turmeric/i, 3],
+  [/thyme|oregano|basil|rosemary|mixed herbs|parsley, dried|sage|tarragon|dill/i, 1], [/cinnamon/i, 2.6], [/chill?i (powder|flakes)|cayenne/i, 2.7], [/ginger, ground|ground ginger|ginger powder/i, 1.8],
+  [/garlic powder/i, 3.1], [/onion powder/i, 2.4], [/nutmeg/i, 2.2], [/baking powder/i, 4.6], [/baking soda|bicarbonate/i, 4.6], [/garam masala|spice|seasoning/i, 2],
+];
+const frac = (n: number) => { const w = Math.floor(n), r = n - w; const f = r >= 0.875 ? 1 : r >= 0.625 ? 0.75 : r >= 0.375 ? 0.5 : r >= 0.125 ? 0.25 : 0; const t = w + f; const whole = Math.floor(t); const part = t - whole; return `${whole || ''}${part === 0.25 ? '¼' : part === 0.5 ? '½' : part === 0.75 ? '¾' : ''}` || '¼'; };
+
+/**
+ * An everyday amount next to the exact one, when it helps in a shop: "about 6 medium", "3 cloves",
+ * "1½ tsp", "2 tbsp" (oil). Null when grams are already the natural way to buy it.
+ */
+export function everyday(x: Pick<GroceryItem, 'name' | 'qty' | 'unit' | 'aisle'> & { pantryQty?: number }): string | null {
+  const q = toBuy(x);
+  if (x.unit !== 'g' || q <= 0) return null;
+  const n = clean(x.name);
+  const each = EACH.find(([re]) => re.test(n));
+  if (each) { const c = Math.max(1, Math.round(q / each[1])); return `about ${c}${each[2] ? ` ${each[2]}${c > 1 && each[2] === 'clove' ? 's' : c > 1 && each[2] === 'cube' ? 's' : ''}` : ''}`; }
+  const tsp = TSP.find(([re]) => re.test(n));
+  if (tsp && q < 60) { const t = q / tsp[1]; return t >= 3 ? `about ${frac(t / 3)} tbsp` : `about ${frac(t)} tsp`; }
+  if (/\boil\b|\bghee\b/i.test(n)) { const ml = q / 0.92; return ml < 45 ? `about ${frac(ml / 15)} tbsp` : `about ${Math.round(ml / 10) * 10} ml`; }
+  return null;
 }
 
 /**
- * Where an item came from, in words: "Meal Planner – Jollof rice", "Recipe – Chicken stir-fry",
- * "Nutivili food database", "Added by you". All sources are listed when several meals need it.
+ * Where an item came from, in words: "Meal Planner – Jollof rice · Mon dinner", "Recipe – Chicken
+ * stir-fry", "Nutivili food database", "Added by you". All sources are listed when several meals need it.
  */
 export function sourcesOf(x: GroceryItem, l: Pick<GroceryList, 'source'>): string[] {
   const kind = l.source === 'planner' ? 'Meal Planner' : 'Recipe';
   const out = (x.from ?? []).map((f) => `${kind} – ${f}`);
-  if (x.manual || !out.length) out.push(x.via === 'db' ? 'Nutivili food database' : 'Added by you');
+  if (x.manual || !out.length) out.push(x.via === 'db' ? 'Nutivili food database' : x.via === 'ai' ? `AI suggestion you accepted${x.note ? ` – ${x.note}` : ''}` : 'Added by you');
   return out;
 }
 
 /** A fresh, active copy of a saved list to shop from again (the original stays as it was). */
 export function reuseList(l: GroceryList): GroceryList {
-  return newList(l.name, l.source, l.items.map((x) => ({ ...x, id: uid(), bought: false })), { madeFrom: l.madeFrom, meals: l.meals });
+  return newList(l.name, l.source, l.items.map((x) => ({ ...x, id: uid(), bought: false })), { madeFrom: l.madeFrom, meals: l.meals, people: l.people, days: l.days, goal: l.goal, period: l.period });
 }
 
 /** Ingredients for some servings of a measured recipe (amounts scaled from the whole recipe). */
-export function recipeNeeds(name: string, ingredients: { name: string; grams: number }[], servingGrams: number, servings: number, yieldGrams?: number): GroceryItem[] {
+export function recipeNeeds(name: string, ingredients: { name: string; grams: number }[], servingGrams: number, servings: number, yieldGrams?: number, label = name): GroceryItem[] {
   const whole = yieldGrams || ingredients.reduce((a, i) => a + i.grams, 0) || 1;
   const f = (servingGrams * servings) / whole;
-  return mergeItems([], ingredients.map((i) => makeItem(i.name, i.grams * f, 'g', { from: [name] })));
+  return mergeItems([], ingredients.map((i) => makeItem(i.name, i.grams * f, 'g', { from: [label] })));
 }
 
 export function grouped(items: GroceryItem[]): { aisle: Aisle; items: GroceryItem[] }[] {
   const by = new Map<Aisle, GroceryItem[]>();
-  for (const x of items) by.set(x.aisle, [...(by.get(x.aisle) ?? []), x]);
+  // Lists saved before the shelves were split are sorted onto the new shelves by name.
+  for (const x of items) { const a = AISLE_ORDER.includes(x.aisle) ? x.aisle : aisleOf(x.name); by.set(a, [...(by.get(a) ?? []), { ...x, aisle: a }]); }
   return AISLE_ORDER.filter((a) => by.has(a)).map((a) => ({ aisle: a, items: by.get(a)!.sort((p, q) => p.name.localeCompare(q.name)) }));
 }
 
-export const fmtQty = (x: Pick<GroceryItem, 'qty' | 'unit'>) =>
-  x.unit === 'pcs' ? `${Math.round(x.qty * 10) / 10}` : x.qty >= 1000 ? `${Math.round(x.qty / 100) / 10} ${x.unit === 'g' ? 'kg' : 'L'}` : `${Math.max(1, Math.round(x.qty))} ${x.unit}`;
+export const fmtQty = (x: Pick<GroceryItem, 'qty' | 'unit'>) => {
+  const r = (n: number, d = 4) => Math.round(n * d) / d;
+  if (x.unit === 'pcs') return `${r(x.qty, 10)}`;
+  if (x.unit === 'g' || x.unit === 'ml') return x.qty >= 1000 ? `${Math.round(x.qty / 100) / 10} ${x.unit === 'g' ? 'kg' : 'L'}` : `${Math.max(1, Math.round(x.qty))} ${x.unit}`;
+  if (x.unit === 'kg' || x.unit === 'L') return `${r(x.qty, 100)} ${x.unit}`;
+  if (x.unit === 'dozen' || x.unit === 'tsp' || x.unit === 'tbsp') return `${r(x.qty)} ${x.unit}`;
+  return `${r(x.qty)} ${x.qty === 1 ? UNIT_LABEL[x.unit].replace(/ches$/, 'ch').replace(/s$/, '') : UNIT_LABEL[x.unit]}`;
+};
+
+/** "Weekly · 7 – 13 Dec" (or just the dates for lists made before periods). */
+export function periodText(l: Pick<GroceryList, 'period' | 'from' | 'to'>): string | null {
+  if (!l.from || !l.to) return l.period ? PERIOD_LABEL[l.period] : null;
+  const f = (d: string) => fromKey(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const dates = l.from === l.to ? f(l.from) : `${f(l.from)} – ${f(l.to)}`;
+  return l.period && l.period !== 'custom' ? `${PERIOD_LABEL[l.period]} · ${dates}` : dates;
+}
+
+/** Items the person buys often (from all their lists), for quick suggestions when adding. */
+export function frequentItems(lists: GroceryList[], limit = 12): string[] {
+  const n = new Map<string, { name: string; c: number }>();
+  for (const l of lists) for (const x of l.items) { const k = clean(x.name).toLowerCase(); const cur = n.get(k); n.set(k, { name: x.name, c: (cur?.c ?? 0) + 1 }); }
+  return [...n.values()].sort((a, b) => b.c - a.c || a.name.localeCompare(b.name)).slice(0, limit).map((x) => x.name);
+}
+
+/** A copy of a list under a new name, with nothing ticked (shop from it again, or change it). */
+export function copyList(l: GroceryList, name = `${l.name} (copy)`): GroceryList {
+  return newList(name, l.source, l.items.map((x) => ({ ...x, id: uid(), bought: false })), { madeFrom: l.madeFrom, meals: l.meals, people: l.people, days: l.days, goal: l.goal, period: l.period, from: l.from, to: l.to });
+}
 
 export const outstanding = (l: GroceryList) => l.items.filter((x) => !x.bought && !x.atHome).length;
+export const purchased = (l: GroceryList) => l.items.filter((x) => x.bought).length;
 
 export function newList(name: string, source: GrocerySource, items: GroceryItem[], extra: Partial<GroceryList> = {}): GroceryList {
   const now = Date.now();
@@ -143,7 +260,7 @@ export function newList(name: string, source: GrocerySource, items: GroceryItem[
 
 /** Plain text for sharing (WhatsApp, Notes…). */
 export function listText(l: GroceryList): string {
-  return [`${l.name}`, ...grouped(l.items.filter((x) => !x.atHome)).map((g) => `\n${g.aisle}\n${g.items.map((x) => `${x.bought ? '☑' : '☐'} ${x.name} — ${fmtQty(x)}`).join('\n')}`)].join('\n');
+  return [`${l.name}`, ...grouped(l.items.filter((x) => !x.atHome)).map((g) => `\n${g.aisle}\n${g.items.map((x) => `${x.bought ? '☑' : '☐'} ${x.name} — ${fmtQty({ qty: toBuy(x), unit: x.unit })}${everyday(x) ? ` (${everyday(x)})` : ''}`).join('\n')}`)].join('\n');
 }
 
 /** What the planned (not yet eaten, not skipped) meals need, ingredient by ingredient. */
@@ -151,7 +268,8 @@ export function needsFromPlanned(entries: import('./types.js').LogEntry[], custo
   let out: GroceryItem[] = [];
   for (const e of entries) {
     if (!e.planned || e.skipped) continue;
-    const label = clean(e.food.name);
+    // "Chicken stew · Mon dinner": which planned meal needs it.
+    const label = `${clean(e.food.name).split(',')[0]} · ${fromKey(e.date).toLocaleDateString('en-GB', { weekday: 'short' })} ${e.meal.startsWith('m-') ? 'meal' : e.meal.replace(/\d$/, '')}`;
     for (const g of groceryList([e], custom)) for (const x of g.items) out = mergeItems(out, [makeItem(x.name, x.grams, 'g', { from: [label] })]);
   }
   return out;
@@ -161,8 +279,8 @@ export function needsFromPlanned(entries: import('./types.js').LogEntry[], custo
  * "Add to grocery list" from anywhere (recipe, food, coach): goes into the newest active list
  * that isn't tied to the planner, or a new one. The caller passes the store's current state.
  */
-export function addToActiveList(st: { groceryLists: GroceryList[]; pantry: PantryItem[]; saveGroceryList: (l: GroceryList) => void }, items: GroceryItem[], label: string): GroceryList {
-  const cur = st.groceryLists.find((l) => l.status === 'active' && l.source !== 'planner');
+export function addToActiveList(st: { groceryLists: GroceryList[]; pantry: PantryItem[]; saveGroceryList: (l: GroceryList) => void }, items: GroceryItem[], label: string, listId?: string | 'new'): GroceryList {
+  const cur = listId === 'new' ? undefined : listId ? st.groceryLists.find((l) => l.id === listId) : st.groceryLists.find((l) => l.status === 'active' && l.source !== 'planner');
   const l = cur
     ? { ...cur, items: applyPantry(mergeItems(cur.items, items), st.pantry), madeFrom: [...new Set([...(cur.madeFrom ?? []), label])] }
     : newList('Shopping list', 'recipes', applyPantry(items, st.pantry), { madeFrom: [label] });

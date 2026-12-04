@@ -1,4 +1,5 @@
-import { addToActiveList, makeItem } from '@/lib/grocery';
+import { makeItem } from '@/lib/grocery';
+import { useAddToGrocery } from './grocery/AddToGrocery';
 import { densityOf, measuresFor, groupOf, unitName, GROUP_NAMES, WEIGHT_BY_GROUP, parseQty, fmtQty } from '@/lib/units';
 import { VeganCheck } from './VeganCheck';
 import { CreateFood } from './CreateFood';
@@ -79,6 +80,7 @@ export function FoodSheet({ food, date, entry, onClose, onSaved, onSwitchFood, p
 }
 
 function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Props & { food: Food }) {
+  const [toGrocery, grocerySheet] = useAddToGrocery();
   const [fixing, setFixing] = useState(false);
   const addEntry = useStore((s) => s.addEntry);
   const updateEntry = useStore((s) => s.updateEntry);
@@ -536,8 +538,9 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
         <MealPicker value={meal} onChange={(m) => { setMeal(m); setNeedMeal(false); }} options={MEALS} />
       </div>
       {!entry && (
-        <button onClick={() => { haptic(); const l = addToActiveList(useStore.getState(), [makeItem(splitName(food.name).title, g > 0 ? g : 100, 'g', { manual: true, via: 'db' })], splitName(food.name).title); toast(`Added to “${l.name}”`); }} className="flex items-center gap-1.5 self-start text-[14px] font-semibold text-accent" data-testid="food-to-grocery"><ShoppingBasket size={15} /> Add to grocery list</button>
+        <button onClick={() => { haptic(); toGrocery([makeItem(splitName(food.name).title, g > 0 ? g : 100, 'g', { manual: true, via: 'db' })], splitName(food.name).title); }} className="flex items-center gap-1.5 self-start text-[14px] font-semibold text-accent" data-testid="food-to-grocery"><ShoppingBasket size={15} /> Add to grocery list</button>
       )}
+      {grocerySheet}
       {ownRecipe && <RecipeInside recipe={ownRecipe} grams={g} onAdjust={(p, ng) => { setAdjPer100(p); if (p) setG(ng); }} />}
       <label className="flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-2.5 text-sm" data-testid="time-row">
         <span className="font-semibold">Time eaten <span className="font-normal text-dim">(you can change it)</span></span>

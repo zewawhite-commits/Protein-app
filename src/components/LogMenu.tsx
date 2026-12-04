@@ -30,7 +30,7 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
     { id: 'saved', icon: Bookmark, label: 'Saved meals', sub: 'Log in one tap', to: and('/add', 'tab=saved') },
     { id: 'workout', icon: Dumbbell, label: 'Log workout', sub: 'Start, follow or record', run: () => { haptic(); onClose(); setPick(true); } },
     { id: 'week', icon: CalendarDays, label: 'Week Plan', sub: 'Plan and organise meals', to: '/coach?view=plan&sub=week' },
-    { id: 'grocery', icon: ShoppingCart, label: 'Grocery list', sub: 'From your planned meals', to: '/grocery' },
+    { id: 'grocery', icon: ShoppingCart, label: 'Grocery list', sub: 'Make, save and shop your lists', to: '/grocery' },
     { id: 'scan', icon: Camera, label: 'Scan food', sub: 'Photo of your plate', to: `/snap${q}` },
     { id: 'voice', icon: Mic, label: 'Say what you ate', sub: 'Speak or type it', to: and('/add', 'voice=1') },
     { id: 'barcode', icon: Barcode, label: 'Scan a barcode', sub: 'Packaged food', to: '/barcode' },
