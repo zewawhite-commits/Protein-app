@@ -7,7 +7,9 @@ import { useFoodDb } from '@/lib/hooks';
 import { confidentMatch, splitName } from '@/lib/foods';
 import { nutrientsFor } from '@/lib/nutrition';
 import { aiHeaders } from '@/lib/premium';
-import { mealForNow, todayKey } from '@/lib/dates';
+import { todayKey } from '@/lib/dates';
+import { MealDateSheet } from './MealDateSheet';
+import type { Meal } from '@/lib/types';
 import type { Recipe } from '@/lib/recipe';
 import { useCoachContext } from '@/pages/Coach';
 import { SignInButtons } from './SignIn';
@@ -149,6 +151,7 @@ function RecipeCard({ recipe, savedId, onSave, onDelete }: { recipe: Recipe; sav
   const custom = useStore((s) => s.customFoods);
   const addEntry = useStore((s) => s.addEntry);
   const [logged, setLogged] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   const rows = useMemo(
     () => (db ? recipe.ingredients.map((it) => ({ it, food: confidentMatch([...it.searchQueries, it.localName, it.name].filter(Boolean), { custom }) })) : []),
@@ -165,11 +168,12 @@ function RecipeCard({ recipe, savedId, onSave, onDelete }: { recipe: Recipe; sav
     return t;
   }, [rows, recipe.servings]);
 
-  function logServing() {
+  // Which meal is always the person's choice — never guessed from the time.
+  function logServing(meal: Meal, date: string) {
     haptic();
-    const meal = mealForNow();
-    for (const r of rows) if (r.food && r.it.grams / recipe.servings >= 1) addEntry({ date: todayKey(), meal, food: r.food, grams: Math.round(r.it.grams / recipe.servings), note: recipe.title });
+    for (const r of rows) if (r.food && r.it.grams / recipe.servings >= 1) addEntry({ date, meal, food: r.food, grams: Math.round(r.it.grams / recipe.servings), note: recipe.title });
     setLogged(true);
+    setAsking(false);
     toast('1 serving logged');
   }
 
@@ -205,7 +209,8 @@ function RecipeCard({ recipe, savedId, onSave, onDelete }: { recipe: Recipe; sav
           ))}
         </div>
         <p className="mt-2 text-xs text-dim">Per serving · fibre {fmt(per.fiber)} g · calculated from the food database{per.missing ? ` · ${per.missing} ingredient${per.missing > 1 ? 's' : ''} not found, not counted` : ''}</p>
-        <button onClick={logServing} disabled={logged || !rows.some((r) => r.food)} className="btn-primary mt-4 w-full">
+        <MealDateSheet open={asking} onClose={() => setAsking(false)} title="Log 1 serving" cta="Log it" date={todayKey()} onConfirm={logServing} />
+        <button onClick={() => setAsking(true)} disabled={logged || !rows.some((r) => r.food)} className="btn-primary mt-4 w-full">
           {logged ? <><Check size={18} /> Logged</> : 'Log 1 serving'}
         </button>
         </div>

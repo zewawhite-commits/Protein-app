@@ -662,7 +662,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
           </button>
         )}
         <button onClick={save} disabled={g <= 0 || busy} className="btn-primary flex-1">
-          {entry ? (entry.planned ? (isFuture ? 'Save plan' : 'Mark as eaten') : 'Save changes') : isFuture ? (g > 0 ? `Plan for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}` : 'Enter the weight first') : g > 0 ? !meal ? 'Choose a meal' : `Add to ${MEALS.find((m) => m.value === meal)?.label ?? 'log'}${n.kcal != null ? ` · ${fmt(n.kcal)} kcal` : ''}` : 'Enter the weight first'}
+          {entry ? (entry.planned ? (isFuture ? 'Save plan' : 'Mark as eaten') : 'Save changes') : isFuture ? (g > 0 ? `Plan for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}` : 'Enter the weight first') : g > 0 ? !meal ? 'Choose a meal' : `Add to Diary · ${MEALS.find((m) => m.value === meal)?.label ?? 'meal'}` : 'Enter the weight first'}
         </button>
       </div>
     </div>

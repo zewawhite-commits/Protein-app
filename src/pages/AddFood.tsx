@@ -14,7 +14,7 @@ import { plateParts } from '@/lib/plate';
 import { varietiesFor } from '@/lib/varieties';
 import { deletePhoto } from '@/lib/photos';
 import { dietLabel, fitsDiet, plantLevel } from '@/lib/goals';
-import { addDays, mealForNow, relativeDay, todayKey } from '@/lib/dates';
+import { addDays, relativeDay, todayKey } from '@/lib/dates';
 import { useStore } from '@/store/useStore';
 import type { CustomFood, Food, PrepState, Meal } from '@/lib/types';
 import { FoodSheet } from '@/components/FoodSheet';
@@ -229,7 +229,9 @@ export default function AddFood() {
         </div>
       )}
       {db && list.length > 0 && !(tab === 'saved' && !searching) && (
-        <div className="card mt-1 p-2">
+        <>
+        <p className="mb-1 mt-1 px-1 text-right text-[12.5px] text-silver" data-testid="plus-hint">Tap <Plus size={12} className="inline -translate-y-px text-accent" strokeWidth={3} /> to choose your portion</p>
+        <div className="card p-2">
           {groups.map((g) => (
             <div key={g.food.id}>
               <FoodRow food={g.food} onClick={() => (!searching && (tab === 'myfoods' || tab === 'custom') && g.food.source === 'custom' ? nav(`/my/${encodeURIComponent(g.food.id)}`) : setSelected(g.food))} />
@@ -242,6 +244,7 @@ export default function AddFood() {
             </div>
           ))}
         </div>
+        </>
       )}
       {db && list.length === 0 && !searching && tab !== 'saved' && (
         <p className="py-12 text-center text-sm font-medium text-silver">
@@ -348,9 +351,12 @@ export function WorldProducts({ query, onPick, localCount, localMatch }: { query
     return <p className="mt-4 rounded-2xl bg-raised px-4 py-3 text-sm text-silver" data-testid="offline-note"><Globe2 size={14} className="mr-1.5 inline" />You’re offline. Connect to the internet to search millions more dishes, products and restaurant foods online.</p>;
   if (!active)
     return (
-      <button onClick={() => setRequested(true)} className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-surface text-sm font-semibold" style={{ boxShadow: 'var(--shadow)' }}>
-        <Globe2 size={16} /> Search online for more dishes and products
-      </button>
+      <div className="mt-3" data-testid="search-more">
+        <button onClick={() => setRequested(true)} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-surface text-sm font-semibold" style={{ boxShadow: 'var(--shadow)' }}>
+          <Search size={16} /> Search for more foods
+        </button>
+        <p className="mt-1.5 text-center text-[12.5px] text-silver">Some foods require an extra search to find them.</p>
+      </div>
     );
 
   const first = !state || (state.loading && !state.foods.length);
@@ -391,19 +397,11 @@ function FoodRow({ food, onClick }: { food: Food; onClick: () => void }) {
   const isFav = useStore((s) => s.favoriteFoodIds.includes(food.id));
   const toggleFavorite = useStore((s) => s.toggleFavorite);
   const rememberFood = useStore((s) => s.rememberFood);
-  const addEntry = useStore((s) => s.addEntry);
-  const [params] = useSearchParams();
   const [share, setShare] = useState(false);
   // Calories for a normal serving ("105 kcal, 1 medium"), like a food diary shows them; 100 g when there is none.
   const portion = typicalPortion(food);
   const kcal = food.per100.kcal != null ? (food.per100.kcal * portion.grams) / 100 : null;
   const protein = (food.per100.protein * portion.grams) / 100;
-  const quickAdd = () => {
-    haptic();
-    rememberFood(food);
-    const added = addEntry({ date: params.get('date') ?? todayKey(), meal: mealForNow(), food, grams: portion.grams });
-    toast(`Logged ${title.split(',')[0]} · ${portion.label}`, { action: { label: 'Undo', run: () => useStore.getState().removeEntry(added.id) } });
-  };
   return (
     <div className="flex items-center rounded-[22px] transition active:bg-raised/60">
     <button onClick={onClick} className="flex min-w-0 flex-1 items-center gap-4 p-3.5 pr-1 text-left transition active:scale-[.99]">
@@ -438,7 +436,8 @@ function FoodRow({ food, onClick }: { food: Food; onClick: () => void }) {
     >
       <Heart size={18} fill={isFav ? 'currentColor' : 'none'} />
     </button>
-    <button onClick={quickAdd} className="mr-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised text-accent transition active:scale-90" aria-label={`Log ${portion.label} of ${title}`}>
+    {/* + opens the portion editor (amount, unit, meal) — it never logs straight away. */}
+    <button onClick={() => { haptic(); rememberFood(food); onClick(); }} className="mr-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised text-accent transition active:scale-90" aria-label={`Choose a portion of ${title}`} data-testid="food-plus">
       <Plus size={22} strokeWidth={2.5} />
     </button>
     </div>
@@ -453,12 +452,11 @@ function FoodRow({ food, onClick }: { food: Food; onClick: () => void }) {
 function Usuals({ date, onDone }: { date: string; onDone: () => void }) {
   const entries = useStore((s) => s.entries);
   const addEntry = useStore((s) => s.addEntry);
-  const meal = mealForNow();
   const usual = useMemo(() => {
     const from = addDays(todayKey(), -30);
     const by = new Map<string, { e: (typeof entries)[number]; grams: number[] }>();
     for (const e of entries) {
-      if (e.date <= from || e.meal !== meal) continue;
+      if (e.date <= from || e.planned) continue;
       const cur = by.get(e.foodId) ?? { e, grams: [] };
       cur.grams.push(e.grams);
       by.set(e.foodId, cur);
@@ -469,17 +467,18 @@ function Usuals({ date, onDone }: { date: string; onDone: () => void }) {
       .sort((a, b) => b.grams.length - a.grams.length)
       .slice(0, 4)
       .map((x) => ({ e: x.e, times: x.grams.length, grams: [...x.grams].sort((a, b) => a - b)[Math.floor(x.grams.length / 2)] }));
-  }, [entries, meal, date]);
+  }, [entries, date]);
   if (!usual.length) return null;
   const log = (u: (typeof usual)[number]) => {
     haptic();
-    const added = addEntry({ date, meal, food: { ...u.e.food, id: u.e.foodId, category: '', portions: [] } as Food, grams: u.grams });
+    // Logged to the meal they usually have it at (shown on the row), not one guessed from the clock.
+    const added = addEntry({ date, meal: u.e.meal, food: { ...u.e.food, id: u.e.foodId, category: '', portions: [] } as Food, grams: u.grams });
     toast(`Logged ${splitName(u.e.food.name).title.split(',')[0]} · ${fmt(u.grams)} g`, { action: { label: 'Undo', run: () => useStore.getState().removeEntry(added.id) } });
   };
   return (
     <section className="mb-5">
       <div className="mb-2 flex items-center justify-between px-1">
-        <p className="text-[15px] font-semibold">Your usual {meal}</p>
+        <p className="text-[15px] font-semibold">Your usuals</p>
         {usual.length > 1 && <button onClick={() => { usual.forEach(log); onDone(); }} className="text-sm font-semibold text-accent">Log all</button>}
       </div>
       <div className="card p-1.5">
@@ -488,7 +487,7 @@ function Usuals({ date, onDone }: { date: string; onDone: () => void }) {
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><Plus size={17} /></span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-semibold">{splitName(u.e.food.name).title.split(',')[0]}</span>
-              <span className="num block text-xs text-silver">{fmt(u.grams)} g · {u.e.food.per100.kcal != null ? `${fmt((u.e.food.per100.kcal * u.grams) / 100)} kcal · ` : ''}logged {u.times}× this month</span>
+              <span className="num block text-xs text-silver">{fmt(u.grams)} g · {u.e.food.per100.kcal != null ? `${fmt((u.e.food.per100.kcal * u.grams) / 100)} kcal · ` : ''}logged {u.times}× this month · {mealLabel(u.e.meal)}</span>
             </span>
           </button>
         ))}
