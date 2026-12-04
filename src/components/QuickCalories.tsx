@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useStore } from '@/store/useStore';
-import { mealForNow, todayKey } from '@/lib/dates';
+import { todayKey } from '@/lib/dates';
 import { useMealOptions } from '@/lib/meals';
 import type { Food, Meal } from '@/lib/types';
 import { Sheet, cx } from './ui';
@@ -13,7 +13,7 @@ import { haptic, toast } from './fx';
 export function QuickCalories({ open, onClose, date = todayKey() }: { open: boolean; onClose: () => void; date?: string }) {
   const addEntry = useStore((s) => s.addEntry);
   const meals = useMealOptions();
-  const [meal, setMeal] = useState<Meal>(mealForNow());
+  const [meal, setMeal] = useState<Meal | undefined>();
   const [name, setName] = useState('');
   const [v, setV] = useState({ kcal: '', protein: '', carbs: '', fat: '' });
   const num = (s: string) => (s.trim() === '' ? null : Math.max(0, Number(s.replace(',', '.'))));
@@ -27,6 +27,7 @@ export function QuickCalories({ open, onClose, date = todayKey() }: { open: bool
       per100: { kcal, protein: num(v.protein) ?? 0, carbs: num(v.carbs), fat: num(v.fat), fiber: null },
       portions: [], source: 'custom', sourceNote: 'Entered by you',
     } as unknown as Food;
+    if (!meal) { toast('Choose which meal first'); return; }
     addEntry({ date, meal, food, grams: 100, note: num(v.protein) == null ? 'Protein not entered' : undefined });
     haptic(15); toast(`Added ${Math.round(kcal)} kcal to ${meals.find((m) => m.value === meal)?.label ?? 'your diary'}`);
     setName(''); setV({ kcal: '', protein: '', carbs: '', fat: '' }); onClose();

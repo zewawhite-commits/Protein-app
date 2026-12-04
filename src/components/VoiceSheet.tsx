@@ -7,8 +7,8 @@ import { useFoodDb } from '@/lib/hooks';
 import { matchItems } from '@/lib/recognize-client';
 import { boneInQuery, detailQuery, detailQuestion, lastAmount, asRecognition, gramsFor, naturalServings, parseAmount, parseSaid, questionFor, soupProteinQuestion, type SaidFood } from '@/lib/describe';
 import { boneInFood, matchIsConfident, searchFoods, splitName } from '@/lib/foods';
-import { mealForNow, todayKey } from '@/lib/dates';
-import { MEAL_LABELS, defaultMeal, rememberMeal, useMealOptions } from '@/lib/meals';
+import { todayKey } from '@/lib/dates';
+import { MEAL_LABELS, rememberMeal, useMealOptions } from '@/lib/meals';
 import type { CustomFood, Food, Meal } from '@/lib/types';
 import { FoodVisual } from './FoodIcon';
 import { cx, fmt } from './ui';
@@ -43,7 +43,7 @@ function spokenAmount(how: string): string {
  * Say the meal → each food is found → if an amount is missing it asks out loud ("How many
  * chicken wings?") and listens for the answer → check the list → add it all.
  */
-export function VoiceSheet({ onClose, onSearch, date }: { onClose: () => void; onSearch: (text: string) => void; date?: string }) {
+export function VoiceSheet({ onClose, onSearch, date, meal: preMeal }: { onClose: () => void; onSearch: (text: string) => void; date?: string; meal?: Meal }) {
   const { db } = useFoodDb();
   const dbRef = useRef(db);
   dbRef.current = db;
@@ -60,7 +60,7 @@ export function VoiceSheet({ onClose, onSearch, date }: { onClose: () => void; o
   const choose = (v: boolean) => { setSpeak(v); setChosen(true); if (!v) window.speechSynthesis?.cancel(); try { localStorage.setItem('nutivili-voice-replies', v ? 'on' : 'off'); } catch { /* ignore */ } };
   const rec = useRef<Recognizer | null>(null);
   const closed = useRef(false);
-  const [meal, setMeal] = useState<Meal>(defaultMeal(mealForNow()));
+  const [meal, setMeal] = useState<Meal | undefined>(preMeal);
   const meals = useMealOptions(meal);
   // What the mic is waiting for: a new meal, or the answer to a question ("How many wings?").
   const handler = useRef<(text: string) => void>(() => undefined);
@@ -261,6 +261,7 @@ export function VoiceSheet({ onClose, onSearch, date }: { onClose: () => void; o
 
   function addAll() {
     const d = date ?? todayKey();
+    if (!meal) { toast('Choose which meal first'); return; }
     const ids = lines.map((l) => addEntry({ date: d, meal, food: l.food!, grams: l.grams!, note: 'Logged by voice' }).id);
     rememberMeal(meal);
     haptic();
@@ -341,7 +342,7 @@ export function VoiceSheet({ onClose, onSearch, date }: { onClose: () => void; o
 
         <div className="mt-4 grid grid-cols-[auto_1fr] gap-2">
           <button disabled={!said} onClick={() => { onSearch(said); close(); }} className="btn bg-surface !px-4 text-ink" style={{ boxShadow: 'var(--shadow)' }} aria-label="Search instead"><Search size={17} /></button>
-          <button disabled={!ready} onClick={addAll} className="btn-primary"><Check size={18} /> {!lines.length ? 'Add to diary' : ready ? `Add ${lines.length} to ${MEAL_LABELS[meal]} · ${fmt(kcal)} kcal, ${fmt(protein)} g protein` : 'Answer the question above first'}</button>
+          <button disabled={!ready || (lines.length > 0 && !meal)} onClick={addAll} className="btn-primary"><Check size={18} /> {!lines.length ? 'Add to diary' : !meal ? 'Choose a meal above' : ready ? `Add ${lines.length} to ${MEAL_LABELS[meal]} · ${fmt(kcal)} kcal, ${fmt(protein)} g protein` : 'Answer the question above first'}</button>
         </div>
       </div>
     </div>,

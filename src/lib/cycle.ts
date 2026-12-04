@@ -3,7 +3,7 @@
  * The coach only sees it with separate consent. Predictions are simple averages of the
  * person's own logged cycles, labelled as estimates — never used for contraception or diagnosis.
  */
-import { addDays } from './dates';
+import { addDays } from './dates.js';
 
 export type Flow = 'light' | 'medium' | 'heavy';
 export interface Period { start: string; end?: string; flow?: Flow; symptoms?: string[]; note?: string }

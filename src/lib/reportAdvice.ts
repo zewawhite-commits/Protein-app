@@ -2,7 +2,7 @@
  * Recommendations for a report, worked out only from the person's own logs. Adapts to their goal
  * (never assumes weight loss), says nothing when there isn't enough data, and never invents numbers.
  */
-import type { FitnessGoal } from './types';
+import type { FitnessGoal } from './types.js';
 
 export interface PeriodStats {
   logged: number; days: number;

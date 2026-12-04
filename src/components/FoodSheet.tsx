@@ -3,7 +3,7 @@ import { VeganCheck } from './VeganCheck';
 import { CreateFood } from './CreateFood';
 import { useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
-import { defaultMeal, rememberMeal } from '@/lib/meals';
+import { rememberMeal } from '@/lib/meals';
 import { aiHeaders } from '@/lib/premium';
 import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -26,7 +26,7 @@ import { allFoods } from '@/lib/foods';
 import { standardRecipe } from '@/lib/recipe';
 import { AllergyBanner } from './Allergy';
 import { ironRich, isHaem } from '@/lib/iron';
-import { fromKey, mealForNow, todayKey } from '@/lib/dates';
+import { fromKey, todayKey } from '@/lib/dates';
 import { Ring, Segmented, Sheet, StateBadge, cx, fmt } from './ui';
 import { FoodVisual } from './FoodIcon';
 import { CountUp, haptic, toast } from './fx';
@@ -103,7 +103,9 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
   const [usual] = useState(() => (entry ? null : lastAmount(useStore.getState().entries, food)));
   // A new entry starts empty: "Last time" is a shortcut to tap, never assumed as today's portion.
   const [grams, setGrams] = useState(entry ? toUnit(entry.grams, unit) : preset?.grams ? toUnit(preset.grams, unit) : '');
-  const [meal, setMeal] = useState<Meal>(entry?.meal ?? preset?.meal ?? defaultMeal(mealForNow()));
+  // The meal is always the person's choice (or the meal they came from); never guessed from the clock.
+  const [meal, setMeal] = useState<Meal | undefined>(entry?.meal ?? preset?.meal);
+  const [needMeal, setNeedMeal] = useState(false);
   const [time, setTime] = useState(entry?.time ?? '');
   const MEALS = useMealOptions(meal);
   const [photoId, setPhotoId] = useState<string | undefined>(entry?.photoId ?? preset?.photoId);
@@ -212,6 +214,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
   /** Add without counting it yet ("I'll have this later"). */
   function planForLater() {
     if (g <= 0) { inputRef.current?.focus(); return; }
+    if (!meal) { setNeedMeal(true); toast('Choose which meal first'); return; }
     savedRef.current = true;
     addEntry({ date, meal, food, grams: round1(g), photoId, planned: true });
     haptic(12);
@@ -222,6 +225,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
 
   function save() {
     if (g <= 0) { inputRef.current?.focus(); return; }
+    if (!meal) { setNeedMeal(true); document.querySelector('[data-testid=meal-picker]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Which meal is this for?'); return; }
     if (!entry && isFuture) { planForLater(); return; }
     savedRef.current = true;
     const crossesGoal = day.goal > 0 && before + (entry ? nutrientsFor(entry.food.per100, entry.grams).protein : 0) < day.goal && after >= day.goal;
@@ -509,7 +513,10 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
       </div>
 
       {/* Meal */}
-      <MealPicker value={meal} onChange={setMeal} options={MEALS} />
+      <div data-testid="meal-picker" className={cx(needMeal && !meal && 'rounded-2xl ring-2 ring-accent ring-offset-4 ring-offset-bg')}>
+        <p className="mb-2 text-[14px] font-semibold">Which meal?{!meal && <span className="font-normal text-silver"> Choose one</span>}</p>
+        <MealPicker value={meal} onChange={(m) => { setMeal(m); setNeedMeal(false); }} options={MEALS} />
+      </div>
       <label className="flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-2.5 text-sm" data-testid="time-row">
         <span className="font-semibold">Time <span className="font-normal text-dim">(optional)</span></span>
         <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="bg-transparent text-right font-semibold outline-none" aria-label="Time eaten" />
@@ -628,7 +635,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
         )}
         {entry && (
           <button
-            onClick={() => { haptic(); addEntry({ date: todayKey(), meal: mealForNow(), food, grams: round1(g > 0 ? g : entry.grams) }); toast('Logged again for today'); onClose(); }}
+            onClick={() => { haptic(); addEntry({ date: todayKey(), meal: entry.meal, food, grams: round1(g > 0 ? g : entry.grams) }); toast(`Logged again to ${MEALS.find((m) => m.value === entry.meal)?.label ?? 'the same meal'} today`); onClose(); }}
             className="btn-ghost !px-4 text-sm"
           >
             <Copy size={18} /> Log again
@@ -645,7 +652,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
           </button>
         )}
         <button onClick={save} disabled={g <= 0 || busy} className="btn-primary flex-1">
-          {entry ? (entry.planned ? (isFuture ? 'Save plan' : 'Mark as eaten') : 'Save changes') : isFuture ? (g > 0 ? `Plan for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}` : 'Enter the weight first') : g > 0 ? `Add to ${MEALS.find((m) => m.value === meal)?.label ?? 'log'}${n.kcal != null ? ` · ${fmt(n.kcal)} kcal` : ''}` : 'Enter the weight first'}
+          {entry ? (entry.planned ? (isFuture ? 'Save plan' : 'Mark as eaten') : 'Save changes') : isFuture ? (g > 0 ? `Plan for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}` : 'Enter the weight first') : g > 0 ? !meal ? 'Choose a meal' : `Add to ${MEALS.find((m) => m.value === meal)?.label ?? 'log'}${n.kcal != null ? ` · ${fmt(n.kcal)} kcal` : ''}` : 'Enter the weight first'}
         </button>
       </div>
     </div>

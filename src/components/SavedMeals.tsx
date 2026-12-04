@@ -6,7 +6,6 @@ import { useStore } from '@/store/useStore';
 import { Link } from 'react-router-dom';
 import { nutrientsFor } from '@/lib/nutrition';
 import { splitName } from '@/lib/foods';
-import { mealForNow } from '@/lib/dates';
 import type { LogEntry, Meal, SavedMeal } from '@/lib/types';
 import { FoodVisual } from './FoodIcon';
 import { Segmented, Sheet, cx, fmt } from './ui';
@@ -52,12 +51,12 @@ export function SaveMealButton({ entries }: { entries: LogEntry[] }) {
 }
 
 /** Saved meals list for the food page: log a whole saved meal in one tap. */
-export function SavedMealsList({ date }: { date: string }) {
+export function SavedMealsList({ date, meal: preMeal }: { date: string; meal?: Meal }) {
   const saved = useStore((s) => s.savedMeals);
   const addEntry = useStore((s) => s.addEntry);
   const removeEntry = useStore((s) => s.removeEntry);
   const removeSavedMeal = useStore((s) => s.removeSavedMeal);
-  const [meal, setMeal] = useState<Meal>(mealForNow());
+  const [meal, setMeal] = useState<Meal | undefined>(preMeal);
   const [mult, setMult] = useState(1);
   const MEALS = useMealOptions(meal);
   const totals = useMemo(() => new Map(saved.map((m) => [m.id, sum(m.items)])), [saved]);
@@ -67,6 +66,7 @@ export function SavedMealsList({ date }: { date: string }) {
   const gramsOf = (m: SavedMeal, k: number) => edit[m.id]?.[k] ?? Math.round(m.items[k].grams * mult);
   function logAll(m: SavedMeal) {
     haptic([10, 30, 10]);
+    if (!meal) { toast('Choose which meal first'); return; }
     const added = m.items.map((i, k) => addEntry({ date, meal, grams: gramsOf(m, k), food: { id: i.foodId, name: i.food.name, state: i.food.state, per100: i.food.per100, source: i.food.source, fdcId: i.food.fdcId, ref: i.food.ref, sourceNote: i.food.sourceNote, category: '', portions: [] } }));
     toast(`${m.name} logged to ${meal}`, { action: { label: 'Undo', run: () => added.forEach((e) => removeEntry(e.id)) } });
   }
@@ -114,7 +114,7 @@ export function SavedMealsList({ date }: { date: string }) {
             ) : (
               <p className="mt-2 line-clamp-2 text-xs text-silver">{m.items.map((i) => `${splitName(i.food.name).title} ${fmt(i.grams * mult)} g`).join(' · ')} · <button onClick={() => setEdit((x) => ({ ...x, [m.id]: m.items.map((_, k) => Math.round(m.items[k].grams * mult)) }))} className="font-semibold text-accent" data-testid="adjust-items">Change amounts</button></p>
             )}
-            <button onClick={() => logAll(m)} className={cx('btn-primary mt-3 w-full !h-11')}><Plus size={17} /> Log to {MEALS.find((x) => x.value === meal)!.label.toLowerCase()}</button>
+            <button onClick={() => logAll(m)} disabled={!meal} className={cx('btn-primary mt-3 w-full !h-11')}><Plus size={17} /> {meal ? `Log to ${MEALS.find((x) => x.value === meal)?.label.toLowerCase()}` : 'Choose a meal above'}</button>
           </div>
         );
       })}

@@ -4,7 +4,7 @@
  * supplements or doses, and anything medical goes back to their doctor.
  * Daily amounts: NIH Office of Dietary Supplements, Iron fact sheet (RDA).
  */
-import type { Food, Profile } from './types';
+import type { Food, Profile } from './types.js';
 
 export interface IronInfo {
   /** Told by a doctor they have low iron / iron-deficiency anaemia. */

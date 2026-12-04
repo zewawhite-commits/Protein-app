@@ -5,8 +5,8 @@ import { useStore } from '@/store/useStore';
 import { useFoodDb } from '@/lib/hooks';
 import { searchFoods, splitName } from '@/lib/foods';
 import { servingOf } from '@/lib/plantProtein';
-import { addDays, fromKey, mealForNow, todayKey } from '@/lib/dates';
-import { MEAL_LABELS, defaultMeal } from '@/lib/meals';
+import { addDays, fromKey, todayKey } from '@/lib/dates';
+import { MEAL_LABELS } from '@/lib/meals';
 import type { Food, LogEntry, Meal } from '@/lib/types';
 import { cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
@@ -31,7 +31,7 @@ export default function MealBuilder() {
   const [q, setQ] = useState('');
   const [items, setItems] = useState<Item[]>([]);
   const [name, setName] = useState('');
-  const [meal, setMeal] = useState<Meal>(() => (params.get('meal') as Meal) || defaultMeal(mealForNow()));
+  const [meal, setMeal] = useState<Meal | undefined>(() => (params.get('meal') as Meal) || undefined);
   const [date, setDate] = useState(params.get('date') ?? todayKey());
   const [keep, setKeep] = useState(true);
   const [cooked, setCooked] = useState('');
@@ -45,10 +45,11 @@ export default function MealBuilder() {
   function finish(action: 'diary' | 'plan' | 'save') {
     const list = items.filter((i) => i.grams > 0);
     if (!list.length) return;
-    if (action !== 'save') for (const i of list) addEntry({ date, meal, food: i.food, grams: i.grams, planned: action === 'plan' || future });
+    if (action !== 'save' && !meal) { toast('Choose which meal first'); return; }
+    if (action !== 'save' && meal) for (const i of list) addEntry({ date, meal, food: i.food, grams: i.grams, planned: action === 'plan' || future });
     if (action === 'save' || keep) saveMeal(name.trim() || defaultName(list), list.map((i) => ({ foodId: i.food.id, food: i.food, grams: i.grams }) as unknown as LogEntry));
     haptic([10, 30, 10]);
-    toast(action === 'save' ? 'Saved to Saved meals' : action === 'plan' || future ? `Planned for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}${keep ? ' and saved' : ''}` : `Added to ${MEAL_LABELS[meal]}${keep ? ' and saved to Saved meals' : ''}`);
+    toast(action === 'save' ? 'Saved to Saved meals' : action === 'plan' || future ? `Planned for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}${keep ? ' and saved' : ''}` : `Added to ${meal ? MEAL_LABELS[meal] : 'your diary'}${keep ? ' and saved to Saved meals' : ''}`);
     nav(action === 'save' ? '/add?tab=saved' : date === today ? '/' : `/?date=${date}`, { replace: true });
   }
 

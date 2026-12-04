@@ -3,7 +3,7 @@
  * (to the diary, a meal plan or saved meals) without another AI scan. Nothing here
  * counts as eaten: it's only a list of what was scanned.
  */
-import type { Food } from './types';
+import type { Food } from './types.js';
 
 export interface ScanRecord { id: string; at: number; dish: string; photoId?: string; items: { food: Food; grams: number }[] }
 

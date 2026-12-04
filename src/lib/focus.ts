@@ -3,7 +3,7 @@
  * in their own words. Each focus has a few optional follow-up questions (all skippable, editable
  * later). Diet, allergies, cuisines and exercise preferences live elsewhere — not here.
  */
-import type { FitnessGoal, Profile } from './types';
+import type { FitnessGoal, Profile } from './types.js';
 
 export interface FocusQ { id: string; q: string; options?: string[] }
 export const FOCUS: { id: string; label: string; goal?: FitnessGoal; questions: FocusQ[] }[] = [

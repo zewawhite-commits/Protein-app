@@ -15,8 +15,8 @@ import { haptic, toast } from '@/components/fx';
 import { RecipeImport, type ImportResult } from '@/components/RecipeImport';
 import { standardRecipe } from '@/lib/recipe';
 import { CreateFood } from '@/components/CreateFood';
-import { addDays, fromKey, mealForNow, todayKey } from '@/lib/dates';
-import { MEAL_LABELS, defaultMeal } from '@/lib/meals';
+import { addDays, fromKey, todayKey } from '@/lib/dates';
+import { MEAL_LABELS } from '@/lib/meals';
 import type { Meal } from '@/lib/types';
 import { BookOpen, CalendarPlus, Apple } from 'lucide-react';
 import { plateParts } from '@/lib/plate';
@@ -169,7 +169,7 @@ export default function RecipeBuilder() {
   const [toFoods, setToFoods] = useState(false);
   const [toDiary, setToDiary] = useState(false);
   const [dDate, setDDate] = useState(params.get('date') ?? todayKey());
-  const [dMeal, setDMeal] = useState<Meal>(() => defaultMeal(mealForNow()));
+  const [dMeal, setDMeal] = useState<Meal | undefined>(() => (params.get('meal') as Meal) || undefined);
   const [dServ, setDServ] = useState('1');
   const nEat = Math.max(0, Number(dServ.replace(',', '.')) || 0);
   function save() {
@@ -192,7 +192,7 @@ export default function RecipeBuilder() {
       logFood ??= f;
       done.push('saved to My foods');
     }
-    if (toDiary && nEat > 0) {
+    if (toDiary && nEat > 0 && dMeal) {
       const food: Food = logFood ?? { id: `once:${crypto.randomUUID()}`, name: name.trim(), source: 'custom', state: 'cooked', per100, portions } as Food;
       const future = dDate > todayKey();
       addEntry({ date: dDate, meal: dMeal, food, grams: Math.round(servingGrams * nEat), planned: future });
@@ -352,8 +352,8 @@ export default function RecipeBuilder() {
             {dDate > todayKey() && <p className="text-[12px] text-dim">A future day is planned, not counted, until you say you ate it.</p>}
           </div>
         )}
-        <button onClick={save} disabled={!valid || (!toRecipes && !toFoods && !toDiary) || (toDiary && nEat <= 0)} className="btn-primary mt-4 w-full" data-testid="save-recipe">
-          {[toRecipes && (existing ? 'Update recipe' : 'Save recipe'), toFoods && 'save to My foods', toDiary && (dDate > todayKey() ? 'plan it' : 'add to diary')].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()) || 'Choose an option'}
+        <button onClick={save} disabled={!valid || (!toRecipes && !toFoods && !toDiary) || (toDiary && (nEat <= 0 || !dMeal))} className="btn-primary mt-4 w-full" data-testid="save-recipe">
+          {toDiary && !dMeal && nEat > 0 ? 'Choose a meal above' : [toRecipes && (existing ? 'Update recipe' : 'Save recipe'), toFoods && 'save to My foods', toDiary && (dDate > todayKey() ? 'plan it' : 'add to diary')].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()) || 'Choose an option'}
         </button>
       </section>
       {base && <p className="mt-2 text-center text-xs text-dim">The original {base} stays as it is; this saves as your own meal.</p>}
