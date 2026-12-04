@@ -8,7 +8,7 @@ import { ArrowLeft, Camera, ChevronRight, Globe2, Heart, Layers, Loader2, Mic, S
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { haptic, toast } from '@/components/fx';
 import { useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks';
-import { SOURCE_SHORT, searchFoods, splitName, groupDuplicates, hasCoreNutrition } from '@/lib/foods';
+import { searchFoods, splitName, groupDuplicates, hasCoreNutrition, productName } from '@/lib/foods';
 import { searchExternal } from '@/lib/foodSearch';
 import { plateParts } from '@/lib/plate';
 import { varietiesFor } from '@/lib/varieties';
@@ -16,7 +16,7 @@ import { deletePhoto } from '@/lib/photos';
 import { dietLabel, fitsDiet, plantLevel } from '@/lib/goals';
 import { addDays, relativeDay, todayKey } from '@/lib/dates';
 import { useStore } from '@/store/useStore';
-import type { CustomFood, Food, PrepState, Meal } from '@/lib/types';
+import type { CustomFood, Food, Meal } from '@/lib/types';
 import { FoodSheet } from '@/components/FoodSheet';
 import { FoodVisual } from '@/components/FoodIcon';
 import { WorldFoods } from '@/components/WorldFoods';
@@ -24,22 +24,8 @@ import { VoiceSheet, canUseVoice } from '@/components/VoiceSheet';
 import { SavedMealsList } from '@/components/SavedMeals';
 import { QuickCalories } from '@/components/QuickCalories';
 import { StateBadge, cx, fmt } from '@/components/ui';
+import { AboutFoodData, FilterBar, NO_FILTERS, applyFilters, applySort, filterCount, type Filters, type SortBy } from '@/components/SearchFilters';
 
-const STATES: { value: PrepState | 'all'; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'raw', label: 'Raw' },
-  { value: 'cooked', label: 'Cooked' },
-  { value: 'dry', label: 'Dry' },
-];
-
-/** Cooking methods people filter by; matched on the food's name. */
-const METHODS: { value: string; label: string; re: RegExp }[] = [
-  { value: 'boiled', label: 'Boiled', re: /\bboil|\bpoach|\bsimmer/i },
-  { value: 'fried', label: 'Fried', re: /\bfried\b|\bfry\b|\bsaut[ée]/i },
-  { value: 'grilled', label: 'Grilled', re: /^(?!.*\bfried\b).*(\bgrill|\bbroiled\b|\bbarbecue|\bbbq\b|\broast)/i },
-  { value: 'steamed', label: 'Steamed', re: /\bsteam/i },
-  { value: 'baked', label: 'Baked', re: /\bbake/i },
-];
 type Sort = 'recent' | 'az' | 'used';
 
 type Tab = 'picks' | 'recent' | 'favs' | 'saved' | 'myfoods' | 'custom';
@@ -63,8 +49,10 @@ export default function AddFood() {
 
   const [q, setQ] = useState(params.get('q') ?? '');
   const dq = useDeferredValue(q);
-  const [state, setState] = useState<PrepState | 'all'>('all');
-  const [method, setMethod] = useState<string>('');
+  // Filters and sort live in one sheet (SearchFilters); the raw/cooked choice also steers the ranking.
+  const [filters, setFiltersState] = useState<Filters>(() => { try { return { ...NO_FILTERS, complete: localStorage.getItem('provora-complete-only') === '1' }; } catch { return NO_FILTERS; } });
+  const setFilters = (f: Filters) => { setFiltersState(f); try { localStorage.setItem('provora-complete-only', f.complete ? '1' : '0'); } catch { /* ignore */ } };
+  const [sortBy, setSortBy] = useState<SortBy>('relevance');
   const [sort, setSort] = useState<Sort>('recent');
   const entries = useStore((s) => s.entries);
   const [tab, setTab] = useState<Tab>((params.get('tab') as Tab | null) ?? (recentIds.length ? 'recent' : 'picks'));
@@ -81,13 +69,14 @@ export default function AddFood() {
   // Foods you've starred or logged before come first among the matches (never a food that doesn't match the words).
   const results = useMemo(() => {
     if (!db || !searching) return [];
-    const r = searchFoods(dq, { state, custom });
+    // A wider net when filters are on, so filtering never hides foods that were just past the first page.
+    const r = searchFoods(dq, { custom, ...(filterCount(filters) ? { limit: 400 } : {}) });
     const terms = dq.toLowerCase().split(/[^a-z0-9\u00c0-\u024f]+/).filter((t) => t.length > 1);
     const words = (n: string) => n.toLowerCase().split(/[^a-z0-9\u00c0-\u024f]+/);
-    const mine = [...new Set([...favIds, ...recentIds])].map((id) => lookup(id)).filter((f): f is Food => !!f && (state === 'all' || f.state === state) && terms.length > 0 && terms.every((t) => words(f.name).some((w) => w.startsWith(t))));
+    const mine = [...new Set([...favIds, ...recentIds])].map((id) => lookup(id)).filter((f): f is Food => !!f && terms.length > 0 && terms.every((t) => words(f.name).some((w) => w.startsWith(t))));
     const ids = new Set(mine.map((f) => f.id));
     return [...mine, ...r.filter((f) => !ids.has(f.id))];
-  }, [db, dq, searching, state, custom, favIds, recentIds, lookup]);
+  }, [db, dq, searching, custom, favIds, recentIds, lookup, filters]);
   const browse = useMemo(() => {
     const ids = tab === 'recent' ? recentIds : tab === 'favs' ? favIds : [];
     const list =
@@ -95,20 +84,17 @@ export default function AddFood() {
       : tab === 'custom' ? sortCustom(custom.filter((c) => !c.archived && c.recipe), sort, entries)
       : tab === 'myfoods' ? sortCustom(custom.filter((c) => !c.archived && !c.recipe), sort, entries)
       : (ids.map(lookup).filter(Boolean) as Food[]);
-    return state === 'all' ? list : list.filter((f) => f.state === state);
-  }, [tab, db, custom, recentIds, favIds, lookup, state, diet, sort, entries]);
+    return list;
+  }, [tab, db, custom, recentIds, favIds, lookup, diet, sort, entries]);
 
-  // Optional: hide foods whose source doesn't list all the core numbers.
-  const [completeOnly, setCompleteOnly] = useState(() => { try { return localStorage.getItem('provora-complete-only') === '1'; } catch { return false; } });
-  const methodRe = METHODS.find((m) => m.value === method)?.re;
   // Vegetarian / vegan filter: starts from the person's own diet, can be switched off any time.
   const [plantOnly, setPlantOnly] = useState<'all' | 'vegetarian' | 'vegan'>(() => plantLevel(diet) ?? 'all');
-  const base = (searching ? results : browse).filter((f) => (!completeOnly || hasCoreNutrition(f)) && (!methodRe || methodRe.test(f.name)));
+  const base = searching ? applyFilters(results, filters) : browse.filter((f) => !filters.complete || hasCoreNutrition(f));
   // The diet filter never hides foods silently: in a search, show how many matches it hid and let the person see them.
   const hiddenByDiet = plantOnly === 'all' ? [] : base.filter((f) => !fitsDiet(f, plantOnly));
   const [showHidden, setShowHidden] = useState(false);
   useEffect(() => setShowHidden(false), [dq]);
-  const list = plantOnly === 'all' || (searching && showHidden) ? base : base.filter((f) => fitsDiet(f, plantOnly));
+  const list = applySort(plantOnly === 'all' || (searching && showHidden) ? base : base.filter((f) => fitsDiet(f, plantOnly)), searching ? sortBy : 'relevance');
   const groups = useMemo(() => (searching ? groupDuplicates(list) : list.map((food) => ({ food, others: [] as Food[], conflict: false }))), [list, searching]);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const back = () => nav(date === todayKey() ? '/' : `/?date=${date}`);
@@ -162,19 +148,17 @@ export default function AddFood() {
             </Link>
           )}
         </div>
-        <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 no-scrollbar">
-          {searching
-            ? [...STATES.map((s) => (
-                <button key={s.value} onClick={() => setState(s.value)} className={cx('chip', state === s.value && 'chip-on')}>{s.label}</button>
-              )), ...METHODS.map((m) => (
-                <button key={m.value} onClick={() => setMethod((v) => (v === m.value ? '' : m.value))} className={cx('chip shrink-0', method === m.value && 'chip-on')} aria-pressed={method === m.value}>{m.label}</button>
-              )), ...(['vegetarian', 'vegan'] as const).map((d) => <button key={d} onClick={() => { haptic(); setPlantOnly((v) => (v === d ? 'all' : d)); }} className={cx('chip shrink-0', plantOnly === d && 'chip-on')} aria-pressed={plantOnly === d}>{d === 'vegan' ? 'Vegan' : 'Vegetarian'}</button>), (
-                <button key="complete" onClick={() => setCompleteOnly((v) => { try { localStorage.setItem('provora-complete-only', v ? '0' : '1'); } catch { /* ignore */ } return !v; })} className={cx('chip shrink-0', completeOnly && 'chip-on')} aria-pressed={completeOnly}>Complete nutrition only</button>
-              )]
-            : TABS.map(([v, l]) => (
-                <button key={v} onClick={() => setTab(v)} className={cx('chip', tab === v && 'chip-on')}>{l}</button>
-              ))}
-        </div>
+        {searching ? (
+          <div className="mt-3">
+            <FilterBar pool={results} filters={filters} setFilters={setFilters} diet={plantOnly} setDiet={setPlantOnly} sort={sortBy} setSort={setSortBy} />
+          </div>
+        ) : (
+          <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 no-scrollbar">
+            {TABS.map(([v, l]) => (
+              <button key={v} onClick={() => setTab(v)} className={cx('chip', tab === v && 'chip-on')}>{l}</button>
+            ))}
+          </div>
+        )}
       </div>
 
 
@@ -279,11 +263,7 @@ export default function AddFood() {
       )}
       <CreateFood open={creating} onClose={() => setCreating(false)} onSaved={(f) => setSelected(f)} />
 
-      {db && (
-        <p className="mt-6 text-center text-[12px] font-medium leading-relaxed text-dim">
-          {db.foods.length.toLocaleString()} foods from USDA, UK (McCance &amp; Widdowson), Australia (FSANZ) and FAO/INFOODS tables · millions of products, brands and restaurant foods from USDA FoodData Central and Open Food Facts
-        </p>
-      )}
+      {db && <AboutFoodData db={db} />}
 
       {added.count > 0 && !selected && (
         <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-lg px-5 pb-[max(env(safe-area-inset-bottom),1rem)]">
@@ -313,7 +293,8 @@ export function closeMatch(query: string, names: string[]): boolean {
 
 export function WorldProducts({ query, onPick, localCount, localMatch }: { query: string; onPick: (f: Food) => void; localCount: number; localMatch: boolean }) {
   const [requested, setRequested] = useState(false);
-  const [state, setState] = useState<{ q: string; foods: Food[]; page: number; hasMore: boolean; error?: string; loading: boolean; note?: string } | null>(null);
+  const [retry, setRetry] = useState(0);
+  const [state, setState] = useState<{ q: string; foods: Food[]; page: number; hasMore: boolean; error?: boolean; loading: boolean } | null>(null);
   // Search online by itself when the app has few results, or none that really match what was typed.
   const auto = localCount < 6 || !localMatch;
   const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
@@ -327,11 +308,11 @@ export function WorldProducts({ query, onPick, localCount, localMatch }: { query
     const t = setTimeout(() => {
       setState({ q: query, foods: [], page: 1, hasMore: false, loading: true });
       searchExternal(query, 1, ctrl.signal)
-        .then((r) => setState({ q: query, foods: r.foods, page: 1, hasMore: r.hasMore, loading: false, note: r.unavailable.length ? `${r.unavailable.join(' and ')} didn’t answer — showing what we have.` : undefined }))
-        .catch((e: Error) => e.name !== 'AbortError' && setState({ q: query, foods: [], page: 1, hasMore: false, loading: false, error: e.message }));
+        .then((r) => setState({ q: query, foods: r.foods, page: 1, hasMore: r.hasMore, loading: false }))
+        .catch((e: Error) => { if (e.name === 'AbortError') return; console.warn('online food search failed', e); setState({ q: query, foods: [], page: 1, hasMore: false, loading: false, error: true }); });
     }, 650);
     return () => { clearTimeout(t); ctrl.abort(); };
-  }, [query, active]);
+  }, [query, active, retry]);
 
   async function more() {
     if (!state || state.loading) return;
@@ -366,19 +347,18 @@ export function WorldProducts({ query, onPick, localCount, localMatch }: { query
       {first ? (
         <p className="flex items-center gap-2 px-1 py-4 text-sm text-silver"><Loader2 size={15} className="animate-spin" /> Searching USDA and Open Food Facts…</p>
       ) : state.error ? (
-        <p className="px-1 py-3 text-sm text-silver">{state.error}</p>
+        <p className="px-1 py-3 text-sm text-silver">More foods aren’t available right now. <button onClick={() => setRetry((n) => n + 1)} className="font-semibold text-accent">Try again</button></p>
       ) : state.foods.length === 0 ? (
         <p className="px-1 py-3 text-sm text-silver">Nothing found online either. Try another spelling, or create it below.</p>
       ) : (
         <>
           <div className="card p-2">{state.foods.map((f) => <FoodRow key={f.id} food={f} onClick={() => onPick(f)} />)}</div>
-          {state.note && <p className="mt-2 px-1 text-xs text-silver">{state.note}</p>}
           {state.hasMore && (
             <button onClick={more} disabled={state.loading} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-surface text-sm font-semibold" style={{ boxShadow: 'var(--shadow)' }}>
               {state.loading ? <Loader2 size={15} className="animate-spin" /> : null} Load more
             </button>
           )}
-          <p className="mt-2 px-1 text-xs text-silver">Data: <a className="underline" href="https://fdc.nal.usda.gov/" target="_blank" rel="noreferrer">USDA FoodData Central</a> (public domain) and <a className="underline" href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a> (ODbL). Label values — check they match your pack.</p>
+          <p className="mt-2 px-1 text-[12px] text-dim">Products from <a className="underline" href="https://fdc.nal.usda.gov/" target="_blank" rel="noreferrer">USDA</a> and <a className="underline" href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a> (ODbL). Check the values match your pack.</p>
         </>
       )}
     </section>
@@ -393,7 +373,7 @@ function typicalPortion(food: Food): { label: string; grams: number } {
 }
 
 function FoodRow({ food, onClick }: { food: Food; onClick: () => void }) {
-  const { title, detail } = food.source === 'off' ? { title: food.name, detail: '' } : splitName(food.name);
+  const { title, detail } = food.source === 'off' || food.source === 'usda-branded' ? { title: productName(food), detail: '' } : splitName(food.name);
   const isFav = useStore((s) => s.favoriteFoodIds.includes(food.id));
   const toggleFavorite = useStore((s) => s.toggleFavorite);
   const rememberFood = useStore((s) => s.rememberFood);
@@ -417,7 +397,8 @@ function FoodRow({ food, onClick }: { food: Food; onClick: () => void }) {
           {(() => { const l = dietLabel(food); return l ? <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent">{l}</span> : null; })()}
           <StateBadge state={food.state} className="shrink-0" />
           <AllergyTag food={food} />
-          {food.source !== 'usda-sr' && <span className="shrink-0 rounded-full bg-raised px-2 text-[12px] font-semibold uppercase leading-5 tracking-wide text-silver">{SOURCE_SHORT[food.source]}</span>}
+          {/* No country or database tags on ordinary cards: only what kind of food it is when that matters. */}
+          {(food.source === 'off' || food.source === 'usda-branded' || food.source === 'recipe') && <span className="shrink-0 rounded-full bg-raised px-2 text-[12px] font-semibold leading-5 text-silver">{food.source === 'recipe' ? 'Recipe' : 'Brand'}</span>}
         </div>
       </div>
     </button>

@@ -8,6 +8,7 @@ captureInvite();
 import { useCloudSync } from './lib/account';
 import { getAuthDraft, pendingEmail } from './lib/gate';
 import { Confetti, Toaster } from './components/fx';
+import { UpdateBanner } from './components/UpdateBanner';
 import { useMealReminders } from './components/Notifications';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useStore } from './store/useStore';
@@ -80,6 +81,7 @@ export default function App() {
   return (
     <Suspense fallback={null}>
       <Toaster />
+      <UpdateBanner />
       <Confetti />
       <VerifyGate />
       <NetStatus />

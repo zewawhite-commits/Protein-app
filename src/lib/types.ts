@@ -67,6 +67,8 @@ export interface Food {
   source: FoodSource;
   /** For custom records: where the numbers came from (label, database, lab report…). For recipes: the ingredient list. */
   sourceNote?: string;
+  /** Packaged products: the brand, shown as "Jasmine rice – Sadaf". */
+  brand?: string;
   /** Packaged products: ingredient list and vegan/vegetarian labels from the pack (Open Food Facts). */
   label?: { ingredients?: string; tags?: string[] };
   /** A reviewed caveat about this food's published values. */

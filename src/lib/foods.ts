@@ -66,6 +66,15 @@ export function sourceInfo(food: Pick<Food, 'source' | 'fdcId' | 'ref' | 'source
   }
 }
 
+/** A packaged product's name as people read it on the pack: "Jasmine Rice – Sadaf" (the brand after a dash, not a database tag). */
+export function productName(food: Pick<Food, 'name' | 'brand'>): string {
+  const b = food.brand?.trim();
+  if (!b) return food.name;
+  const tail = `, ${b}`;
+  const base = food.name.toLowerCase().endsWith(tail.toLowerCase()) ? food.name.slice(0, -tail.length) : food.name;
+  return base.toLowerCase().includes(b.toLowerCase()) ? base : `${base} – ${b}`;
+}
+
 export const SOURCE_SHORT: Record<FoodSource, string> = {
   'usda-sr': 'US', 'usda-fndds': 'US', 'usda-branded': 'Product', 'usda-foundation': 'US', 'fao-wafct': 'West Africa', 'uk-cofid': 'UK', 'au-afcd': 'Australia', recipe: 'Standard recipe', off: 'Product', custom: 'Mine',
 };
@@ -233,7 +242,8 @@ const COOKED: [RegExp, string][] = [
   [/^(uncooked|raw|dry) brown rice$/, 'rice brown long grain raw'],
   [/^(uncooked|raw|dry) (rolled )?oats$|^oats (uncooked|raw|dry)$/, 'oats raw'],
   [/^(uncooked|raw|dry|dried) (beans|cowpeas|black[- ]eyed (beans|peas))$/, 'cowpeas common mature seeds raw'],
-  [/^(beans|cooked beans|boiled beans|brown beans|black[- ]eyed (beans|peas)|ewa)$/, 'cowpeas common mature seeds cooked boiled'],
+  // Plain "beans" means beans in general (international); the Nigerian brown/black-eyed beans when named.
+  [/^(brown beans|black[- ]eyed (beans|peas)|ewa)$/, 'cowpeas common mature seeds cooked boiled'],
   [/^(pap|akamu|ogi|koko)$/, 'ogi'],
   [/^stockfish$|^panla$/, 'fish cod dried salted'],
   [/^titus( fish)?$/, 'mackerel'],
@@ -340,6 +350,9 @@ export function editDistance(a: string, b: string, cap = Infinity): number {
 
 const EATEN_COOKED = /\b(chicken|beef|goat|lamb|mutton|pork|turkey|veal|fish|tilapia|catfish|mackerel|salmon|cod|tuna|shrimp|prawns?|meat|liver|gizzard|kidney beans|cowpeas|lentils|chickpeas|rice|pasta|spaghetti|macaroni|noodles|yam|cassava|cocoyam)\b/;
 
+/** Variants most people don't mean when they type a plain food ("white rice" → not glutinous or Puerto Rican style). */
+const UNCOMMON = /\b(glutinous|as ingredient|puerto rican style|ns as to (fat|form|type)[a-z ]*|fat added, ns as to fat type|made with (margarine|butter|animal fat|lard|oil)|unenriched|cooked with fat|for use on a sandwich|scalloped|year round average|babyfood|imitation|and wild|fat added|camel|sheeps?|buffalo|malted)\b|, skin(?=,|$)/;
+
 function searchTerms(terms: string[], opts: SearchOptions): Food[] {
   const { state = 'all', limit = 60, custom = [] } = opts;
   const pool: Indexed[] = [...custom.filter((c) => !c.archived).map(toIndexed), ...index];
@@ -401,6 +414,10 @@ function searchTerms(terms: string[], opts: SearchOptions): Food[] {
     // Ready meals ("…with potatoes, vegetable, frozen meal") only when asked for.
     if (/\b(frozen meal|tv dinner|frozen dinner|frozen entree|meals, entrees)\b/.test(it.lower) && !terms.some((t) => /^(frozen|meal|dinner|entree|tv)/.test(t))) score -= 15;
     if (/\b(meat only|skinless|boneless|lean)\b/.test(it.lower)) score += 3;
+    // Everyday staples first: niche variants and survey-coding qualifiers sit below the plain food unless typed.
+    const niche = it.lower.match(UNCOMMON);
+    if (niche && !terms.some((t) => t.length > 2 && !/^(cooked|with|made|added|fat)$/.test(t) && niche[0].includes(t))) score -= 10;
+    if (/\bno added fat\b/.test(it.lower) && !niche) score += 2;
     // Meat, fish, grains and beans are eaten cooked: a raw record would understate a cooked portion.
     if (!wantsRaw && (it.food.state === 'raw' || it.food.state === 'dry') && EATEN_COOKED.test(it.lower)) score -= 8;
     scored.push({ f: it.food, s: score });
@@ -484,7 +501,7 @@ export const STATE_LABEL: Record<PrepState, string> = {
 };
 
 /** Segments of USDA descriptions that add no meaning for a person logging food. */
-const FILLER = /^(broilers? or fryers|broiler|all classes|mature seeds|regular|enriched|unenriched|without salt|with salt|without added salt|not fortified|year round average|all grades|separable lean and fat|separable lean only|trimmed to 0" fat|trimmed to 1\/8" fat|choice|select|prime|fresh|Includes foods for USDA's Food Distribution Program)$/i;
+const FILLER = /^(broilers? or fryers|broiler|all classes|mature seeds|regular|enriched|unenriched|without salt|with salt|without added salt|not fortified|year round average|all grades|separable lean and fat|separable lean only|trimmed to 0" fat|trimmed to 1\/8" fat|choice|select|prime|fresh|NFS|Includes foods for USDA's Food Distribution Program)$/i;
 /** Group words USDA puts first ("Fish, salmon…"); dropped when the next segment names the food. */
 const GROUP_PREFIX = /^(fish|crustaceans|mollusks|cereals|beverages|nuts|seeds|spices|snacks|game meat)$/i;
 /** Preparation segments — shown next to the raw/cooked badge instead of in the title. */
@@ -502,8 +519,10 @@ export function splitName(name: string): { title: string; detail: string } {
     .replace(/,\s*n=\d+$/i, ''); // FAO sample counts
   let parts = clean.split(/,\s*/).filter((p) => p && !FILLER.test(p));
   if (parts.length > 1 && GROUP_PREFIX.test(parts[0])) parts = parts.slice(1);
-  const core = parts.filter((p) => !PREP.test(p));
-  const prep = parts.filter((p) => PREP.test(p) && !/^(raw|cooked|dry|uncooked)$/i.test(p));
+  // A leading dish name that starts with a cooking word ("Grilled sardines, Portuguese") is the food, not a preparation note.
+  const isPrep = (p: string, i: number) => PREP.test(p) && !(i === 0 && parts.length > 1 && p.replace(new RegExp(PREP.source, 'gi'), '').replace(/\(.*?\)/g, '').replace(/[^a-z]/gi, '').length >= 3);
+  const core = parts.filter((p, i) => !isPrep(p, i));
+  const prep = parts.filter((p, i) => isPrep(p, i) && !/^(raw|cooked|dry|uncooked)$/i.test(p));
   if (!core.length) return { title: cap(clean), detail: '' };
   // "Chicken" + "breast" reads better as "Chicken breast".
   let title = core[0];

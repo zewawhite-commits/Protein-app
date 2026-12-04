@@ -11,7 +11,7 @@ import { useFoodDb, usePhotoUrl } from '@/lib/hooks';
 import { deletePhoto, getPhoto, resizeImage, savePhoto } from '@/lib/photos';
 import { recognizeFollowUp, recognizeLeftovers, recognizeMenuUrl, matchItem, matchItems, pickKey, portionConfidence, recognizeMenu, sendFeedback, PremiumRequiredError, SignInRequiredError, readLabelPhoto, recognizePhoto, recognizeText, RecognitionUnavailableError, ScanLimitError, type MatchedItem } from '@/lib/recognize-client';
 import { refreshPremium } from '@/lib/premium';
-import { SOURCE_SHORT, searchFoods, splitName } from '@/lib/foods';
+import { searchFoods, splitName } from '@/lib/foods';
 import { todayKey } from '@/lib/dates';
 import type { Food, Per100 } from '@/lib/types';
 import { FoodSheet } from '@/components/FoodSheet';
@@ -702,7 +702,6 @@ function ItemCard({ match, done, quality, onPick, onMethod, manualUrl, onLogIngr
                   <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] font-medium text-silver">
                     <StateBadge state={f.state} />
                     <AllergyTag food={f} />
-                    <span>{SOURCE_SHORT[f.source]}</span>
                     {detail && <span className="truncate">· {detail}</span>}
                   </p>
                 </div>
@@ -938,7 +937,7 @@ function IngredientList({ match, onLog }: { match: MatchedItem; onLog: (rows: { 
             </div>
             {r.on && (food ? (
               <select value={r.choice} onChange={(e) => update(i, { choice: Number(e.target.value) })} className="mt-2 w-full truncate rounded-xl bg-surface px-3 py-2 text-xs" aria-label={`Database match for ${r.ing.name}`}>
-                {r.options.map((o, j) => <option key={o.id} value={j}>{splitName(o.name).title} — {fmt(o.per100.protein, 1)} g/100 g ({SOURCE_SHORT[o.source]})</option>)}
+                {r.options.map((o, j) => <option key={o.id} value={j}>{splitName(o.name).title} — {fmt(o.per100.protein, 1)} g/100 g</option>)}
               </select>
             ) : (
               <p className="mt-2 text-xs text-dim">No database match yet — add it separately with search.</p>

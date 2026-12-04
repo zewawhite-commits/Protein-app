@@ -28,6 +28,7 @@ const toFood = (x: ExtFood): Food => ({
   category: x.kind === 'restaurant' ? 'Restaurant food' : x.category, state: x.state, per100: x.per100, portions: x.portions, source: x.source,
   ...(x.sourceNote && { sourceNote: x.sourceNote }),
   ...(x.label && { label: x.label }),
+  ...(x.brand && { brand: x.brand }),
 });
 
 // ---------- small on-phone cache ----------

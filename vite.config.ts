@@ -27,6 +27,8 @@ export default defineConfig({
     'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl),
     'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(supabaseAnon),
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '1.0.0'),
+    // Which build is running (shown under Profile), so it's easy to tell whether the latest update arrived.
+    __BUILD_ID__: JSON.stringify(`${(process.env.VERCEL_GIT_COMMIT_SHA ?? '').slice(0, 7) || 'local'} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`),
   },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   plugins: [

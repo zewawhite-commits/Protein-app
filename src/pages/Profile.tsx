@@ -1,4 +1,5 @@
 import { InstallRow } from '@/components/InstallApp';
+import { VersionLine } from '@/components/UpdateBanner';
 import { DIET_INFO, DIETS_ORDER } from '@/lib/goals';
 import { AutoBackups, ShareReportRow } from '@/components/DataTools';
 import { SignInButtons } from '@/components/SignIn';
@@ -611,7 +612,7 @@ function SettingsMenu({ isOwner }: { isOwner: boolean }) {
           <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-snug text-danger">Sign out</span><span className="mt-0.5 block text-[14px] leading-snug text-silver">Your diary stays saved to your account</span></span>
         </button>
       )}
-      <p className="pt-3 text-center text-[13px] font-medium text-dim">Nutivili AI {__APP_VERSION__}</p>
+      <VersionLine />
     </div>
   );
 }

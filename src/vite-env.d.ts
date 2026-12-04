@@ -8,3 +8,4 @@ interface ImportMetaEnv {
   readonly VITE_PHONE_SIGNIN?: string;
 }
 declare const __APP_VERSION__: string;
+declare const __BUILD_ID__: string;

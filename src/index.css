@@ -118,3 +118,17 @@
 
 /* Taps register straight away on phones (no double-tap-zoom delay), so choice cards feel instant. */
 button, a, [role='radio'], [role='switch'], label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+/* Tap feedback: every button, link and choice flashes a soft accent (pink/neon) glow when pressed,
+   so a tap always visibly "lands". Added by lib/tapFlash.ts on pointerdown; opt out with data-no-flash. */
+@keyframes tap-glow {
+  0% { box-shadow: 0 0 0 0 rgb(var(--accent) / .75), 0 0 0 0 rgb(var(--accent) / .45); }
+  30% { box-shadow: 0 0 0 3px rgb(var(--accent) / .85), 0 0 22px 4px rgb(var(--accent) / .5); }
+  100% { box-shadow: 0 0 0 6px rgb(var(--accent) / 0), 0 0 28px 8px rgb(var(--accent) / 0); }
+}
+.tap-flash { animation: tap-glow .45s ease-out; }
+@media (prefers-reduced-motion: reduce) { .tap-flash { animation-duration: .2s; } }
+
+/* What's chosen reads as chosen: bold text and an accent ring on selected chips and options. */
+.chip-on, .chip[aria-pressed='true'], .chip[aria-checked='true'] { font-weight: 700; box-shadow: 0 0 0 2px rgb(var(--accent) / .6), 0 0 14px rgb(var(--accent) / .3); }
+[role='radio'][aria-checked='true'], [role='tab'][aria-selected='true'], [aria-pressed='true'] { font-weight: 700; }
