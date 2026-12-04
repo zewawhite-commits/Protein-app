@@ -123,7 +123,7 @@ export async function downloadDailyReport(date: string): Promise<void> {
   y += 14;
   text('General wellness information from your own logs, not medical advice. Food values come from official food-composition tables and pack labels; scanned portions are estimates.', { size: 8, color: 120 });
 
-  const name = `nutivili-daily-report-${date}.pdf`;
+  const name = `Nutivili_Daily_Report_${date}.pdf`;
   const file = new File([doc.output('blob')], name, { type: 'application/pdf' });
   try {
     if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: `Nutivili daily report ${date}` }); return; }

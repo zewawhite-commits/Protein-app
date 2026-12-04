@@ -1,7 +1,9 @@
 import { waterGoal } from '@/components/Water';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, MessageCircle } from 'lucide-react';
+import { reportAdvice } from '@/lib/reportAdvice';
+import { MEAL_ORDER as MEALS, mealLabel } from '@/lib/meals';
 import { useStore } from '@/store/useStore';
 import { addDays, fromKey, toKey, todayKey } from '@/lib/dates';
 import { sumEntries, dailyGoal } from '@/lib/nutrition';
@@ -74,6 +76,9 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
         top: [...foods.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5),
         activities: [...workouts.reduce((m, e) => { const k = activityName(e); const c = m.get(k) ?? { n: 0, min: 0, km: 0, kcal: 0, est: false }; m.set(k, { n: c.n + 1, min: c.min + e.minutes, km: c.km + (e.km ?? 0), kcal: c.kcal + e.kcal, est: c.est || !e.manual }); return m; }, new Map<string, { n: number; min: number; km: number; kcal: number; est: boolean }>()).entries()].sort((a, b) => b[1].min - a[1].min),
         proteinDays: st.profile ? totals.filter((t) => t.protein >= dailyGoal(st.profile!) * 0.9).length : 0,
+        byDay: days,
+        meals: MEALS.map((m) => { const per = [...days.values()].map((l) => l.filter((e) => e.meal === m)).filter((l) => l.length); return { meal: m, days: per.length, kcal: per.length ? per.reduce((a, l) => a + (sumEntries(l).kcal ?? 0), 0) / per.length : null }; }),
+        streak: (() => { let best = 0, cur = 0; for (let d = from; d <= to; d = addDays(d, 1)) { if (days.has(d)) { cur++; best = Math.max(best, cur); } else cur = 0; } return best; })(),
       };
     };
     return { now: stats(r.from, r.to), before: stats(prev.from, prev.to) };
@@ -98,6 +103,18 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
   ];
 
   const periodWord = period === 'custom' ? `${span} days` : period;
+  const advice = reportAdvice(
+    { logged: now.logged, days: length, kcal: now.kcal, protein: now.protein, fiber: now.fiber, proteinDays: now.proteinDays, workouts: now.workouts, weightChange: now.weightChange, water: now.water },
+    before.logged ? { logged: before.logged, days: length, kcal: before.kcal, protein: before.protein, fiber: before.fiber, proteinDays: before.proteinDays, workouts: before.workouts, weightChange: before.weightChange, water: before.water } : null,
+    { kcal: targets?.kcal ?? null, protein: st.profile ? dailyGoal(st.profile) : null, waterMl: waterGoal(st.profile?.bodyWeightKg, st.settings.waterGoalMl), workoutsPerWeek: st.settings.workoutsPerWeek ?? null },
+    st.profile?.goal, period === 'day' ? 1 : 3,
+  );
+  const [picked, setPicked] = useState<string | null>(null);
+  const pickedEntries = picked ? now.byDay.get(picked) ?? [] : [];
+  const showBars = period !== 'day' && length <= 62;
+  const bars = showBars ? Array.from({ length }, (_, i) => { const d = addDays(r.from, i); const l = now.byDay.get(d); return { d, kcal: l ? sumEntries(l).kcal ?? 0 : null }; }) : [];
+  const maxBar = Math.max(targets?.kcal ?? 0, ...bars.map((b) => b.kcal ?? 0), 1);
+  const askReport = () => nav(`/coach?ask=${encodeURIComponent(`About my ${period === 'day' ? 'day' : period} (${r.label}): I logged ${now.logged} of ${length} days, averaging ${now.kcal == null ? '?' : Math.round(now.kcal)} kcal and ${now.protein == null ? '?' : Math.round(now.protein)} g protein. `)}`);
   const kind = period === 'day' ? 'daily' : period === 'week' ? 'weekly' : period === 'month' ? 'monthly' : period === 'year' ? 'yearly' : 'custom';
   /** A real PDF file saved to the phone (share sheet on phones, download on computers). */
   const savePdf = async () => {
@@ -121,7 +138,9 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
     }
     y += 12;
     line('General wellness information from your own logs, not medical advice. Scanned portions are estimates.', 9, false);
-    const name = `nutivili-${kind}-report-${r.from}.pdf`;
+    if (now.logged) { y += 8; line(period === 'month' ? 'Three priorities for next month' : 'Recommendations', 11, true, 22); advice.forEach((a) => doc.splitTextToSize(`• ${a}`, 500).forEach((t: string) => line(t, 10, false, 15))); }
+    if (bars.length && now.logged) { y += 8; line('Day by day', 11, true, 22); for (const b of bars) line(`${fmtDay(b.d)}: ${b.kcal == null ? 'not logged' : `${fmt(b.kcal)} kcal`}`, 10, false, 15); }
+    const name = `Nutivili_${kind[0].toUpperCase()}${kind.slice(1)}_Report_${r.from}.pdf`;
     const file = new File([doc.output('blob')], name, { type: 'application/pdf' });
     try {
       if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: `Nutivili ${kind} report` }); return; }
@@ -131,12 +150,40 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
+  /** Every month with food logged, one summary each, in a single PDF. */
+  const saveAllPdf = async () => {
+    const months = [...new Set(st.entries.filter((e) => !e.planned).map((e) => e.date.slice(0, 7)))].sort();
+    const { jsPDF } = await import('jspdf');
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    let y = 56;
+    const line = (t: string, size = 11, bold = false, gap = 18) => { if (y > 790) { doc.addPage(); y = 56; } doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.text(t, 48, y); y += gap; };
+    line('Nutivili AI — all reports', 20, true, 30);
+    if (!months.length) line('Nothing logged yet.');
+    for (const m of months) {
+      const from = `${m}-01`; const last = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate(); const to = `${m}-${String(last).padStart(2, '0')}`;
+      const days = new Map<string, typeof st.entries>();
+      for (const e of st.entries) if (e.date >= from && e.date <= to && !e.planned) days.set(e.date, [...(days.get(e.date) ?? []), e]);
+      const t = [...days.values()].map(sumEntries); const n = t.length;
+      const avg = (k: 'kcal' | 'protein' | 'carbs' | 'fat' | 'fiber') => fmt(t.reduce((a, x) => a + (x[k] ?? 0), 0) / n);
+      const wk = st.exercises.filter((e) => e.date >= from && e.date <= to);
+      line(fromKey(from).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }), 13, true, 20);
+      line(`Logged ${n} of ${last} days · averages: ${avg('kcal')} kcal, ${avg('protein')} g protein, ${avg('carbs')} g carbs, ${avg('fat')} g fat, ${avg('fiber')} g fibre`, 10, false, 15);
+      line(`Workouts: ${wk.length} · ${wk.reduce((a, e) => a + e.minutes, 0)} min`, 10, false, 22);
+    }
+    line('Averages use only days with food logged; missing days are not zero. Not medical advice.', 9);
+    const name = `Nutivili_All_Reports_${todayKey()}.pdf`;
+    const file = new File([doc.output('blob')], name, { type: 'application/pdf' });
+    try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Nutivili reports' }); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; }
+    const url = URL.createObjectURL(file); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+
   return (
     <div className={embedded ? 'print:max-w-none' : 'mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16 print:max-w-none'}>
       <header className={embedded ? 'flex items-center justify-end gap-3 pb-3 print:hidden' : 'pt-safe flex items-center gap-3 pb-4 print:hidden'}>
         {!embedded && <button onClick={() => nav(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>}
         {!embedded && <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Reports</h1>}
         <button onClick={() => void (period === 'day' ? downloadDailyReport(day) : savePdf())} className="chip !h-10"><Download size={15} /> PDF</button>
+        <button onClick={() => void saveAllPdf()} className="chip !h-10" data-testid="report-all"><Download size={15} /> All</button>
       </header>
       <div className="print:hidden"><Segmented full value={period} onChange={(p) => { setPeriod(p); setOffset(0); }} options={[{ value: 'day', label: 'Daily' }, { value: 'week', label: 'Weekly' }, { value: 'month', label: 'Monthly' }, { value: 'year', label: 'Yearly' }, { value: 'custom', label: 'Custom' }]} /></div>
 
@@ -180,6 +227,50 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
             </div>
             <p className="mt-3 text-xs text-dim">Bars show the average against your daily target (fibre vs 30 g, water vs your water goal).</p>
           </section>
+
+          {showBars && (
+            <section className="card mt-4 p-5" data-testid="report-days">
+              <p className="font-bold">Day by day</p>
+              <p className="text-xs text-silver">Calories each day. Tap a day to see what you logged. Grey = not logged (not zero).</p>
+              <div className="mt-3 flex h-28 items-end gap-[3px]">
+                {bars.map((b) => (
+                  <button key={b.d} onClick={() => setPicked(b.kcal == null ? null : b.d === picked ? null : b.d)} className="flex h-full flex-1 flex-col justify-end" aria-label={`${fmtDay(b.d)}: ${b.kcal == null ? 'not logged' : `${fmt(b.kcal)} kcal`}`}>
+                    <span className={cx('block w-full rounded-t-md', b.kcal == null ? 'h-1.5 bg-line' : picked === b.d ? 'bg-primary' : 'bg-accent/70')} style={b.kcal == null ? undefined : { height: `${Math.max(4, (b.kcal / maxBar) * 100)}%` }} />
+                  </button>
+                ))}
+              </div>
+              {picked && (
+                <div className="mt-3 rounded-2xl bg-raised p-3" data-testid="report-day-detail">
+                  <div className="flex items-center justify-between"><p className="font-semibold">{fmtDay(picked)}</p><button onClick={() => nav(`/history?date=${picked}`)} className="text-sm font-semibold text-accent">Open in Diary</button></div>
+                  <ul className="mt-1.5 space-y-1 text-[13px]">{pickedEntries.map((e) => <li key={e.id} className="flex justify-between gap-2"><span className="min-w-0 truncate">{splitName(e.food.name).title} <span className="text-silver">· {fmt(e.grams)} g</span></span><span className="num shrink-0 text-silver">{e.food.per100.kcal == null ? '—' : `${fmt((e.food.per100.kcal * e.grams) / 100)} kcal`}</span></li>)}</ul>
+                </div>
+              )}
+            </section>
+          )}
+
+          <section className="card mt-4 p-5" data-testid="report-advice">
+            <p className="font-bold">{period === 'day' ? 'For tomorrow' : period === 'month' ? 'Three priorities for next month' : `For the next ${period === 'week' ? 'week' : 'period'}`}</p>
+            <ul className="mt-2 space-y-2 text-[14px]">{advice.map((a) => <li key={a} className="flex gap-2"><span className="text-accent">•</span><span>{a}</span></li>)}</ul>
+            <button onClick={askReport} className="btn-ghost mt-3 w-full" data-testid="ask-report"><MessageCircle size={16} /> Ask about this report</button>
+          </section>
+
+          {period !== 'day' && now.meals.some((m) => m.days) && (
+            <section className="card mt-4 p-5">
+              <p className="font-bold">Meal patterns</p>
+              <ul className="mt-2 space-y-1.5 text-sm">{now.meals.filter((m) => m.days).map((m) => <li key={m.meal} className="flex justify-between gap-2"><span>{mealLabel(m.meal)} <span className="text-silver">· {m.days} of {now.logged} days</span></span><span className="num text-silver">{m.kcal == null ? '—' : `~${fmt(m.kcal)} kcal`}</span></li>)}</ul>
+            </section>
+          )}
+
+          {(period === 'month' || period === 'year') && (
+            <section className="card mt-4 p-5">
+              <p className="font-bold">Milestones this {period}</p>
+              <ul className="mt-2 space-y-1.5 text-sm">
+                <li>Longest logging run: <b className="num">{now.streak} day{now.streak === 1 ? '' : 's'}</b></li>
+                <li>Days hitting protein: <b className="num">{now.proteinDays}</b></li>
+                <li>Workouts: <b className="num">{now.workouts}</b>{before.logged ? <span className="text-silver"> (previous {period}: {before.workouts})</span> : null}</li>
+              </ul>
+            </section>
+          )}
 
           <section className="card mt-4 grid grid-cols-2 gap-3 p-5 text-center">
             <div className="rounded-2xl bg-raised py-3"><p className="num text-[22px] font-extrabold">{now.proteinDays}/{now.logged}</p><p className="text-xs text-silver">days hitting protein</p></div>
