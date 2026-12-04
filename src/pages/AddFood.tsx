@@ -308,7 +308,7 @@ export function closeMatch(query: string, names: string[]): boolean {
   return names.some((n) => { const t = norm(n); return words.every((w) => t.includes(w.replace(/s$/, ''))); });
 }
 
-function WorldProducts({ query, onPick, localCount, localMatch }: { query: string; onPick: (f: Food) => void; localCount: number; localMatch: boolean }) {
+export function WorldProducts({ query, onPick, localCount, localMatch }: { query: string; onPick: (f: Food) => void; localCount: number; localMatch: boolean }) {
   const [requested, setRequested] = useState(false);
   const [state, setState] = useState<{ q: string; foods: Food[]; page: number; hasMore: boolean; error?: string; loading: boolean; note?: string } | null>(null);
   // Search online by itself when the app has few results, or none that really match what was typed.

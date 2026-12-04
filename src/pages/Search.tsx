@@ -15,6 +15,7 @@ import { eatenOf } from '@/lib/diary';
 import { clearSearchHistory, forgetSearch, parseSearch, rememberSearch, searchHistory, type ParsedSearch } from '@/lib/universalSearch';
 import { SR, type Recognizer } from '@/components/VoiceSheet';
 import { FoodSheet } from '@/components/FoodSheet';
+import { WorldProducts, closeMatch } from './AddFood';
 import { FoodVisual } from '@/components/FoodIcon';
 import { Sheet, cx, fmt } from '@/components/ui';
 import { toast } from '@/components/fx';
@@ -232,7 +233,7 @@ export default function SearchPage() {
               {[
                 ...results.myRecipes.map((c) => <LinkRow key={c.id} to={`/my/${encodeURIComponent(c.id)}`} name={c.name} badge="My recipe" sub={`${fmt(((c.per100.kcal ?? 0) * per(c)) / 100)} kcal · ${fmt((c.per100.protein * per(c)) / 100)} g protein per serving`} />),
                 ...results.aiRecipes.map((r) => <LinkRow key={r.id} to={`/recipes?tab=ai&open=${r.id}`} name={r.recipe.title} badge="AI recipe" sub="Saved AI recipe · AI estimate" />),
-                ...results.lib.map((r) => <LinkRow key={r.food.id} to={`/recipes?open=${encodeURIComponent(r.food.id)}`} name={r.name} badge="Recipe" sub={`${r.country ?? r.cuisine} · ${fmt(((r.food.per100.kcal ?? 0) * per(r.food)) / 100)} kcal · ${fmt((r.food.per100.protein * per(r.food)) / 100)} g protein per serving`} />),
+                ...results.lib.map((r) => <LinkRow key={r.food.id} to={`/recipes?open=${encodeURIComponent(r.food.id)}`} name={r.name} badge="Recipe" sub={`${r.country ?? r.cuisine} · ${fmt(((r.food.per100.kcal ?? 0) * per(r.food)) / 100)} kcal · ${fmt((r.food.per100.protein * per(r.food)) / 100)} g protein per serving`}  onLog={() => openFood(r.food)} />),
               ].slice(0, tab === 'all' ? 4 : 60)}
             </Section>
           )}
@@ -260,6 +261,9 @@ export default function SearchPage() {
             <p className="card p-4 text-[14px] text-silver" data-testid="tab-empty">No {TABS.find(([t]) => t === tab)![1].toLowerCase()} for “{text.trim()}”.{' '}
               {(['foods', 'recipes', 'ingredients', 'mine'] as const).filter((t) => t !== tab && counts![t] > 0).map((t, i) => <span key={t}>{i ? ' · ' : 'See '}<button onClick={() => setTab(t)} className="font-semibold text-accent">{TABS.find(([x]) => x === t)![1]} ({counts![t]})</button></span>)}
             </p>
+          )}
+          {(tab === 'all' || tab === 'foods') && (parsed.query || q).trim().length >= 3 && (
+            <div data-testid="search-online"><WorldProducts query={(parsed.query || q).trim()} onPick={(f) => openFood(f)} localCount={results.foods.length} localMatch={closeMatch((parsed.query || q).trim(), results.foods.slice(0, 12).map((f) => f.name))} /></div>
           )}
           {total === 0 && !parsed.action && <NoMatch q={text} />}
           {total === 0 && parsed.action && (parsed.action.kind === 'have' || parsed.action.kind === 'pantry') && <p className="card p-4 text-[14px] text-silver">{parsed.action.kind === 'pantry' && !pantry.length ? <>Your pantry is empty. <Link to="/grocery?pantry=1" className="font-semibold text-accent">Add what you keep at home</Link>.</> : 'No recipes use those ingredients yet.'}</p>}
@@ -319,16 +323,19 @@ function FoodRow({ food, badge, onOpen, fav, onFav, extra, pick }: { food: Food;
   );
 }
 
-function LinkRow({ to, name, badge, sub }: { to: string; name: string; badge: string; sub: string }) {
+function LinkRow({ to, name, badge, sub, onLog }: { to: string; name: string; badge: string; sub: string; onLog?: () => void }) {
   return (
-    <Link to={to} className="flex items-center gap-3 px-1.5 py-1.5" data-testid="search-link">
+    <div className="flex items-center gap-1">
+    <Link to={to} className="flex min-w-0 flex-1 items-center gap-3 px-1.5 py-1.5" data-testid="search-link">
       <FoodVisual name={name} size={42} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5"><span className="truncate text-[15px] font-semibold">{splitName(name).title}</span><Badge>{badge}</Badge></span>
         <span className="num block truncate text-[12px] text-silver">{sub}</span>
       </span>
-      <ChevronRight size={16} className="shrink-0 text-dim" />
+      {!onLog && <ChevronRight size={16} className="shrink-0 text-dim" />}
     </Link>
+    {onLog && <button onClick={onLog} className="chip !h-8 shrink-0 !px-3 text-[13px]" aria-label={`Log ${splitName(name).title}`} data-testid="search-log">Log</button>}
+    </div>
   );
 }
 
