@@ -67,12 +67,15 @@ export default function App() {
   const profile = useStore((s) => s.profile);
   // Legal pages open from the welcome screen too, before a profile exists.
   const path = useLocation().pathname;
+  const website = path === '/' && (profile ? websiteFirst() : showWebsite(session));
+  // Once this tab shows the app (or sign-up), Home stays the app — signing in never bounces to the website.
+  useEffect(() => { if (!website) try { sessionStorage.setItem(IN_APP, '1'); } catch { /* storage blocked */ } }, [website]);
   if (!profile && (path === '/privacy' || path === '/terms' || path === '/refunds')) return <Suspense fallback={null}>{path === '/privacy' ? <Privacy /> : path === '/terms' ? <Terms /> : <Refunds />}</Suspense>;
   // Prices are visible before sign-up, so nobody meets a surprise paywall.
   if (!profile && path === '/premium') return <Suspense fallback={null}><Toaster /><Premium /></Suspense>;
   if (path === '/r') return <Suspense fallback={null}><Toaster /><SharedRecipePage /></Suspense>;
   // The public website for visitors: not signed in, nothing started, opened in a browser (the installed app goes straight in).
-  if (!profile && path === '/' && showWebsite(session)) return <Suspense fallback={null}><Landing /></Suspense>;
+  if (website) return <Suspense fallback={null}><Landing signedIn={!!profile} /></Suspense>;
   if (!profile) return <Onboarding />;
   return (
     <Suspense fallback={null}>
@@ -126,6 +129,18 @@ export default function App() {
       </Routes>
     </Suspense>
   );
+}
+
+/** The app has been opened in this tab (any app screen, or "Open the app" on the website). */
+export const IN_APP = 'nutivili-in-app';
+const isInstalled = () => { try { return window.matchMedia('(display-mode: standalone)').matches || !!(navigator as { standalone?: boolean }).standalone; } catch { return false; } };
+/**
+ * nutivili.com in a browser shows the website first, even for people who already use the app
+ * (they get an "Open the app" button). The installed app, and a tab already in the app, go straight in.
+ */
+function websiteFirst(): boolean {
+  if (isInstalled()) return false;
+  try { return sessionStorage.getItem(IN_APP) !== '1'; } catch { return false; }
 }
 
 function showWebsite(session: unknown): boolean {

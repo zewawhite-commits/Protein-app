@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Camera, Check, CloudOff, Globe2, Mic, Scale, Search, ShieldCheck } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { BrandName } from '@/components/fx';
@@ -28,7 +28,10 @@ const FAQ: [string, string][] = [
 ];
 
 /** The public website: what Nutivili is, for people who haven't signed in yet. */
-export default function Landing() {
+export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
+  const nav = useNavigate();
+  // Someone who already uses the app on this device: one tap back into it (this tab then stays in the app).
+  const openApp = () => { try { sessionStorage.setItem('nutivili-in-app', '1'); } catch { /* storage blocked */ } nav('/', { replace: true }); };
   return (
     <div className="min-h-dvh bg-bg text-ink">
       <header className="pt-safe sticky top-0 z-30 border-b border-line/60 bg-bg/90 backdrop-blur">
@@ -37,8 +40,9 @@ export default function Landing() {
           <nav className="flex items-center gap-2 text-[14px] font-semibold">
             <a href="#pricing" className="hidden px-2 text-silver sm:inline">Pricing</a>
             <a href="#faq" className="hidden px-2 text-silver sm:inline">FAQ</a>
+            {signedIn ? <button onClick={openApp} className="btn-primary !h-10 !px-4 text-[14px]" data-testid="landing-open-app">Open the app</button> : <>
             <Link to="/start?login=1" className="px-2 text-silver">Log in</Link>
-            <Link to="/start" className="btn-primary !h-10 !px-4 text-[14px]">Get started</Link>
+            <Link to="/start" className="btn-primary !h-10 !px-4 text-[14px]">Get started</Link></>}
           </nav>
         </div>
       </header>
@@ -49,7 +53,7 @@ export default function Landing() {
           <h1 className="mt-3 max-w-3xl text-[40px] font-extrabold leading-[1.05] tracking-tight md:text-[60px]">Snap, say or weigh your food. <span className="text-accent">Hit your number.</span></h1>
           <p className="mt-5 max-w-2xl text-[17px] leading-relaxed text-silver">Calories, protein, carbs, vitamins and minerals for the food you actually eat, from any kitchen in the world. Logging a meal takes seconds, not minutes.</p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link to="/start" className="btn-primary !h-12 !px-6">Start free</Link>
+            {signedIn ? <button onClick={openApp} className="btn-primary !h-12 !px-6">Open the app</button> : <Link to="/start" className="btn-primary !h-12 !px-6">Start free</Link>}
             <a href="#how" className="btn-ghost !h-12 !px-6">See how it works</a>
           </div>
 
