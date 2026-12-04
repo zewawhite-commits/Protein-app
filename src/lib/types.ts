@@ -220,6 +220,10 @@ export interface Settings {
   daysDone?: Record<string, boolean>;
   /** Smaller diary rows so more food fits on screen. */
   diaryCompact?: boolean;
+  /** Coach replies the person chose to keep (My Creations → Recommendations). Chats stay separate. */
+  coachSaved?: { id: string; title: string; text: string; createdAt: number }[];
+  /** My Creations: a new name or "archived" for a plan, recipe or workout — the item itself isn't copied anywhere. */
+  coachCreations?: Record<string, { name?: string; archived?: boolean }>;
   /** Accent colour (green by default); works with light and dark. */
   accent?: 'green' | 'pink';
   bodyUnit: BodyUnit;

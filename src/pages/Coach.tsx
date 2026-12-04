@@ -8,8 +8,10 @@ import { archiveChat, pastChats, removeChat, type PastChat } from '@/lib/chats';
 import { mealLabel } from '@/lib/meals';
 import { addToActiveList, makeItem } from '@/lib/grocery';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { Link , Navigate } from 'react-router-dom';
-import { ArrowUp, ChevronRight, History, ImagePlus, MessageCircle, Mic, RotateCcw, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowUp, Bookmark, ChevronRight, FolderOpen, History, ImagePlus, MessageCircle, Mic, RotateCcw, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { CoachExplore, CoachHelp, CoachMore, CoachSnapshot, MyCreations, saveRecommendation } from '@/components/CoachHome';
+import { ActivitySummary } from '@/components/Movement';
 import { SR, type Recognizer } from '@/components/VoiceSheet';
 import { useFreePro } from '@/lib/perks';
 import { blobToBase64, resizeImage } from '@/lib/photos';
@@ -168,29 +170,45 @@ export function useCoachContext(): CoachContext {
 }
 
 export default function Coach() {
-  type View = 'chat' | 'workout' | 'recipe' | 'plan';
-  const [view, setView] = useState<View>(() => {
-    const v = new URLSearchParams(location.search).get('view');
-    return v === 'plan' || v === 'workout' || v === 'recipe' ? v : 'chat';
-  });
-  if (view === 'recipe') return <Navigate to="/recipes?tab=ai" replace />;
-  if (view === 'workout') return <Navigate to="/train" replace />;
+  type View = 'chat' | 'plan' | 'workouts';
+  const [params, setParams] = useSearchParams();
+  const raw = params.get('view');
+  const [creations, setCreations] = useState(false);
+  const paid = useStore((s) => isPremiumActive(s.premium) || s.serverTier === 'pro' || s.serverTier === 'plus');
+  const freePro = useFreePro().on;
+  if (raw === 'recipe') return <Navigate to="/recipes?tab=ai" replace />;
+  const view: View = raw === 'plan' ? 'plan' : raw === 'workouts' || raw === 'workout' ? 'workouts' : 'chat';
+  const setView = (v: View) => { const next = new URLSearchParams(); if (v !== 'chat') next.set('view', v); setParams(next, { replace: true }); };
   return (
     <div className="animate-fade-up">
       <header className="pt-safe flex items-center justify-between gap-3 pb-3">
-        <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-full bg-accent/10 text-accent"><MessageCircle size={20} /></span>
-          <div>
-            <h1 className="text-[22px] font-bold leading-tight tracking-tight">Coach</h1>
-            <p className="text-xs text-silver">Knows your goals, tastes and today’s food</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><MessageCircle size={20} /></span>
+          <div className="min-w-0">
+            <h1 className="flex items-center gap-2 text-[22px] font-bold leading-tight tracking-tight">{APP_NAME.replace(/\s*AI$/, '')} Coach {!(paid || freePro) && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold tracking-wide text-accent">PLUS</span>}</h1>
+            <p className="text-xs leading-snug text-silver">Your personal nutrition and fitness companion</p>
           </div>
         </div>
+        <button onClick={() => { haptic(); setCreations(true); }} className="chip !h-9 shrink-0 !px-3 text-[13px]" data-testid="my-creations-btn"><FolderOpen size={15} /> My Creations</button>
       </header>
-      <div className="mb-4"><Segmented full value={view} onChange={(v) => { haptic(); setView(v); }} options={[{ value: 'chat', label: 'Chat' }, { value: 'plan', label: 'Meal plans' }]} /></div>
-      {view === 'chat' ? <Chat /> : <MealPlans />}
+      <div className="mb-4"><Segmented full value={view} onChange={(v) => { haptic(); setView(v); }} options={[{ value: 'chat', label: 'Chat' }, { value: 'plan', label: 'Meal Plans' }, { value: 'workouts', label: 'Workouts' }]} /></div>
+      {view === 'chat' ? <Chat /> : view === 'plan' ? <MealPlans key={params.get('sub') ?? ''} /> : <CoachWorkouts />}
+      <MyCreations open={creations} onClose={() => setCreations(false)} />
     </div>
   );
 }
+
+/** Workouts inside Coach: the AI training plan, today's activity, and the full Exercise page one tap away. */
+function CoachWorkouts() {
+  return (
+    <div className="space-y-4 pb-6">
+      <Suspense fallback={null}><WorkoutViewLazy aiOnly /></Suspense>
+      <ActivitySummary date={todayKey()} />
+      <Link to="/train" className="card flex items-center justify-between p-4 text-[15px] font-semibold" data-testid="coach-open-exercise">Exercise library, routines and history <ChevronRight size={18} className="text-silver" /></Link>
+    </div>
+  );
+}
+const WorkoutViewLazy = lazy(() => import('@/components/WorkoutView').then((m) => ({ default: m.WorkoutView })));
 
 function Chat() {
   const session = useSession();
@@ -206,7 +224,6 @@ function Chat() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState<{ food: Food; grams?: number; photo?: boolean; plan?: boolean } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const profile = useStore((s) => s.profile);
 
   // Voice: anyone can speak a question; Plus members can have the coach answer out loud.
   const paid = useStore((s) => isPremiumActive(s.premium) || s.serverTier === 'pro' || s.serverTier === 'plus');
@@ -354,6 +371,9 @@ function Chat() {
   }
 
   sendRef.current = send;
+  const nav = useNavigate();
+  /** A card or tile was tapped: send it (Plus), or explain the coach is a Plus feature. */
+  const ask = (q: string) => { if (locked) { toast('Chatting with Coach comes with Plus'); nav('/premium'); return; } void send(q); };
 
   return (
     <div className="flex min-h-[calc(100dvh-14rem)] flex-col">
@@ -365,20 +385,24 @@ function Chat() {
 
       <div className="flex-1 space-y-3 pb-6">
         {msgs.length === 0 && (
-          <div className="card p-5">
-            <p className="text-[15px] font-semibold">Hi{profile?.name ? ` ${profile.name}` : ''}! Ask me anything about food.</p>
-            <p className="mt-1 text-sm text-silver">I can plan meals with foods from {profile?.country || 'where you live'}, check how today is going, or help you hit your targets. Numbers always come from the {APP_NAME} food database.</p>
-            <p className="mt-4 text-[13px] font-semibold text-silver">Chat ideas</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {useStore.getState().savedPlans.length > 0 && <button onClick={() => setText('Change my meal plan: ')} className="chip !h-9 !bg-raised text-[14px]" data-testid="starter-plan-edit">Change my meal plan</button>}
-              {STARTERS.map((s) => <button key={s} onClick={() => (s.startsWith('Send a photo') ? fileRef.current?.click() : send(s))} className="chip !h-9 !bg-raised text-[14px]">{s.startsWith('Send a photo') && <ImagePlus size={15} />}{s}</button>)}
-            </div>
-            {accountsEnabled && session === null && (
-              <div className="mt-5 border-t border-line pt-4">
-                <p className="mb-3 text-sm font-semibold">Sign in to keep your diary safe. The coach comes with Plus</p>
-                <SignInButtons />
+          <div className="space-y-5" data-testid="coach-home">
+            <CoachSnapshot />
+            <CoachHelp onAsk={ask} />
+            <CoachMore onAsk={ask} onStart={(q) => { setText(q); document.querySelector<HTMLTextAreaElement>('[data-testid="coach-input"]')?.focus(); }} />
+            <CoachExplore />
+            <div className="card p-4">
+              <p className="text-[13px] font-semibold text-silver">Quick questions</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {useStore.getState().savedPlans.length > 0 && <button onClick={() => setText('Change my meal plan: ')} className="chip !h-9 !bg-raised text-[14px]" data-testid="starter-plan-edit">Change my meal plan</button>}
+                {STARTERS.map((s) => <button key={s} onClick={() => (s.startsWith('Send a photo') ? fileRef.current?.click() : ask(s))} className="chip !h-9 !bg-raised text-[14px]">{s.startsWith('Send a photo') && <ImagePlus size={15} />}{s}</button>)}
               </div>
-            )}
+              {accountsEnabled && session === null && (
+                <div className="mt-5 border-t border-line pt-4">
+                  <p className="mb-3 text-sm font-semibold">Sign in to keep your diary safe. The coach comes with Plus</p>
+                  <SignInButtons />
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -426,6 +450,7 @@ function Chat() {
                   data-testid="reply-speak"
                 >{playing === i ? <VolumeX size={13} /> : <Volume2 size={13} />} {playing === i ? 'Stop' : 'Listen'}</button>
               )}
+              {!m.error && !m.streaming && <button onClick={() => { haptic(); saveRecommendation(m.content); }} className="flex items-center gap-1 text-[12px] text-dim" aria-label="Save this reply to My Creations" data-testid="reply-save"><Bookmark size={12} /> Save</button>}
               <button onClick={() => setMsgs((all) => all.filter((_, j) => j !== i))} className="flex items-center gap-1 text-[12px] text-dim" aria-label="Delete this reply"><Trash2 size={12} /> Delete</button>
             </div>
             {!!m.foods?.length && <FoodCards foods={m.foods} estimate={m.fromPhoto} onOpen={(food, grams, plan) => setOpen({ food, grams, photo: m.fromPhoto, plan })} />}
@@ -492,7 +517,8 @@ function Chat() {
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); spokeLast.current = false; void send(text); } }}
           rows={1}
           maxLength={2000}
-          placeholder={pending ? 'Ask about this photo…' : 'Ask your coach…'}
+          placeholder={pending ? 'Ask about this photo…' : 'Ask your Coach…'}
+          data-testid="coach-input"
           className="field max-h-32 min-h-[52px] flex-1 resize-none !rounded-[26px] !bg-surface !py-3.5"
           style={{ boxShadow: 'var(--shadow)' }}
           aria-label="Message"
@@ -609,10 +635,11 @@ function SaveActivities({ items }: { items: SaidExercise[] }) {
 
 /** Meal plans, in one place: this week's planned meals (calendar, grocery list) and AI day/week plans. */
 function MealPlans() {
-  const [sub, setSub] = useState<'week' | 'ai'>(() => (new URLSearchParams(location.search).get('sub') === 'week' ? 'week' : 'ai'));
+  // Week Plan first (planned meals + grocery list); "Make a plan" for AI plans. ?sub=ai, ?open= or ?ask= open the AI side.
+  const [sub, setSub] = useState<'week' | 'ai'>(() => { const p = new URLSearchParams(location.search); return p.get('sub') === 'ai' || p.get('open') || p.get('ask') ? 'ai' : 'week'; });
   return (
     <div>
-      <div className="mb-4"><Segmented full value={sub} onChange={(v) => { haptic(); setSub(v); }} options={[{ value: 'ai', label: 'Make a plan' }, { value: 'week', label: 'This week' }]} /></div>
+      <div className="mb-4"><Segmented full value={sub} onChange={(v) => { haptic(); setSub(v); }} options={[{ value: 'week', label: 'Week Plan' }, { value: 'ai', label: 'Make a plan' }]} /></div>
       {sub === 'week' ? <Suspense fallback={null}><PlannerEmbedded embedded /></Suspense> : <PlanView />}
     </div>
   );

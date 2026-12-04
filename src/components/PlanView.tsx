@@ -1,6 +1,6 @@
 import { applyPantry, makeItem, mergeItems, newList } from '@/lib/grocery';
 import { AllergyTextBanner } from './Allergy';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bookmark, BookmarkCheck, CalendarDays, ChevronRight, Download, Lightbulb, Loader2, RefreshCw, Share2, ShoppingCart, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
@@ -54,22 +54,24 @@ export function PlanView() {
   const first = saved.find((x) => x.id === new URLSearchParams(location.search).get('open')) ?? saved[0];
   const [plan, setPlan] = useState<DayPlan | null>(first?.plan ?? null);
   const [savedId, setSavedId] = useState<string | null>(first?.id ?? null);
-  const [ask, setAsk] = useState('');
+  // Coach's "Let's personalise it" opens this with ?ask=…&days=N&go=1 (go = start straight away).
+  const url = new URLSearchParams(location.search);
+  const [ask, setAsk] = useState(() => url.get('ask') ?? '');
   const [state, setState] = useState<{ busy: boolean; error?: string; premium?: boolean; signIn?: boolean }>({ busy: false });
-  const [span, setSpan] = useState<'day' | 'week'>('day');
+  const [span, setSpanDays] = useState<number>(() => { const n = Number(url.get('days')); return [1, 3, 7, 14].includes(n) ? n : 1; });
   const [week, setWeek] = useState<{ date: string; plan: DayPlan }[] | null>(null);
   const [dayIdx, setDayIdx] = useState(0);
 
-  /** A whole week: seven different days made at the same time, each a little different. */
-  async function makeWeek(extra = ask) {
+  /** Several days (3, 7 or 14) made at the same time, each a little different. */
+  async function makeWeek(extra = ask, n = span) {
     haptic();
     setState({ busy: true });
-    const days = Array.from({ length: 7 }, (_, i) => addDays(todayKey(), i));
+    const days = Array.from({ length: n }, (_, i) => addDays(todayKey(), i));
     const THEMES = ['a familiar favourite', 'something from a different cuisine', 'quick and simple', 'a hearty one', 'light and fresh', 'a weekend treat that still fits', 'batch-cook friendly'];
     const headers = await aiHeaders();
     const results = await Promise.allSettled(days.map((d, i) => fetch('/api/plan', {
       method: 'POST', headers, signal: AbortSignal.timeout(90_000),
-      body: JSON.stringify({ context, request: `${extra ? `${extra}. ` : ''}This is ${fromKey(d).toLocaleDateString('en-GB', { weekday: 'long' })}, day ${i + 1} of a 7-day plan — make it ${THEMES[i]} and different from the other days.` }),
+      body: JSON.stringify({ context, request: `${extra ? `${extra}. ` : ''}This is ${fromKey(d).toLocaleDateString('en-GB', { weekday: 'long' })}, day ${i + 1} of a ${n}-day plan — make it ${THEMES[i % THEMES.length]} and different from the other days.` }),
     }).then(async (res) => {
       const data = (await res.json().catch(() => ({}))) as DayPlan & { error?: string };
       if (res.status === 401) throw Object.assign(new Error(data.error || 'Sign in first.'), { signIn: true });
@@ -85,7 +87,7 @@ export function PlanView() {
       return;
     }
     setWeek(ok); setDayIdx(0); setPlan(null); setSavedId(null);
-    setState({ busy: false, error: ok.length < 7 ? `${7 - ok.length} day${7 - ok.length > 1 ? 's' : ''} didn’t come through — tap Make again to fill them.` : undefined });
+    setState({ busy: false, error: ok.length < n ? `${n - ok.length} day${n - ok.length > 1 ? 's' : ''} didn’t come through — tap Make again to fill them.` : undefined });
   }
 
   async function make(extra = ask) {
@@ -113,6 +115,15 @@ export function PlanView() {
     }
   }
 
+  // Started from Coach's "Let's personalise it" → Continue: make the plan straight away, once.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || url.get('go') !== '1' || !context) return;
+    started.current = true;
+    void (span > 1 ? makeWeek() : make());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [context]);
+
   return (
     <div className="space-y-4 pb-6">
       <PlanBadge needs="plus" what="Personalised meal plans" free="1 a month on Free" />
@@ -121,14 +132,14 @@ export function PlanView() {
         <p className="mt-1 text-sm text-silver">Meals built around your goals, targets, the cuisines you enjoy and anything you avoid.</p>
         <div className="mt-3 flex items-center gap-2" role="radiogroup" aria-label="Plan for">
           <span className="text-[14px] text-silver">Plan for</span>
-          {([['day', 'Today'], ['week', 'This week']] as const).map(([v, l]) => <button key={v} role="radio" aria-checked={span === v} onClick={() => setSpan(v)} className={cx('chip !h-9 text-[14px]', span === v && 'chip-on')}>{l}</button>)}
+          {([[1, 'Today'], [3, '3 days'], [7, '7 days'], [14, '14 days']] as const).map(([v, l]) => <button key={v} role="radio" aria-checked={span === v} onClick={() => setSpanDays(v)} className={cx('chip !h-9 text-[14px]', span === v && 'chip-on')} data-testid={`plan-days-${v}`}>{l}</button>)}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {IDEAS.map((i) => <button key={i} onClick={() => setAsk((a) => (a === i ? '' : i))} className={cx('chip !h-9', ask === i && 'chip-on')}>{i}</button>)}
         </div>
         <input value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={300} placeholder="Anything else? e.g. ‘no cooking at lunch’" className="field mt-3" />
-        <button onClick={() => (span === 'week' ? makeWeek() : make())} disabled={state.busy} className="btn-primary mt-3 w-full">
-          {state.busy ? <><Loader2 size={18} className="animate-spin" /> {span === 'week' ? 'Building your week…' : 'Building your day…'}</> : span === 'week' ? (week ? 'Make a new week' : 'Make my plan for the week') : plan ? 'Make a new plan' : 'Make my plan for today'}
+        <button onClick={() => (span > 1 ? makeWeek() : make())} disabled={state.busy} className="btn-primary mt-3 w-full" data-testid="plan-make">
+          {state.busy ? <><Loader2 size={18} className="animate-spin" /> {span > 1 ? `Building your ${span} days…` : 'Building your day…'}</> : span > 1 ? (week ? `Make a new ${span}-day plan` : `Make my ${span}-day plan`) : plan ? 'Make a new plan' : 'Make my plan for today'}
         </button>
         <Link to={`/?date=${addDays(todayKey(), 1)}`} className="mt-2 block text-center text-sm font-semibold text-accent">Prefer to plan it yourself? Add foods to any future day →</Link>
         {state.error && (
@@ -159,7 +170,7 @@ export function PlanView() {
           <div className="-mx-5 flex gap-2 overflow-x-auto px-5 no-scrollbar">
             {week.map((d, i) => <button key={d.date} onClick={() => { haptic(); setDayIdx(i); }} className={cx('chip shrink-0', i === dayIdx && 'chip-on')}>{fromKey(d.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</button>)}
           </div>
-          <PlanTools plans={week.map((d) => ({ label: fromKey(d.date).toLocaleDateString(undefined, { weekday: 'long' }), plan: d.plan }))} onSaveAll={() => { week.forEach((d) => savePlan({ title: `${fromKey(d.date).toLocaleDateString(undefined, { weekday: 'short' })}: ${d.plan.title}`, plan: d.plan })); toast('Week saved — find each day under Saved plans'); }} />
+          <PlanTools plans={week.map((d) => ({ label: fromKey(d.date).toLocaleDateString(undefined, { weekday: 'long' }), plan: d.plan }))} onSaveAll={() => { week.forEach((d) => savePlan({ title: `${fromKey(d.date).toLocaleDateString(undefined, { weekday: 'short' })}: ${d.plan.title}`, plan: d.plan })); toast('Plan saved — find each day under Saved plans and My Creations'); }} />
           <PlanCard key={week[dayIdx].date} date={week[dayIdx].date} plan={week[dayIdx].plan} savedId={null} onSave={() => { savePlan({ title: week[dayIdx].plan.title, plan: week[dayIdx].plan }); toast('Day saved'); }} onDelete={() => undefined} onChange={(next) => setWeek((w) => w && w.map((d, i) => (i === dayIdx ? { ...d, plan: next } : d)))} />
         </section>
       )}

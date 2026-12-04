@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BarChart3, CalendarPlus, Bookmark, Mic, ChefHat, Dumbbell, PenLine, Search, Trash2, BookOpen, Layers } from 'lucide-react';
+import { BarChart3, CalendarPlus, Bookmark, Mic, ChefHat, Dumbbell, PenLine, Search, Trash2, BookOpen, Layers, CalendarDays, ShoppingCart } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { todayKey } from '@/lib/dates';
 import { EXERCISES, HAS_DISTANCE, HAS_STEPS, burnedKcal, parseExercise, type ExerciseType, type Intensity, type SaidExercise } from '@/lib/exercise';
@@ -17,7 +17,7 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
   const go = (to: string) => { haptic(); onClose(); nav(to); };
   const and = (path: string, extra: string) => `${path}?${extra}${q ? `&${q.slice(1)}` : ''}`;
   type Item = { icon: typeof Search; label: string; sub: string; to?: string; run?: () => void };
-  // Six shortcuts into features that already exist; scanning, barcode, labels, voice and quick add live inside them.
+  // Eight shortcuts into features that already exist; scanning, barcode, labels, voice and quick add live inside them.
   const items: Item[] = [
     { icon: Search, label: 'Search food', sub: 'Foods, recipes, your foods', to: `/add${q}` },
     { icon: Layers, label: 'Build a meal', sub: 'Combine foods, see totals', to: `/meal${q}` },
@@ -25,6 +25,8 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
     { icon: CalendarPlus, label: 'Add to meal plan', sub: 'Pick a day and meal', to: and('/add', 'plan=1') },
     { icon: Bookmark, label: 'Saved meals', sub: 'Log in one tap', to: and('/add', 'tab=saved') },
     { icon: Dumbbell, label: 'Log workout', sub: 'Start, follow or record', run: () => { haptic(); onClose(); setPick(true); } },
+    { icon: CalendarDays, label: 'Week Plan', sub: 'Plan and organise meals', to: '/coach?view=plan&sub=week' },
+    { icon: ShoppingCart, label: 'Grocery list', sub: 'From your planned meals', to: '/grocery' },
   ];
   return (
     <>
@@ -32,9 +34,9 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
         <div className="pb-1" data-testid="log-menu">
           <div className="grid grid-cols-2 gap-2.5">
             {items.map((i) => (
-              <button key={i.label} onClick={() => (i.run ? i.run() : go(i.to!))} className="flex flex-col items-start rounded-[22px] bg-surface p-4 text-left transition active:scale-[.97]" style={{ boxShadow: 'var(--shadow)' }}>
+              <button key={i.label} onClick={() => (i.run ? i.run() : go(i.to!))} className="flex flex-col items-start rounded-[22px] bg-surface p-3.5 text-left transition active:scale-[.97]" style={{ boxShadow: 'var(--shadow)' }}>
                 <span className="grid h-11 w-11 place-items-center rounded-full bg-primary text-on-primary"><i.icon size={20} /></span>
-                <span className="mt-3 font-bold">{i.label}</span>
+                <span className="mt-2 font-bold">{i.label}</span>
                 <span className="text-sm text-silver">{i.sub}</span>
               </button>
             ))}
