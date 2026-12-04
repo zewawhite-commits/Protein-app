@@ -3,7 +3,7 @@ import { WaterCard } from '@/components/Water';
 import { Logo } from '@/components/Logo';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, ChevronRight, Copy, Droplet, Drumstick, Flame, Plus, Wheat } from 'lucide-react';
+import { Check, ChevronRight, Copy, Droplet, Drumstick, Flame, Gem, Leaf, Plus, Wheat, X } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { useDay, useFoodLookup } from '@/lib/hooks';
 import { addDays, fromKey, relativeDay, todayKey, weekOf } from '@/lib/dates';
@@ -19,6 +19,8 @@ import { FastingCard } from '@/components/Fasting';
 import type { HomeNutrient } from '@/lib/types';
 import { Pill, Ring, Sheet, cx, fmt } from '@/components/ui';
 import { BrandName, CountUp, haptic, toast } from '@/components/fx';
+import { EXTRA_KEYS, NUTRIENTS } from '@/lib/nutrients';
+import { ironTarget } from '@/lib/iron';
 import { loggingStreak } from '@/lib/streak';
 import { EntryRow } from '@/components/EntryRow';
 import { PlanCheckSheet, PlanDueCard } from '@/components/PlanCheck';
@@ -146,13 +148,15 @@ export default function Today() {
         {isToday && <GroceryShortcut />}
         {entries.length === 0 ? (
           <>
-          <Link to={`/add${!isToday ? `?date=${date}` : ''}`} className="card flex items-center gap-4 p-4 transition active:scale-[.99]">
-            <span className="grid h-14 w-14 place-items-center rounded-[18px] bg-primary text-on-primary"><Plus size={24} strokeWidth={2.6} /></span>
-            <span>
-              <span className="block font-semibold">You haven’t logged anything yet</span>
-              <span className="block text-sm font-medium text-silver">Tap + to scan, search or describe a meal.</span>
-            </span>
-          </Link>
+          <SwipeAway id={`empty-${date}`}>
+            <Link to={`/add${!isToday ? `?date=${date}` : ''}`} draggable={false} className="card flex items-center gap-4 p-4 pr-11 transition active:scale-[.99]" data-testid="empty-card">
+              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-primary text-on-primary"><Plus size={24} strokeWidth={2.6} /></span>
+              <span>
+                <span className="block font-semibold">You haven’t logged anything yet</span>
+                <span className="block text-sm font-medium text-silver">Tap + to scan, search or describe a meal. Swipe to hide.</span>
+              </span>
+            </Link>
+          </SwipeAway>
           {isToday && <CopyYesterday />}
           </>
         ) : (
@@ -180,6 +184,37 @@ export default function Today() {
  * The day's calorie gauge: a clean, flat arc on the green card — a soft track, a solid white
  * fill with round ends (amber when over). Without a calorie goal the track is dotted.
  */
+/** A card that can be swiped sideways (or closed with ×) to hide it for that day. */
+function SwipeAway({ id, children }: { id: string; children: React.ReactNode }) {
+  const key = `nutivili-hide-${id}`;
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } });
+  const [dx, setDx] = useState(0);
+  const start = useRef<{ x: number; y: number; on: boolean } | null>(null);
+  const hide = () => { haptic(); setHidden(true); try { localStorage.setItem(key, '1'); } catch { /* storage blocked */ } };
+  if (hidden) return null;
+  return (
+    <div
+      className="relative touch-pan-y"
+      data-testid="swipe-away"
+      style={{ transform: `translateX(${dx}px)`, opacity: 1 - Math.min(0.7, Math.abs(dx) / 260), transition: start.current?.on ? 'none' : 'transform .25s ease, opacity .25s ease' }}
+      onPointerDown={(e) => { start.current = { x: e.clientX, y: e.clientY, on: false }; }}
+      onDragStart={(e) => e.preventDefault()}
+      onPointerMove={(e) => {
+        const s0 = start.current; if (!s0) return;
+        const mx = e.clientX - s0.x, my = e.clientY - s0.y;
+        if (!s0.on && Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my)) { s0.on = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* not supported */ } }
+        if (s0.on) setDx(mx);
+      }}
+      onPointerUp={() => { const s0 = start.current; start.current = null; if (s0?.on && Math.abs(dx) > 90) { hide(); return; } setDx(0); }}
+      onPointerCancel={() => { start.current = null; setDx(0); }}
+      onClickCapture={(e) => { if (Math.abs(dx) > 5) { e.preventDefault(); e.stopPropagation(); setDx(0); } }}
+    >
+      {children}
+      <button onClick={(e) => { e.preventDefault(); hide(); }} className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full text-dim" aria-label="Hide this card" data-testid="swipe-hide"><X size={16} /></button>
+    </div>
+  );
+}
+
 function Gauge({ pct, over, hasGoal }: { pct: number; over: boolean; hasGoal: boolean }) {
   const R = 84, C = Math.PI * R; // half-circle arc length
   const arc = `M ${100 - R} 100 A ${R} ${R} 0 0 1 ${100 + R} 100`;
@@ -209,22 +244,22 @@ function HeroCard({ totals, goal, targets, entries, burned = 0, addBurned }: { t
   // Nutivili AI's signature: an evergreen "fuel gauge" for the day.
   const pct = Math.max(0, Math.min(1, kcalPct));
   return (
-    <section className="mt-4 overflow-hidden rounded-[28px] px-5 pb-4 pt-4 text-white" style={{ background: 'linear-gradient(140deg, rgb(var(--hero-a)) 0%, rgb(var(--hero-b)) 60%, rgb(var(--hero-c)) 100%)', boxShadow: '0 14px 30px -14px rgb(var(--hero-b) / 0.55)' }}>
-      <div className="relative mx-auto w-[200px]">
+    <section className="mt-3 overflow-hidden rounded-[24px] px-4 pb-3 pt-3 text-white" data-testid="hero" style={{ background: 'linear-gradient(140deg, rgb(var(--hero-a)) 0%, rgb(var(--hero-b)) 60%, rgb(var(--hero-c)) 100%)', boxShadow: '0 14px 30px -14px rgb(var(--hero-b) / 0.55)' }}>
+      <div className="relative mx-auto w-[150px]">
         <Gauge pct={pct} over={!!over && !noCal} hasGoal={noCal ? goal > 0 : !!targets} />
         <div className="absolute inset-x-0 bottom-0 text-center">
-          <CountUp value={showLeft ? Math.abs(Math.round(kcalLeft)) : Math.round(noCal ? totals.protein : totals.kcal)} className={cx('num font-extrabold leading-none', Math.abs(kcalLeft) >= 10000 ? 'text-[30px]' : 'text-[36px]')} />
-          <p className="mt-0.5 text-[12px] font-semibold opacity-90">{showLeft ? (over ? `${unitWord} over` : `${unitWord} left`) : `${unitWord} eaten`}</p>
+          <CountUp value={showLeft ? Math.abs(Math.round(kcalLeft)) : Math.round(noCal ? totals.protein : totals.kcal)} className={cx('num font-extrabold leading-none', Math.abs(kcalLeft) >= 10000 ? 'text-[24px]' : 'text-[28px]')} />
+          <p className="text-[11.5px] font-semibold opacity-90">{showLeft ? (over ? `${unitWord} over` : `${unitWord} left`) : `${unitWord} eaten`}</p>
         </div>
       </div>
       {noCal ? (
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center" data-testid="hero-nocal">
+        <div className="mt-2 grid grid-cols-3 gap-2 text-center" data-testid="hero-nocal">
           <div><p className="num text-[15px] font-bold leading-tight">{fmt(totals.protein)} g</p><p className="text-xs opacity-85">Protein</p></div>
           <div className="border-x border-white/25"><p className="num text-[15px] font-bold leading-tight">{goal ? `${fmt(goal)} g` : '—'}</p><p className="text-xs opacity-85">Goal</p></div>
           <div><p className="num text-[15px] font-bold leading-tight">{fmt(totals.fiber, 1)}{totals.incomplete.fiber && '*'} g</p><p className="text-xs opacity-85">Fibre</p></div>
         </div>
       ) : targets ? (
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+        <div className="mt-2 grid grid-cols-3 gap-2 text-center">
           {showLeft
             ? <div><p className="num text-[15px] font-bold leading-tight">{fmt(totals.kcal)}{totals.incomplete.kcal && '*'}</p><p className="text-xs opacity-85">Eaten</p></div>
             : <div><p className="num text-[15px] font-bold leading-tight">{fmt(Math.abs(kcalLeft))}</p><p className="text-xs opacity-85">{over ? 'Over' : 'Left'}</p></div>}
@@ -234,21 +269,21 @@ function HeroCard({ totals, goal, targets, entries, burned = 0, addBurned }: { t
       ) : (
         <Link to="/profile?edit=1" className="mt-3 block text-center text-sm font-semibold underline">Add height & age for a calorie goal</Link>
       )}
-      {(noCal ? goal > 0 : targets) && (
-        <div className="mx-auto mt-3 flex w-fit rounded-full bg-white/15 p-1" role="group" aria-label="Show calories">
-          {(['eaten', 'left'] as const).map((v) => (
-            <button key={v} onClick={() => updateSettings({ dashView: v })} aria-pressed={view === v} className={cx('h-8 rounded-full px-4 text-[13px] font-semibold transition', view === v ? 'bg-white text-[rgb(var(--hero-b))]' : 'text-white/90')}>{v === 'eaten' ? 'Consumed' : 'Remaining'}</button>
-          ))}
-        </div>
-      )}
       {totals.incomplete.kcal && !noCal && (
         <p className="mt-2 text-center text-[12px] leading-snug opacity-90">* Some food you logged has no calorie value in its source data, so this total may be low. Tap the food to check or add values.</p>
       )}
-      <div className="mt-3 flex items-center justify-between gap-3">
-        {totals.protein >= goal && goal > 0 ? (
-          <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-white/20 px-2.5 text-xs font-semibold text-white"><Check size={13} strokeWidth={3} /> Protein goal hit</span>
+      {totals.protein >= goal && goal > 0 && (
+        <p className="mt-2 flex items-center justify-center gap-1.5 text-xs font-semibold"><Check size={13} strokeWidth={3} /> Protein goal hit</p>
+      )}
+      <div className="mt-2.5 flex items-center justify-between gap-2">
+        {(noCal ? goal > 0 : targets) ? (
+          <div className="flex rounded-full bg-white/15 p-0.5" role="group" aria-label="Show calories">
+            {(['eaten', 'left'] as const).map((v) => (
+              <button key={v} onClick={() => updateSettings({ dashView: v })} aria-pressed={view === v} className={cx('h-7 rounded-full px-3 text-[12.5px] font-semibold transition', view === v ? 'bg-white text-[rgb(var(--hero-b))]' : 'text-white/90')}>{v === 'eaten' ? 'Consumed' : 'Remaining'}</button>
+            ))}
+          </div>
         ) : <span />}
-        <button onClick={() => setAllNutrients(true)} className="flex h-8 items-center gap-1 rounded-full bg-white/20 px-3 text-[13px] font-semibold text-white">Vitamins, minerals & more <ChevronRight size={15} /></button>
+        <button onClick={() => setAllNutrients(true)} className="flex h-7 items-center gap-0.5 rounded-full bg-white/20 px-2.5 text-[12.5px] font-semibold text-white">All nutrients <ChevronRight size={14} /></button>
       </div>
 
       <Sheet open={allNutrients} onClose={() => setAllNutrients(false)} title="All nutrients">
@@ -359,17 +394,40 @@ export const useStreak = () => useGoalStats().streak;
 /** Protein, carbs and fat as three bars in one card (grams left). */
 function MacroCards({ totals, goal, targets, simple }: { totals: Totals; goal: number; targets: Targets | null; simple?: boolean }) {
   const eatenView = useStore((s) => s.settings.dashView) === 'eaten';
-  const chosen = useStore((s) => s.settings.homeNutrients) ?? ['protein', 'carbs', 'fat'];
+  const profile = useStore((s) => s.profile);
+  // Protein and carbs always show; up to 4 more can be picked (iron, cholesterol, vitamins…).
+  const saved = useStore((s) => s.settings.homeNutrients) ?? ['protein', 'carbs', 'fat'];
+  const chosen: HomeNutrient[] = ['protein', 'carbs', ...saved.filter((k) => k !== 'protein' && k !== 'carbs')];
   const updateSettings = useStore((s) => s.updateSettings);
   const [picking, setPicking] = useState(false);
-  const t = totals as unknown as Record<string, number>;
-  const catalogue: Record<HomeNutrient, { label: string; eaten: number; target: number; color: string; icon: typeof Drumstick; unit: string }> = {
-    protein: { label: 'Protein', eaten: totals.protein, target: goal, color: 'rgb(var(--accent))', icon: Drumstick, unit: 'g' },
-    carbs: { label: 'Carbs', eaten: totals.carbs, target: targets?.carbs ?? 0, color: 'rgb(var(--carbs))', icon: Wheat, unit: 'g' },
-    fat: { label: 'Fat', eaten: totals.fat, target: targets?.fat ?? 0, color: 'rgb(var(--fat))', icon: Droplet, unit: 'g' },
-    fiber: { label: 'Fibre', eaten: totals.fiber, target: targets?.fiber ?? 0, color: '#4E9F6B', icon: Wheat, unit: 'g' },
-    sugar: { label: 'Sugar', eaten: t.sugar ?? 0, target: 0, color: '#D9822B', icon: Droplet, unit: 'g' },
-    sodium: { label: 'Sodium', eaten: t.sodium ?? 0, target: 2300, color: '#5B8DEF', icon: Droplet, unit: 'mg' },
+  const catalogue = useMemo(() => {
+    const t = totals as unknown as Record<string, number>;
+    const inc = totals.incomplete as unknown as Record<string, boolean>;
+    const GROUP_COLOR = { carbs: '#D9822B', fat: 'rgb(var(--fat))', minerals: '#5B8DEF', vitamins: '#4E9F6B' } as const;
+    const GROUP_ICON = { carbs: Wheat, fat: Droplet, minerals: Gem, vitamins: Leaf } as const;
+    const c: Partial<Record<HomeNutrient, { label: string; eaten: number; target: number; color: string; icon: typeof Drumstick; unit: string; limit?: boolean; incomplete?: boolean }>> = {
+      protein: { label: 'Protein', eaten: totals.protein, target: goal, color: 'rgb(var(--accent))', icon: Drumstick, unit: 'g' },
+      carbs: { label: 'Carbs', eaten: totals.carbs, target: targets?.carbs ?? 0, color: 'rgb(var(--carbs))', icon: Wheat, unit: 'g', incomplete: totals.incomplete.carbs },
+      fat: { label: 'Fat', eaten: totals.fat, target: targets?.fat ?? 0, color: 'rgb(var(--fat))', icon: Droplet, unit: 'g', incomplete: totals.incomplete.fat },
+      fiber: { label: 'Fibre', eaten: totals.fiber, target: targets?.fiber ?? 0, color: '#4E9F6B', icon: Wheat, unit: 'g', incomplete: totals.incomplete.fiber },
+    };
+    for (const k of EXTRA_KEYS) {
+      const n = NUTRIENTS[k];
+      const target = k === 'iron' ? ironTarget(profile) ?? n.dv ?? 0 : n.dv ?? 0;
+      c[k] = { label: n.label, eaten: t[k] ?? 0, target, color: GROUP_COLOR[n.group], icon: GROUP_ICON[n.group], unit: n.unit, limit: n.limit, incomplete: inc[k] };
+    }
+    return c as Record<HomeNutrient, NonNullable<(typeof c)['protein']>>;
+  }, [totals, goal, targets, profile]);
+  const PICK_GROUPS: { title: string; keys: HomeNutrient[] }[] = [
+    { title: 'Main', keys: ['fat', 'fiber', 'sugar', 'addedSugar', 'satFat', 'cholesterol', 'sodium', 'monoFat', 'polyFat'] },
+    { title: 'Minerals', keys: ['iron', 'calcium', 'potassium', 'magnesium', 'zinc', 'phosphorus'] },
+    { title: 'Vitamins', keys: ['vitA', 'vitC', 'vitD', 'vitB12', 'folate', 'vitE', 'vitK', 'thiamin', 'riboflavin', 'niacin', 'vitB6'] },
+  ];
+  const extras: HomeNutrient[] = chosen.filter((k) => k !== 'protein' && k !== 'carbs');
+  const toggle = (k: HomeNutrient) => {
+    const on = extras.includes(k);
+    if (!on && extras.length >= 4) { toast('Up to 4 extra — remove one first'); return; }
+    updateSettings({ homeNutrients: ['protein', 'carbs', ...(on ? extras.filter((x) => x !== k) : [...extras, k])] });
   };
   const all = chosen.map((k) => catalogue[k]).filter(Boolean);
   const items = simple ? [catalogue.protein] : all;
@@ -379,26 +437,39 @@ function MacroCards({ totals, goal, targets, simple }: { totals: Totals; goal: n
         <>
           <button onClick={() => setPicking(true)} className="hit -mb-2 ml-auto block text-[13px] font-semibold text-accent">Choose what shows</button>
           <Sheet open={picking} onClose={() => setPicking(false)} title="Nutrients on Home">
-            <p className="text-sm text-silver">Pick up to 4. Everything else stays in “Vitamins, minerals & more”.</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {(Object.keys(catalogue) as HomeNutrient[]).map((k) => {
-                const on = chosen.includes(k);
-                return <button key={k} aria-pressed={on} disabled={!on && chosen.length >= 4} onClick={() => updateSettings({ homeNutrients: on ? (chosen.length > 1 ? chosen.filter((x) => x !== k) : chosen) : [...chosen, k] })} className={cx('chip !h-10', on && 'chip-on')}>{on && <Check size={14} strokeWidth={3} />}{catalogue[k].label}</button>;
-              })}
+            <div data-testid="nutrient-picker">
+              <p className="text-sm text-silver">Protein and carbs always show. Pick up to 4 more ({extras.length} of 4). Everything stays in “All nutrients”.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <span className="chip chip-on !h-10 opacity-70" aria-disabled="true"><Check size={14} strokeWidth={3} />Protein · always</span>
+                <span className="chip chip-on !h-10 opacity-70" aria-disabled="true"><Check size={14} strokeWidth={3} />Carbs · always</span>
+              </div>
+              {PICK_GROUPS.map((g) => (
+                <div key={g.title} className="mt-4">
+                  <p className="text-[13px] font-semibold text-silver">{g.title}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {g.keys.map((k) => {
+                      const on = extras.includes(k);
+                      return <button key={k} aria-pressed={on} onClick={() => toggle(k)} className={cx('chip !h-10', on && 'chip-on', !on && extras.length >= 4 && 'opacity-50')}>{on && <Check size={14} strokeWidth={3} />}{catalogue[k].label}</button>;
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           </Sheet>
         </>
       )}
       {items.map((m) => {
         const left = m.target - m.eaten;
+        const star = m.incomplete ? '*' : '';
+        const n1 = (v: number) => fmt(v, Math.abs(v) < 10 && v % 1 ? 1 : 0);
         return (
-          <div key={m.label}>
+          <div key={m.label} data-testid="home-nutrient">
             <div className="flex items-center gap-2.5">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, ${m.color} 14%, transparent)`, color: m.color }}><m.icon size={16} /></span>
               <p className="flex-1 text-[15px] font-semibold">{m.label}</p>
               {m.target && eatenView
-                ? <p className="num text-[15px] font-bold">{fmt(m.eaten)}<span className="text-[13px] font-medium text-silver"> / {fmt(m.target)}{m.unit}</span></p>
-                : <p className="num text-[15px] font-bold">{m.target ? `${fmt(Math.abs(left))}${m.unit}` : `${fmt(m.eaten)}${m.unit}`}<span className="ml-1 text-[13px] font-medium text-silver">{m.target ? (left < 0 ? 'over' : 'left') : 'eaten'}</span></p>}
+                ? <p className="num text-[15px] font-bold">{n1(m.eaten)}{star}<span className="text-[13px] font-medium text-silver"> / {n1(m.target)}{m.unit}{m.limit ? ' limit' : ''}</span></p>
+                : <p className="num text-[15px] font-bold">{m.target ? `${n1(Math.abs(left))}${m.unit}` : `${n1(m.eaten)}${m.unit}`}{star}<span className="ml-1 text-[13px] font-medium text-silver">{m.target ? (left < 0 ? 'over' : m.limit ? 'under limit' : 'left') : 'eaten'}</span></p>}
             </div>
             <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-raised">
               <div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.min(100, m.target ? (m.eaten / m.target) * 100 : 0)}%`, backgroundColor: m.color }} />

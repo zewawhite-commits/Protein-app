@@ -303,4 +303,5 @@ export type GoalSettings = Partial<Record<GoalKind, GoalSetting>>;
 /** A night's sleep, logged for the day you woke up. */
 export interface SleepEntry { hours: number; quality?: 'poor' | 'ok' | 'good'; /** Bed and wake times (HH:MM) when entered that way. */ bed?: string; wake?: string; updatedAt: number }
 
-export type HomeNutrient = 'protein' | 'carbs' | 'fat' | 'fiber' | 'sugar' | 'sodium';
+/** Nutrients that can show on Home. Protein and carbs always show; the rest are picked. */
+export type HomeNutrient = 'protein' | 'carbs' | 'fat' | 'fiber' | import('./nutrients.js').ExtraKey;
