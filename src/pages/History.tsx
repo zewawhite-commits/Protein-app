@@ -277,7 +277,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
                   <ChevronDown size={16} className={cx('shrink-0 text-dim transition', isClosed && '-rotate-90')} />
                   <span className="min-w-0">
                     <span className="block text-[16px] font-bold">{m.label}{list.length > 0 && <span className="ml-1.5 text-[13px] font-medium text-dim">{list.length}</span>}{m.time && <span className="ml-1.5 text-[12px] font-medium text-dim">· {m.time}</span>}</span>
-                    {list.length > 0 && <span className="num block text-xs text-silver">{fmt(t.kcal)} kcal · {fmt(t.protein)} g protein{detailed ? ` · ${fmt(t.carbs)} g carbs · ${fmt(t.fat)} g fat` : ''}</span>}
+                    {list.length > 0 && <span className="num block text-xs text-silver" data-testid="meal-macros">{[settings.hideCalories ? '' : `${fmt(t.kcal)} kcal`, `${fmt(t.protein)} g protein`, detailed ? `${fmt(t.carbs)} g carbs · ${fmt(t.fat)} g fat` : ''].filter(Boolean).join(' · ')}</span>}
                   </span>
                 </button>
                 <div className="flex items-center gap-1.5">

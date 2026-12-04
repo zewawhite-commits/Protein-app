@@ -148,6 +148,9 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
   const boneIn = useMemo(() => (db ? boneInFood(food, boneInQuery(food.name)) : null), [db, food]);
   const avoid = useAvoid();
   const diet = useStore((s) => s.profile?.diet ?? 'all');
+  // Planning: anything on the avoid list is excluded unless the person confirms with a second tap.
+  const avoidHits = useMemo(() => foodAllergens(food, avoid), [food, avoid]);
+  const [planAnyway, setPlanAnyway] = useState(false);
   // "Don't have it?" swaps from everyday foods and world dishes that fit the person's diet and avoid list.
   const similar = useMemo(() => {
     if (!db) return [];
@@ -234,6 +237,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
   function save() {
     if (g <= 0) { inputRef.current?.focus(); return; }
     if (!meal) { setNeedMeal(true); document.querySelector('[data-testid=meal-picker]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Which meal is this for?'); return; }
+    if (!entry && isFuture && avoidHits.length && !planAnyway) { setPlanAnyway(true); haptic([10, 40, 10]); toast(`Contains ${avoidHits.join(', ').toLowerCase()} — not added to your plan. Tap again only if you’re sure.`, { ms: 5000 }); return; }
     if (!entry && isFuture) { planForLater(); return; }
     savedRef.current = true;
     const crossesGoal = day.goal > 0 && before + (entry ? nutrientsFor(entry.food.per100, entry.grams).protein : 0) < day.goal && after >= day.goal;
@@ -669,8 +673,8 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
             <Heart size={20} fill={isFav ? 'currentColor' : 'none'} />
           </button>
         )}
-        <button onClick={save} disabled={g <= 0 || busy} className="btn-primary flex-1">
-          {entry ? (entry.planned ? (isFuture ? 'Save plan' : 'Mark as eaten') : 'Save changes') : isFuture ? (g > 0 ? `Plan for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}` : 'Enter the weight first') : g > 0 ? !meal ? 'Choose a meal' : `Add to Diary · ${MEALS.find((m) => m.value === meal)?.label ?? 'meal'}` : 'Enter the weight first'}
+        <button onClick={save} disabled={g <= 0 || busy} className={cx('btn-primary flex-1', planAnyway && '!bg-danger !text-white')} data-testid="sheet-save">
+          {planAnyway && !entry && isFuture ? `Plan anyway · contains ${avoidHits[0].toLowerCase()}` : entry ? (entry.planned ? (isFuture ? 'Save plan' : 'Mark as eaten') : 'Save changes') : isFuture ? (g > 0 ? `Plan for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}` : 'Enter the weight first') : g > 0 ? !meal ? 'Choose a meal' : `Add to Diary · ${MEALS.find((m) => m.value === meal)?.label ?? 'meal'}` : 'Enter the weight first'}
         </button>
       </div>
     </div>

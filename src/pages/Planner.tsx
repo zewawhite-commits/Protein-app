@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Lock, Plus, Repeat, ShoppingBasket, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Lock, Plus, Repeat, ShoppingBasket, Trash2, TriangleAlert } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
 import { addDays, fromKey, todayKey, weekOf } from '@/lib/dates';
@@ -16,6 +16,7 @@ import { mealLabel, useMealOptions } from '@/lib/meals';
 import { entryAsFood } from './Today';
 import { planStatus, plannedVsActual } from '@/lib/mealPlan';
 import { haptic, toast } from '@/components/fx';
+import { useAllergens } from '@/components/Allergy';
 
 
 /**
@@ -134,6 +135,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <button onClick={() => st !== 'eaten' && setEditing(e)} className="block max-w-full truncate text-left font-semibold" aria-label={`Change ${splitName(e.food.name).title}`}>{splitName(e.food.name).title}</button>
+                        <PlanAllergy food={e.food} />
                         <p className="num text-[13px] text-silver">{fmt(e.grams)} g · {fmt(((e.food.per100.kcal ?? 0) * e.grams) / 100)} kcal · {fmt((e.food.per100.protein * e.grams) / 100)} g protein · <span className={cx('font-semibold', st === 'eaten' ? 'text-good' : st === 'skipped' ? 'text-dim' : 'text-primary')}>{st === 'eaten' ? `Eaten ${fmt(e.grams)} g of ${fmt(e.planGrams ?? e.grams)} g planned` : st === 'cooked' ? 'Cooked · not eaten yet' : st === 'skipped' ? 'Skipped' : 'Planned'}</span></p>
                       </div>
                       <button onClick={() => { remove(e.id); toast('Removed from plan'); }} className="grid h-8 w-8 shrink-0 place-items-center text-silver" aria-label="Remove from plan"><Trash2 size={15} /></button>
@@ -175,3 +177,10 @@ function Header({ onBack, onShop }: { onBack: () => void; onShop?: () => void })
   );
 }
 
+
+/** A planned food that hits the avoid list (planned before the allergy was added, or confirmed anyway). */
+function PlanAllergy({ food }: { food: { name: string; sourceNote?: string; recipe?: unknown } }) {
+  const hits = useAllergens(food as never);
+  if (!hits.length) return null;
+  return <p className="mt-0.5 flex items-center gap-1 text-[13px] font-semibold text-danger" data-testid="plan-allergy"><TriangleAlert size={13} /> Contains {hits.join(', ').toLowerCase()} · on your avoid list</p>;
+}
