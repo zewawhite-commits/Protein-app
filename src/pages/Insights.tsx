@@ -57,7 +57,7 @@ export default function Insights() {
     for (const e of inRange) {
       const p = e.planned ? 0 : nutrientsFor(e.food.per100, e.grams)[metric] ?? 0;
       perDay.set(e.date, (perDay.get(e.date) ?? 0) + p);
-      perMeal[e.meal] += p;
+      perMeal[e.meal] = (perMeal[e.meal] ?? 0) + p;
       const f = perFood.get(e.foodId) ?? { name: e.food.name, protein: 0, count: 0 };
       f.protein += p;
       f.count++;

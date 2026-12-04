@@ -99,7 +99,9 @@ export interface CustomFood extends Food {
   changes?: { at: number; per100: Food['per100']; portions?: Food['portions'] }[];
 }
 
-export type Meal = 'breakfast' | 'brunch' | 'lunch' | 'dinner' | 'snack' | 'snack2' | 'snack3' | 'extra';
+export type BaseMeal = 'breakfast' | 'brunch' | 'lunch' | 'dinner' | 'snack' | 'snack2' | 'snack3' | 'extra';
+/** A meal section: one of the standard ones, or one the person added ("m-…", as many as they like). */
+export type Meal = BaseMeal | `m-${string}`;
 
 export interface LogEntry {
   id: string;
@@ -121,6 +123,8 @@ export interface LogEntry {
   planned?: boolean;
   /** Time eaten, "HH:MM" (optional; the meal slot still groups it). */
   time?: string;
+  /** Place within its meal, set when the person drags food into the order they ate it. */
+  pos?: number;
   /** The amount that was planned, kept once a planned meal is eaten (for planned vs actual). */
   planGrams?: number;
   /** Planned meal that has been cooked/prepared but not eaten yet. */

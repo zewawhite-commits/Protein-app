@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { defaultMealName, freeSlots, sectionsFor, type MealSetup } from '@/lib/meals';
+import { defaultMealName, newSlot, sectionsFor, type MealSetup } from '@/lib/meals';
 import type { Meal } from '@/lib/types';
 import { haptic, toast } from './fx';
 import { Sheet, cx } from './ui';
@@ -40,12 +40,10 @@ export function MealSectionsSheet({ open, onClose }: { open: boolean; onClose: (
     toast(`Moved ${list.length} food${list.length === 1 ? '' : 's'} to ${label(to)}`);
     drop(from);
   };
-  const free = freeSlots(setup.order);
   const add = (n: string) => {
     const t = n.trim();
     if (!t) return;
-    const slot = free[0];
-    if (!slot) { toast('You can have up to 8 sections'); return; }
+    const slot = newSlot(setup.order);
     // Put it where it belongs in the day when the name says so; otherwise at the end.
     const order = [...setup.order];
     const after = /morning|brunch/i.test(t) ? order.indexOf('breakfast') : /afternoon|pre-?workout|post-?workout/i.test(t) ? order.indexOf('lunch') : /evening|supper|late/i.test(t) ? order.indexOf('dinner') : -1;
@@ -82,12 +80,11 @@ export function MealSectionsSheet({ open, onClose }: { open: boolean; onClose: (
         <p className="text-[15px] font-bold">Add another meal section</p>
         <div className="mt-2 flex gap-2">
           <input className="field flex-1" placeholder="e.g. Morning snack, Pre-workout…" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add(name)} aria-label="New section name" />
-          <button disabled={!name.trim() || !free.length} onClick={() => add(name)} className="btn-primary !h-12 !px-4" data-testid="section-add"><Plus size={18} /> Add</button>
+          <button disabled={!name.trim()} onClick={() => add(name)} className="btn-primary !h-12 !px-4" data-testid="section-add"><Plus size={18} /> Add</button>
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {IDEAS.filter((x) => !setup.order.some((m) => label(m).toLowerCase() === x.toLowerCase())).map((x) => <button key={x} disabled={!free.length} onClick={() => add(x)} className={cx('chip !h-8 !px-3 text-[13px]')}>+ {x}</button>)}
+          {IDEAS.filter((x) => !setup.order.some((m) => label(m).toLowerCase() === x.toLowerCase())).map((x) => <button key={x} onClick={() => add(x)} className={cx('chip !h-8 !px-3 text-[13px]')}>+ {x}</button>)}
         </div>
-        {!free.length && <p className="mt-2 text-[13px] text-silver">That’s the most sections (8). Remove one to add another.</p>}
       </div>
       <Sheet open={!!removing} onClose={() => setRemoving(null)} title={removing ? `Remove ${label(removing)}?` : ''}>
         {removing && (

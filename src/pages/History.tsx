@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, FileText, Images, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed, XCircle } from 'lucide-react';
+import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, GripVertical, FileText, Images, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed, XCircle } from 'lucide-react';
 import { pastChats } from '@/lib/chats';
 import { useStore, goalOn } from '@/store/useStore';
 import { useFoodLookup, usePhotoUrl } from '@/lib/hooks';
@@ -134,6 +134,54 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const [target, setTarget] = useState<{ kind: 'copy' | 'move'; list: LogEntry[]; meal?: Meal } | null>(null);
   useEffect(() => { setPicked([]); setSelecting(false); }, [date]);
   const entries = useMemo(() => all.filter((e) => e.date === date), [all, date]);
+  // Drag food by its handle to another meal, or up/down into the order it was eaten.
+  const updateEntryPos = useStore((s) => s.updateEntry);
+  const [drag, setDrag] = useState<{ id: string; label: string; y: number; dy: number; left: number; width: number; over?: { meal: Meal; before?: string } } | null>(null);
+  const dragRef = useRef(drag);
+  dragRef.current = drag;
+  const inOrder = (a: LogEntry, b: LogEntry) => (a.pos ?? 1e9) - (b.pos ?? 1e9) || (a.time && b.time ? a.time.localeCompare(b.time) : 0) || a.loggedAt - b.loggedAt;
+  const dragTarget = (x: number, y: number) => {
+    for (const el of document.elementsFromPoint(x, y)) {
+      const sec = (el as HTMLElement).closest?.('[data-drop-meal]') as HTMLElement | null;
+      if (!sec) continue;
+      const meal = sec.dataset.dropMeal as Meal;
+      const rows = [...sec.querySelectorAll<HTMLElement>('[data-entry-id]')].filter((r) => r.dataset.entryId !== dragRef.current?.id);
+      const next = rows.find((r) => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; });
+      return { meal, before: next?.dataset.entryId };
+    }
+    return undefined;
+  };
+  const startDrag = (e: React.PointerEvent<HTMLElement>, entry: LogEntry) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const row = e.currentTarget.closest('[data-entry-id]') as HTMLElement;
+    const r = row.getBoundingClientRect();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* not supported */ }
+    haptic();
+    setDrag({ id: entry.id, label: splitName(entry.food.name).title, y: r.top, dy: 0, left: r.left, width: r.width, over: { meal: entry.meal } });
+    (e.currentTarget as HTMLElement).dataset.y0 = String(e.clientY);
+  };
+  const moveDrag = (e: React.PointerEvent<HTMLElement>) => {
+    const d = dragRef.current; if (!d) return;
+    const y0 = Number(e.currentTarget.dataset.y0 ?? e.clientY);
+    if (e.clientY < 90) window.scrollBy(0, -14); else if (e.clientY > window.innerHeight - 150) window.scrollBy(0, 14);
+    setDrag({ ...d, dy: e.clientY - y0, over: dragTarget(e.clientX, e.clientY) ?? d.over });
+  };
+  const endDrag = () => {
+    const d = dragRef.current; setDrag(null);
+    if (!d?.over) return;
+    const entry = entries.find((x) => x.id === d.id); if (!entry) return;
+    const list = entries.filter((x) => x.meal === d.over!.meal && !x.planned && !x.skipped && x.id !== d.id).sort(inOrder);
+    const at = d.over.before ? list.findIndex((x) => x.id === d.over!.before) : -1;
+    list.splice(at < 0 ? list.length : at, 0, entry);
+    list.forEach((x, i) => {
+      const patch: { pos?: number; meal?: Meal } = {};
+      if (x.pos !== i) patch.pos = i;
+      if (x.id === d.id && x.meal !== d.over!.meal) patch.meal = d.over!.meal;
+      if (Object.keys(patch).length) updateEntryPos(x.id, patch);
+    });
+    if (entry.meal !== d.over.meal) toast(`Moved to ${mealLabel(d.over.meal)}`);
+  };
   const eaten = eatenOf(entries);
   const planned = entries.filter((e) => e.planned && !e.skipped);
   const totals = sumEntries(eaten);
@@ -204,12 +252,12 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
       {date <= today && <p className="mb-1 mt-4 px-1 text-[13px] font-semibold uppercase tracking-wide text-silver" data-testid="day-consumed">Eaten</p>}
       <div className={cx(date <= today ? 'mt-1' : 'mt-3', compact ? 'space-y-2' : 'space-y-3')}>
         {date <= today && mealOrder.map((m) => {
-          const list = entries.filter((e) => e.meal === m.value && !e.planned && !e.skipped);
+          const list = entries.filter((e) => e.meal === m.value && !e.planned && !e.skipped).sort(inOrder);
           const anyOfMeal = entries.some((e) => e.meal === m.value);
           const t = sumEntries(list);
           const isClosed = closed.includes(m.value);
           return (
-            <section key={m.value} className="card p-2" data-testid={`meal-${m.value}`}>
+            <section key={m.value} className={cx('card p-2 transition', drag?.over?.meal === m.value && 'ring-2 ring-accent/60')} data-testid={`meal-${m.value}`} data-drop-meal={m.value}>
               <div className="flex items-center justify-between gap-2 px-2 pt-1">
                 <button onClick={() => setClosed((c) => (c.includes(m.value) ? c.filter((x) => x !== m.value) : [...c, m.value]))} className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left" aria-expanded={!isClosed}>
                   <ChevronDown size={16} className={cx('shrink-0 text-dim transition', isClosed && '-rotate-90')} />
@@ -226,15 +274,35 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
                 </div>
               </div>
               {!isClosed && (list.length === 0
-                ? <p className="px-3 pb-2 pt-1 text-sm text-dim">Nothing eaten</p>
-                : list.map((e) => <EntryRow key={e.id} entry={e} compact={compact}
-                    selected={picked.includes(e.id)} onSelect={selecting ? () => setPicked((p) => (p.includes(e.id) ? p.filter((x) => x !== e.id) : [...p, e.id])) : undefined}
-                    onClick={() => setEditing(e)} />))}
+                ? <p className={cx('px-3 pb-2 pt-1 text-sm text-dim', drag && 'py-3')}>{drag ? 'Drop here' : 'Nothing eaten'}</p>
+                : list.map((e) => (
+                  <div key={e.id} data-entry-id={e.id} className={cx('relative flex items-center', drag?.id === e.id && 'opacity-30')}>
+                    {drag?.over?.meal === m.value && drag.over.before === e.id && drag.id !== e.id && <span className="pointer-events-none absolute inset-x-2 -top-px h-0.5 rounded bg-accent" />}
+                    {!selecting && (
+                      <button className="grid h-10 w-6 shrink-0 cursor-grab touch-none place-items-center text-dim" aria-label={`Drag ${splitName(e.food.name).title} to another meal or place`} data-testid="drag-handle"
+                        onPointerDown={(ev) => startDrag(ev, e)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => setDrag(null)}>
+                        <GripVertical size={16} />
+                      </button>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <EntryRow entry={e} compact={compact}
+                        selected={picked.includes(e.id)} onSelect={selecting ? () => setPicked((p) => (p.includes(e.id) ? p.filter((x) => x !== e.id) : [...p, e.id])) : undefined}
+                        onClick={() => setEditing(e)} />
+                    </div>
+                  </div>
+                )))}
+              {!isClosed && list.length > 0 && drag?.over?.meal === m.value && !drag.over.before && <span className="mx-2 block h-0.5 rounded bg-accent" />}
             </section>
           );
         })}
       </div>
 
+      {drag && (
+        <div className="pointer-events-none fixed z-[60] flex items-center gap-2 rounded-2xl bg-surface px-3 py-3 text-[15px] font-semibold ring-2 ring-accent" style={{ top: drag.y + drag.dy, left: drag.left, width: drag.width, boxShadow: 'var(--shadow)' }} data-testid="drag-ghost">
+          <GripVertical size={16} className="text-accent" /> <span className="truncate">{drag.label}</span>
+          {drag.over && <span className="ml-auto shrink-0 text-[12.5px] font-medium text-accent">→ {mealLabel(drag.over.meal)}</span>}
+        </div>
+      )}
       {planList.length > 0 && (
         <section className="card mt-3 p-2" data-testid="day-planned">
           <div className="flex items-center justify-between gap-2 px-2 pt-1">
@@ -269,7 +337,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           ))}
         </section>
       )}
-      <button onClick={() => setSectionsOpen(true)} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line py-3 text-[14px] font-semibold text-silver" data-testid="edit-sections">Edit meal sections</button>
+      <button onClick={() => setSectionsOpen(true)} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line py-3 text-[14px] font-semibold text-silver" data-testid="edit-sections"><Plus size={16} /> Add a meal · edit names, times and order</button>
 
       {(photos.length > 0 || progress.length > 0) && (
         <section className="mt-4" data-testid="day-photos">

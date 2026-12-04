@@ -1,12 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Sheet, cx } from '@/components/ui';
 import { haptic } from '@/components/fx';
-import { useMealOptions } from '@/lib/meals';
+import { isMeal, useMealOptions } from '@/lib/meals';
 import { addDays, formatDay, todayKey } from '@/lib/dates';
 import type { Meal } from '@/lib/types';
 
-export const MEAL_PARAM = (v: string | null): Meal | undefined =>
-  v && ['breakfast', 'brunch', 'lunch', 'dinner', 'snack', 'snack2', 'snack3', 'extra'].includes(v) ? (v as Meal) : undefined;
+export const MEAL_PARAM = (v: string | null): Meal | undefined => (isMeal(v) ? v : undefined);
 
 /**
  * Where a food goes: which meal and which day. Nothing is picked for the person from the
