@@ -231,7 +231,8 @@ function AddItems({ open, onClose, onAdd }: { open: boolean; onClose: () => void
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<{ name: string; qty: string; unit: GroceryUnit }[]>([]);
   useEffect(() => { if (open) { setQ(''); setPicked([]); } }, [open]);
-  const results = useMemo(() => (db && q.trim().length > 1 ? searchFoods(q, { limit: 12 }) : []), [db, q]);
+  const custom = useStore((s) => s.customFoods);
+  const results = useMemo(() => (db && q.trim().length > 1 ? searchFoods(q, { limit: 12, custom: custom.filter((c) => !c.archived) }) : []), [db, q, custom]);
   const names = [...new Set(results.map((f) => splitName(f.name).title))];
   const toggle = (n: string) => setPicked((p) => (p.some((x) => x.name === n) ? p.filter((x) => x.name !== n) : [...p, { name: n, qty: '', unit: 'g' }]));
   return (
