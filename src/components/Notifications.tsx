@@ -41,7 +41,7 @@ function useNudges(): Nudge[] {
         id: `n-${n.id}`, kind: 'win' as const,
         title: n.kind === 'message' ? `${name(n)} sent you a message` : n.kind === 'request' ? `${name(n)} wants to message you` : n.kind === 'request_accepted' ? `${name(n)} accepted your message request` : n.kind === 'follow' ? `${name(n)} started following you` : n.kind === 'like' ? `${name(n)} reacted to your post` : n.kind === 'comment' ? `${name(n)} commented on your post` : n.body ?? 'Account notice',
         body: n.kind === 'comment' && n.body ? `“${n.body}”` : new Date(n.created_at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }),
-        link: n.kind === 'message' || n.kind === 'request_accepted' ? `/messages?with=${n.actor}` : n.kind === 'request' ? '/messages' : n.kind === 'follow' ? '/groups' : '/groups',
+        link: n.kind === 'message' || n.kind === 'request_accepted' ? `/messages?with=${n.actor}` : n.kind === 'request' ? '/messages?tab=requests' : n.kind === 'follow' && n.actor ? `/feed?user=${n.actor}` : (n.kind === 'like' || n.kind === 'comment') && n.ref ? `/feed?open=${n.ref}` : '/feed',
       })));
     }, () => undefined);
     void pull();
@@ -68,14 +68,17 @@ export function NotificationBell() {
   const nudges = useNudges();
   const [open, setOpen] = useState(false);
   const [read, setRead] = useState<string[]>(readSet);
-  const [view, setView] = useState<'all' | 'messages' | 'app'>('all');
+  const [view, setView] = useState<'all' | 'social' | 'app'>('all');
   const [showReminders, setShowReminders] = useState(false);
+  // Account notices have ids "n-…"; messages live in the Messages inbox, not in this list.
+  const isAccount = (n: Nudge) => n.id.startsWith('n-');
+  const isMessage = (n: Nudge) => isAccount(n) && !!n.link?.startsWith('/messages');
+  const isSocial = (n: Nudge) => isAccount(n) && !isMessage(n);
   const unread = nudges.filter((n) => !read.includes(n.id)).length;
-  // Messages and social notices come from the account (ids "n-…"); everything else is from the app itself.
-  const isSocial = (n: Nudge) => n.id.startsWith('n-');
-  const isMessage = (n: Nudge) => isSocial(n) && !!n.link?.startsWith('/messages');
   const unreadMessages = nudges.filter((n) => isMessage(n) && !read.includes(n.id)).length;
-  const shown = nudges.filter((n) => (view === 'all' ? true : view === 'messages' ? isSocial(n) : !isSocial(n)));
+  const list = nudges.filter((n) => !isMessage(n));
+  const shown = list.filter((n) => (view === 'all' ? true : view === 'social' ? isSocial(n) : !isSocial(n)));
+  const unreadIn = (v: 'social' | 'app') => list.filter((n) => (v === 'social' ? isSocial(n) : !isSocial(n)) && !read.includes(n.id)).length;
 
   function openSheet() {
     haptic();
@@ -90,19 +93,19 @@ export function NotificationBell() {
     <>
       <button onClick={openSheet} className="relative grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label={`Notifications${unread ? `, ${unread} new` : ''}`}>
         {unread ? <BellRing size={20} className="text-ink" /> : <Bell size={20} />}
-        {unread > 0 && <span className="num absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[12px] font-bold text-white">{unread}</span>}
+        {unread > 0 && <span className="num absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#F472B6] px-1 text-[12px] font-bold text-white" data-testid="bell-unread">{unread > 9 ? '9+' : unread}</span>}
       </button>
       <Sheet open={open} onClose={() => { setOpen(false); setRead(readSet()); }} title="Notifications">
         <Link to="/messages" onClick={() => setOpen(false)} className="mb-3 flex items-center gap-3 rounded-[20px] bg-surface p-3.5" style={{ boxShadow: 'var(--shadow)' }} data-testid="open-messages">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><MessageCircle size={18} /></span>
           <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">Messages</span><span className="block text-sm text-silver">{unreadMessages ? `${unreadMessages} unread` : 'Your conversations'}</span></span>
-          {unreadMessages > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-danger px-1.5 text-[12px] font-bold text-white">{unreadMessages}</span>}
+          {unreadMessages > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-[#F472B6] px-1.5 text-[12px] font-bold text-white">{unreadMessages}</span>}
           <ChevronRight size={18} className="text-dim" />
         </Link>
-        <Segmented full value={view} onChange={setView} options={[{ value: 'all', label: 'All' }, { value: 'messages', label: 'Social' }, { value: 'app', label: 'Reminders' }]} />
+        <Segmented full value={view} onChange={setView} options={[{ value: 'all', label: 'All' }, { value: 'social', label: unreadIn('social') ? `Social · ${unreadIn('social')}` : 'Social' }, { value: 'app', label: unreadIn('app') ? `Reminders · ${unreadIn('app')}` : 'Reminders' }]} />
         <div className="mt-3" />
         {shown.length === 0 ? (
-          <p className="rounded-2xl bg-raised p-4 text-sm text-silver">{view === 'messages' ? 'No new messages, follows or comments.' : 'All caught up. We’ll nudge you here about meals, goals and streaks.'}</p>
+          <p className="rounded-2xl bg-raised p-4 text-sm text-silver">{view === 'social' ? 'No likes, comments or follows yet. They’ll show here when they happen.' : view === 'app' ? 'All caught up. We’ll nudge you here about meals, water, goals and streaks.' : 'You’re all caught up. Nothing new right now.'}</p>
         ) : (
           <ul className="space-y-2">
             {shown.map((n) => {
@@ -111,7 +114,7 @@ export function NotificationBell() {
                 <div className="flex gap-3 rounded-[20px] bg-surface p-3.5" style={{ boxShadow: 'var(--shadow)' }}>
                   <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-full', TONE[n.kind])}><Icon size={18} /></span>
                   <div className="min-w-0">
-                    <p className="flex items-center gap-2 text-[15px] font-semibold">{n.title}{!read.includes(n.id) && <span className="h-2 w-2 rounded-full bg-danger" />}</p>
+                    <p className="flex items-center gap-2 text-[15px] font-semibold">{n.title}{!read.includes(n.id) && <span className="h-2 w-2 shrink-0 rounded-full bg-[#F472B6]" aria-label="Unread" />}</p>
                     <p className="mt-0.5 text-sm text-silver">{n.body}</p>
                   </div>
                 </div>

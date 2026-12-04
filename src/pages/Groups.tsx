@@ -20,7 +20,7 @@ import {
   REACTIONS, addComment, ago, comments as loadComments, createGroup, deletePost, feed, joinGroup, leaveGroup, members as loadMembers,
   COMMUNITY_ID, inviteUrl, joinCommunity, joinPublicGroup, myGroups, myProfile, pendingJoin, publicGroups, myUserId, sharePost, toggleReaction, uploadAvatar, upsertMyProfile, usernameAvailable,
   type Comment, type Group, type Member, type MyProfile, type Post, type PublicGroup, type PublicProfile, type Reaction,
-  following, setFollow,
+  following, setFollow, profilesFor,
 } from '@/lib/social';
 import { SignInButtons } from '@/components/SignIn';
 import { FoodVisual } from '@/components/FoodIcon';
@@ -689,6 +689,7 @@ function ProfileEditor({ initial, defaultName, onSaved, onCancel }: { initial: M
 function PersonSheet({ groupId, person, me, onClose, onEdit }: { groupId: string; person: { id: string; profile: PublicProfile } | null; me?: string; onClose: () => void; onEdit: () => void }) {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [isFollowing, setIsFollowing] = useState(false);
+  const [reporting, setReporting] = useState(false);
   useEffect(() => { if (person) void following().then((s) => setIsFollowing(s.has(person.id))); }, [person]);
   useEffect(() => {
     if (!person) return;
@@ -704,7 +705,10 @@ function PersonSheet({ groupId, person, me, onClose, onEdit }: { groupId: string
             <Avatar name={p.display_name} color={p.avatar} photoUrl={p.photoUrl} size={96} />
             <p className="mt-3 text-[20px] font-extrabold">{p.display_name}</p>
             {p.username && <p className="text-sm text-silver">@{p.username}</p>}
-            <p className="num mt-1 text-sm text-silver">{posts?.length ?? '–'} posts{p.streak ? ` · ${p.streak}-day streak` : ''}</p>
+            <div className="mt-2 flex items-center justify-center gap-2">
+              <span className="num rounded-full bg-raised px-3 py-1 text-[13px] font-semibold text-silver">{posts?.length ?? '–'} posts</span>
+              <span className="num flex items-center gap-1 rounded-full bg-accent/10 px-3 py-1 text-[13px] font-semibold text-accent" data-testid="profile-streak">🔥 {p.streak ?? 0}-day streak</span>
+            </div>
             {person?.id === me && <button onClick={onEdit} className="btn-ghost mt-3 w-full"><UserRound size={17} /> Edit profile</button>}
             {person && person.id !== me && (
               <div className="mt-3 grid w-full grid-cols-2 gap-2">
@@ -712,6 +716,13 @@ function PersonSheet({ groupId, person, me, onClose, onEdit }: { groupId: string
                 <Link to={`/messages?with=${person.id}`} className="btn-ghost"><MessageCircle size={17} /> Message</Link>
               </div>
             )}
+            {person && person.id !== me && (
+              <div className="mt-2 flex w-full justify-center gap-5 text-[13px] font-semibold text-silver">
+                <button onClick={async () => { if (!confirm(`Block ${p.display_name}? They won’t be able to message you or see your posts.`)) return; try { await block(person.id); toast(`${p.display_name} is blocked`); onClose(); } catch (e) { toast((e as Error).message); } }} className="flex items-center gap-1.5" data-testid="profile-block"><ShieldOff size={14} /> Block</button>
+                <button onClick={() => setReporting(true)} className="flex items-center gap-1.5 text-danger" data-testid="profile-report"><Flag size={14} /> Report</button>
+              </div>
+            )}
+            {person && <ReportSheet open={reporting} onClose={() => setReporting(false)} target={{ type: 'user', id: person.id, user: person.id }} what="account" />}
           </div>
           <div className="mt-5 grid grid-cols-3 gap-1.5">
             {(posts ?? []).map((x) => (
@@ -827,6 +838,17 @@ function CommunityFeed() {
   const [follows, setFollows] = useState<Set<string>>(new Set());
   useEffect(() => { void following().then(setFollows); }, [person]);
   const shown = useMemo(() => (posts ?? []).filter((p) => show === 'all' || follows.has(p.user_id)), [posts, show, follows]);
+  // From a notification: /feed?user=<id> opens that person, /feed?open=<postId> opens that post.
+  useEffect(() => {
+    const uid = params.get('user');
+    if (uid) void profilesFor([uid]).then((m) => { const pr = m.get(uid); if (pr) setPerson({ id: uid, profile: pr }); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const pid = params.get('open');
+    if (!pid || !posts) return;
+    const hit = posts.find((p) => String(p.id) === pid);
+    if (hit) setOpenPost(hit); else toast('That post is no longer available.');
+  }, [posts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async () => {
     try {

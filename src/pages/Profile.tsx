@@ -26,9 +26,9 @@ import { ReminderSettings } from '@/components/Notifications';
 import { calorieGoal } from '@/lib/energy';
 
 const SETTINGS_SECTIONS: [string, string, string][] = [
-  ['diet', 'Food & diet', 'Dietary preference, plant-based guide'],
+  ['diet', 'Food & diet', 'Dietary preference, plant-based guide, recipes'],
   ['appearance', 'Appearance', 'Theme and colour'],
-  ['tracking', 'Tracking & nutrition', 'Units, tracking style, meals, exercise calories'],
+  ['tracking', 'Tracking & nutrition', 'Units, tracking style, meals, exercise, calories'],
   ['notifications', 'Notifications & reminders', 'Meals, water, workouts, weigh-ins'],
   ['account', 'Account & privacy', 'Sign-in, password, privacy, delete account'],
   ['data', 'Your data', 'Download, backup, restore'],
@@ -118,7 +118,7 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
     <div className="animate-fade-up">
       {isSettings ? (
         <header className="pt-safe flex items-center gap-3 pb-2">
-          <button onClick={() => navigate('/profile')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+          <button onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/profile'))} className="-ml-2 grid h-11 w-11 place-items-center rounded-full transition active:bg-raised" aria-label="Back"><ArrowLeft size={22} /></button>
           <h1 className="text-[28px] font-extrabold tracking-tight">{secTitle ?? 'Settings'}</h1>
         </header>
       ) : (
@@ -142,31 +142,12 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           <TrialCard className="mt-5" />
           <InviteCard className="mt-5" />
           <OwnerLink />
-          <div className="mt-3 card p-1.5" data-testid="settings-menu">
-            <p className="px-3 pb-1 pt-2 text-[13px] font-semibold uppercase tracking-wide text-silver">Settings</p>
-            {SETTINGS_SECTIONS.filter(([k]) => k !== 'admin' || isOwner).map(([k, label, sub]) => (
-              <Link key={k} to={`/settings?s=${k}`} className="flex items-center gap-3 rounded-2xl px-3 py-3 transition active:bg-raised" data-testid="settings-row">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised">{SECTION_ICON[k]}</span>
-                <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-snug">{label}</span><span className="block text-[14px] leading-snug text-silver">{sub}</span></span>
-                <ChevronRight size={18} className="shrink-0 text-dim" />
-              </Link>
-            ))}
-          </div>
+          <p className="mt-6 px-1 text-[13px] font-semibold uppercase tracking-wide text-silver">Settings</p>
+          <SettingsMenu isOwner={isOwner} />
         </>
       )}
 
-      {isSettings && !sec && (
-        <div className="mt-3 card p-1.5" data-testid="settings-menu">
-          {SETTINGS_SECTIONS.filter(([k]) => k !== 'admin' || isOwner).map(([k, label, sub]) => (
-            <Link key={k} to={`/settings?s=${k}`} className="flex items-center gap-3 rounded-2xl px-3 py-3 transition active:bg-raised" data-testid="settings-row">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised">{SECTION_ICON[k]}</span>
-              <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-snug">{label}</span><span className="block text-[14px] leading-snug text-silver">{sub}</span></span>
-              <ChevronRight size={18} className="shrink-0 text-dim" />
-            </Link>
-          ))}
-          <p className="px-4 pb-2 pt-3 text-center text-xs font-medium text-dim">Nutivili AI {__APP_VERSION__}</p>
-        </div>
-      )}
+      {isSettings && !sec && <SettingsMenu isOwner={isOwner} />}
 
       {isSettings && sec && (
         <>
@@ -568,5 +549,32 @@ function OwnerLink() {
     <Group title="Owner">
       <Link to="/owner" className="block"><Row icon={<Lightbulb size={18} />} label="Owner dashboard" chevron><span className="text-sm text-silver">Users, AI costs, revenue</span></Row></Link>
     </Group>
+  );
+}
+
+/** Settings: one card per section — icon, title, description and chevron — then Sign out and the app version. */
+function SettingsMenu({ isOwner }: { isOwner: boolean }) {
+  const session = useSession();
+  return (
+    <div className="mt-3 space-y-2" data-testid="settings-menu">
+      {SETTINGS_SECTIONS.filter(([k]) => k !== 'admin' || isOwner).map(([k, label, sub]) => (
+        <Link key={k} to={`/settings?s=${k}`} className="flex items-center gap-4 rounded-[20px] bg-surface px-4 py-3.5 transition active:scale-[0.99]" style={{ boxShadow: 'var(--shadow)' }} data-testid="settings-row">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-raised">{SECTION_ICON[k]}</span>
+          <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-snug">{label}</span><span className="mt-0.5 block text-[14px] leading-snug text-silver">{sub}</span></span>
+          <ChevronRight size={20} className="shrink-0 text-silver" />
+        </Link>
+      ))}
+      {accountsEnabled && session && (
+        <button
+          onClick={() => { if (confirm('Sign out? Your log is saved to your account and removed from this phone.')) signOut().catch((e) => alert((e as Error).message)); }}
+          className="flex w-full items-center gap-4 rounded-[20px] bg-surface px-4 py-3.5 text-left transition active:scale-[0.99]" style={{ boxShadow: 'var(--shadow)' }}
+          data-testid="settings-signout"
+        >
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-danger/10 text-danger"><LogOut size={20} /></span>
+          <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-snug text-danger">Sign out</span><span className="mt-0.5 block text-[14px] leading-snug text-silver">Your diary stays saved to your account</span></span>
+        </button>
+      )}
+      <p className="pt-3 text-center text-[13px] font-medium text-dim">Nutivili AI {__APP_VERSION__}</p>
+    </div>
   );
 }

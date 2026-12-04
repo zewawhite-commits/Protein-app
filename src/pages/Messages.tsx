@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Archive, ArrowLeft, ArrowUp, BellOff, ChefHat, Copy, Download, FileText, Flag, Loader2, MoreHorizontal, Paperclip, Pencil, Reply, Search, ShieldOff, Trash2, UserMinus, X } from 'lucide-react';
+import { Archive, ArrowLeft, ArrowUp, BellOff, ChefHat, Copy, Download, FileText, Flag, Loader2, PenSquare, MoreHorizontal, Paperclip, Pencil, Reply, Search, ShieldOff, Trash2, UserMinus, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useSession } from '@/lib/account';
-import { acceptChat, findUser, myUserId, setFollow, type PublicProfile } from '@/lib/social';
+import { acceptChat, ago, findUser, myUserId, setFollow, type PublicProfile } from '@/lib/social';
 import {
   block, chats, checkFile, clearChat, declineRequest, deleteDM, editDM, fileUrl, loadThread, reactDM, REACTIONS, report, REPORT_CATEGORIES, restrict,
   searchMessages, sendDM, setArchived, setMuted, uploadDMFile, watchMessages, FILE_TYPES, type Attachment, type ChatSummary, type DM, type ReportCategory,
@@ -32,7 +32,8 @@ export default function Messages() {
   const [who, setWho] = useState('');
   const [finding, setFinding] = useState(false);
   const [partner, setPartner] = useState<(PublicProfile & { user_id: string }) | null>(null);
-  const [tab, setTab] = useState<Tab>('inbox');
+  const [tab, setTab] = useState<Tab>(() => (['requests', 'archived'].includes(params.get('tab') ?? '') ? params.get('tab') as Tab : 'inbox'));
+  const [composing, setComposing] = useState(false);
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<DM[] | null>(null);
 
@@ -58,10 +59,10 @@ export default function Messages() {
   const nameOf = (id: string) => list?.find((c) => c.with === id)?.profile.display_name ?? 'Chat';
 
   return (
-    <Shell back={() => nav(-1)}>
-      {sendingName && <p className="mb-3 rounded-2xl bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">Choose who to send “{sendingName}” to.</p>}
-      {postId && <p className="mb-3 rounded-2xl bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">Choose who to send the post “{postTitle}” to.</p>}
-      <div className="flex gap-2">
+    <Shell back={() => nav(-1)} right={<button onClick={() => { haptic(); setComposing(true); }} className="flex h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-on-primary" data-testid="new-message"><PenSquare size={16} /> New message</button>}>
+      <Sheet open={composing} onClose={() => setComposing(false)} title="New message">
+        <p className="mb-3 text-sm text-silver">Type their @username. People you don’t follow get your message as a request.</p>
+          <div className="flex gap-2">
         <input className="field flex-1" placeholder="Message someone by @username" value={who} onChange={(e) => setWho(e.target.value)} aria-label="Username" />
         <button disabled={finding || who.replace(/^@/, '').trim().length < 3} onClick={async () => {
           setFinding(true); setError('');
@@ -73,7 +74,11 @@ export default function Messages() {
           } catch (e) { setError((e as Error).message); } finally { setFinding(false); }
         }} className="btn-primary !px-5">{finding ? <Loader2 size={17} className="animate-spin" /> : 'Chat'}</button>
       </div>
-      <label className="relative mt-3 block">
+        {error && <p className="mt-3 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
+      </Sheet>
+      {sendingName && <p className="mb-3 rounded-2xl bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">Choose who to send “{sendingName}” to.</p>}
+      {postId && <p className="mb-3 rounded-2xl bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">Choose who to send the post “{postTitle}” to.</p>}
+      <label className="relative block">
         <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-dim" />
         <input className="field !pl-11" placeholder="Search chats and messages" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search chats and messages" />
       </label>
@@ -94,11 +99,10 @@ export default function Messages() {
         </div>
       )}
 
-      <div className="card mt-4 p-1.5"><InviteRow /></div>
       <div className="mt-4"><Segmented full value={tab} onChange={setTab} options={[{ value: 'inbox', label: 'Inbox' }, { value: 'requests', label: `Requests${counts.requests ? ` (${counts.requests})` : ''}` }, { value: 'archived', label: `Archived${counts.archived ? ` (${counts.archived})` : ''}` }]} /></div>
       {tab === 'requests' && <p className="mt-3 px-1 text-[13px] text-silver">Messages from people you don’t follow wait here. They can’t see whether you’ve read them. Accept to reply, or delete, block or report.</p>}
       {list === null ? <p className="mt-6 flex justify-center text-silver"><Loader2 className="animate-spin" /></p> : shown.length === 0 ? (
-        <p className="card mt-4 p-5 text-sm text-silver">{tab === 'requests' ? 'No message requests.' : tab === 'archived' ? 'No archived chats.' : 'No messages yet. Find a friend by their @username above, then share a recipe, a photo or say hi.'}</p>
+        <p className="card mt-4 p-5 text-sm text-silver">{tab === 'requests' ? 'No message requests.' : tab === 'archived' ? 'No archived chats.' : 'No conversations yet. Tap New message to start one.'}</p>
       ) : (
         <div className="card mt-4 divide-y divide-line p-1.5">
           {shown.map((c) => (
@@ -108,11 +112,15 @@ export default function Messages() {
                 <span className="flex items-center gap-1.5 truncate font-semibold">{c.profile.display_name}{c.profile.username ? <span className="font-normal text-silver">@{c.profile.username}</span> : null}{c.muted && <BellOff size={13} className="shrink-0 text-dim" aria-label="Muted" />}</span>
                 <span className={cx('block truncate text-sm', c.unread ? 'font-semibold text-ink' : 'text-silver')}>{preview(c.last as DM)}</span>
               </span>
-              {c.unread > 0 && !c.muted && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1.5 text-xs font-bold text-white">{c.unread}</span>}
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className={cx('text-[12px]', c.unread && !c.muted ? 'font-semibold text-[#F472B6]' : 'text-dim')}>{ago(c.last.created_at)}</span>
+                {c.unread > 0 && !c.muted ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#F472B6] px-1.5 text-[11px] font-bold text-white" data-testid="chat-unread">{c.unread}</span> : <span className="h-5" />}
+              </span>
             </button>
           ))}
         </div>
       )}
+      <div className="mt-8 opacity-80"><InviteRow /></div>
     </Shell>
   );
 }
