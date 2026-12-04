@@ -7,16 +7,16 @@ import { addDays, fromKey, todayKey, weekOf } from '@/lib/dates';
 import { dailyGoal } from '@/lib/nutrition';
 import { dailyTargets } from '@/lib/energy';
 import { splitName } from '@/lib/foods';
-import type { LogEntry, Meal } from '@/lib/types';
+import type { LogEntry } from '@/lib/types';
 import { Sheet, cx, fmt } from '@/components/ui';
-import { PlanCheckSheet } from '@/components/PlanCheck';
+import { PlanCheckSheet, confirmAllPlanned, skipAllPlanned } from '@/components/PlanCheck';
+import { FoodSheet } from '@/components/FoodSheet';
+import { useFoodLookup } from '@/lib/hooks';
+import { mealLabel, useMealOptions } from '@/lib/meals';
+import { entryAsFood } from './Today';
 import { planStatus, plannedVsActual } from '@/lib/mealPlan';
 import { haptic, toast } from '@/components/fx';
 
-const SLOTS: { meal: Meal; label: string }[] = [
-  { meal: 'breakfast', label: 'Breakfast' }, { meal: 'lunch', label: 'Lunch' }, { meal: 'dinner', label: 'Dinner' }, { meal: 'snack', label: 'Snacks' },
-];
-const slotOf = (m: Meal): Meal => (m === 'brunch' ? 'breakfast' : m === 'snack2' || m === 'snack3' || m === 'extra' ? 'snack' : m);
 
 /**
  * Weekly meal planner (Plus). Plan breakfast, lunch, dinner and snacks for seven days from the
@@ -42,6 +42,11 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
   const goal = profile ? dailyGoal(profile) : null;
   const targets = profile && goal ? dailyTargets(profile, goal) : null;
   const t = pva.planned;
+  // The same sections as the Diary (including the person's own), so a plan lands exactly where it shows there.
+  const sections = useMealOptions();
+  const SLOTS = [...sections.map((m) => ({ meal: m.value, label: m.label })), ...[...new Set(dayPlan.map((e) => e.meal))].filter((m) => !sections.some((x) => x.value === m)).map((m) => ({ meal: m, label: mealLabel(m) }))];
+  const [editing, setEditing] = useState<LogEntry | null>(null);
+  const lookup = useFoodLookup();
 
   if (!plus) {
     return (
@@ -108,20 +113,27 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
       </section>
 
       {SLOTS.map((s) => {
-        const items = dayPlan.filter((e) => slotOf(e.meal) === s.meal);
+        const items = dayPlan.filter((e) => e.meal === s.meal);
+        const open = items.filter((e) => e.planned && !e.skipped);
         return (
           <section key={s.meal} className="mt-4">
             <div className="flex items-center justify-between px-1">
               <p className="text-[17px] font-bold">{s.label}</p>
-              <Link to={`/add?date=${day}&meal=${s.meal}&plan=1`} className="chip !h-9 !px-3 text-[13px]"><Plus size={14} /> Add meal</Link>
+              <Link to={`/add?date=${day}&meal=${s.meal}&plan=1`} className="chip !h-9 !px-3 text-[13px]"><Plus size={14} /> Add food</Link>
             </div>
+            {open.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5 px-1">
+                {day <= today && <button onClick={() => confirmAllPlanned(open)} className="chip chip-on !h-8 !px-3 text-[13px]" data-testid="plan-meal-ate"><Check size={14} /> Ate this meal as planned</button>}
+                <button onClick={() => skipAllPlanned(open)} className="chip !h-8 !px-3 text-[13px]" data-testid="plan-meal-skip">Skipped it</button>
+              </div>
+            )}
             {items.length === 0 ? <p className="mt-2 px-1 text-[14px] text-dim">Nothing planned yet</p> : (
               <ul className="mt-2 space-y-2">
                 {items.map((e) => { const st = planStatus(e); return (
                   <li key={e.id} className={cx('card p-3.5', st === 'skipped' && 'opacity-60')}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate font-semibold">{splitName(e.food.name).title}</p>
+                        <button onClick={() => st !== 'eaten' && setEditing(e)} className="block max-w-full truncate text-left font-semibold" aria-label={`Change ${splitName(e.food.name).title}`}>{splitName(e.food.name).title}</button>
                         <p className="num text-[13px] text-silver">{fmt(e.grams)} g · {fmt(((e.food.per100.kcal ?? 0) * e.grams) / 100)} kcal · {fmt((e.food.per100.protein * e.grams) / 100)} g protein · <span className={cx('font-semibold', st === 'eaten' ? 'text-good' : st === 'skipped' ? 'text-dim' : 'text-primary')}>{st === 'eaten' ? `Eaten ${fmt(e.grams)} g of ${fmt(e.planGrams ?? e.grams)} g planned` : st === 'cooked' ? 'Cooked · not eaten yet' : st === 'skipped' ? 'Skipped' : 'Planned'}</span></p>
                       </div>
                       <button onClick={() => { remove(e.id); toast('Removed from plan'); }} className="grid h-8 w-8 shrink-0 place-items-center text-silver" aria-label="Remove from plan"><Trash2 size={15} /></button>
@@ -148,6 +160,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
         </div>
       </Sheet>
       <PlanCheckSheet entry={checking} onClose={() => setChecking(null)} />
+      <FoodSheet food={editing ? entryAsFood(editing, lookup) : null} entry={editing ?? undefined} date={editing?.date ?? day} preset={{ plan: true }} onClose={() => setEditing(null)} />
     </div>
   );
 }

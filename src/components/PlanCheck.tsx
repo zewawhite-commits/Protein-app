@@ -82,6 +82,18 @@ export function confirmAllPlanned(list: LogEntry[]) {
   return due.length;
 }
 
+/** Mark every still-planned food in a meal as skipped (never counted), with Undo. */
+export function skipAllPlanned(list: LogEntry[]) {
+  const due = list.filter((e) => e.planned && !e.skipped);
+  if (!due.length) return 0;
+  const { updateEntry } = useStore.getState();
+  const before = due.map((e) => ({ id: e.id, patch: { skipped: e.skipped } }));
+  for (const e of due) updateEntry(e.id, answers.skipped() as never);
+  haptic();
+  toast(`Marked ${due.length} planned item${due.length === 1 ? '' : 's'} as skipped`, { action: { label: 'Undo', run: () => before.forEach((b) => updateEntry(b.id, b.patch as never)) } });
+  return due.length;
+}
+
 export function PlanDueCard() {
   const entries = useStore((s) => s.entries);
   const [open, setOpen] = useState<LogEntry | null>(null);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, FileText, Images, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed } from 'lucide-react';
+import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, FileText, Images, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed, XCircle } from 'lucide-react';
 import { pastChats } from '@/lib/chats';
 import { useStore, goalOn } from '@/store/useStore';
 import { useFoodLookup, usePhotoUrl } from '@/lib/hooks';
@@ -12,7 +12,7 @@ import { Empty, PageHeader, Ring, Segmented, Sheet, cx, fmt } from '@/components
 import { ActivitySummary } from '@/components/Movement';
 import { ExerciseList } from '@/components/LogMenu';
 import { FoodSheet } from '@/components/FoodSheet';
-import { PlanCheckSheet, confirmAllPlanned } from '@/components/PlanCheck';
+import { PlanCheckSheet, confirmAllPlanned, skipAllPlanned } from '@/components/PlanCheck';
 import { EntryRow } from '@/components/EntryRow';
 import { MealDateSheet } from '@/components/MealDateSheet';
 import { dailyTargets } from '@/lib/energy';
@@ -263,6 +263,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
               {item(<Copy size={18} />, 'Copy meal to another day…', () => setTarget({ kind: 'copy', list, meal: mealMenu.meal }), 'meal-copy')}
               {item(<MoveRight size={18} />, 'Move meal to another day or meal…', () => setTarget({ kind: 'move', list, meal: mealMenu.meal }), 'meal-move')}
               {date <= today && list.some((e) => e.planned && !e.skipped) && item(<CheckCircle2 size={18} />, 'Ate all planned food in this meal', () => confirmAllPlanned(list), 'meal-ate-all')}
+              {list.some((e) => e.planned && !e.skipped) && item(<XCircle size={18} />, 'Skipped this meal (planned food not eaten)', () => skipAllPlanned(list), 'meal-skip')}
               {list.some((e) => !isPhotoOnly(e)) && item(<BookOpen size={18} />, 'Save as recipe', () => navigate(`/recipe?entries=${list.filter((e) => !isPhotoOnly(e)).map((e) => e.id).join(',')}&name=${encodeURIComponent(`My ${mealMenu.label.toLowerCase()}`)}`), 'meal-save-recipe')}
               {list.length > 0 && item(<Bookmark size={18} />, 'Save as a meal to reuse', () => { const name = prompt('Name this meal', `My ${mealMenu.label.toLowerCase()}`); if (!name?.trim()) return; useStore.getState().saveMeal(name.trim().slice(0, 60), list); toast('Saved — find it under Saved meals when you add food'); }, 'meal-save')}
               {list.some((e) => !e.planned) && item(<BarChart3 size={18} />, 'Nutrients in this meal', () => setMealNutrients({ label: mealMenu.label, list }), 'meal-nutrients')}
