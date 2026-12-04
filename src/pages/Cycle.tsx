@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Check, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { todayKey } from '@/lib/dates';
+import { addDays, todayKey, weekOf } from '@/lib/dates';
 import { SYMPTOMS, avgCycle, cycleStatus, type CycleSettings, type Flow, type Period } from '@/lib/cycle';
 import { Sheet, cx } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
@@ -48,7 +48,19 @@ export default function Cycle() {
           <section className="card p-5">
             <p className="text-[13px] font-semibold uppercase tracking-wide text-silver">Today</p>
             <p className="mt-1 text-[22px] font-extrabold">{status.onPeriod ? 'On your period' : status.day ? `Cycle day ${status.day}` : 'No period logged yet'}</p>
-            {status.nextStart && <p className="text-sm text-silver">Next period around {fmtDate(status.nextStart)} <span className="text-dim">(estimate from your {avg}-day average)</span></p>}
+            <div className="mt-3 grid grid-cols-7 gap-1 text-center" data-testid="cycle-week">
+              {weekOf(today).map((d) => {
+                const inP = periods.some((p) => d >= p.start && d <= (p.end ?? (p.start === d ? d : p.start)));
+                const est = !inP && status.nextStart && d >= status.nextStart && d <= addDays(status.nextStart, 4);
+                return (
+                  <div key={d}>
+                    <p className="text-[12px] text-dim">{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}</p>
+                    <p className={cx('mx-auto mt-1 grid h-9 w-9 place-items-center rounded-full text-[14px] font-semibold', inP ? 'bg-[#F472B6] text-black' : est ? 'border border-dashed border-[#F472B6] text-[#F472B6]' : 'bg-raised', d === today && 'ring-2 ring-ink/60')}>{Number(d.slice(8))}</p>
+                  </div>
+                );
+              })}
+            </div>
+            {status.nextStart && <p className="mt-3 text-sm text-silver">Next period around {fmtDate(status.nextStart)} <span className="text-dim">(estimate from your {avg}-day average)</span></p>}
             <button onClick={() => setEditing({ i: null, p: { start: today } })} className="btn-primary mt-4 w-full" data-testid="cycle-log">Log a period</button>
           </section>
           {periods.some((p) => p.flow === 'heavy') && <Link to="/goals" className="mt-3 block rounded-2xl bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">Heavy periods can lower iron. Turn on Iron support in My goals →</Link>}
