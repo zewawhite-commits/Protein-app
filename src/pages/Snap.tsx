@@ -12,7 +12,7 @@ import { deletePhoto, getPhoto, resizeImage, savePhoto } from '@/lib/photos';
 import { recognizeFollowUp, recognizeLeftovers, recognizeMenuUrl, matchItem, matchItems, pickKey, portionConfidence, recognizeMenu, sendFeedback, PremiumRequiredError, SignInRequiredError, readLabelPhoto, recognizePhoto, recognizeText, RecognitionUnavailableError, ScanLimitError, type MatchedItem } from '@/lib/recognize-client';
 import { refreshPremium } from '@/lib/premium';
 import { SOURCE_SHORT, searchFoods, splitName } from '@/lib/foods';
-import { mealForNow, todayKey } from '@/lib/dates';
+import { todayKey } from '@/lib/dates';
 import type { Food, Per100 } from '@/lib/types';
 import { FoodSheet } from '@/components/FoodSheet';
 import { SignInButtons } from '@/components/SignIn';
@@ -27,6 +27,15 @@ import { dailyTargets } from '@/lib/energy';
 import { useDay } from '@/lib/hooks';
 import { PortionCoach } from '@/components/PortionCoach';
 import { AllergyTag } from '@/components/Allergy';
+import { MealDateSheet, MEAL_PARAM } from '@/components/MealDateSheet';
+import { MEAL_LABELS } from '@/lib/meals';
+import { History as HistoryIcon, Bookmark, CalendarPlus, Trash2 } from 'lucide-react';
+import { Sheet } from '@/components/ui';
+
+const MEAL_LABEL = (m: Meal) => MEAL_LABELS[m];
+import { recordScan, removeScan, scanHistory, type ScanRecord } from '@/lib/scanHistory';
+import { relativeDay } from '@/lib/dates';
+import type { Meal } from '@/lib/types';
 
 type Phase = 'diary' | 'camera' | 'describe' | 'signin' | 'analyzing' | 'results' | 'label' | 'unavailable' | 'premium' | 'limit' | 'error';
 
@@ -41,6 +50,16 @@ export default function Snap() {
   const custom = useStore((s) => s.customFoods);
   const entries = useStore((s) => s.entries);
   const { db } = useFoodDb();
+  // The meal is the person's choice: from the page they came from (?meal=) or asked once, never guessed from the clock.
+  const [meal, setMeal] = useState<Meal | undefined>(MEAL_PARAM(params.get('meal')));
+  const [ask, setAsk] = useState<null | { title: string; cta: string; future?: boolean; run: (m: Meal, d: string) => void }>(null);
+  /** Run a logging step with the chosen meal and day, asking first if no meal has been chosen yet. */
+  const withMeal = (run: (m: Meal, d: string) => void) => {
+    if (meal) return run(meal, date);
+    setAsk({ title: 'Add to diary', cta: 'Add to diary', run: (m, d) => { setMeal(m); run(m, d); } });
+  };
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const scanId = useRef(`s${Date.now()}`);
 
   const [phase, setPhase] = useState<Phase>(params.get('mode') === 'describe' ? 'describe' : 'camera');
   const [described, setDescribed] = useState(params.get('q') ?? '');
@@ -78,9 +97,9 @@ export default function Snap() {
     let id: string;
     try { id = await savePhoto(file); } catch { toast('Couldn’t save the photo on this phone, so scanning it instead.'); return analyse(file); }
     setPhotoId(id);
-    addEntry({ date, meal: mealForNow(), food: PHOTO_ONLY, grams: 1, photoId: id, note: 'Photo diary' });
     lastTry.current = { photoId: id };
     setPhase('diary');
+    withMeal((m, d) => addEntry({ date: d, meal: m, food: PHOTO_ONLY, grams: 1, photoId: id, note: 'Photo diary' }));
   }
   /** Once a diary photo is logged with real foods, its numberless placeholder goes away. */
   const dropDiaryEntry = () => {
@@ -287,6 +306,24 @@ export default function Snap() {
   const manualUrl = (q = '') => `/add?${new URLSearchParams({ ...(q && { q }), ...(photoId && { photo: photoId }), ...(date !== todayKey() && { date }) })}`;
 
   // Signed out: say so before they take a photo, not after.
+  // Each scan is kept in Scan history (this phone only) so it can be reused later.
+  useEffect(() => {
+    if (phase !== 'results' || isMenu || !matches.length) return;
+    const items = matches.flatMap((m) => (m.candidates[0] && m.item.estimatedGrams > 0 ? [{ food: m.candidates[0], grams: Math.round(m.item.estimatedGrams) }] : []));
+    recordScan({ id: scanId.current, at: Date.now(), dish: dishName(matches.map((m) => m.item.name)), photoId, items });
+  }, [phase, isMenu, matches, photoId]);
+
+  const sheets = (
+    <>
+      <MealDateSheet open={!!ask} onClose={() => setAsk(null)} title={ask?.title ?? ''} cta={ask?.cta ?? ''} meal={meal} date={ask?.future ? undefined : date} future={ask?.future} onConfirm={(m, d) => { const a = ask; setAsk(null); a?.run(m, d); }} />
+      <ScanHistorySheet open={historyOpen} onClose={() => setHistoryOpen(false)}
+        onAdd={(r) => { setHistoryOpen(false); setAsk({ title: `Add ${r.dish}`, cta: 'Add to diary', run: (m, d) => { r.items.forEach((x) => addEntry({ date: d, meal: m, food: x.food, grams: x.grams, note: 'From a previous scan — portion estimated' })); toast(`Added to ${MEAL_LABEL(m)} · ${relativeDay(d)}`); setAsk(null); } }); }}
+        onPlan={(r) => { setHistoryOpen(false); setAsk({ title: `Plan ${r.dish}`, cta: 'Add to meal plan', future: true, run: (m, d) => { r.items.forEach((x) => addEntry({ date: d, meal: m, food: x.food, grams: x.grams, planned: true, note: 'Planned from a previous scan' })); toast(`Planned for ${MEAL_LABEL(m)} · ${relativeDay(d)}`); setAsk(null); } }); }}
+        onSave={(r) => { useStore.getState().saveMeal(r.dish, r.items.map((x) => ({ id: '', date, meal: 'snack', foodId: x.food.id, food: x.food, grams: x.grams, createdAt: Date.now() })) as never); toast(`Saved “${r.dish}” to Saved meals`); }}
+      />
+    </>
+  );
+
   if (accountsEnabled && session === null && phase === 'camera') {
     return (
       <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-12">
@@ -300,7 +337,7 @@ export default function Snap() {
       </div>
     );
   }
-  if (phase === 'camera') return <Camera onClose={back} onCaptureMany={(fs) => void analyseMany(fs)} onCapture={(b) => (photoDiary && !labelMode && !menuMode ? saveToDiary(b) : analyse(b)).catch((e: Error) => { setError(e.message || 'Something went wrong. Try again.'); setRetryable(true); setPhase('error'); })} mode={labelMode ? 'label' : menuMode ? 'menu' : 'food'} onMode={(m) => { haptic(); setLabelMode(m === 'label'); setMenuMode(m === 'menu'); }} onBarcode={() => nav(`/barcode${date !== todayKey() ? `?date=${date}` : ''}`)} onMenuUrl={(u) => void analyseMenuUrl(u)} />;
+  if (phase === 'camera') return <>{sheets}<Camera onHistory={() => setHistoryOpen(true)} onClose={back} onCaptureMany={(fs) => void analyseMany(fs)} onCapture={(b) => (photoDiary && !labelMode && !menuMode ? saveToDiary(b) : analyse(b)).catch((e: Error) => { setError(e.message || 'Something went wrong. Try again.'); setRetryable(true); setPhase('error'); })} mode={labelMode ? 'label' : menuMode ? 'menu' : 'food'} onMode={(m) => { haptic(); setLabelMode(m === 'label'); setMenuMode(m === 'menu'); }} onBarcode={() => nav(`/barcode${date !== todayKey() ? `?date=${date}` : ''}`)} onMenuUrl={(u) => void analyseMenuUrl(u)} /></>;
   if (phase === 'describe') {
     return (
       <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-12">
@@ -330,7 +367,7 @@ export default function Snap() {
 
   if (phase === 'results' && !isMenu && !fixing && matches.length > 0 && logged.size === 0) {
     return (
-      <QuickResult
+      <>{sheets}<QuickResult
         matches={matches}
         photoUrl={photoUrl}
         quality={quality}
@@ -355,20 +392,33 @@ export default function Snap() {
           if (servings !== 1) setMatches((ms) => ms.map((m) => ({ ...m, item: { ...m.item, estimatedGrams: Math.round(m.item.estimatedGrams * servings), gramsLow: Math.round(m.item.gramsLow * servings), gramsHigh: Math.round(m.item.gramsHigh * servings) } })));
           setFixing(true);
         }}
-        onDone={(rows, extras) => {
-          haptic([10, 30, 10]);
+        onDone={(rows, extras) => setAsk({ title: 'Add to diary', cta: `Add ${rows.length + extras.length} food${rows.length + extras.length > 1 ? 's' : ''} to diary`, run: (m, d) => {
           dropDiaryEntry();
-          rows.forEach((r, k) => addEntry({ date, meal: mealForNow(), food: r.food, grams: r.grams, photoId: k === 0 ? photoId : undefined, note: 'Portion estimated by AI — edit to your real weight' }));
-          extras.forEach((x) => addEntry({ date, meal: mealForNow(), food: x.food, grams: x.grams, note: `Added by you to ${x.dish} — usual amount (estimate)` }));
-          toast(`Logged ${rows.length} food${rows.length > 1 ? 's' : ''} — tap any to set the real weight`);
-          back();
+          rows.forEach((r, k) => addEntry({ date: d, meal: m, food: r.food, grams: r.grams, photoId: k === 0 ? photoId : undefined, note: 'Portion estimated by AI — edit to your real weight' }));
+          extras.forEach((x) => addEntry({ date: d, meal: m, food: x.food, grams: x.grams, note: `Added by you to ${x.dish} — usual amount (estimate)` }));
+          toast(`Added to ${MEAL_LABEL(m)} · ${relativeDay(d)} — tap any food to set the real weight`);
+          setAsk(null); nav(d === todayKey() ? '/' : `/?date=${d}`);
+        } })}
+        onPlan={(rows, extras) => setAsk({ title: 'Add to meal plan', cta: 'Add to meal plan', future: true, run: (m, d) => {
+          [...rows, ...extras].forEach((r) => addEntry({ date: d, meal: m, food: r.food, grams: r.grams, planned: true, note: 'Planned from a scan' }));
+          toast(`Planned for ${MEAL_LABEL(m)} · ${relativeDay(d)} — not counted until you eat it`);
+          setAsk(null);
+        } })}
+        onSaveLater={(rows, extras, name) => {
+          haptic();
+          const st = useStore.getState();
+          const list = [...rows, ...extras].map((r) => ({ id: '', date, meal: 'snack' as Meal, foodId: r.food.id, food: r.food, grams: r.grams, createdAt: Date.now() }));
+          st.saveMeal(name, list as never);
+          toast(`Saved “${name}” to Saved meals — not counted as eaten`);
         }}
-      />
+        onHistory={() => setHistoryOpen(true)}
+      /></>
     );
   }
 
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-12">
+      {sheets}
       <header className="pt-safe flex items-center justify-between pb-4">
         <button onClick={back} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Close">
           <X size={20} strokeWidth={2.4} />
@@ -420,14 +470,15 @@ export default function Snap() {
           {!isMenu && <PlateSummary
             matches={matches}
             logged={logged}
-            onAddExtra={(food, grams) => { addEntry({ date, meal: mealForNow(), food, grams, note: 'Cooking fat added to a scanned meal' }); toast(`Added ${grams} g ${splitName(food.name).title.toLowerCase()}`); }}
+            onAddExtra={(food, grams) => withMeal((m, d) => { addEntry({ date: d, meal: m, food, grams, note: 'Cooking fat added to a scanned meal' }); toast(`Added ${grams} g ${splitName(food.name).title.toLowerCase()}`); })}
             date={date}
-            onLogAll={(rows: PlateRow[]) => {
+            onLogAll={(rows: PlateRow[], hiddenRows) => withMeal((ml, d) => {
               dropDiaryEntry();
-              rows.forEach((r, k) => addEntry({ date, meal: mealForNow(), food: r.food, grams: r.grams, photoId: k === 0 ? photoId : undefined, note: r.confirmed ? 'Weight set by you' : r.suggested ? 'Portion estimated — suggested serving, edit to what you ate' : 'Portion estimated by AI — edit to your real weight' }));
+              hiddenRows.forEach((h) => addEntry({ date: d, meal: ml, food: h.food, grams: h.grams, note: h.note }));
+              rows.forEach((r, k) => addEntry({ date: d, meal: ml, food: r.food, grams: r.grams, photoId: k === 0 ? photoId : undefined, note: r.confirmed ? 'Weight set by you' : r.suggested ? 'Portion estimated — suggested serving, edit to what you ate' : 'Portion estimated by AI — edit to your real weight' }));
               setLogged((s) => { const n = new Set(s); rows.forEach((r) => n.add(r.index)); return n; });
-              toast(`Logged ${rows.length} food${rows.length > 1 ? 's' : ''} — tap any to set the real weight`);
-            }}
+              toast(`Added to ${MEAL_LABEL(ml)} · ${relativeDay(d)} — tap any to set the real weight`);
+            })}
           />}
           <p className="mt-5 px-1 text-[15px] font-semibold">Check each food</p>
           <div className="mt-2 space-y-3">
@@ -448,9 +499,11 @@ export default function Snap() {
                     const ing = m.ingredients.find((x) => x.candidates.some((c) => c.id === r.food.id));
                     return { aiName: ing?.ingredient.name ?? r.food.name, cuisine: m.item.cuisine, chosenFoodId: r.food.id, chosenName: r.food.name, rank: ing ? ing.candidates.findIndex((c) => c.id === r.food.id) : -1, kind: 'ingredient' as const };
                   }));
-                  rows.forEach((r, k) => addEntry({ date, meal: mealForNow(), food: r.food, grams: r.grams, photoId: k === 0 ? photoId : undefined, note: `Part of ${m.item.name}` }));
-                  setLogged((s) => new Set(s).add(i));
-                  toast(`Added ${rows.length} ingredient${rows.length > 1 ? 's' : ''} from ${m.item.name}`);
+                  withMeal((ml, d) => {
+                    rows.forEach((r, k) => addEntry({ date: d, meal: ml, food: r.food, grams: r.grams, photoId: k === 0 ? photoId : undefined, note: `Part of ${m.item.name}` }));
+                    setLogged((s) => new Set(s).add(i));
+                    toast(`Added ${rows.length} ingredient${rows.length > 1 ? 's' : ''} from ${m.item.name}`);
+                  });
                 }}
                 manualUrl={manualUrl(m.item.searchQueries[0] ?? m.item.name)}
               />
@@ -551,12 +604,14 @@ export default function Snap() {
 
       {phase === 'diary' && (
         <div className="card mt-5 p-5">
-          <p className="font-semibold">Saved to your photo diary</p>
+          {(() => { const saved = useStore.getState().entries.some((e) => e.photoId === photoId); return (<>
+          <p className="font-semibold">{saved ? 'Saved to your photo diary' : 'Choose a meal to save this photo'}</p>
           <p className="mt-1 text-sm text-silver">No numbers needed. If you’d like the nutrition for this meal, the AI can analyse it now.</p>
           <div className="mt-4 grid gap-2">
-            <button onClick={back} className="btn-primary">Done</button>
+            {saved ? <button onClick={back} className="btn-primary">Done</button> : <button onClick={() => withMeal((m, d) => photoId && addEntry({ date: d, meal: m, food: PHOTO_ONLY, grams: 1, photoId, note: 'Photo diary' }))} className="btn-primary">Choose meal</button>}
             <button onClick={() => { haptic(); void analyse(null, undefined, lastTry.current?.photoId); }} className="btn-ghost"><ScanSearch size={17} /> Analyse it with AI</button>
           </div>
+          </>); })()}
         </div>
       )}
 
@@ -674,7 +729,7 @@ function ItemCard({ match, done, quality, onPick, onMethod, manualUrl, onLogIngr
 }
 
 /** Full-screen camera with a live viewfinder. Falls back to the system camera/gallery picker. */
-function Camera({ onClose, onCapture, onCaptureMany, mode, onMode, onBarcode, onMenuUrl }: { onClose: () => void; onCapture: (b: Blob) => void; onCaptureMany?: (bs: Blob[]) => void; mode: 'food' | 'label' | 'menu'; onMode: (m: 'food' | 'label' | 'menu') => void; onBarcode: () => void; onMenuUrl: (url: string) => void }) {
+function Camera({ onClose, onCapture, onCaptureMany, mode, onMode, onBarcode, onMenuUrl, onHistory }: { onHistory?: () => void; onClose: () => void; onCapture: (b: Blob) => void; onCaptureMany?: (bs: Blob[]) => void; mode: 'food' | 'label' | 'menu'; onMode: (m: 'food' | 'label' | 'menu') => void; onBarcode: () => void; onMenuUrl: (url: string) => void }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [link, setLink] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -784,6 +839,11 @@ function Camera({ onClose, onCapture, onCaptureMany, mode, onMode, onBarcode, on
           <button onClick={() => void toggleTorch()} className={cx('grid h-11 w-11 place-items-center rounded-full backdrop-blur-md', torch.on ? 'bg-white text-black' : 'bg-black/45')} aria-label={torch.on ? 'Turn flash off' : 'Turn flash on'} aria-pressed={torch.on}><Zap size={19} /></button>
         ) : <span className="w-11" />}
       </div>
+      {onHistory && (
+        <div className="absolute inset-x-0 flex justify-center" style={{ top: 'calc(max(env(safe-area-inset-top), 1.25rem) + 3.5rem)' }}>
+          <button onClick={onHistory} data-testid="scan-history-open" className="flex h-9 items-center gap-1.5 rounded-full bg-black/45 px-3.5 text-[13px] font-semibold text-white backdrop-blur-md"><HistoryIcon size={14} /> Scan history</button>
+        </div>
+      )}
 
       {live === 'off' && (
         <div className="absolute inset-0 grid place-items-center px-8 text-center">
@@ -900,9 +960,8 @@ const AMOUNT_LABEL: Record<Amount, string> = { none: 'None', little: 'A little',
 
 type PlateRow = { food: Food; grams: number; index: number; confirmed: boolean; suggested: boolean };
 
-function PlateSummary({ matches, logged, date, onLogAll, onAddExtra }: { matches: MatchedItem[]; logged: Set<number>; date: string; onLogAll: (rows: PlateRow[]) => void; onAddExtra: (food: Food, grams: number) => void }) {
+function PlateSummary({ matches, logged, date, onLogAll, onAddExtra }: { matches: MatchedItem[]; logged: Set<number>; date: string; onLogAll: (rows: PlateRow[], hidden: { food: Food; grams: number; note: string }[]) => void; onAddExtra: (food: Food, grams: number) => void }) {
   const [extras, setExtras] = useState<string[]>([]);
-  const addEntry = useStore((s) => s.addEntry);
   // Where the food was made sets the default for hidden extras: restaurants and street food usually use more oil.
   const [where, setWhere] = useState<'home' | 'out'>('home');
   const [amount, setAmount] = useState<Record<string, Amount>>({});
@@ -1028,11 +1087,7 @@ function PlateSummary({ matches, logged, date, onLogAll, onAddExtra }: { matches
       {todo.length > 0 && (
         <button onClick={() => {
           haptic([10, 30, 10]);
-          onLogAll(todo);
-          for (const h of hidden) {
-            const g = hiddenGrams(h);
-            if (g > 0) addEntry({ date, meal: mealForNow(), food: h.food, grams: g, note: `Hidden extra in ${h.dish} — your answer (${AMOUNT_LABEL[amountOf(h.key)].toLowerCase()})` });
-          }
+          onLogAll(todo, hidden.filter((h) => hiddenGrams(h) > 0).map((h) => ({ food: h.food, grams: hiddenGrams(h), note: `Hidden extra in ${h.dish} — your answer (${AMOUNT_LABEL[amountOf(h.key)].toLowerCase()})` })));
         }} className="btn-primary mt-4 w-full">Log whole plate · {fmt(t.kcal)} kcal</button>
       )}
     </div>
@@ -1136,12 +1191,16 @@ function dishName(names: string[]): string {
  * then Fix results (every food, weight and hidden extra) or Done (logs it all).
  * Numbers come from the matched database records × the AI's weight estimate.
  */
-function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFix, onDone, onFollowUp }: {
+function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFix, onDone, onFollowUp, onPlan, onSaveLater, onHistory }: {
+  onPlan: (rows: { food: Food; grams: number }[], extras: { food: Food; grams: number }[]) => void;
+  onSaveLater: (rows: { food: Food; grams: number }[], extras: { food: Food; grams: number }[], name: string) => void;
+  onHistory: () => void;
   matches: MatchedItem[]; photoUrl?: string; quality: 'good' | 'fair' | 'poor'; note: string;
   onClose: () => void; onRetake: () => void; onFix: (servings: number) => void; onFollowUp: (said: string) => Promise<boolean>;
   onDone: (rows: { food: Food; grams: number }[], extras: { food: Food; grams: number; dish: string }[]) => void;
 }) {
   const [servings, setServings] = useState(1);
+  const [saved, setSaved] = useState(false);
   const [said, setSaid] = useState('');
   const [asking, setAsking] = useState(false);
   const ask = async () => { if (!said.trim() || asking) return; haptic(); setAsking(true); if (await onFollowUp(said.trim())) setSaid(''); setAsking(false); };
@@ -1175,9 +1234,11 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
           <button onClick={onRetake} className={glass} aria-label="Retake"><RotateCcw size={18} /></button>
         </div>
       </div>
-      <div className="relative -mt-7 flex flex-1 animate-fade-up flex-col rounded-t-[28px] bg-bg px-5 pb-32 pt-5">
-        <div className="flex items-center gap-2">
+      <div className="relative -mt-7 flex flex-1 animate-fade-up flex-col rounded-t-[28px] bg-bg px-5 pb-44 pt-5">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-raised px-2.5 py-1 text-[12px] font-semibold text-silver">{time}</span>
+          <span className="rounded-full bg-raised px-2.5 py-1 text-[12px] font-semibold text-silver">Not logged yet</span>
+          <button onClick={onHistory} className="ml-auto flex items-center gap-1 rounded-full bg-raised px-2.5 py-1 text-[12px] font-semibold text-silver" data-testid="scan-history-open"><HistoryIcon size={12} /> History</button>
           {quality !== 'good' && <span className="rounded-full border border-dashed border-silver/60 px-2.5 py-1 text-[12px] font-semibold text-silver">{quality === 'poor' ? 'Hard photo · rough estimate' : 'Estimate'}</span>}
         </div>
         <div className="mt-2 flex items-start justify-between gap-3">
@@ -1235,9 +1296,19 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
         {note && <p className="mt-3 text-[13px] leading-relaxed text-silver">{note}</p>}
         <p className="mt-3 text-[12px] leading-relaxed text-dim">AI names the food and guesses the weight; nutrition comes from the food database. Weights marked ~ are estimates — Fix results to weigh or change anything.</p>
       </div>
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-lg gap-2.5 border-t border-line bg-bg/95 px-5 pt-3 backdrop-blur" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
-        <button onClick={() => onFix(servings)} className="btn-ghost flex-1 !border-2 !border-line"><Pencil size={16} /> Fix results</button>
-        <button onClick={() => (missing ? onFix(servings) : onDone(usable, extras))} className="btn-primary flex-1">{missing ? 'Pick matches' : 'Done'}</button>
+      <div className="pb-safe fixed inset-x-0 bottom-0 z-20 mx-auto max-w-lg border-t border-line bg-bg/95 px-5 pt-3 backdrop-blur" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
+        {missing ? (
+          <button onClick={() => onFix(servings)} className="btn-primary w-full">Pick matches</button>
+        ) : (
+          <>
+            <button onClick={() => onDone(usable, extras)} className="btn-primary w-full" data-testid="scan-add-diary">Add to diary</button>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              <button onClick={() => { onSaveLater(usable, extras, dishName(matches.map((m) => m.item.name))); setSaved(true); }} disabled={saved} className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-raised text-[13px] font-semibold disabled:text-accent" data-testid="scan-save-later"><Bookmark size={15} /> {saved ? 'Saved' : 'Save for later'}</button>
+              <button onClick={() => onPlan(usable, extras)} className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-raised text-[13px] font-semibold" data-testid="scan-plan"><CalendarPlus size={15} /> Plan it</button>
+              <button onClick={() => onFix(servings)} className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-raised text-[13px] font-semibold" data-testid="scan-edit"><Pencil size={15} /> Edit</button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -1260,4 +1331,50 @@ function ScansLeft() {
       </a>
     </div>
   );
+}
+
+/** Scan history: earlier scans on this phone, ready to add again without another AI scan. */
+function ScanHistorySheet({ open, onClose, onAdd, onPlan, onSave }: { open: boolean; onClose: () => void; onAdd: (r: ScanRecord) => void; onPlan: (r: ScanRecord) => void; onSave: (r: ScanRecord) => void }) {
+  const [list, setList] = useState<ScanRecord[]>([]);
+  useEffect(() => { if (open) setList(scanHistory()); }, [open]);
+  return (
+    <Sheet open={open} onClose={onClose} title="Scan history">
+      <div className="px-5" data-testid="scan-history">
+        <p className="text-[13px] leading-relaxed text-silver">Your recent scans on this phone. Adding one again doesn’t use an AI scan. Portions are the earlier estimate — adjust them in your diary.</p>
+        {list.length === 0 ? (
+          <p className="mt-6 rounded-2xl bg-raised px-4 py-6 text-center text-[14px] text-silver">No scans yet. Meals you scan will appear here.</p>
+        ) : (
+          <ul className="mt-4 space-y-2.5">
+            {list.map((r) => {
+              const kcal = r.items.reduce((a, x) => a + ((x.food.per100.kcal ?? 0) * x.grams) / 100, 0);
+              return (
+                <li key={r.id} className="card p-3.5" data-testid="scan-history-row">
+                  <div className="flex items-start gap-3">
+                    <ScanThumb photoId={r.photoId} name={r.items[0]?.food.name ?? r.dish} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-semibold">{r.dish}</p>
+                      <p className="text-[12px] text-silver">{relativeDay(todayKeyOf(r.at))} · {new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ~{fmt(kcal)} kcal · {r.items.length} food{r.items.length > 1 ? 's' : ''}</p>
+                    </div>
+                    <button onClick={() => { removeScan(r.id); setList(scanHistory()); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-dim" aria-label={`Remove ${r.dish} from scan history`}><Trash2 size={15} /></button>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    <button onClick={() => onAdd(r)} className="flex h-10 items-center justify-center rounded-full bg-accent text-[13px] font-semibold text-black" data-testid="history-add">Add to diary</button>
+                    <button onClick={() => onPlan(r)} className="flex h-10 items-center justify-center rounded-full bg-raised text-[13px] font-semibold">Plan it</button>
+                    <button onClick={() => onSave(r)} className="flex h-10 items-center justify-center rounded-full bg-raised text-[13px] font-semibold">Save meal</button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+const todayKeyOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+function ScanThumb({ photoId, name }: { photoId?: string; name: string }) {
+  const url = usePhotoUrl(photoId);
+  return url ? <img src={url} alt="" className="h-12 w-12 shrink-0 rounded-2xl object-cover" /> : <FoodVisual name={name} size={48} className="!rounded-2xl" />;
 }
