@@ -144,3 +144,37 @@ export function MovementWeek({ end }: { end: string }) {
     </section>
   );
 }
+
+/** Compact activity row for Workouts and the Diary — the same records as Home, never a second tracker. */
+export function ActivitySummary({ date, title = 'Today’s activity' }: { date: string; title?: string }) {
+  const day = useStore((s) => s.steps?.[date]);
+  const exercises = useStore((s) => s.exercises);
+  const stepGoal = useStore((s) => s.settings.stepGoal) ?? DEFAULT_STEP_GOAL;
+  const moveGoal = useStore((s) => s.settings.moveGoalKcal) ?? DEFAULT_MOVE_GOAL;
+  const miles = useStore((s) => s.settings.bodyUnit === 'lb');
+  const kg = useKg();
+  const a = useMemo(() => dayActivity(date, day, exercises, kg), [date, day, exercises, kg]);
+  const [open, setOpen] = useState(false);
+  const pct = Math.min(1, a.activeKcal / moveGoal);
+  const stats = [
+    [a.steps != null ? fmt(a.steps) : '—', `of ${fmt(stepGoal)} steps`],
+    [a.km ? (miles ? `${fmt(a.km / 1.609344, 1)} mi` : `${fmt(a.km, 1)} km`) : '—', 'distance'],
+    [a.activeKcal ? `${a.estimated ? '~' : ''}${fmt(a.activeKcal)}` : '—', 'active kcal'],
+  ];
+  return (
+    <section className="card mb-4 p-4" aria-label={title} data-testid="activity-summary">
+      <div className="flex items-center justify-between">
+        <p className="font-semibold">{title}</p>
+        <button onClick={() => { haptic(); setOpen(true); }} className="text-[14px] font-semibold text-accent">View details</button>
+      </div>
+      <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+        {stats.map(([v, l]) => <div key={l} className="rounded-2xl bg-raised px-2 py-2.5"><p className="num text-[17px] font-extrabold leading-tight">{v}</p><p className="text-[11px] text-silver">{l}</p></div>)}
+      </div>
+      <div className="mt-3 flex items-center gap-2 text-[12px] text-silver">
+        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-raised"><span className="block h-full rounded-full bg-primary" style={{ width: `${pct * 100}%` }} /></span>
+        <span className="num">{a.activeKcal >= moveGoal ? 'Movement goal met' : `${fmt(Math.round(pct * 100))}% of ${fmt(moveGoal)} kcal goal`}</span>
+      </div>
+      <StepsSheet date={date} open={open} onClose={() => setOpen(false)} />
+    </section>
+  );
+}

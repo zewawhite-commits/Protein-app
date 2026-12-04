@@ -9,6 +9,8 @@ import { addDays, formatDay, fromKey, relativeDay, toKey, todayKey } from '@/lib
 import { splitName } from '@/lib/foods';
 import type { LogEntry } from '@/lib/types';
 import { Empty, PageHeader, Ring, Segmented, cx, fmt } from '@/components/ui';
+import { ActivitySummary } from '@/components/Movement';
+import { ExerciseList } from '@/components/LogMenu';
 import { FoodSheet } from '@/components/FoodSheet';
 import { EntryRow } from '@/components/EntryRow';
 import { dailyTargets } from '@/lib/energy';
@@ -123,6 +125,7 @@ function DayDiary({ initial }: { initial: string }) {
           );
         })}
       </div>
+      {date <= today && <div className="mt-5"><ActivitySummary date={date} title={date === today ? 'Today’s activity' : 'Activity'} /><ExerciseList date={date} /></div>}
       <FoodSheet food={editing ? entryAsFood(editing, lookup) : null} entry={editing ?? undefined} date={date} onClose={() => setEditing(null)} />
     </div>
   );

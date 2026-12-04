@@ -15,6 +15,7 @@ import { MEAL_LABELS, MEAL_ORDER } from '@/lib/meals';
 import { nutrientsFor } from '@/lib/nutrition';
 import { todayKey } from '@/lib/dates';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
+import { ActivitySummary } from '@/components/Movement';
 import { haptic, toast } from '@/components/fx';
 
 type Tab = 'workouts' | 'exercises' | 'saved' | 'history';
@@ -51,10 +52,10 @@ export default function Train() {
         <button onClick={() => nav(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
         <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Workouts</h1>
       </header>
-      <Segmented<Tab> full value={tab} onChange={(v) => { haptic(); setParams({ tab: v }, { replace: true }); }} options={[{ value: 'workouts', label: 'Workouts' }, { value: 'exercises', label: 'Exercises' }, { value: 'saved', label: 'My workouts' }, { value: 'history', label: 'History' }]} />
+      <Segmented<Tab> full value={tab} onChange={(v) => { haptic(); setParams({ tab: v }, { replace: true }); }} options={[{ value: 'workouts', label: 'Workouts' }, { value: 'exercises', label: 'Exercises' }, { value: 'saved', label: 'Saved' }, { value: 'history', label: 'History' }]} />
       {err && <p className="mt-4 text-sm text-silver">Couldn’t load exercises. Check your connection and try again.</p>}
       <div className="mt-4">
-        {tab === 'workouts' ? <><AiPlanToggle /><WorkoutsTab all={all} /></> : tab === 'exercises' ? <ExercisesTab all={all} /> : tab === 'saved' ? <SavedTab all={all} /> : <HistoryTab />}
+        {tab === 'workouts' ? <><ActivitySummary date={todayKey()} /><AiPlanToggle /><WorkoutsTab all={all} /></> : tab === 'exercises' ? <ExercisesTab all={all} /> : tab === 'saved' ? <SavedTab all={all} /> : <HistoryTab />}
       </div>
     </div>
   );
