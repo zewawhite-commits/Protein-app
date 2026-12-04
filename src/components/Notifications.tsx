@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, BellRing, ChevronRight, Dumbbell, Flame, Lightbulb, MessageCircle, PartyPopper, Scale, TriangleAlert, Utensils } from 'lucide-react';
+import { Bell, BellRing, ChevronRight, Droplet, Dumbbell, Flame, Heart, Lightbulb, MessageCircle, MessageSquareText, PartyPopper, Scale, TriangleAlert, UserPlus, Utensils } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useSession } from '@/lib/account';
 import { markNoticesRead, notices, type Notice } from '@/lib/dm';
 import { useDay } from '@/lib/hooks';
-import { todayKey } from '@/lib/dates';
+import { addDays, todayKey } from '@/lib/dates';
 import { dailyTargets } from '@/lib/energy';
 import { computeNudges, dueExtra, dueReminder, EXTRA_TIMES, MEAL_TIMES, type Nudge } from '@/lib/nudges';
 import type { Reminders } from '@/lib/types';
 import { Segmented, Sheet, cx } from './ui';
 import { haptic, toast } from './fx';
 import { useGoalStats } from '@/pages/Today';
+import { waterGoal } from './Water';
 
 const READ_KEY = 'provora-read';
 const readSet = (): string[] => { try { return JSON.parse(localStorage.getItem(READ_KEY) ?? '[]'); } catch { return []; } };
@@ -29,6 +30,10 @@ function useNudges(): Nudge[] {
   const workedOut = useStore((s) => s.exercises.some((e) => e.date === date));
   const weighed = useStore((s) => s.weights.some((w) => w.date === date));
   const perks = useStore((s) => s.perks);
+  const waterMl = useStore((s) => s.water?.[date] ?? 0);
+  const waterGoalMl = useStore((s) => s.settings.waterGoalMl);
+  const weightKg = useStore((s) => s.profile?.bodyWeightKg);
+  const tracksWater = useStore((s) => !!s.settings.waterGoalMl || Object.entries(s.water ?? {}).some(([d, ml]) => ml > 0 && d >= addDays(date, -7)));
   const session = useSession();
   const [social, setSocial] = useState<Nudge[]>([]);
   useEffect(() => {
@@ -39,6 +44,7 @@ function useNudges(): Nudge[] {
       const name = (n: Notice) => n.who?.display_name ?? 'Someone';
       setSocial(list.slice(0, 20).map((n) => ({
         id: `n-${n.id}`, kind: 'win' as const,
+        icon: n.kind === 'like' ? 'like' as const : n.kind === 'comment' ? 'comment' as const : n.kind === 'follow' ? 'follow' as const : 'message' as const,
         title: n.kind === 'message' ? `${name(n)} sent you a message` : n.kind === 'request' ? `${name(n)} wants to message you` : n.kind === 'request_accepted' ? `${name(n)} accepted your message request` : n.kind === 'follow' ? `${name(n)} started following you` : n.kind === 'like' ? `${name(n)} reacted to your post` : n.kind === 'comment' ? `${name(n)} commented on your post` : n.body ?? 'Account notice',
         body: n.kind === 'comment' && n.body ? `“${n.body}”` : new Date(n.created_at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }),
         link: n.kind === 'message' || n.kind === 'request_accepted' ? `/messages?with=${n.actor}` : n.kind === 'request' ? '/messages?tab=requests' : n.kind === 'follow' && n.actor ? `/feed?user=${n.actor}` : (n.kind === 'like' || n.kind === 'comment') && n.ref ? `/feed?open=${n.ref}` : '/feed',
@@ -50,17 +56,18 @@ function useNudges(): Nudge[] {
   }, [session]);
   const paid = useStore((s) => !!s.premium && s.premium.exp > Date.now());
   return useMemo(() => {
-    const list = computeNudges({ date, now, entries, totals, proteinGoal: goal, targets: profile ? dailyTargets(profile, goal) : null, streak, times: reminders, workedOut, weighed, gentle });
+    const list = computeNudges({ date, now, entries, totals, proteinGoal: goal, targets: profile ? dailyTargets(profile, goal) : null, streak, times: reminders, workedOut, weighed, gentle, water: { ml: waterMl, goal: waterGoal(weightKg, waterGoalMl), tracks: tracksWater } });
     // Free Plus time ending: say so a day ahead. Nothing is ever charged when it ends.
     const left = perks?.until ? perks.until - now.getTime() : 0;
     if (!paid && left > 0 && left < 36 * 3600e3) {
       list.unshift({ id: `trial-end-${new Date(perks!.until).toISOString().slice(0, 10)}`, kind: 'tip', title: 'Your free Plus time ends soon', body: `It ends ${new Date(perks!.until).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. Nothing will be charged; you’ll simply move to Free and keep all your data.` } as Nudge);
     }
     return [...social, ...list];
-  }, [date, now, entries, totals, goal, profile, streak, reminders, workedOut, weighed, gentle, perks, paid, social]);
+  }, [date, now, entries, totals, goal, profile, streak, reminders, workedOut, weighed, gentle, perks, paid, social, waterMl, waterGoalMl, weightKg, tracksWater]);
 }
 
 const ICON = { meal: Utensils, win: PartyPopper, tip: Lightbulb, warn: TriangleAlert } as const;
+const SPECIFIC = { like: Heart, comment: MessageSquareText, follow: UserPlus, message: MessageCircle, water: Droplet, streak: Flame } as const;
 const TONE = { meal: 'bg-accent/10 text-accent', win: 'bg-accent/10 text-accent', tip: 'bg-raised text-ink', warn: 'bg-warn/15 text-warn' } as const;
 
 /** Bell (top right of Home) with today's notices and meal reminder settings. */
@@ -109,10 +116,10 @@ export function NotificationBell() {
         ) : (
           <ul className="space-y-2">
             {shown.map((n) => {
-              const Icon = ICON[n.kind];
+              const Icon = n.icon ? SPECIFIC[n.icon] : ICON[n.kind];
               const body = (
                 <div className="flex gap-3 rounded-[20px] bg-surface p-3.5" style={{ boxShadow: 'var(--shadow)' }}>
-                  <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-full', TONE[n.kind])}><Icon size={18} /></span>
+                  <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-full', n.icon === 'water' ? 'bg-[#4AA3DF]/15 text-[#2F86C4]' : n.icon === 'like' ? 'bg-[#F472B6]/15 text-[#DB2777]' : TONE[n.kind])}><Icon size={18} /></span>
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 text-[15px] font-semibold">{n.title}{!read.includes(n.id) && <span className="h-2 w-2 shrink-0 rounded-full bg-[#F472B6]" aria-label="Unread" />}</p>
                     <p className="mt-0.5 text-sm text-silver">{n.body}</p>

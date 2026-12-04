@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Droplet, GlassWater, Plus, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { BOTTLES, DAY_PARTS, dayPartNow, fmtMl, type DayPart } from '@/lib/water';
@@ -19,6 +20,13 @@ export function WaterCard({ date }: { date: string }) {
   const ml = useStore((s) => s.water?.[date] ?? 0);
   const goal = waterGoal(useStore((s) => s.profile?.bodyWeightKg), useStore((s) => s.settings.waterGoalMl));
   const [open, setOpen] = useState(false);
+  // The bell's "Water check" links to /?water=1: open the bottle sizes straight away.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get('water') !== '1') return;
+    setOpen(true);
+    const next = new URLSearchParams(params); next.delete('water'); setParams(next, { replace: true });
+  }, [params, setParams]);
   const pct = Math.min(1, ml / goal);
   return (
     <section className="card mt-4 p-5" aria-label="Water">

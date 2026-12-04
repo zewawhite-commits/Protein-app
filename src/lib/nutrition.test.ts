@@ -154,6 +154,18 @@ describe('notifications', () => {
     const won = computeNudges({ date: 'd', now: at(10), entries: [e], totals: sumE([e]), proteinGoal: 120, targets: null, streak: 4 });
     expect(won.map((n) => n.id)).toEqual(['d:win:protein', 'd:win:streak']);
   });
+  it('reminds about water only for people who track it, and about keeping a streak in the evening', () => {
+    const base = { date: 'd', entries: [], totals: sumE([]), proteinGoal: 120, targets: null, streak: 0 };
+    const ids = (o: Partial<Parameters<typeof computeNudges>[0]>) => computeNudges({ ...base, now: at(15), ...o }).map((n) => n.id);
+    expect(ids({ water: { ml: 500, goal: 2000, tracks: false } })).toEqual([]);
+    expect(ids({ water: { ml: 500, goal: 2000, tracks: true } })).toEqual(['d:water']);
+    expect(ids({ water: { ml: 1200, goal: 2000, tracks: true } })).toEqual([]);
+    expect(ids({ now: at(20, 30), water: { ml: 1200, goal: 2000, tracks: true } })).toEqual(['d:water']);
+    expect(computeNudges({ ...base, now: at(15), water: { ml: 500, goal: 2000, tracks: true } })[0].link).toBe('/?water=1');
+    expect(ids({ now: at(19), streak: 5 })).toEqual(['d:streak:keep']);
+    expect(ids({ now: at(12), streak: 5 })).not.toContain('d:streak:keep');
+    expect(ids({ now: at(19), streak: 5, gentle: true })).toEqual([]);
+  });
   it('sends each meal reminder once, within two hours', () => {
     const times = { breakfast: '09:00', lunch: '13:00', dinner: '19:00' };
     expect(dueReminder(at(9, 5), [], times, [])).toBe('breakfast');

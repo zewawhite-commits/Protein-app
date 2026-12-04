@@ -12,6 +12,8 @@ export interface Nudge {
   title: string;
   body: string;
   link?: string;
+  /** Picks a more specific icon than the kind's (heart for a like, droplet for water…). */
+  icon?: 'like' | 'comment' | 'follow' | 'message' | 'water' | 'streak';
 }
 
 export const MEAL_TIMES: Record<'breakfast' | 'lunch' | 'dinner', string> = { breakfast: '09:30', lunch: '14:00', dinner: '20:00' };
@@ -22,6 +24,8 @@ export function computeNudges(o: {
   date: string; now: Date; entries: LogEntry[]; totals: Totals; proteinGoal: number; targets: Targets | null; streak: number;
   times?: Partial<Record<'breakfast' | 'lunch' | 'dinner', string>> & { enabled?: boolean; workoutOn?: boolean; workout?: string; weighOn?: boolean; weigh?: string };
   workedOut?: boolean; weighed?: boolean; gentle?: boolean;
+  /** Today's water against the goal; `tracks` = they log water (a goal set or water logged this week). */
+  water?: { ml: number; goal: number; tracks: boolean };
 }): Nudge[] {
   const out: Nudge[] = [];
   const nowMin = o.now.getHours() * 60 + o.now.getMinutes();
@@ -55,8 +59,20 @@ export function computeNudges(o: {
   if (o.targets && nowMin >= 18 * 60 && o.entries.length >= 2 && o.totals.fiber < o.targets.fiber * 0.5) {
     out.push({ id: `${o.date}:tip:fiber`, kind: 'tip', title: 'Low on fibre', body: 'Beans, lentils, vegetables, fruit or whole grains would help.', link: '/add?q=beans cooked' });
   }
-  if (!o.gentle && o.streak >= 3) {
-    out.push({ id: `${o.date}:win:streak`, kind: 'win', title: `${o.streak}-day streak`, body: 'You’ve hit your protein goal several days running. Lovely consistency.' });
+  // Water: only for people who track it, mid-afternoon if under half, evening if under 80%.
+  if (o.water?.tracks && o.water.goal > 0) {
+    const share = o.water.ml / o.water.goal;
+    if ((nowMin >= 15 * 60 && share < 0.5) || (nowMin >= 20 * 60 && share < 0.8)) {
+      const l = (ml: number) => `${(Math.round(ml / 100) / 10).toFixed(1)} L`;
+      out.push({ id: `${o.date}:water`, kind: 'tip', title: 'Water check', icon: 'water', body: `${l(o.water.ml)} of ${l(o.water.goal)} so far today. A glass now helps.`, link: '/?water=1' });
+    }
+  }
+  // Keep a streak going: nothing logged yet by early evening. Gentle wording, never a guilt trip.
+  if (!o.gentle && o.streak >= 2 && o.entries.length === 0 && nowMin >= 18 * 60) {
+    out.push({ id: `${o.date}:streak:keep`, kind: 'meal', title: `Keep your ${o.streak}-day streak going`, icon: 'streak', body: 'Log today’s meals when you’re ready. One meal is a good start.', link: '/add' });
+  }
+  if (!o.gentle && o.streak >= 3 && !out.some((n) => n.id.endsWith(':streak:keep'))) {
+    out.push({ id: `${o.date}:win:streak`, kind: 'win', title: `${o.streak}-day streak`, icon: 'streak', body: 'You’ve hit your protein goal several days running. Lovely consistency.' });
   }
   return out;
 }
