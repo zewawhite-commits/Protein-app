@@ -15,7 +15,7 @@
 
 # ------------------------------------------------------------------ settings you can change
 BRANCH = 'claude/protein-app-audit-jwq2vx'   # where the import code lives on GitHub
-OFF_LIMIT = 750_000          # how many Open Food Facts products to load (lower it if your free database is small)
+OFF_LIMIT = 600_000          # Open Food Facts products to load (600,000 fits Neon's free 1 GB; raise it on a bigger plan)
 USDA_BRANDED = True          # also load USDA branded products (only ones Open Food Facts doesn't already have)
 # RECIPES: download RecipeNLG from https://recipenlg.cs.put.poznan.pl (accept its terms), unzip it,
 # and put full_dataset.csv in Google Drive in a folder called nutivili, then set LOAD_RECIPES = True.
