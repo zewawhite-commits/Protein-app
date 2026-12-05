@@ -1,0 +1,78 @@
+# Loads the whole world food database into the PostgreSQL in the DATABASE_URL secret
+# (Settings > Secrets and variables > Actions > New repository secret). Runs on GitHub's computers:
+# nobody's laptop needs to stay on. Start it from the Actions tab ("Run workflow"). Safe to run again.
+name: Food import
+
+on:
+  workflow_dispatch:
+    inputs:
+      off_limit:
+        description: 'Open Food Facts products to load (0 = all)'
+        default: '0'
+      usda_branded:
+        description: 'Also load USDA branded products (yes/no)'
+        default: 'yes'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: food-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check the database secret
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "::error::Add the DATABASE_URL secret first (Settings > Secrets and variables > Actions)."; exit 1; fi
+      - name: Install
+        run: pip install -q "psycopg[binary]>=3.1"
+      - name: Download the food data
+        working-directory: /mnt
+        run: |
+          sudo chown "$USER" /mnt
+          U=https://fdc.nal.usda.gov/fdc-datasets
+          get() { wget -q -c -O "$2" "$1"; ls -lh "$2"; }
+          get $U/FoodData_Central_sr_legacy_food_csv_2018-04.zip usda_sr.zip
+          get $U/FoodData_Central_foundation_food_csv_2025-12-18.zip usda_foundation.zip
+          get $U/FoodData_Central_survey_food_csv_2024-10-31.zip usda_fndds.zip
+          if [ "${{ inputs.usda_branded }}" = "yes" ]; then get $U/FoodData_Central_branded_food_csv_2025-12-18.zip usda_branded.zip; fi
+          get https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz off.csv.gz
+      - name: Tables
+        run: python -c "import os, psycopg; c = psycopg.connect(os.environ['DATABASE_URL'], autocommit=True); c.execute(open('pipeline/schema.sql').read()); print('Tables ready.')"
+      - name: Import (Open Food Facts, USDA, the app's foods)
+        working-directory: pipeline
+        run: |
+          ARGS=(--fast-load --report /mnt/report.json --off /mnt/off.csv.gz
+                --usda /mnt/usda_sr.zip --usda /mnt/usda_foundation.zip --usda /mnt/usda_fndds.zip
+                --app-foods ../public/data/foods.json --app-foods ../public/data/foods-more.json)
+          if [ "${{ inputs.off_limit }}" != "0" ]; then ARGS+=(--off-limit "${{ inputs.off_limit }}"); fi
+          if [ -f /mnt/usda_branded.zip ]; then ARGS+=(--usda /mnt/usda_branded.zip --usda-branded); fi
+          python -u etl_worldwide.py "${ARGS[@]}"
+      - name: Totals
+        run: |
+          python - <<'PY'
+          import os, psycopg
+          with psycopg.connect(os.environ['DATABASE_URL']) as c:
+              n = c.execute('SELECT count(*) FROM foods').fetchone()[0]
+              size = c.execute('SELECT pg_size_pretty(pg_database_size(current_database()))').fetchone()[0]
+              lines = [f'Done: {n:,} foods. Database size: {size}.', '']
+              lines += [f'- {form}: {k:,}' for form, k in c.execute('SELECT food_form, count(*) FROM foods GROUP BY 1 ORDER BY 2 DESC')]
+          print('\n'.join(lines))
+          open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\n'.join(lines) + '\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: import-report
+          path: /mnt/report.json
+          if-no-files-found: ignore
