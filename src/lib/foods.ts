@@ -420,6 +420,8 @@ function searchTerms(terms: string[], opts: SearchOptions): Food[] {
     if (/\bno added fat\b/.test(it.lower) && !niche) score += 2;
     // Meat, fish, grains and beans are eaten cooked: a raw record would understate a cooked portion.
     if (!wantsRaw && (it.food.state === 'raw' || it.food.state === 'dry') && EATEN_COOKED.test(it.lower)) score -= 8;
+    // Egg yolk or white only when asked: "boiled egg" means the whole egg.
+    if (/\b(yolk|white|albumen)\b/.test(it.lower) && /\begg/.test(it.lower) && !terms.some((t) => /^(yolk|white|albumen)/.test(t))) score -= 12;
     scored.push({ f: it.food, s: score });
   }
   scored.sort((a, b) => b.s - a.s || a.f.name.length - b.f.name.length);

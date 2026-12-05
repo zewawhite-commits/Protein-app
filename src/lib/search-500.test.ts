@@ -55,5 +55,10 @@ describe('search: 500 queries', () => {
 });
 
 describe('foods with "cocktail" in a food name are not mistaken for alcohol', () => {
+  it('boiled egg means the whole egg; yolk or white only when typed', () => {
+    for (const q of ['hard boiled egg', 'boiled egg']) expect(searchFoods(q, { limit: 3 })[0]?.name).not.toMatch(/yolk|white|albumen/i);
+    expect(searchFoods('egg yolk', { limit: 3 })[0]?.name).toMatch(/yolk/i);
+    expect(searchFoods('egg white', { limit: 3 })[0]?.name).toMatch(/white|albumen/i);
+  });
   it('finds cocktail meatballs', () => { expect(searchFoods('meatballs snack', { limit: 3 })[0]?.name).toMatch(/Meatballs snack/); });
 });
