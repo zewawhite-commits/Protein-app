@@ -15,7 +15,9 @@
 
 # ------------------------------------------------------------------ settings you can change
 BRANCH = 'claude/protein-app-audit-jwq2vx'   # where the import code lives on GitHub
-OFF_LIMIT = 600_000          # Open Food Facts products to load (600,000 fits Neon's free 1 GB; raise it on a bigger plan)
+import os as _os
+# Open Food Facts products to load. 600,000 fits Neon's free 1 GB. 0 = all of them (needs a paid plan, ~5 GB).
+OFF_LIMIT = int(_os.environ.get('NUTIVILI_OFF_LIMIT', '600000'))
 USDA_BRANDED = True          # also load USDA branded products (only ones Open Food Facts doesn't already have)
 # RECIPES: download RecipeNLG from https://recipenlg.cs.put.poznan.pl (accept its terms), unzip it,
 # and put full_dataset.csv in Google Drive in a folder called nutivili, then set LOAD_RECIPES = True.
@@ -70,7 +72,7 @@ with psycopg.connect(DB, autocommit=True) as conn:
 print('Tables ready.', flush=True)
 
 cmd = [sys.executable, 'etl_worldwide.py', '--db', DB, '--fast-load', '--report', 'report.json',
-       '--off', off, '--off-limit', str(OFF_LIMIT),
+       '--off', off, *(['--off-limit', str(OFF_LIMIT)] if OFF_LIMIT > 0 else []),
        '--app-foods', f'{RAW}/public/data/foods.json', '--app-foods', f'{RAW}/public/data/foods-more.json']
 for z in usda:
     cmd += ['--usda', z]
