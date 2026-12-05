@@ -37,7 +37,11 @@ try:
 except Exception:
     DB = os.environ.get('DATABASE_URL')
 if not DB:
-    raise SystemExit('Add your database connection string as a Colab secret named DATABASE_URL first (key icon on the left).')
+    # No secret set (on a phone the key icon is hidden): ask for it in a hidden box. It is not saved anywhere.
+    from getpass import getpass
+    DB = getpass('Paste your Neon connection string here, then press Enter: ').strip()
+if not DB.startswith(('postgres://', 'postgresql://')):
+    raise SystemExit('That does not look like a connection string. In Neon tap Connect, then Copy, and run this again.')
 
 run([sys.executable, '-m', 'pip', 'install', '-q', 'psycopg[binary]>=3.1'])
 RAW = f'https://raw.githubusercontent.com/zewawhite-commits/protein-app/{BRANCH}'
