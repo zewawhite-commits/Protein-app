@@ -38,6 +38,7 @@ import hashlib
 import io
 import json
 import math
+import os
 import random
 import re
 import sys
@@ -1069,7 +1070,7 @@ def load_recipes(path: str, w: Writer, ing: Ingredients, fc: dict, limit_rows: i
 
 def main(argv: list[str] | None = None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--db', help='PostgreSQL connection string (or leave out with --dry-run)')
+    ap.add_argument('--db', default=os.environ.get('DATABASE_URL'), help='PostgreSQL connection string (default: $DATABASE_URL; leave out with --dry-run)')
     ap.add_argument('--off', help='Open Food Facts CSV export (.csv or .csv.gz, path or URL)')
     ap.add_argument('--off-limit', type=int, help='stop after this many Open Food Facts products')
     ap.add_argument('--usda', action='append', default=[], help='USDA FoodData Central CSV zip (repeat for several)')

@@ -29,9 +29,15 @@ FOODCOM_CSV = '/content/drive/MyDrive/nutivili/RAW_recipes.csv'
 # ------------------------------------------------------------------ nothing to change below
 import os, subprocess, sys, urllib.request
 
-def run(cmd):
-    print('$', ' '.join('<DATABASE_URL>' if c == DB else c for c in cmd), flush=True)
-    subprocess.run(cmd, check=True)
+def run(cmd, env=None):
+    """Run a step and show its messages here in Colab (Colab hides a sub-program's own output otherwise).
+    The database address is never put on the command line, so it can't appear in an error."""
+    print('$', ' '.join(cmd), flush=True)
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, env=env)
+    for line in p.stdout:
+        print(line, end='', flush=True)
+    if p.wait():
+        raise SystemExit(f'\nThat step stopped (code {p.returncode}). The lines just above say why: send a photo of them.')
 
 try:
     from google.colab import userdata
@@ -54,7 +60,7 @@ for f in ('schema.sql', 'common.py', 'etl_worldwide.py'):
 
 def fetch(url, name):
     if not os.path.exists(name):
-        run(['wget', '-q', '--show-progress', '-c', '-O', name + '.part', url])
+        run(['wget', '-c', '--progress=dot:giga', '-O', name + '.part', url])
         os.rename(name + '.part', name)
     return name
 
@@ -71,7 +77,7 @@ with psycopg.connect(DB, autocommit=True) as conn:
     conn.execute(open('schema.sql').read())
 print('Tables ready.', flush=True)
 
-cmd = [sys.executable, 'etl_worldwide.py', '--db', DB, '--fast-load', '--report', 'report.json',
+cmd = [sys.executable, '-u', 'etl_worldwide.py', '--fast-load', '--report', 'report.json',
        '--off', off, *(['--off-limit', str(OFF_LIMIT)] if OFF_LIMIT > 0 else []),
        '--app-foods', f'{RAW}/public/data/foods.json', '--app-foods', f'{RAW}/public/data/foods-more.json']
 for z in usda:
@@ -91,7 +97,7 @@ elif LOAD_RECIPES:
 else:
     print('Recipes are off this time (LOAD_RECIPES = False); all foods still load.', flush=True)
 
-run(cmd)
+run(cmd, env={**os.environ, 'DATABASE_URL': DB})
 
 with psycopg.connect(DB) as conn:
     total, plus = conn.execute('SELECT count(*), count(*) FILTER (WHERE is_plus) FROM foods').fetchone()
