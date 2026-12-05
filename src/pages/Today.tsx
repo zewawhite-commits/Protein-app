@@ -196,32 +196,25 @@ function HeroCard({ totals, goal, targets, entries, burned = 0, addBurned }: { t
   // Show what's left (default) or what's been eaten; remembered.
   const view = useStore((s) => s.settings.dashView) ?? 'left';
   const updateSettings = useStore((s) => s.updateSettings);
-  // Nutrient focus: protein takes the calories' place and no calorie number is shown.
-  const noCal = useStore((s) => !!s.settings.hideCalories);
-  const showLeft = (noCal ? goal > 0 : !!targets) && view === 'left';
-  const kcalLeft = noCal ? goal - totals.protein : targets ? targets.kcal - totals.kcal : 0;
-  const kcalPct = noCal ? (goal ? totals.protein / goal : 0) : targets ? totals.kcal / targets.kcal : 0;
-  const over = (noCal ? goal > 0 : !!targets) && kcalLeft < 0;
-  const unitWord = noCal ? 'g protein' : 'kcal';
+  // Calories are always shown.
+  const showLeft = !!targets && view === 'left';
+  const kcalLeft = targets ? targets.kcal - totals.kcal : 0;
+  const kcalPct = targets ? totals.kcal / targets.kcal : 0;
+  const over = !!targets && kcalLeft < 0;
+  const unitWord = 'kcal';
 
   // Nutivili AI's signature: an evergreen "fuel gauge" for the day.
   const pct = Math.max(0, Math.min(1, kcalPct));
   return (
     <section className="mt-3 overflow-hidden rounded-[24px] px-4 pb-3 pt-3 text-white" data-testid="hero" style={{ background: 'linear-gradient(140deg, rgb(var(--hero-a)) 0%, rgb(var(--hero-b)) 60%, rgb(var(--hero-c)) 100%)', boxShadow: '0 14px 30px -14px rgb(var(--hero-b) / 0.55)' }}>
       <div className="relative mx-auto w-[150px]">
-        <Gauge pct={pct} over={!!over && !noCal} hasGoal={noCal ? goal > 0 : !!targets} />
+        <Gauge pct={pct} over={over} hasGoal={!!targets} />
         <div className="absolute inset-x-0 bottom-0 text-center">
-          <CountUp value={showLeft ? Math.abs(Math.round(kcalLeft)) : Math.round(noCal ? totals.protein : totals.kcal)} className={cx('num font-extrabold leading-none', Math.abs(kcalLeft) >= 10000 ? 'text-[24px]' : 'text-[28px]')} />
+          <CountUp value={showLeft ? Math.abs(Math.round(kcalLeft)) : Math.round(totals.kcal)} className={cx('num font-extrabold leading-none', Math.abs(kcalLeft) >= 10000 ? 'text-[24px]' : 'text-[28px]')} />
           <p className="text-[11.5px] font-semibold opacity-90">{showLeft ? (over ? `${unitWord} over` : `${unitWord} left`) : `${unitWord} eaten`}</p>
         </div>
       </div>
-      {noCal ? (
-        <div className="mt-2 grid grid-cols-3 gap-2 text-center" data-testid="hero-nocal">
-          <div><p className="num text-[15px] font-bold leading-tight">{fmt(totals.protein)} g</p><p className="text-xs opacity-85">Protein</p></div>
-          <div className="border-x border-white/25"><p className="num text-[15px] font-bold leading-tight">{goal ? `${fmt(goal)} g` : '—'}</p><p className="text-xs opacity-85">Goal</p></div>
-          <div><p className="num text-[15px] font-bold leading-tight">{fmt(totals.fiber, 1)}{totals.incomplete.fiber && '*'} g</p><p className="text-xs opacity-85">Fibre</p></div>
-        </div>
-      ) : targets ? (
+      {targets ? (
         <div className="mt-2 grid grid-cols-3 gap-2 text-center">
           {showLeft
             ? <div><p className="num text-[15px] font-bold leading-tight">{fmt(totals.kcal)}{totals.incomplete.kcal && '*'}</p><p className="text-xs opacity-85">Eaten</p></div>
@@ -232,14 +225,14 @@ function HeroCard({ totals, goal, targets, entries, burned = 0, addBurned }: { t
       ) : (
         <Link to="/profile?edit=1" className="mt-3 block text-center text-sm font-semibold underline">Add height & age for a calorie goal</Link>
       )}
-      {totals.incomplete.kcal && !noCal && (
+      {totals.incomplete.kcal && (
         <p className="mt-2 text-center text-[12px] leading-snug opacity-90">* Some food you logged has no calorie value in its source data, so this total may be low. Tap the food to check or add values.</p>
       )}
       {totals.protein >= goal && goal > 0 && (
         <p className="mt-2 flex items-center justify-center gap-1.5 text-xs font-semibold"><Check size={13} strokeWidth={3} /> Protein goal hit</p>
       )}
       <div className="mt-2.5 flex items-center justify-between gap-2">
-        {(noCal ? goal > 0 : targets) ? (
+        {targets ? (
           <div className="flex rounded-full bg-white/15 p-0.5" role="group" aria-label="Show calories">
             {(['eaten', 'left'] as const).map((v) => (
               <button key={v} onClick={() => updateSettings({ dashView: v })} aria-pressed={view === v} className={cx('h-7 rounded-full px-3 text-[12.5px] font-semibold transition', view === v ? 'bg-white text-[rgb(var(--hero-b))]' : 'text-white/90')}>{v === 'eaten' ? 'Consumed' : 'Remaining'}</button>
@@ -250,6 +243,9 @@ function HeroCard({ totals, goal, targets, entries, burned = 0, addBurned }: { t
       </div>
 
       <Sheet open={allNutrients} onClose={() => setAllNutrients(false)} title="All nutrients">
+        <p className="text-[12px] font-bold uppercase tracking-wide text-silver">Calories</p>
+        <p className="num mt-1 text-[22px] font-extrabold" data-testid="sheet-kcal">{fmt(totals.kcal)}{totals.incomplete.kcal && '*'}<span className="text-[14px] font-medium text-silver">{targets ? ` / ${fmt(targets.kcal)} kcal` : ' kcal'}</span></p>
+        <p className="mb-2 mt-4 text-[12px] font-bold uppercase tracking-wide text-silver">Macros</p>
         <div className="space-y-3">
           <MacroBar label="Protein" value={totals.protein} target={goal} color="protein" />
           <MacroBar label="Carbs" value={totals.carbs} target={targets?.carbs} color="carbs" incomplete={totals.incomplete.carbs} />
@@ -367,7 +363,6 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
   // Protein, carbs and fat always show; the person picks exactly two more (any nutrient we track).
   const saved = useStore((s) => s.settings.homeNutrients) ?? DEFAULT_HOME;
   const extras: HomeNutrient[] = saved.filter((k) => !CORE.includes(k)).slice(0, 2);
-  const chosen: HomeNutrient[] = [...CORE, ...extras];
   const waterMl = useStore((s) => s.water?.[date] ?? 0);
   const dayEntries = useStore((s) => s.entries);
   const noData = useMemo(() => missingAll(dayEntries.filter((e) => e.date === date)), [dayEntries, date]);
@@ -415,8 +410,13 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
     updateSettings({ homeNutrients: [...CORE, ...next], ...(pri?.length ? { priorityNutrients: [...next, ...pri.filter((x) => !next.includes(x) && x !== k)] } : {}) });
   };
   const needle = search.trim().toLowerCase();
-  const all = chosen.map((k) => catalogue[k]).filter(Boolean);
-  const items = simple ? [catalogue.protein] : all;
+  // Calories first and on their own, then a "Macros" group, then the two the person picked.
+  const kcalItem = { label: 'Calories', eaten: totals.kcal, target: targets?.kcal ?? 0, color: 'rgb(var(--accent))', icon: Flame, unit: ' kcal', limit: false, incomplete: totals.incomplete.kcal };
+  const groups: { title: string; rows: [string, typeof kcalItem][] }[] = [
+    { title: 'Calories', rows: [['kcal', kcalItem]] },
+    { title: 'Macros', rows: (simple ? (['protein'] as HomeNutrient[]) : CORE).filter((k) => catalogue[k]).map((k) => [k, catalogue[k] as typeof kcalItem]) },
+    ...(simple || !extras.length ? [] : [{ title: 'Other nutrients', rows: extras.filter((k) => catalogue[k]).map((k) => [k, catalogue[k] as typeof kcalItem] as [string, typeof kcalItem]) }]),
+  ];
   return (
     <div className="card mt-3 p-4" data-testid="nutrition-overview">
       {!simple && (
@@ -425,12 +425,15 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
           <button onClick={() => setPicking(true)} className="hit text-[13px] font-semibold text-accent" data-testid="choose-nutrients">Choose what shows</button>
         </div>
       )}
+      {groups.map((g, gi) => (
+      <div key={g.title} className={cx(gi > 0 && 'mt-3.5 border-t border-line pt-3')} data-testid={`overview-${g.title.toLowerCase().replace(/ /g, '-')}`}>
+      <p className="mb-2 text-[12px] font-bold uppercase tracking-wide text-silver">{g.title}</p>
       <div className="space-y-2.5">
-      {items.map((m) => {
+      {g.rows.map(([key, m]) => {
         const left = m.target - m.eaten;
         const star = m.incomplete ? '*' : '';
         const n1 = (v: number) => fmt(v, Math.abs(v) < 10 && v % 1 ? 1 : 0);
-        const unknown = noData.has(chosen[items.indexOf(m)] ?? '');
+        const unknown = key !== 'kcal' && noData.has(key);
         return (
           <div key={m.label} data-testid="home-nutrient">
             <div className="flex items-center gap-2">
@@ -449,12 +452,14 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
         );
       })}
       </div>
+      </div>
+      ))}
       {!simple && <Link to={`/history?date=${date}&focus=nutrients`} className="mt-3 block text-center text-[14px] font-semibold text-accent" data-testid="view-all-nutrients">View all nutrients ›</Link>}
       {!simple && (
         <>
           <Sheet open={picking} onClose={() => { setPicking(false); setSearch(''); }} title="Nutrients on Home">
             <div data-testid="nutrient-picker">
-              <p className="text-sm text-silver">Protein, carbs and fat always show. Pick any <b className="text-ink">two</b> more ({extras.length} of 2). Everything stays in the Diary under “All nutrients”.</p>
+              <p className="text-sm text-silver">Calories, protein, carbs and fat always show. Pick any <b className="text-ink">two</b> more ({extras.length} of 2). Everything stays in the Diary under “All nutrients”.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {CORE.map((k) => <span key={k} className="chip chip-on !h-10 opacity-70" aria-disabled="true"><Check size={14} strokeWidth={3} />{catalogue[k].label} · always</span>)}
               </div>
@@ -493,7 +498,8 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
 function WelcomeBack() {
   const entries = useStore((s) => s.entries);
   const name = useStore((s) => s.profile?.name);
-  const [hidden, setHidden] = useState(false);
+  // Just signed back in? The "restored" card already says welcome back: never show two.
+  const [hidden, setHidden] = useState(() => { try { return sessionStorage.getItem('provora-restored') === '1'; } catch { return false; } });
   const last = useMemo(() => entries.reduce((m, e) => (e.date > m ? e.date : m), ''), [entries]);
   const today = todayKey();
   if (hidden || !last || last >= addDays(today, -2)) return null;
@@ -534,12 +540,13 @@ function CopyYesterday() {
 
 /** After signing in to an account that already has answers: explain why setup was skipped, and offer to redo it. */
 function Restored() {
+  const name = useStore((s) => s.profile?.name);
   const [show, setShow] = useState(() => { try { return sessionStorage.getItem('provora-restored') === '1'; } catch { return false; } });
   if (!show) return null;
   const close = () => { try { sessionStorage.removeItem('provora-restored'); } catch { /* ignore */ } setShow(false); };
   return (
     <div className="card mt-4 p-5">
-      <p className="text-[17px] font-bold">Welcome back</p>
+      <p className="text-[17px] font-bold">Welcome back{name ? `, ${name}` : ''}</p>
       <p className="mt-1 text-sm leading-relaxed text-silver">This account already had your goals and history, so we restored them instead of asking the setup questions again.</p>
       <div className="mt-4 flex gap-2">
         <button onClick={close} className="btn-primary !h-12 flex-1 text-sm">Looks right</button>

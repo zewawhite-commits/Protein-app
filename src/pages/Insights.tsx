@@ -287,13 +287,13 @@ function BarChart({ series, unit, highlight }: { series: { date: string; protein
 /**
  * Energy balance: what they ate on average against what they burn (measured from their own
  * weigh-ins when there's enough data, otherwise the estimate from their details), as a daily
- * surplus or deficit and the weight change that would mean. Hidden in gentle / no-calories mode.
+ * surplus or deficit and the weight change that would mean. Hidden in gentle mode.
  */
 function EnergyBalance({ range }: { range: number }) {
   const entries = useStore((s) => s.entries);
   const weights = useStore((s) => s.weights);
   const profile = useStore((s) => s.profile);
-  const quiet = useStore((s) => !!s.settings.gentle || !!s.settings.hideCalories);
+  const quiet = useStore((s) => !!s.settings.gentle);
   const unit = useStore((s) => s.settings.bodyUnit);
   const v = useMemo(() => {
     if (!profile) return null;

@@ -207,7 +207,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const burned = useStore((s) => s.exercises.filter((e) => e.date === date).reduce((a, e) => a + e.kcal, 0));
   const targets = adjustTargets(profile ? dailyTargets(profile, goal) : null, settings, date, burned);
   const detailed = tracking === 'detailed';
-  const tiles = (settings.diaryNutrients?.length ? settings.diaryNutrients : detailed ? ['kcal', 'protein', 'carbs', 'fat'] : ['kcal', 'protein']).filter((k) => !(settings.hideCalories && k === 'kcal'));
+  const tiles = (settings.diaryNutrients?.length ? settings.diaryNutrients : detailed ? ['kcal', 'protein', 'carbs', 'fat'] : ['kcal', 'protein']);
   const ownSections = !!settings.mealSetup?.order?.length;
   const skippedList = entries.filter((e) => e.skipped);
   const fromPlan = entries.filter((e) => !e.planned && e.planGrams != null);
@@ -280,7 +280,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
                   <ChevronDown size={16} className={cx('shrink-0 text-dim transition', isClosed && '-rotate-90')} />
                   <span className="min-w-0">
                     <span className="block text-[16px] font-bold">{m.label}{list.length > 0 && <span className="ml-1.5 text-[13px] font-medium text-dim">{list.length}</span>}{m.time && <span className="ml-1.5 text-[12px] font-medium text-dim">· {m.time}</span>}</span>
-                    {list.length > 0 && <span className="num block text-xs text-silver" data-testid="meal-macros">{[settings.hideCalories ? '' : `${fmt(t.kcal)} kcal`, `${fmt(t.protein)} g protein`, detailed ? `${fmt(t.carbs)} g carbs · ${fmt(t.fat)} g fat` : ''].filter(Boolean).join(' · ')}</span>}
+                    {list.length > 0 && <span className="num block text-xs text-silver" data-testid="meal-macros">{[`${fmt(t.kcal)} kcal`, `${fmt(t.protein)} g protein`, detailed ? `${fmt(t.carbs)} g carbs · ${fmt(t.fat)} g fat` : ''].filter(Boolean).join(' · ')}</span>}
                   </span>
                 </button>
                 <div className="flex items-center gap-1.5">
@@ -373,7 +373,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
               : <div className="mt-2"><NutrientBreakdown values={knownTotals(totals, eaten)} incomplete={totals.incomplete} highlight={mine}
                   water={{ ml: waterMl, goal: waterGoal(profile?.bodyWeightKg, settings.waterGoalMl) }}
                   macros={[
-                    ...(settings.hideCalories ? [] : [{ key: 'kcal', label: 'Calories', value: totals.kcal, target: targets?.kcal, unit: 'kcal', incomplete: totals.incomplete.kcal }]),
+                    { key: 'kcal', label: 'Calories', value: totals.kcal, target: targets?.kcal, unit: 'kcal', incomplete: totals.incomplete.kcal },
                     { key: 'protein', label: 'Protein', value: totals.protein, target: goal || undefined, unit: 'g' },
                     { key: 'carbs', label: 'Carbohydrates', value: totals.carbs, target: targets?.carbs, unit: 'g', incomplete: totals.incomplete.carbs },
                     { key: 'netCarbs', label: 'Net carbs', value: Math.max(0, totals.carbs - totals.fiber), unit: 'g', incomplete: totals.incomplete.carbs || totals.incomplete.fiber },

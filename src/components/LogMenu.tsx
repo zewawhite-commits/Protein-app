@@ -24,6 +24,8 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
   // Shortcuts into features that already exist. People can reorder them, hide any, or add the extras (scan, voice, barcode, water).
   const all: Item[] = [
     { id: 'search', icon: Search, label: 'Search food', sub: 'Foods, recipes, your foods', to: `/add${q}` },
+    { id: 'barcode', icon: Barcode, label: 'Scan a barcode', sub: 'Packaged food', to: '/barcode' },
+    { id: 'scan', icon: Camera, label: 'Scan food', sub: 'Photo of your plate', to: `/snap${q}` },
     { id: 'meal', icon: Layers, label: 'Build a meal', sub: 'Combine foods, see totals', to: `/meal${q}` },
     { id: 'recipe', icon: ChefHat, label: 'Create a recipe', sub: 'Ingredients → per serving', to: '/recipe' },
     { id: 'plan', icon: CalendarPlus, label: 'Add to meal plan', sub: 'Pick a day and meal', to: and('/add', 'plan=1') },
@@ -31,20 +33,19 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
     { id: 'workout', icon: Dumbbell, label: 'Log workout', sub: 'Start, follow or record', run: () => { haptic(); onClose(); setPick(true); } },
     { id: 'week', icon: CalendarDays, label: 'Week Plan', sub: 'Plan and organise meals', to: '/coach?view=plan&sub=week' },
     { id: 'grocery', icon: ShoppingCart, label: 'Grocery list', sub: 'Make, save and shop your lists', to: '/grocery' },
-    { id: 'scan', icon: Camera, label: 'Scan food', sub: 'Photo of your plate', to: `/snap${q}` },
     { id: 'voice', icon: Mic, label: 'Say what you ate', sub: 'Speak or type it', to: and('/add', 'voice=1') },
-    { id: 'barcode', icon: Barcode, label: 'Scan a barcode', sub: 'Packaged food', to: '/barcode' },
     { id: 'label', icon: ScanText, label: 'Scan a food label', sub: 'Nutrition facts on the pack', to: and('/snap', 'mode=label') },
     { id: 'water', icon: Droplet, label: 'Log water', sub: 'Glass or bottle', to: '/?water=1' },
     // Only for women who switched the period tracker on (Profile → Wellness).
     ...(canPeriod ? [{ id: 'period', icon: CalendarHeart, label: 'Log period', sub: 'Dates, flow, symptoms', to: '/wellness/cycle?log=1' }] : []),
   ];
-  const EXTRAS = ['scan', 'voice', 'barcode', 'water'];
+  const EXTRAS = ['voice', 'water'];
   const order = [...(menu?.order ?? []).filter((id) => all.some((x) => x.id === id)), ...all.map((x) => x.id).filter((id) => !(menu?.order ?? []).includes(id))];
-  const hidden = new Set(menu?.hidden ?? EXTRAS);
+  // Menus saved before v2 hid barcode and scan by default: bring them back.
+  const hidden = new Set((menu?.hidden ?? EXTRAS).filter((id) => menu?.v === 2 || (id !== 'barcode' && id !== 'scan')));
   const sorted = order.map((id) => all.find((x) => x.id === id)!);
   const items = sorted.filter((x) => !hidden.has(x.id));
-  const saveMenu = (o: string[], h: Set<string>) => updateSettings({ logMenu: { order: o, hidden: [...h] } });
+  const saveMenu = (o: string[], h: Set<string>) => updateSettings({ logMenu: { order: o, hidden: [...h], v: 2 } });
   const move = (id: string, d: -1 | 1) => { const k = order.indexOf(id); const t = k + d; if (t < 0 || t >= order.length) return; haptic(); const next = [...order]; [next[k], next[t]] = [next[t], next[k]]; saveMenu(next, hidden); };
   const flip = (id: string) => { haptic(); const h = new Set(hidden); if (h.has(id)) h.delete(id); else if (order.length - h.size > 1) h.add(id); else return toast('Keep at least one shortcut'); saveMenu(order, h); };
   return (

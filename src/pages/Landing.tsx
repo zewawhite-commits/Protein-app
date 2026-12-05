@@ -42,11 +42,29 @@ type Look = 'dark' | 'light';
 const shot = (look: Look, key: string) => `/site/app-${look}-${key}.webp`;
 
 /** A modern phone frame around a real app screenshot. */
-function Phone({ src, alt, className = '', eager = false }: { src: string; alt: string; className?: string; eager?: boolean }) {
+/** An iPhone 17 Pro, front view, in its real proportions (402 × 874 points): titanium band, black bezel,
+ *  Dynamic Island, status bar and home indicator, with a real screenshot of the app as the screen. */
+function Phone({ src, alt, className = '', eager = false, dark = false }: { src: string; alt: string; className?: string; eager?: boolean; dark?: boolean }) {
+  const fg = dark ? '#fff' : '#111';
   return (
-    <div className={`relative rounded-[2.6rem] bg-[#0b0f0d] p-[9px] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.65)] ring-1 ring-white/10 ${className}`}>
-      <div className="absolute left-1/2 top-[14px] z-10 h-[18px] w-[30%] -translate-x-1/2 rounded-full bg-black" aria-hidden />
-      <img src={src} alt={alt} width={390} height={664} loading={eager ? 'eager' : 'lazy'} decoding="async" className="block aspect-[390/664] w-full rounded-[2.05rem] object-cover object-top" />
+    <div className={`${className.includes('absolute') ? '' : 'relative '}aspect-[426/898] rounded-[15.5%/7.4%] p-[0.7%] shadow-[0_30px_70px_-24px_rgba(0,0,0,0.5)] ${className}`}
+      style={{ background: 'linear-gradient(145deg,#8e8f93 0%,#3b3c3f 30%,#6f7074 55%,#2d2e31 80%,#7d7e82 100%)', containerType: 'inline-size' }}>
+      <div className="h-full w-full rounded-[15%/7.1%] bg-black p-[2.1%]">
+        <div className={`relative flex h-full w-full flex-col overflow-hidden rounded-[13.5%/6.3%] ${dark ? 'bg-[#0d0f0e]' : 'bg-[#f7f6f2]'}`}>
+          <div className="relative flex shrink-0 items-center justify-between px-[8.5%] font-semibold" style={{ height: '6.2%', color: fg, fontSize: '4cqw' }} aria-hidden>
+            <span className="pt-[1%]">9:41</span>
+            <span className="absolute left-1/2 top-[20%] h-[68%] w-[31%] -translate-x-1/2 rounded-full bg-black" />
+            <span className="flex items-center gap-[1.5cqw] pt-[1%]">
+              <svg viewBox="0 0 18 12" style={{ width: '4.4cqw' }} fill={fg}><rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="5.5" width="3" height="6.5" rx="1" /><rect x="10" y="3" width="3" height="9" rx="1" /><rect x="15" y="0" width="3" height="12" rx="1" /></svg>
+              <svg viewBox="0 0 27 13" style={{ width: '6.6cqw' }}><rect x=".5" y=".5" width="23" height="12" rx="3.8" fill="none" stroke={fg} strokeOpacity=".4" /><rect x="2" y="2" width="20" height="9" rx="2.5" fill={fg} /></svg>
+            </span>
+          </div>
+          <img src={src} alt={alt} width={402} height={794} loading={eager ? 'eager' : 'lazy'} decoding="async" className="block min-h-0 w-full flex-1 object-cover object-top" />
+          <div className="flex shrink-0 items-center justify-center" style={{ height: '3%' }} aria-hidden>
+            <span className="h-[22%] w-[33%] rounded-full" style={{ background: fg, opacity: 0.85 }} />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -109,10 +127,10 @@ function AppTour() {
             ))}
           </div>
         </div>
-        <div className="-mx-5 mt-10 flex snap-x snap-mandatory gap-6 overflow-x-auto px-5 pb-4 md:mx-0 md:grid md:grid-cols-5 md:gap-5 md:overflow-visible md:px-0">
-          {SCREENS.map((x, i) => (
-            <figure key={x.key} className={`m-0 w-[64%] shrink-0 snap-center sm:w-[42%] md:w-auto ${i % 2 ? 'md:translate-y-8' : ''}`}>
-              <Phone src={shot(look, x.key)} alt={`Nutivili app: ${x.title}`} />
+        <div className="-mx-5 mt-10 flex snap-x snap-mandatory gap-8 overflow-x-auto px-5 pb-6 md:gap-10">
+          {SCREENS.map((x) => (
+            <figure key={x.key} className="m-0 w-[78%] max-w-[330px] shrink-0 snap-center sm:w-[330px]">
+              <Phone src={shot(look, x.key)} alt={`Nutivili app: ${x.title}`} dark={look === 'dark'} />
               <figcaption className="mt-4">
                 <p className="text-[16px] font-bold">{x.title}</p>
                 <p className="mt-1 text-[14px] leading-relaxed text-silver">{x.text}</p>
@@ -120,7 +138,7 @@ function AppTour() {
             </figure>
           ))}
         </div>
-        <p className="mt-10 text-[12px] text-dim">Real screens from the app, with a sample diary.</p>
+        <p className="mt-10 text-[12px] text-dim">Real screens from the app on an iPhone 17 Pro screen size, with a sample diary. Swipe for more.</p>
       </div>
     </section>
   );
@@ -149,9 +167,12 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
           <nav className="flex items-center gap-2 text-[14px] font-semibold">
             <button type="button" onClick={() => jump('pricing')} className="hidden px-2 text-silver sm:inline">Pricing</button>
             <button type="button" onClick={() => jump('faq')} className="hidden px-2 text-silver sm:inline">FAQ</button>
-            {signedIn ? <button onClick={openApp} className="btn-primary !h-10 !px-4 text-[14px]" data-testid="landing-open-app">Open the app</button> : <>
-            <Link to="/start?login=1" className="px-2 text-silver">Log in</Link>
-            <Link to="/start" className="btn-primary !h-10 !px-4 text-[14px]">Get started</Link></>}
+            {signedIn
+              ? <button onClick={openApp} className="px-2 text-silver" data-testid="landing-login">Log in</button>
+              : <Link to="/start?login=1" className="px-2 text-silver" data-testid="landing-login">Log in</Link>}
+            {signedIn
+              ? <button onClick={openApp} className="btn-primary !h-10 !px-4 text-[14px]" data-testid="landing-signup">Sign up</button>
+              : <Link to="/start" className="btn-primary !h-10 !px-4 text-[14px]" data-testid="landing-signup">Sign up</Link>}
           </nav>
         </div>
       </header>
@@ -169,14 +190,15 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             <h1 className="mt-3 text-[40px] font-extrabold leading-[1.05] tracking-tight md:text-[52px]">Eat the food you love. <span className="text-accent">Know what’s in it.</span></h1>
             <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-silver">Track calories, protein, carbs, vitamins and minerals for the meals you actually eat, from any kitchen in the world. Snap it, say it or search it. Logging takes seconds.</p>
             <div className="mt-7 flex flex-wrap gap-3">
-              {signedIn ? <button onClick={openApp} className="btn-primary !h-12 !px-7">Open the app</button> : <Link to="/start" className="btn-primary !h-12 !px-7">Start free</Link>}
+              {signedIn ? <button onClick={openApp} className="btn-primary !h-12 !px-7">Sign up free</button> : <Link to="/start" className="btn-primary !h-12 !px-7">Sign up free</Link>}
+              {signedIn ? <button onClick={openApp} className="btn-ghost !h-12 !px-7">Log in</button> : <Link to="/start?login=1" className="btn-ghost !h-12 !px-7">Log in</Link>}
               <button type="button" onClick={() => jump('how')} className="btn-ghost !h-12 !px-6">See how it works</button>
             </div>
             <p className="mt-4 text-[13px] text-dim">Free forever plan. No card needed.</p>
           </div>
-          <div className="relative pb-10 md:pb-0" data-testid="landing-hero-visual">
+          <div className="relative pb-28 md:pb-36" data-testid="landing-hero-visual">
             <Pic photos={[HERO]} eager figClass="m-0 md:ml-16" className="aspect-[4/3] w-full rounded-[28px] object-cover shadow-xl" testId="landing-hero-photo" />
-            <Phone src={shot('light', 'food')} alt="Nutivili app: logging a plate of grilled chicken with rice and vegetables" eager className="absolute -bottom-2 left-2 w-[38%] max-w-[210px] -rotate-3 md:bottom-auto md:top-[20%] md:-left-2 md:w-[36%]" />
+            <Phone src={shot('light', 'food')} alt="Nutivili app: logging a plate of grilled chicken with rice and vegetables" eager className="absolute -bottom-4 left-3 z-10 w-[34%] max-w-[240px] -rotate-3 md:-bottom-2 md:-left-6 md:w-[36%]" />
             <div className="absolute right-3 top-3 rounded-2xl border border-white/60 bg-white/75 px-4 py-2.5 text-ink shadow-lg backdrop-blur-xl md:right-5 md:top-5">
               <p className="text-[12px] font-semibold uppercase tracking-wider text-ink/60">½ fillet · 178 g</p>
               <p className="text-[15px] font-bold">Grilled salmon</p>
@@ -281,7 +303,10 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             <div className="p-7 md:p-10">
               <h2 className="text-[30px] font-extrabold leading-tight tracking-tight md:text-[36px]">Start tracking today. It’s free.</h2>
               <p className="mt-3 text-[16px] leading-relaxed text-silver">Set your goal, log your first meal, and see your numbers. Upgrade to Plus only if you want more.</p>
-              {signedIn ? <button onClick={openApp} className="btn-primary mt-6 !h-12 !px-8">Open the app</button> : <Link to="/start" className="btn-primary mt-6 !h-12 !px-8">Start free</Link>}
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                {signedIn ? <button onClick={openApp} className="btn-primary !h-12 !px-8">Sign up free</button> : <Link to="/start" className="btn-primary !h-12 !px-8">Sign up free</Link>}
+                {signedIn ? <button onClick={openApp} className="btn-ghost !h-12 !px-8">Log in</button> : <Link to="/start?login=1" className="btn-ghost !h-12 !px-8">Log in</Link>}
+              </div>
             </div>
             <Pic photos={[DISHES[1], HERO_BACKUP]} figClass="relative m-0 h-full" className="h-full min-h-[220px] w-full object-cover" caption={(x) => <Credit p={x} className="absolute bottom-2 right-3 rounded-md bg-black/55 px-2 py-0.5 !text-white/90" />} />
           </div>

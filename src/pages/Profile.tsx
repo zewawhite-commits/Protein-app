@@ -231,10 +231,6 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
             <p className="mt-1.5 text-xs leading-relaxed text-dim">Extra kcal added to your daily goal on the days you pick; rest days stay as they are.</p>
           </div>
         )}
-        <Row icon={<Beef size={18} />} label="Nutrient focus (hide calories)">
-          <Toggle on={!!settings.hideCalories} onChange={(v) => updateSettings({ hideCalories: v })} label="Nutrient focus" />
-        </Row>
-        <p className="px-4 pb-2 text-xs leading-relaxed text-dim">Home shows protein and fibre instead of calorie numbers. Your calories are still saved.</p>
         <Row icon={<HeartHandshake size={18} />} label="Gentle mode">
           <Toggle on={!!settings.gentle} onChange={(v) => updateSettings({ gentle: v })} label="Gentle mode" />
         </Row>

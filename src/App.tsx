@@ -55,9 +55,36 @@ const PrivacySettings = lazy(() => import('./pages/PrivacySettings'));
 const LiveWorkout = lazy(() => import('./pages/LiveWorkout'));
 const Train = lazy(() => import('./pages/Train'));
 const SharedRecipePage = lazy(() => import('./pages/SharedRecipePage'));
+const PhoneFrame = lazy(() => import('./components/PhoneFrame'));
 const Feed = lazy(() => import('./pages/Groups').then((m) => ({ default: m.CommunityFeedPage })));
 
+/** True inside the phone frame shown on computers (the app runs in an iframe there). */
+const IN_FRAME = (() => { try { return window.self !== window.top; } catch { return true; } })();
+/** A computer with a mouse and a big enough window: show the app inside a life-size iPhone. */
+const DESKTOP_FRAME = (() => {
+  try {
+    if (IN_FRAME || new URLSearchParams(location.search).has('noframe')) return false;
+    return window.matchMedia('(min-width: 900px) and (min-height: 520px) and (hover: hover) and (pointer: fine)').matches && !window.matchMedia('(display-mode: standalone)').matches;
+  } catch { return false; }
+})();
+
 export default function App() {
+  return DESKTOP_FRAME ? <DesktopShell /> : <AppInner />;
+}
+
+/** On a computer: the website stays a normal wide website; the app itself opens inside the phone frame. */
+function DesktopShell() {
+  const path = useLocation().pathname;
+  const profile = useStore((s) => s.profile);
+  const website = path === '/' && (profile ? websiteFirst() : showWebsite(null));
+  useEffect(() => { document.documentElement.dataset.accent = 'green'; document.documentElement.dataset.text = 'md'; }, []);
+  if (website) return <Suspense fallback={null}><Landing signedIn={!!profile} /></Suspense>;
+  // Pages made for reading on any screen stay full width.
+  if (path === '/r' || (!profile && (path === '/privacy' || path === '/terms' || path === '/refunds'))) return <AppInner />;
+  return <Suspense fallback={null}><PhoneFrame /></Suspense>;
+}
+
+function AppInner() {
   useThemeSync();
   useEffect(() => { void refreshPremium(); }, []);
   // A daily copy of the data on this device, for restoring after a mistake.
@@ -69,7 +96,10 @@ export default function App() {
   const profile = useStore((s) => s.profile);
   // Legal pages open from the welcome screen too, before a profile exists.
   const path = useLocation().pathname;
-  const website = path === '/' && (profile ? websiteFirst() : showWebsite(session));
+  const website = !IN_FRAME && path === '/' && (profile ? websiteFirst() : showWebsite(session));
+  // Inside the phone frame: keep the browser's address bar on the page shown, so a refresh stays there.
+  const search = useLocation().search;
+  useEffect(() => { if (IN_FRAME) try { window.top!.history.replaceState(null, '', path + search); } catch { /* not allowed */ } }, [path, search]);
   // Once this tab shows the app (or sign-up), Home stays the app — signing in never bounces to the website.
   useEffect(() => { if (!website) try { sessionStorage.setItem(IN_APP, '1'); } catch { /* storage blocked */ } }, [website]);
   // Pink is a choice inside the app only: the website and the sign-up screens are always green.

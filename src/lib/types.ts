@@ -254,7 +254,8 @@ export interface Settings {
   /** Accent colour (green by default); works with light and dark. */
   accent?: 'green' | 'pink';
   /** The + menu: the order of its shortcuts and the ones switched off (ids from LogMenu). */
-  logMenu?: { order: string[]; hidden: string[] };
+  /** v2: barcode and scan are on the menu by default (older saved menus had them hidden). */
+  logMenu?: { order: string[]; hidden: string[]; v?: number };
   /** Text size inside the app: default, larger or largest (scales the whole app evenly). */
   textSize?: 'md' | 'lg' | 'xl';
   bodyUnit: BodyUnit;
@@ -273,6 +274,7 @@ export interface Settings {
   /** Nutrient tiles shown at the top of the Diary (default calories, protein, carbs, fat). */
   diaryNutrients?: string[];
   /** Nutrient focus: hide calorie numbers on Home and show protein first. */
+  /** No longer used: calories are always shown. Kept so older saved settings still load. */
   hideCalories?: boolean;
   /** Gentle mode: no streaks and no over-target notices — for people who find them stressful. */
   gentle?: boolean;

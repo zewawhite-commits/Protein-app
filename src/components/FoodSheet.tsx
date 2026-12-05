@@ -288,6 +288,20 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
         </button>
       </div>
 
+      {/* Calories and macros for the amount chosen, right at the top so nobody has to scroll for them. */}
+      <div className="rounded-2xl bg-surface px-4 py-3" style={{ boxShadow: 'var(--shadow)' }} data-testid="sheet-summary">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="num text-[26px] font-extrabold leading-none">{n.kcal == null ? '—' : fmt(n.kcal)}<span className="ml-1 text-[15px] font-semibold text-silver">kcal</span></p>
+          <p className="num text-[13px] font-medium text-silver">for {fmt(g)} g</p>
+        </div>
+        <p className="mt-2 text-[11px] font-bold uppercase tracking-wide text-silver">Macros</p>
+        <div className="mt-1 flex gap-3 text-[14px]">
+          {([['Protein', n.protein, 'protein'], ['Carbs', n.carbs, 'carbs'], ['Fat', n.fat, 'fat']] as const).map(([l, v, c]) => (
+            <span key={l} className="flex items-center gap-1.5"><span className={cx('h-2 w-2 rounded-full', MACRO_COLOR[c])} /><b className="num">{v == null ? '—' : fmt(v, v < 10 ? 1 : 0)} g</b><span className="text-silver">{l.toLowerCase()}</span></span>
+          ))}
+        </div>
+      </div>
+
       {/* Weight */}
       <div className="card p-5">
         {!entry && variants && onSwitchFood && (
@@ -502,7 +516,8 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
             <span className="mt-1 text-center text-[12px] font-medium leading-tight text-silver">today’s protein{g > 0 ? ' with this' : ' so far'}</span>
           </div>
         </div>
-        <div className="mt-4 grid grid-cols-4 gap-2 text-center">
+        <p className="mt-4 text-[12px] font-bold uppercase tracking-wide text-silver">Macros</p>
+        <div className="mt-1.5 grid grid-cols-4 gap-2 text-center">
           {([['Protein', n.protein, 'protein'], ['Carbs', n.carbs, 'carbs'], ['Fat', n.fat, 'fat'], ['Fibre', n.fiber, 'fiber']] as const).map(([l, v, c]) => (
             <div key={l} className="rounded-2xl bg-raised px-1 py-2">
               <span className={cx('mx-auto mb-1 block h-1.5 w-5 rounded-full', MACRO_COLOR[c])} />

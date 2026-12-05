@@ -44,7 +44,8 @@ export async function fetchPlans(): Promise<{ plans: PlanInfo[]; accountRequired
 
 export async function startCheckout(email: string, plan: PlanId): Promise<void> {
   const { url } = await call<{ url: string }>('checkout', { body: { email, plan }, token: await accessToken() });
-  window.location.assign(url);
+  // Payment pages refuse to open inside the phone frame on computers, so leave it for the whole tab.
+  try { (window.top ?? window).location.assign(url); } catch { window.location.assign(url); }
 }
 
 /** Restore Premium for the signed-in account (no receipt needed). */
