@@ -126,6 +126,7 @@ export function useCoachContext(): CoachContext {
     else progress.push('No workouts logged in the last 7 days.');
     if (now != null) progress.push(`7-day average weight ${now.toFixed(1)} kg${prev != null ? ` (${now - prev >= 0 ? '+' : ''}${(now - prev).toFixed(1)} kg vs the week before)` : ''}.`);
     if (weights.length >= 2) { const first = weights[0], last = weights[weights.length - 1]; progress.push(`Since they started weighing in (${first.date}): ${first.kg} kg → ${last.kg} kg.`); }
+    { const sw = st0().profile?.startWeightKg; if (sw != null && weights.length) progress.push(`Starting weight they set: ${sw} kg (latest ${weights[weights.length - 1].kg} kg).`); }
     // Body measurements: latest per site and change since the first.
     const sites = new Map<string, { first: number; last: number }>();
     for (const m of [...(st.measurements ?? [])].sort((a, b) => a.date.localeCompare(b.date))) { const c = sites.get(m.site); sites.set(m.site, { first: c?.first ?? m.cm, last: m.cm }); }

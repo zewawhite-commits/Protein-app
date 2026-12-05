@@ -183,6 +183,8 @@ export interface Profile {
   avoid?: string[];
   /** Weight the person wants to reach (kg), and how fast (kg per week). */
   goalWeightKg?: number;
+  /** Starting weight they set by hand; when missing, their first weigh-in is used. */
+  startWeightKg?: number;
   paceKgPerWeek?: number;
   /** What gets in the way (from onboarding); shared with the AI coach. */
   obstacles?: string[];

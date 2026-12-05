@@ -27,7 +27,8 @@ export function WeightAndStreak() {
   const weights = useStore((s) => s.weights);
   const [open, setOpen] = useState(false);
   const current = weights.length ? weights[weights.length - 1].kg : profile?.bodyWeightKg ?? null;
-  const start = weights.length ? weights[0].kg : current;
+  const start = profile?.startWeightKg ?? (weights.length ? weights[0].kg : current);
+  const [startOpen, setStartOpen] = useState(false);
   const goal = profile?.goalWeightKg;
   const pct = current && start && goal && start !== goal ? Math.max(0, Math.min(1, (start - current) / (start - goal))) : 0;
   const { streak, days } = useLogStreak();
@@ -48,6 +49,7 @@ export function WeightAndStreak() {
               </>
             ) : <p className="mt-2 text-sm text-silver">Set a goal in Goals</p>}
             {current && !weights.length && <p className="mt-1 text-xs text-dim">From your profile — log today’s weight below</p>}
+            <button onClick={() => { haptic(); setStartOpen(true); }} className="num mt-1 text-[13px] font-semibold text-silver underline decoration-dotted underline-offset-4" data-testid="start-weight">Start {start ? `${fmt(fromKg(start, unit), 1)} ${unit}` : 'not set'} · Edit</button>
           </div>
           <button onClick={() => { haptic(); setOpen(true); }} className="flex h-12 items-center justify-between bg-primary px-4 text-sm font-bold text-on-primary transition active:opacity-90">
             Log weight <ArrowRight size={17} />
@@ -69,6 +71,7 @@ export function WeightAndStreak() {
         </div>
       </div>
       <LogWeightSheet open={open} onClose={() => setOpen(false)} current={current} />
+      <StartWeightSheet open={startOpen} onClose={() => setStartOpen(false)} start={start} />
     </>
   );
 }
@@ -100,6 +103,38 @@ function LogWeightSheet({ open, onClose, current }: { open: boolean; onClose: ()
 
 type WRange = '90' | '182' | '365' | 'all';
 
+/** Edit the starting weight used for progress towards the goal. */
+function StartWeightSheet({ open, onClose, start }: { open: boolean; onClose: () => void; start: number | null }) {
+  const unit = useStore((s) => s.settings.bodyUnit);
+  const profile = useStore((s) => s.profile);
+  const saveProfile = useStore((s) => s.saveProfile);
+  const firstLogged = useStore((s) => s.weights[0]?.kg);
+  const [v, setV] = useState('');
+  useEffect(() => { if (open) setV(start ? String(round1(fromKg(start, unit))) : ''); }, [open, start, unit]);
+  const n = Number(v.replace(',', '.'));
+  const valid = v.trim() !== '' && n > 0 && toKg(n, unit) >= 20 && toKg(n, unit) <= 400;
+  const save = (kg: number | undefined) => {
+    if (!profile) return;
+    saveProfile({ ...profile, startWeightKg: kg });
+    toast(kg == null ? 'Starting weight reset to your first weigh-in' : 'Starting weight saved');
+    onClose();
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title="Starting weight">
+      <p className="text-[14px] text-silver">Where you started, used to show progress towards your goal. Your logged weights don’t change.</p>
+      <div className="relative mt-3">
+        <input inputMode="decimal" className="field num pr-12" value={v} onChange={(e) => setV(e.target.value.replace(/[^\d.,]/g, '').slice(0, 6))} aria-label={`Starting weight in ${unit}`} data-testid="start-weight-input" />
+        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-silver">{unit}</span>
+      </div>
+      {v.trim() !== '' && !valid && <p className="mt-2 text-[13px] text-warn">Enter a weight between {fmt(fromKg(20, unit))} and {fmt(fromKg(400, unit))} {unit}.</p>}
+      <button disabled={!valid || !profile} onClick={() => save(round1(toKg(n, unit)))} className="btn-primary mt-4 w-full" data-testid="start-weight-save">Save</button>
+      {profile?.startWeightKg != null && firstLogged != null && (
+        <button onClick={() => save(undefined)} className="btn-ghost mt-2 w-full" data-testid="start-weight-reset">Use my first weigh-in ({fmt(fromKg(firstLogged, unit), 1)} {unit})</button>
+      )}
+    </Sheet>
+  );
+}
+
 export function WeightChart() {
   const unit = useStore((s) => s.settings.bodyUnit);
   const weights = useStore((s) => s.weights);
@@ -123,7 +158,8 @@ export function WeightChart() {
   const x = (d: string) => P + (pts.length < 2 ? (W - 2 * P) / 2 : ((fromKey(d).getTime() - t0) / (t1 - t0 || 1)) * (W - 2 * P));
   const y = (v: number) => P + (1 - (v - lo) / (hi - lo || 1)) * (H - 2 * P);
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${y(vals[i]).toFixed(1)}`).join(' ');
-  const first = weights[0]?.kg, last = weights[weights.length - 1]?.kg;
+  const startKg = useStore((s) => s.profile?.startWeightKg);
+  const first = startKg ?? weights[0]?.kg, last = weights[weights.length - 1]?.kg;
   const pct = goalKg && first != null && last != null && first !== goalKg ? Math.round(Math.max(0, Math.min(1, (first - last) / (first - goalKg))) * 100) : null;
   const a = active != null ? pts[active] : null;
   // Rolling averages smooth out day-to-day swings.

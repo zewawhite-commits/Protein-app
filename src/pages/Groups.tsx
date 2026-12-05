@@ -707,7 +707,7 @@ function PersonSheet({ groupId, person, me, onClose, onEdit }: { groupId: string
             {p.username && <p className="text-sm text-silver">@{p.username}</p>}
             <div className="mt-2 flex items-center justify-center gap-2">
               <span className="num rounded-full bg-raised px-3 py-1 text-[13px] font-semibold text-silver">{posts?.length ?? '–'} posts</span>
-              <span className="num flex items-center gap-1 rounded-full bg-accent/10 px-3 py-1 text-[13px] font-semibold text-accent" data-testid="profile-streak">🔥 {p.streak ?? 0}-day streak</span>
+              {(p.streak ?? 0) > 0 && <span className="num flex items-center gap-1 rounded-full bg-accent/10 px-3 py-1 text-[13px] font-semibold text-accent" data-testid="profile-streak"><Flame size={14} /> {p.streak}-day streak</span>}
             </div>
             {person?.id === me && <button onClick={onEdit} className="btn-ghost mt-3 w-full"><UserRound size={17} /> Edit profile</button>}
             {person && person.id !== me && (
