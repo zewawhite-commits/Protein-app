@@ -18,6 +18,19 @@ const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const accountsEnabled = !!(url && anon);
 export const supabase: SupabaseClient | null = accountsEnabled ? createClient(url!, anon!, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
 
+/**
+ * After a Google or email-link sign-in, Supabase clears the token with `location.hash = ''`, which leaves a bare
+ * "#" at the end of the address (nutivili.com/#). Take it off so the address always looks clean.
+ */
+function stripEmptyHash() {
+  if (typeof window !== 'undefined' && window.location.href.endsWith('#')) window.history.replaceState(window.history.state, '', window.location.href.slice(0, -1));
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('hashchange', stripEmptyHash);
+  stripEmptyHash();
+  supabase?.auth.onAuthStateChange(() => setTimeout(stripEmptyHash, 0));
+}
+
 /** Where to land after an email/Google sign-in: the page you were on. */
 const returnUrl = () => `${window.location.origin}${window.location.pathname}${window.location.search}`;
 

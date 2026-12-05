@@ -210,7 +210,7 @@ export default function AddFood() {
             ? showHidden
               ? <>Showing all matches, including {hiddenByDiet.length} that aren’t {plantOnly}. <button onClick={() => setShowHidden(false)} className="font-semibold text-accent">Hide them</button></>
               : <>{hiddenByDiet.length} {hiddenByDiet.length === 1 ? 'match isn’t' : 'matches aren’t'} {plantOnly} (e.g. {splitName(hiddenByDiet[0].name).title}). <button onClick={() => setShowHidden(true)} className="font-semibold text-accent" data-testid="show-hidden">Show {hiddenByDiet.length === 1 ? 'it' : 'them'}</button></>
-            : <>Showing {plantOnly} foods only. <Link to="/settings#diet" className="font-semibold text-accent">Change your dietary preference in Settings.</Link></>}
+            : <>Showing {plantOnly} foods only. <Link to="/settings?s=diet" className="font-semibold text-accent">Change your dietary preference in Settings.</Link></>}
         </p>
       )}
       {searching && hiddenByAllergy.length > 0 && (
