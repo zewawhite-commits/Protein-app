@@ -5,6 +5,11 @@
 #   curl -fsSL https://raw.githubusercontent.com/zewawhite-commits/protein-app/claude/protein-app-audit-jwq2vx/pipeline/oracle_setup.sh | bash
 #
 # What it does (safe to run again):
+# Or, with no Terminal at all: when creating the server, open "Show advanced options" > "Management" >
+# "Paste cloud-init script" and paste these two lines (it then sets itself up on first start):
+#   #!/bin/bash
+#   sudo -u ubuntu -i bash -c "curl -fsSL https://raw.githubusercontent.com/zewawhite-commits/protein-app/claude/protein-app-audit-jwq2vx/pipeline/oracle_setup.sh | bash" > /var/log/nutivili-setup.log 2>&1
+#
 #   1. installs PostgreSQL + Python on this server
 #   2. makes a database "nutivili" with a random password, saved only on this server (~/nutivili/db.env)
 #   3. downloads Open Food Facts + USDA (all of it: there is room) and loads every food
@@ -110,7 +115,15 @@ with psycopg.connect(os.environ['DATABASE_URL']) as c:
 PY
 RUN
 chmod +x run_import.sh
-nohup ./run_import.sh > import.log 2>&1 &
+# Run as its own service, so it survives logging out (and works when started by cloud-init at first boot).
+if systemctl is-active --quiet nutivili-import; then
+  echo "An import is already running."
+else
+  sudo systemctl reset-failed nutivili-import 2>/dev/null || true
+  sudo systemd-run --quiet --unit=nutivili-import --uid="$(id -u)" --gid="$(id -g)" --setenv=HOME="$HOME" \
+    --working-directory="$HOME_DIR" -p StandardOutput=append:"$HOME_DIR/import.log" -p StandardError=append:"$HOME_DIR/import.log" \
+    "$HOME_DIR/run_import.sh"
+fi
 echo
 echo "Started. The import keeps going even if you close this window."
 echo "To watch it:   tail -f ~/nutivili/import.log      (press Ctrl+C to stop watching; the import keeps running)"
