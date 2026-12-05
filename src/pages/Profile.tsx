@@ -10,6 +10,7 @@ import { Link2, Beef, Bell, Type, Settings, CalendarHeart, Target, Utensils, Arr
 import { useStore, exportData } from '@/store/useStore';
 import { cancelSubscription, fetchBilling, isPremiumActive, manageSubscription, type Billing } from '@/lib/premium';
 import { SUPPORT_EMAIL } from '@/pages/Legal';
+import { ImportHistoryRow } from '@/components/ImportHistory';
 import { setMarketingOptIn } from '@/lib/account';
 import { accountsEnabled, cleanPhone, deleteAccount, linkGoogle, setPhoneNumber, signOut, syncNow, useSession, useSyncStatus, validPhone } from '@/lib/account';
 import { useOnline } from '@/lib/online';
@@ -261,6 +262,7 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
         <ShareReportRow Row={Row} />
         <button onClick={download} className="w-full"><Row icon={<Download size={18} />} label="Export backup" chevron /></button>
         <button onClick={() => fileRef.current?.click()} className="w-full"><Row icon={<Upload size={18} />} label="Restore backup" chevron /></button>
+        <ImportHistoryRow Row={Row} />
         <AutoBackups />
         <button onClick={() => { if (confirm('Answer the setup questions again? Your food log and history stay.')) useStore.setState({ profile: null }); }} className="w-full"><Row icon={<RotateCcw size={18} />} label="Update your preferences" chevron /></button>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
