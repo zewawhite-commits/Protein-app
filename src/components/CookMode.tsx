@@ -3,10 +3,10 @@ import { createPortal } from 'react-dom';
 import { Check, Pause, Play, RotateCcw, Thermometer, X } from 'lucide-react';
 import { cx } from './ui';
 import { haptic, toast } from './fx';
+import { HEAT } from '@/lib/heat';
 
 export interface CookModeStep { text: string; minutes?: number; heat?: string; oven_c?: number }
 
-const HEAT_WORDS: Record<string, string> = { low: 'Low heat', 'medium-low': 'Medium-low heat', medium: 'Medium heat', 'medium-high': 'Medium-high heat', high: 'High heat' };
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
 
 /** Keeps the screen on while cooking (where the browser allows it). */
@@ -90,7 +90,7 @@ export function CookMode({ title, servings, ingredients, steps, onClose }: { tit
               </button>
               {(step.heat || step.oven_c) && (
                 <div className="mt-3 flex flex-wrap gap-2 pl-11">
-                  {step.heat && HEAT_WORDS[step.heat] && <span className="rounded-full bg-raised px-3 py-1 text-[14px] font-semibold">🔥 {HEAT_WORDS[step.heat]}</span>}
+                  {step.heat && HEAT[step.heat] && <span className="rounded-2xl bg-raised px-3 py-1.5 text-[14px] font-semibold">🔥 {HEAT[step.heat].name} · dial {HEAT[step.heat].dial} of 9 · pan ~{HEAT[step.heat].panC}°C</span>}
                   {step.oven_c ? <span className="inline-flex items-center gap-1 rounded-full bg-raised px-3 py-1 text-[14px] font-semibold"><Thermometer size={14} /> Oven {step.oven_c}°C</span> : null}
                 </div>
               )}

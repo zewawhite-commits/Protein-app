@@ -12,6 +12,7 @@ import { FoodVisual } from './FoodIcon';
 import { FoodSheet } from './FoodSheet';
 import { Sheet, cx, fmt } from './ui';
 import { haptic, toast } from './fx';
+import { HEAT, heatText } from '@/lib/heat';
 
 /** Recipes with full steps, served from the food database (/api/recipes). */
 export interface CookCard { id: string; name: string; meal: string; minutes: number | null; servings: number | null; kcal: number | null; protein: number | null; image: string | null; plus: boolean; source: string }
@@ -27,7 +28,6 @@ const MEALS: [string, string][] = [['', 'All'], ['breakfast', 'Breakfast'], ['lu
 const COLLECTIONS: [string, string][] = [['high_protein', 'High protein'], ['quick', 'Quick (20 min)'], ['low_calorie', 'Under 400 kcal'], ['vegetarian', 'Vegetarian']];
 /** Where a logged serving goes: the day and meal the person came from (Diary → Add food → Choose recipe). */
 export interface LogTo { date: string; meal?: Meal }
-const HEAT: Record<string, [number, string]> = { low: [1, 'Low heat'], 'medium-low': [2, 'Medium-low heat'], medium: [3, 'Medium heat'], 'medium-high': [4, 'Medium-high heat'], high: [5, 'High heat'] };
 
 const api = (path: string) => fetch(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
 
@@ -58,9 +58,9 @@ function HeatBadge({ heat }: { heat: string }) {
   const h = HEAT[heat];
   if (!h) return null;
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-[12px] font-semibold" aria-label={h[1]}>
-      <span className="flex">{Array.from({ length: 5 }, (_, i) => <Flame key={i} size={12} className={i < h[0] ? 'text-[#f97316]' : 'text-line'} fill={i < h[0] ? 'currentColor' : 'none'} />)}</span>
-      {h[1]}
+    <span className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-raised px-2 py-0.5 text-[12px] font-semibold" aria-label={heatText(h)}>
+      <span className="flex">{Array.from({ length: 5 }, (_, i) => <Flame key={i} size={12} className={i < h.level ? 'text-[#f97316]' : 'text-line'} fill={i < h.level ? 'currentColor' : 'none'} />)}</span>
+      {h.name} · dial {h.dial} of 9 · pan ~{h.panC}°C
     </span>
   );
 }
