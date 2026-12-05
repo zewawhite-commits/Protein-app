@@ -6,12 +6,12 @@ import { SignInButtons } from '@/components/SignIn';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEffect } from 'react';
-import { Beef, Bell, Type, Settings, CalendarHeart, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
+import { Link2, Beef, Bell, Type, Settings, CalendarHeart, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
 import { useStore, exportData } from '@/store/useStore';
 import { cancelSubscription, fetchBilling, isPremiumActive, manageSubscription, type Billing } from '@/lib/premium';
 import { SUPPORT_EMAIL } from '@/pages/Legal';
 import { setMarketingOptIn } from '@/lib/account';
-import { accountsEnabled, cleanPhone, deleteAccount, setPhoneNumber, signOut, syncNow, useSession, useSyncStatus, validPhone } from '@/lib/account';
+import { accountsEnabled, cleanPhone, deleteAccount, linkGoogle, setPhoneNumber, signOut, syncNow, useSession, useSyncStatus, validPhone } from '@/lib/account';
 import { useOnline } from '@/lib/online';
 import { usePendingSync } from '@/components/NetStatus';
 import { toast } from '@/components/fx';
@@ -386,14 +386,23 @@ function AccountCard() {
     );
   }
   const viaGoogle = session.user.app_metadata?.provider === 'google';
+  // Every way into this account (email code, Google…), so they can see them and add Google.
+  const ways = [...new Set((session.user.identities ?? []).map((i) => i.provider))];
+  const hasGoogle = ways.includes('google') || viaGoogle;
+  const hasEmail = ways.includes('email') || !viaGoogle;
   return (
     <Group title="Account">
       <Row icon={<Cloud size={18} />} label="Signed in as">
         <span className="max-w-[55%] truncate text-sm font-semibold text-silver">{session.user.email}</span>
       </Row>
       <Row icon={<ShieldCheck size={18} />} label="Sign-in method">
-        <span className="text-sm font-semibold text-silver">{viaGoogle ? 'Google' : 'Email code'}</span>
+        <span className="text-sm font-semibold text-silver" data-testid="signin-ways">{[hasEmail && 'Email code', hasGoogle && 'Google'].filter(Boolean).join(' + ')}</span>
       </Row>
+      {!hasGoogle && (
+        <button onClick={() => void run(linkGoogle)} disabled={busy} className="w-full" data-testid="link-google">
+          <Row icon={<Link2 size={18} />} label="Link your Google account"><span className="text-xs text-silver">Sign in either way</span></Row>
+        </button>
+      )}
       <SyncRow userId={session.user.id} />
       <PhoneRow saved={(session.user.user_metadata?.phone_number as string | undefined) ?? ''} />
       <button onClick={() => { if (confirm('Sign out? Your log is saved to your account and removed from this phone.')) signOut().catch((e) => alert((e as Error).message)); }} className="w-full"><Row icon={<LogOut size={18} />} label="Sign out" chevron /></button>
@@ -409,7 +418,7 @@ function AccountCard() {
         <Row icon={<Trash2 size={18} />} label={busy ? 'Deleting…' : 'Delete account'} danger />
       </button>
       {note && <p className="px-4 pb-3 text-sm text-silver">{note}</p>}
-      <p className="px-4 pb-3 pt-1 text-xs text-dim">You can always sign in with Google or a one-time email code. A password is optional.</p>
+      <p className="px-4 pb-3 pt-1 text-xs text-dim">You can always sign in with Google or a one-time email code. The same email address opens the same account either way; link Google to use a different Google address. A password is optional.</p>
     </Group>
   );
 }

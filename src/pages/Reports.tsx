@@ -1,7 +1,7 @@
 import { waterGoal } from '@/components/Water';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, Download, MessageCircle } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Download, MessageCircle } from 'lucide-react';
 import { reportAdvice } from '@/lib/reportAdvice';
 import { MEAL_ORDER as MEALS, mealLabel } from '@/lib/meals';
 import { useStore } from '@/store/useStore';
@@ -13,8 +13,9 @@ import { Segmented, cx, fmt } from '@/components/ui';
 import { downloadReport, reportFileName } from '@/lib/dailyReport';
 import { activityName } from '@/lib/exercise';
 import { fmtSleep } from '@/components/Sleep';
-import { NutrientList, usePriorityNutrients } from '@/components/Nutrients';
-import { EXTRA_KEYS, type ExtraKey } from '@/lib/nutrients';
+import { NutrientList, fmtAmount, usePriorityNutrients } from '@/components/Nutrients';
+import { toast } from '@/components/fx';
+import { EXTRA_KEYS, NUTRIENTS, type ExtraKey } from '@/lib/nutrients';
 
 type Period = 'day' | 'week' | 'month' | 'year' | 'custom';
 
@@ -109,6 +110,23 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
   ];
 
   const periodWord = period === 'custom' ? `${span} days` : period;
+  /** A plain-text summary they can paste into any AI assistant (nothing is sent anywhere by this). */
+  const copyForAi = async () => {
+    const lines = [
+      `My nutrition summary from Nutivili, ${r.label}.`,
+      `Days logged: ${now.logged} of ${length} (days not logged are left out, not counted as zero).`,
+      'Daily averages on logged days:',
+      ...rows.filter(([, v]) => v !== '—').map(([l, v]) => `- ${l}: ${v}`),
+      ...myExtra.filter((k) => now.extra[k] != null).map((k) => `- ${NUTRIENTS[k].label}: ${fmtAmount(now.extra[k]!, NUTRIENTS[k].unit)}${now.extraGaps[k] ? ' (some foods have no value, so it may be higher)' : ''}`),
+      targets && st.profile ? `My daily targets: ${fmt(targets.kcal)} kcal, ${fmt(dailyGoal(st.profile))} g protein, ${fmt(targets.carbs)} g carbs, ${fmt(targets.fat)} g fat.` : '',
+      now.top.length ? `Foods I logged most: ${now.top.map(([n, c]) => `${n} (${c}×)`).join(', ')}.` : '',
+      now.workouts ? `Workouts: ${now.workouts} (${now.minutes} minutes).` : '',
+      now.weightChange != null ? `Weight change: ${now.weightChange >= 0 ? '+' : '−'}${w(Math.abs(now.weightChange))}.` : '',
+      'These are numbers from my own food diary, not medical data.',
+    ].filter(Boolean);
+    try { await navigator.clipboard.writeText(lines.join('\n')); toast('Copied. Paste it into any AI assistant.'); }
+    catch { toast('Couldn’t copy on this device.'); }
+  };
   const advice = reportAdvice(
     { logged: now.logged, days: length, kcal: now.kcal, protein: now.protein, fiber: now.fiber, proteinDays: now.proteinDays, workouts: now.workouts, weightChange: now.weightChange, water: now.water },
     before.logged ? { logged: before.logged, days: length, kcal: before.kcal, protein: before.protein, fiber: before.fiber, proteinDays: before.proteinDays, workouts: before.workouts, weightChange: before.weightChange, water: before.water } : null,
@@ -157,6 +175,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
       <header className={embedded ? 'flex items-center justify-end gap-3 pb-3 print:hidden' : 'pt-safe flex items-center gap-3 pb-4 print:hidden'}>
         {!embedded && <button onClick={() => nav(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>}
         {!embedded && <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Reports</h1>}
+        <button onClick={() => void copyForAi()} className="chip !h-10" data-testid="report-copy-ai" aria-label="Copy a text summary for an AI assistant"><Copy size={15} /> Copy for AI</button>
         <button onClick={() => void savePdf()} className="chip !h-10" data-testid="report-pdf"><Download size={15} /> PDF</button>
         <button onClick={() => void saveAllPdf()} className="chip !h-10" data-testid="report-all"><Download size={15} /> All</button>
       </header>

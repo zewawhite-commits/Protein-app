@@ -28,6 +28,17 @@ export async function signInWithGoogle() {
 }
 
 /**
+ * Adds Google as a second way into the account they're signed in to (Profile → Account).
+ * Google and email codes for the same address already open the same account; this is for a different Google address.
+ * Needs "Manual linking" switched on in Supabase (Authentication → Sign In / Providers).
+ */
+export async function linkGoogle() {
+  if (!supabase) return;
+  const { error } = await supabase.auth.linkIdentity({ provider: 'google', options: { redirectTo: returnUrl() } });
+  if (error) throw new Error(/manual linking|not enabled|disabled/i.test(error.message) ? 'Linking another sign-in isn’t switched on yet. Please try again later.' : friendly(error.message));
+}
+
+/**
  * Emails a 6-digit sign-in code (and a link, if the email template includes one).
  * The Supabase "Magic Link" template must contain {{ .Token }} for the code to appear.
  */
