@@ -13,6 +13,7 @@ import { admin, userFromToken } from './_lib/accounts.js';
 import { isAdmin } from './_lib/quota.js';
 import { PHOTO_QUERIES } from '../src/data/photoQueries.js';
 import { foodsHandler } from './_lib/foodSearch.js';
+import { recipesHandler } from './_lib/recipeDb.js';
 import { FREE_PHOTOS } from './_lib/freePhotos.js';
 
 interface Row { key: string; url: string | null; author: string | null; author_url: string | null; photo_page: string | null; blur_color: string | null; licence?: string | null; licence_url?: string | null; tried_at: string }
@@ -124,7 +125,9 @@ export async function findDishPhoto(name: string, get: typeof fetch = fetch): Pr
 
 export async function GET(request: Request): Promise<Response> {
   // /api/foods is served here (vercel.json rewrite): the plan allows 12 functions.
-  if (new URL(request.url).searchParams.get('route') === 'foods') return foodsHandler(request);
+  const route = new URL(request.url).searchParams.get('route');
+  if (route === 'foods') return foodsHandler(request);
+  if (route === 'recipes') return recipesHandler(request);
   const db = admin();
   const params = new URL(request.url).searchParams;
   if (db && params.get('review')) return review(request, db, params);

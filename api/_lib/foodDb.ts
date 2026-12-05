@@ -24,7 +24,7 @@ export function sqlEndpoint(conn: string): string | null {
   } catch { return null; }
 }
 
-type Query = (text: string, params: unknown[]) => Promise<Record<string, string | null>[]>;
+export type Query = (text: string, params: unknown[]) => Promise<Record<string, string | null>[]>;
 
 /** Runs one parameterised query; rows come back as text, keyed by column name. */
 export function neonQuery(conn: string, f: typeof fetch = fetch): Query | null {

@@ -8,6 +8,10 @@
       "destination": "/api/photos?route=foods"
     },
     {
+      "source": "/api/recipes",
+      "destination": "/api/photos?route=recipes"
+    },
+    {
       "source": "/((?!api/|data/|assets/|icons/).*)",
       "destination": "/index.html"
     }

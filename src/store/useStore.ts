@@ -18,7 +18,7 @@ import { burnedKcal, type ExerciseEntry, type ExerciseType, type Routine } from 
 import { guardWrite } from '@/lib/gate';
 
 /** Foods from the live sources (not in the bundled database) are kept on the phone once used, so they work offline and need no new lookup. */
-const isRemote = (food: { source: string; id: string }) => food.source === 'off' || food.source === 'usda-branded' || food.source === 'usda-foundation';
+const isRemote = (food: { source: string; id: string }) => food.source === 'off' || food.source === 'usda-branded' || food.source === 'usda-foundation' || food.id.startsWith('cook:');
 import { elapsed, type ActiveWorkout, type CustomExercise, type LiveSet, type WorkoutLog } from '@/lib/liveWorkout';
 
 interface State {

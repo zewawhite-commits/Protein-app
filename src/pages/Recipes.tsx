@@ -3,6 +3,7 @@ import { makeItem } from '@/lib/grocery';
 import { useAddToGrocery } from '@/components/grocery/AddToGrocery';
 import { splitName } from '@/lib/foods';
 import { RecipeView } from '@/components/RecipeView';
+import { CookBook } from '@/components/CookBook';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CalendarPlus, ChefHat, Download, Heart, Plus, Search, ShoppingBasket } from 'lucide-react';
@@ -20,7 +21,7 @@ import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import type { Food } from '@/lib/types';
 
-type Tab = 'discover' | 'mine' | 'saved' | 'ai';
+type Tab = 'cook' | 'discover' | 'mine' | 'saved' | 'ai';
 const SAVED_KEY = 'nutivili-saved-recipes';
 const readSaved = (): string[] => { try { return JSON.parse(localStorage.getItem(SAVED_KEY) ?? '[]'); } catch { return []; } };
 
@@ -28,7 +29,7 @@ const readSaved = (): string[] => { try { return JSON.parse(localStorage.getItem
 export default function Recipes() {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
-  const tab = (params.get('tab') as Tab) || 'discover';
+  const tab = (params.get('tab') as Tab) || 'cook';
   const foods = useAllFoods();
   const index = useMemo(() => (foods ? buildIndex(foods) : null), [foods]);
   const [written, setWritten] = useState<LibraryRecipe[]>([]);
@@ -54,7 +55,8 @@ export default function Recipes() {
         <Link to="/recipe?import=1" className="card flex flex-col items-center gap-1.5 p-3 text-center text-[14px] font-semibold"><span className="grid h-9 w-9 place-items-center rounded-full bg-raised"><Download size={18} /></span>Import recipe</Link>
         <button onClick={() => setParams({ tab: 'ai' }, { replace: true })} className="card flex flex-col items-center gap-1.5 p-3 text-center text-[14px] font-semibold"><span className="grid h-9 w-9 place-items-center rounded-full bg-raised"><ChefHat size={18} /></span>Create with AI <span className="-mt-1 text-[11px] font-bold text-accent">PLUS</span></button>
       </div>
-      <div className="mt-4"><Segmented<Tab> full value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[{ value: 'discover', label: 'Discover' }, { value: 'mine', label: `My recipes${custom.length + aiSaved.length ? ` (${custom.length + aiSaved.length})` : ''}` }, { value: 'saved', label: `Saved${saved.length ? ` (${saved.length})` : ''}` }]} /></div>
+      <div className="mt-4"><Segmented<Tab> full value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[{ value: 'cook', label: 'Recipes' }, { value: 'discover', label: 'Dishes' }, { value: 'mine', label: `My recipes${custom.length + aiSaved.length ? ` (${custom.length + aiSaved.length})` : ''}` }, { value: 'saved', label: `Saved${saved.length ? ` (${saved.length})` : ''}` }]} /></div>
+      {tab === 'cook' && <CookBook />}
       {tab === 'discover' && <Discover index={index} writtenByName={writtenByName} onOpen={(r) => { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); }} saved={saved} onSave={toggleSave} />}
       {tab === 'saved' && <List items={(index ?? []).filter((r) => saved.includes(r.food.id))} empty="Tap the heart on any recipe to keep it here." onOpen={(r) => { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); }} saved={saved} onSave={toggleSave} hasMethod={(r) => writtenByName.has(r.name.toLowerCase())} />}
       {tab === 'ai' && <div className="mt-4"><RecipeView aiOnly /></div>}

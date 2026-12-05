@@ -65,7 +65,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   check('workouts: no FREE label / "Free workouts"', !/Free workouts/i.test(wk) && !/\bFREE\b/.test(wk), wk.slice(0, 300));
 
   // Recipes page
-  await go(p, '/recipes', 6000);
+  await go(p, '/recipes?tab=discover', 6000);
   const rp = await p.locator('body').innerText();
   check('recipes page: tools + cuisine chips worldwide', /Create recipe/.test(rp) && /Import recipe/.test(rp) && /Create with AI/.test(rp) && ['British', 'European', 'Caribbean', 'Middle Eastern', 'South Asian', 'East Asian', 'Southeast Asian', 'Latin American', 'Mediterranean', 'Nigerian', 'Ghanaian', 'African', 'American'].every((c) => rp.includes(c)), rp.slice(0, 600));
   await p.waitForSelector('[data-testid="recipes-popular"] button', { timeout: 15000 }).catch(() => {});
@@ -75,7 +75,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   await p.getByRole('button', { name: /Create with AI/ }).click(); await p.waitForTimeout(1200);
   check('Create with AI opens AI tab inside Recipes', /tab=ai/.test(p.url()), p.url());
-  await go(p, '/recipes', 6000);
+  await go(p, '/recipes?tab=discover', 6000);
   await p.getByLabel(/Search recipes/).fill('jollof'); await p.waitForTimeout(1500);
   check('recipes page fits phone width after search', (await p.evaluate(() => innerWidth)) <= 391, await p.evaluate(() => innerWidth));
   const first = p.locator('[data-testid="recipe-discover"] button').filter({ hasText: /jollof/i }).first();
