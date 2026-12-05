@@ -13,3 +13,17 @@ describe('period tracker', () => {
     expect(cycleForCoach({ on: true, aiConsent: true, periods }, '2026-10-29').join(' ')).toMatch(/on their period now; last period was heavy/);
   });
 });
+
+import { missingEnd, ongoingPeriod, periodLastDay } from './cycle';
+describe('start now, end later', () => {
+  it('a period with no end date is still going for up to 10 days', () => {
+    expect(ongoingPeriod([{ start: '2026-12-03' }], '2026-12-05')?.day).toBe(3);
+    expect(periodLastDay({ start: '2026-12-03' }, '2026-12-05')).toBe('2026-12-05');
+    expect(ongoingPeriod([{ start: '2026-12-03', end: '2026-12-04' }], '2026-12-05')).toBeNull();
+  });
+  it('after 10 days without an end date the app asks when it ended', () => {
+    expect(ongoingPeriod([{ start: '2026-11-20' }], '2026-12-05')).toBeNull();
+    expect(missingEnd([{ start: '2026-11-20' }], '2026-12-05')?.start).toBe('2026-11-20');
+    expect(periodLastDay({ start: '2026-11-20' }, '2026-12-05')).toBe('2026-11-29');
+  });
+});

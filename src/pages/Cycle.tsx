@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { addDays, todayKey, weekOf } from '@/lib/dates';
-import { SYMPTOMS, avgCycle, cycleStatus, type CycleSettings, type Flow, type Period } from '@/lib/cycle';
+import { SYMPTOMS, avgCycle, cycleStatus, missingEnd, ongoingPeriod, periodLastDay, type CycleSettings, type Flow, type Period } from '@/lib/cycle';
 import { Sheet, cx } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 
@@ -15,21 +15,45 @@ export default function Cycle() {
   const cycle = useStore((s) => s.settings.cycle);
   const update = useStore((s) => s.updateSettings);
   const set = (c: CycleSettings) => update({ cycle: { ...c, updatedAt: Date.now() } });
-  const [editing, setEditing] = useState<{ i: number | null; p: Period } | null>(null);
+  // `going`: the period hasn't ended yet (no end date); it is ended later with one tap.
+  const [editing, setEditing] = useState<{ i: number | null; p: Period; going: boolean } | null>(null);
   const today = todayKey();
   const on = !!cycle?.on;
   const periods = [...(cycle?.periods ?? [])].sort((a, b) => b.start.localeCompare(a.start));
   const status = cycleStatus(periods, today);
   const avg = avgCycle(periods);
+  const cur = ongoingPeriod(periods, today);
+  const noEnd = missingEnd(periods, today);
+  const all = cycle?.periods ?? [];
+  const replace = (old: Period, next: Period) => set({ ...(cycle ?? { on: true, periods: [] }), periods: all.map((x) => (x === old ? next : x)) });
+  const startToday = () => {
+    haptic();
+    // Starting a new one closes any older period that was never ended.
+    const list = all.map((x) => (!x.end && x.start < today ? { ...x, end: periodLastDay(x, addDays(today, -1)) } : x));
+    set({ ...(cycle ?? { on: true, periods: [] }), periods: [...list, { start: today }] });
+    toast('Period started today. Tap “Period ended” when it’s over.');
+  };
+  const endToday = (p: Period) => { haptic(); replace(p, { ...p, end: today }); toast('Period ended today'); };
+  const open = (p: Period, going: boolean) => setEditing({ i: periods.indexOf(p), p, going });
   // From "Log period" in the + menu: open the log form straight away.
   const [params, setParams] = useSearchParams();
-  useEffect(() => { if (on && params.get('log') === '1') { setEditing({ i: null, p: { start: today } }); setParams({}, { replace: true }); } }, [on, params, setParams, today]);
+  // A period already going opens that one (to end it or add details); otherwise a new one starting today.
+  useEffect(() => { if (on && params.get('log') === '1') { const c = ongoingPeriod(useStore.getState().settings.cycle?.periods ?? [], today); setEditing(c ? { i: null, p: c.period, going: true } : { i: null, p: { start: today }, going: true }); setParams({}, { replace: true }); } }, [on, params, setParams, today]);
 
   function savePeriod() {
     if (!editing) return;
     const list = [...(cycle?.periods ?? [])];
-    const p = { ...editing.p, end: editing.p.end && editing.p.end >= editing.p.start ? editing.p.end : undefined };
-    if (editing.i == null) list.push(p); else list[list.findIndex((x) => x === periods[editing.i!])] = p;
+    const p = { ...editing.p, end: !editing.going && editing.p.end && editing.p.end >= editing.p.start ? editing.p.end : undefined };
+    if (!editing.going && !p.end) return toast('Add the day it ended, or switch on “Still going”');
+    if (p.start > today) return toast('The start can’t be in the future');
+    // Periods can't overlap, and only the newest one can still be going.
+    const others = all.filter((x) => x !== editing.p && !(editing.i != null && x === periods[editing.i]));
+    const pEnd = p.end ?? today;
+    const clash = others.find((q) => p.start <= periodLastDay(q, today) && q.start <= pEnd);
+    if (clash) return toast(`That overlaps your period from ${fmtDate(clash.start)}. Edit that one instead.`);
+    if (editing.going && others.some((q) => q.start > p.start)) return toast('A newer period is logged, so this one needs an end date');
+    const at = list.indexOf(editing.p);
+    if (at >= 0) list[at] = p; else if (editing.i != null && periods[editing.i]) list[list.indexOf(periods[editing.i])] = p; else list.push(p);
     set({ ...(cycle ?? { on: true, periods: [] }), periods: list });
     haptic(); toast('Saved'); setEditing(null);
   }
@@ -50,10 +74,11 @@ export default function Cycle() {
         <>
           <section className="card p-5">
             <p className="text-[13px] font-semibold uppercase tracking-wide text-silver">Today</p>
-            <p className="mt-1 text-[22px] font-extrabold">{status.onPeriod ? 'On your period' : status.day ? `Cycle day ${status.day}` : 'No period logged yet'}</p>
+            <p className="mt-1 text-[22px] font-extrabold" data-testid="cycle-today">{cur ? `Period · day ${cur.day}` : status.onPeriod ? 'On your period' : status.day ? `Cycle day ${status.day}` : 'No period logged yet'}</p>
+            {cur && <p className="text-sm text-silver">Started {fmtDate(cur.period.start)}. End it when it’s over.</p>}
             <div className="mt-3 grid grid-cols-7 gap-1 text-center" data-testid="cycle-week">
               {weekOf(today).map((d) => {
-                const inP = periods.some((p) => d >= p.start && d <= (p.end ?? (p.start === d ? d : p.start)));
+                const inP = periods.some((p) => d >= p.start && d <= periodLastDay(p, today));
                 const est = !inP && status.nextStart && d >= status.nextStart && d <= addDays(status.nextStart, 4);
                 return (
                   <div key={d}>
@@ -64,15 +89,36 @@ export default function Cycle() {
               })}
             </div>
             {status.nextStart && <p className="mt-3 text-sm text-silver">Next period around {fmtDate(status.nextStart)} <span className="text-dim">(estimate from your {avg}-day average)</span></p>}
-            <button onClick={() => setEditing({ i: null, p: { start: today } })} className="btn-primary mt-4 w-full" data-testid="cycle-log">Log a period</button>
+            {cur ? (
+              <div className="mt-4 space-y-2">
+                <button onClick={() => endToday(cur.period)} className="btn-primary w-full" data-testid="cycle-end-today">Period ended today</button>
+                <div className="flex gap-2">
+                  <button onClick={() => open(cur.period, false)} className="btn-ghost flex-1 text-sm" data-testid="cycle-end-other">Ended another day</button>
+                  <button onClick={() => open(cur.period, true)} className="btn-ghost flex-1 text-sm">Flow & how you feel</button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-2">
+                <button onClick={startToday} className="btn-primary w-full" data-testid="cycle-start-today">My period started today</button>
+                <div className="flex gap-2">
+                  <button onClick={() => setEditing({ i: null, p: { start: addDays(today, -1) }, going: true })} className="btn-ghost flex-1 text-sm" data-testid="cycle-start-other">Started another day</button>
+                  <button onClick={() => setEditing({ i: null, p: { start: addDays(today, -28), end: addDays(today, -24) }, going: false })} className="btn-ghost flex-1 text-sm" data-testid="cycle-add-past">Add a past period</button>
+                </div>
+              </div>
+            )}
           </section>
+          {noEnd && (
+            <button onClick={() => open(noEnd, false)} className="mt-3 block w-full rounded-2xl bg-[#F472B6]/15 px-4 py-3 text-left text-sm font-semibold" data-testid="cycle-missing-end">
+              Your period from {fmtDate(noEnd.start)} has no end date. When did it end? →
+            </button>
+          )}
           {periods.some((p) => p.flow === 'heavy') && <Link to="/goals" className="mt-3 block rounded-2xl bg-accent/10 px-4 py-3 text-sm font-semibold text-accent">Heavy periods can lower iron. Turn on Iron support in My goals →</Link>}
           <p className="mb-2 mt-6 px-1 text-[15px] font-semibold">History</p>
           {periods.length === 0 ? <p className="card p-4 text-sm text-silver">Nothing logged yet.</p> : (
             <div className="card divide-y divide-line p-1.5">
               {periods.map((p, i) => (
-                <button key={p.start + i} onClick={() => setEditing({ i, p })} className="block w-full px-3 py-3 text-left">
-                  <span className="block font-semibold">{fmtDate(p.start)}{p.end ? ` – ${fmtDate(p.end)}` : ''}</span>
+                <button key={p.start + i} onClick={() => setEditing({ i, p, going: !p.end })} className="block w-full px-3 py-3 text-left">
+                  <span className="block font-semibold">{fmtDate(p.start)}{p.end ? ` – ${fmtDate(p.end)}` : cur?.period === p ? ' – still going' : ' – end date missing'}</span>
                   <span className="block text-sm text-silver">{[p.flow && `${p.flow[0].toUpperCase()}${p.flow.slice(1)} flow`, ...(p.symptoms ?? [])].filter(Boolean).join(' · ') || 'Tap to add details'}</span>
                 </button>
               ))}
@@ -91,13 +137,15 @@ export default function Cycle() {
           </div>
         </>
       )}
-      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.i == null ? 'Log a period' : 'Edit period'}>
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing && periods.includes(editing.p) ? 'Edit period' : 'Log a period'}>
         {editing && (
           <div className="space-y-4 pb-2">
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block text-sm"><span className="font-semibold">Started</span><input type="date" max={today} className="field mt-1" value={editing.p.start} onChange={(e) => setEditing({ ...editing, p: { ...editing.p, start: e.target.value } })} /></label>
-              <label className="block text-sm"><span className="font-semibold">Ended <span className="font-normal text-silver">(optional)</span></span><input type="date" min={editing.p.start} className="field mt-1" value={editing.p.end ?? ''} onChange={(e) => setEditing({ ...editing, p: { ...editing.p, end: e.target.value || undefined } })} /></label>
-            </div>
+            <label className="block text-sm"><span className="font-semibold">Started</span><input type="date" max={today} className="field mt-1" value={editing.p.start} onChange={(e) => setEditing({ ...editing, p: { ...editing.p, start: e.target.value } })} data-testid="cycle-start-date" /></label>
+            <button role="switch" aria-checked={editing.going} onClick={() => { haptic(); setEditing({ ...editing, going: !editing.going, p: { ...editing.p, end: editing.going ? (editing.p.end ?? today) : undefined } }); }} className="flex w-full items-center gap-3 rounded-2xl bg-raised px-4 py-3 text-left" data-testid="cycle-going">
+              <span className="min-w-0 flex-1"><span className="block font-semibold">Still going</span><span className="block text-sm text-silver">Leave it open and end it later with one tap.</span></span>
+              <span className={cx('relative h-8 w-14 shrink-0 rounded-full transition', editing.going ? 'bg-accent' : 'bg-line')}><span className={cx('absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all', editing.going ? 'left-7' : 'left-1')} /></span>
+            </button>
+            {!editing.going && <label className="block text-sm"><span className="font-semibold">Ended</span><input type="date" min={editing.p.start} max={today} className="field mt-1" value={editing.p.end ?? ''} onChange={(e) => setEditing({ ...editing, p: { ...editing.p, end: e.target.value || undefined } })} data-testid="cycle-end-date" /></label>}
             <div>
               <p className="mb-2 text-sm font-semibold">Flow <span className="font-normal text-silver">(optional)</span></p>
               <div className="flex gap-2">{(['light', 'medium', 'heavy'] as Flow[]).map((f) => <button key={f} onClick={() => setEditing({ ...editing, p: { ...editing.p, flow: editing.p.flow === f ? undefined : f } })} className={cx('chip !h-10 flex-1 justify-center capitalize', editing.p.flow === f && 'chip-on')}>{f}</button>)}</div>
@@ -107,7 +155,7 @@ export default function Cycle() {
               <div className="flex flex-wrap gap-2">{SYMPTOMS.map((s) => { const sel = editing.p.symptoms?.includes(s); return <button key={s} onClick={() => setEditing({ ...editing, p: { ...editing.p, symptoms: sel ? editing.p.symptoms!.filter((x) => x !== s) : [...(editing.p.symptoms ?? []), s] } })} className={cx('chip !h-9', sel && 'chip-on')}>{s}</button>; })}</div>
             </div>
             <button onClick={savePeriod} disabled={!editing.p.start} className="btn-primary w-full"><Check size={18} /> Save</button>
-            {editing.i != null && <button onClick={() => { set({ ...cycle!, periods: (cycle?.periods ?? []).filter((x) => x !== periods[editing.i!]) }); setEditing(null); toast('Deleted'); }} className="btn-ghost w-full !text-danger"><Trash2 size={16} /> Delete this period</button>}
+            {periods.includes(editing.p) && <button onClick={() => { set({ ...cycle!, periods: (cycle?.periods ?? []).filter((x) => x !== editing.p) }); setEditing(null); toast('Deleted'); }} className="btn-ghost w-full !text-danger"><Trash2 size={16} /> Delete this period</button>}
           </div>
         )}
       </Sheet>

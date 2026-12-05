@@ -22,13 +22,38 @@ export function avgCycle(periods: Period[]): number | null {
   return recent.length ? Math.round(recent.reduce((a, b) => a + b, 0) / recent.length) : null;
 }
 
+/** A period with no end date counts as still going for this many days; after that the app asks when it ended. */
+export const ONGOING_MAX_DAYS = 10;
+
+/** The period that is still going (started, no end yet, within ONGOING_MAX_DAYS), if any. */
+export function ongoingPeriod(periods: Period[], today: string): { period: Period; day: number } | null {
+  const last = [...periods].filter((p) => p.start <= today).sort((a, b) => a.start.localeCompare(b.start)).pop();
+  if (!last || last.end) return null;
+  const day = days(last.start, today) + 1;
+  return day <= ONGOING_MAX_DAYS ? { period: last, day } : null;
+}
+
+/** A period left without an end date for too long: the app asks when it ended. */
+export function missingEnd(periods: Period[], today: string): Period | null {
+  const last = [...periods].filter((p) => p.start <= today).sort((a, b) => a.start.localeCompare(b.start)).pop();
+  return last && !last.end && days(last.start, today) + 1 > ONGOING_MAX_DAYS ? last : null;
+}
+
+/** Last day shown as a period day: the end date, or today while it is still going. */
+export function periodLastDay(p: Period, today: string): string {
+  if (p.end) return p.end;
+  const cap = addDays(p.start, ONGOING_MAX_DAYS - 1);
+  return today < cap ? today : cap;
+}
+
 /** Where today falls, from the person's own logs. */
 export function cycleStatus(periods: Period[], today: string): { day: number | null; onPeriod: boolean; nextStart: string | null } {
   const sorted = [...periods].sort((a, b) => a.start.localeCompare(b.start));
   const last = [...sorted].reverse().find((p) => p.start <= today);
   if (!last) return { day: null, onPeriod: false, nextStart: null };
   const day = days(last.start, today) + 1;
-  const onPeriod = last.end ? today <= last.end : day <= 7;
+  // No end date yet means "still going" (ended later with one tap), up to ONGOING_MAX_DAYS.
+  const onPeriod = last.end ? today <= last.end : day <= ONGOING_MAX_DAYS;
   const avg = avgCycle(sorted);
   return { day, onPeriod, nextStart: avg ? addDays(last.start, avg) : null };
 }
