@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { CalendarPlus, ChefHat, Clock, Flame, Heart, Lock, ShoppingBasket, Minus, Plus, Search, Thermometer, Users } from 'lucide-react';
 import { useHasTier } from '@/lib/perks';
 import { todayKey } from '@/lib/dates';
-import type { Food, Meal } from '@/lib/types';
+import type { Food, Meal, RecipeDef } from '@/lib/types';
 import { makeItem } from '@/lib/grocery';
 import { useAddToGrocery } from './grocery/AddToGrocery';
 import { MealPrepSheet } from './MealPrep';
@@ -13,14 +13,19 @@ import { FoodSheet } from './FoodSheet';
 import { Sheet, cx, fmt } from './ui';
 import { haptic, toast } from './fx';
 import { HEAT, heatText } from '@/lib/heat';
+import { EXTRA_KEYS, type ExtraKey } from '@/lib/nutrients';
+import { GroupedNutrientList, usePriorityNutrients } from './Nutrients';
 
 /** Recipes with full steps, served from the food database (/api/recipes). */
 export interface CookCard { id: string; name: string; meal: string; minutes: number | null; servings: number | null; kcal: number | null; protein: number | null; image: string | null; plus: boolean; source: string }
+/** One ingredient; `per100` is the matched USDA food's values, so amounts can be changed and the dish recounted. */
+export interface CookIngredient { text: string; grams: number | null; food?: string; per100?: { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; fiber: number | null } & Partial<Record<ExtraKey, number | null>> }
 export interface CookStep { text: string; minutes?: number; heat?: string; oven_c?: number }
 export interface CookRecipe extends CookCard {
   servingGrams: number | null; totalGrams: number | null; difficulty: number | null;
-  per100: { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; fiber: number | null };
-  ingredients: { text: string; grams: number | null }[]; steps: CookStep[];
+  /** The five main values plus sugars, fats, minerals and vitamins when every ingredient has them (per 100 g of the dish). */
+  per100: { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; fiber: number | null } & Partial<Record<ExtraKey, number | null>>;
+  ingredients: CookIngredient[]; steps: CookStep[];
   imageCredit: string | null; sourceUrl: string | null; note: string | null;
 }
 
@@ -165,6 +170,21 @@ export function CookBook({ logTo }: { logTo?: LogTo } = {}) {
   );
 }
 
+/**
+ * The recipe's ingredients with their USDA values, so the log screen can change amounts for this entry only
+ * (the saved recipe never changes). Only when the weighed ingredients with values cover at least 90% of the dish.
+ */
+export function editableRecipe(r: CookRecipe): RecipeDef | undefined {
+  const ings = r.ingredients.filter((i) => i.grams && i.per100);
+  const sum = ings.reduce((s, i) => s + (i.grams ?? 0), 0);
+  const total = r.totalGrams ?? sum;
+  if (ings.length < 2 || !total || sum / total < 0.9) return undefined;
+  return {
+    ingredients: ings.map((i, n) => ({ foodId: `usda:${i.food ?? n}`, name: groceryName(i.text) || i.text, grams: i.grams!, per100: { ...i.per100!, protein: i.per100!.protein ?? 0 } })),
+    cookedGrams: total, servings: r.servings ?? 1,
+  };
+}
+
 export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | null; locked: boolean; onClose: () => void; logTo?: LogTo }) {
   const [r, setR] = useState<CookRecipe | null>(null);
   const [err, setErr] = useState(false);
@@ -172,6 +192,8 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
   const [log, setLog] = useState<{ food: Food; plan: boolean } | null>(null);
   const [cooking, setCooking] = useState(false);
   const [prep, setPrep] = useState(false);
+  const [full, setFull] = useState(false);
+  const priority = usePriorityNutrients();
   const [toGrocery, grocerySheet] = useAddToGrocery();
   const saved = useSavedCook();
   useEffect(() => {
@@ -191,8 +213,9 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
   const per = (v: number | null | undefined) => (v != null && g != null ? (v * g) / 100 : null);
   const food: Food | null = r && g ? {
     id: `cook:${r.id}`, name: r.name, category: 'Recipe', state: 'na', source: 'recipe',
-    per100: { kcal: r.per100.kcal, protein: r.per100.protein ?? 0, carbs: r.per100.carbs, fat: r.per100.fat, fiber: r.per100.fiber },
+    per100: { ...Object.fromEntries(EXTRA_KEYS.map((x) => [x, r.per100[x] ?? null])), kcal: r.per100.kcal, protein: r.per100.protein ?? 0, carbs: r.per100.carbs, fat: r.per100.fat, fiber: r.per100.fiber },
     portions: [{ label: '1 serving', grams: Math.round(g) }], sourceNote: r.ingredients.map((i) => i.text).join('; '),
+    recipe: editableRecipe(r),
   } as Food : null;
   return (
     <Sheet open onClose={onClose} title={card.name}>
@@ -219,7 +242,24 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
               <div key={l} className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{v == null ? '–' : `${fmt(v)}${u}`}</p><p className="text-[11px] text-silver">{l}</p></div>
             ))}
           </div>
-          <p className="mt-1.5 text-center text-xs text-silver">Per serving</p>
+          <div className="mt-1.5 flex items-center justify-center gap-3 text-xs text-silver">
+            <span>Per serving{g ? ` (${fmt(g)} g)` : ''}</span>
+            <button onClick={() => { haptic(); setFull((f) => !f); }} className="font-semibold text-accent" aria-expanded={full} data-testid="cook-full-nutrition">{full ? 'Hide full nutrition' : 'Full nutrition'}</button>
+          </div>
+          {full && (
+            <section className="mt-3 rounded-2xl border border-line p-3" data-testid="cook-nutrition">
+              <p className="text-[15px] font-bold">Nutrition per serving</p>
+              <ul className="mt-1 divide-y divide-line text-[14px]">
+                {([['Calories', r.per100.kcal, 'kcal'], ['Protein', r.per100.protein, 'g'], ['Carbs', r.per100.carbs, 'g'], ['Fibre', r.per100.fiber, 'g'], ['Fat', r.per100.fat, 'g']] as const).map(([l, v, u]) => (
+                  <li key={l} className="flex justify-between py-2"><span className="font-medium">{l}</span><b className="num">{per(v) == null ? <span className="font-normal text-dim">no data</span> : `${fmt(per(v)!, per(v)! < 10 ? 1 : 0)} ${u}`}</b></li>
+                ))}
+              </ul>
+              {EXTRA_KEYS.some((x) => r.per100[x] != null) ? (
+                <div className="mt-2"><GroupedNutrientList compact priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((x) => [x, per(r.per100[x])]))} /></div>
+              ) : <p className="mt-2 text-[13px] text-silver">Vitamins and minerals aren’t available for this recipe yet.</p>}
+              <p className="mt-2 text-[12px] text-dim">From the USDA values of each ingredient. “No data” means at least one ingredient has no value for it, so we don’t guess.</p>
+            </section>
+          )}
           <div className="mt-4 grid grid-cols-3 gap-2">
             <button disabled={!food} onClick={() => { haptic(); setLog({ food: food!, plan: false }); onClose(); }} className="btn-primary !h-12 !px-2 text-[14px]">Add to diary</button>
             <button disabled={!food} onClick={() => { haptic(); setLog({ food: food!, plan: true }); onClose(); }} className="btn-ghost !h-12 !px-2 text-[14px]"><CalendarPlus size={16} /> Plan</button>

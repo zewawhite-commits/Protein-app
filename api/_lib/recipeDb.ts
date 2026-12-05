@@ -25,11 +25,20 @@ export interface RecipeCard {
   id: string; name: string; meal: string; minutes: number | null; servings: number | null;
   kcal: number | null; protein: number | null; image: string | null; plus: boolean; source: string;
 }
+/** One ingredient: its weight and, when it was matched to a USDA food, that food's values per 100 g. */
+export interface Ingredient { text: string; grams: number | null; food?: string; per100?: Macros & Partial<Record<(typeof EXTRA)[number], number | null>> }
+export interface Macros { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; fiber: number | null }
+/** Extra nutrients a recipe may carry (same names and units as the app: g, mg or µg per 100 g).
+ * Same order as EXTRA_NUTR in pipeline/etl_worldwide.py: each ingredient's "more" list follows it. */
+export const EXTRA = ['sugar', 'satFat', 'monoFat', 'polyFat', 'transFat', 'cholesterol', 'sodium', 'potassium', 'calcium', 'iron', 'magnesium',
+  'zinc', 'phosphorus', 'selenium', 'copper', 'manganese', 'vitA', 'vitC', 'vitD', 'vitE', 'vitK', 'thiamin', 'riboflavin', 'niacin',
+  'pantothenic', 'vitB6', 'vitB12', 'folate'] as const;
 export interface Step { text: string; minutes?: number; heat?: string; oven_c?: number }
 export interface RecipeFull extends RecipeCard {
   servingGrams: number | null; totalGrams: number | null; difficulty: number | null;
-  per100: { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; fiber: number | null };
-  ingredients: { text: string; grams: number | null }[]; steps: Step[];
+  /** Per 100 g of the dish: the five main values, plus sugars, saturated fat, sodium, iron, vitamins… when every ingredient has them. */
+  per100: { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; fiber: number | null } & Record<string, number | null>;
+  ingredients: Ingredient[]; steps: Step[];
   imageCredit: string | null; sourceUrl: string | null; note: string | null;
 }
 
@@ -61,10 +70,23 @@ export function toFull(r: Record<string, string | null>): RecipeFull | null {
   const card = toCard(r);
   if (!card) return null;
   const steps = parse<(Step | string)[]>(r.instructions, []).map((s) => (typeof s === 'string' ? { text: s } : s)).filter((s) => s && typeof s.text === 'string');
-  const ingredients = parse<{ text?: unknown; grams?: unknown }[]>(r.ingredients, []).map((i) => ({ text: String(i.text ?? ''), grams: typeof i.grams === 'number' ? i.grams : null }));
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+  const ingredients = parse<{ text?: unknown; grams?: unknown; food?: unknown; per100?: Record<string, unknown>; more?: unknown }[]>(r.ingredients, []).map((i) => {
+    const out: Ingredient = { text: String(i.text ?? ''), grams: typeof i.grams === 'number' ? i.grams : null };
+    if (typeof i.food === 'string' && i.food) out.food = i.food;
+    const p = i.per100;
+    if (p && typeof p === 'object' && n(p.kcal) != null) {
+      out.per100 = { kcal: n(p.kcal), protein: n(p.protein), carbs: n(p.carbs), fat: n(p.fat), fiber: n(p.fiber) };
+      if (Array.isArray(i.more) && i.more.length === EXTRA.length) EXTRA.forEach((k, x) => { out.per100![k] = n((i.more as unknown[])[x]); });
+    }
+    return out;
+  });
+  const more = parse<Record<string, unknown>>(r.nutrients, {});
+  const extra: Record<string, number> = {};
+  for (const k of EXTRA) { const v = n(more?.[k]); if (v != null) extra[k] = v; }
   return {
     ...card, servingGrams: num(r.serving_size_g), totalGrams: num(r.total_weight_g), difficulty: num(r.difficulty),
-    per100: { kcal: num(r.kcal_100g), protein: num(r.protein_100g), carbs: num(r.carbs_100g), fat: num(r.fat_100g), fiber: num(r.fiber_100g) },
+    per100: { kcal: num(r.kcal_100g), protein: num(r.protein_100g), carbs: num(r.carbs_100g), fat: num(r.fat_100g), fiber: num(r.fiber_100g), ...extra },
     ingredients, steps, imageCredit: r.image_credit || null, sourceUrl: r.source_url || null, note: r.nutrition_note || null,
   };
 }
@@ -101,7 +123,7 @@ export async function recipeById(id: string, run: Query | null): Promise<RecipeF
   const m = /^([a-z]+):([\w.-]{1,40})$/.exec(id);
   if (!m || !SOURCES.includes(m[1])) return null;
   const rows = await run(`SELECT ${CARD}, f.carbs_100g, f.fat_100g, f.fiber_100g, d.ingredients::text AS ingredients, d.instructions::text AS instructions,
-    d.total_weight_g, d.source_url, d.nutrition_note, d.difficulty, d.image_credit
+    d.total_weight_g, d.source_url, d.nutrition_note, d.difficulty, d.image_credit, (to_jsonb(d) -> 'nutrients')::text AS nutrients
     FROM foods f JOIN recipe_details d ON d.food_id = f.id WHERE f.source = $1 AND f.source_id = $2 LIMIT 1`, [`recipe:${m[1]}`, m[2]]);
   return rows[0] ? toFull(rows[0]) : null;
 }

@@ -64,7 +64,7 @@ FOOD_COLS = ('name', 'brand', 'barcode', 'category', 'food_form', 'meal_type', '
 # A re-import never wipes a picture: a row that arrives without one keeps the picture it already had.
 KEEP_IMAGE = ("image_url = COALESCE(EXCLUDED.image_url, foods.image_url), "
               "image_license = CASE WHEN EXCLUDED.image_url IS NOT NULL THEN EXCLUDED.image_license ELSE foods.image_license END")
-RECIPE_COLS = ('prep_minutes', 'servings', 'ingredients', 'instructions', 'total_weight_g', 'source_url', 'nutrition_note', 'difficulty', 'image_credit')
+RECIPE_COLS = ('prep_minutes', 'servings', 'ingredients', 'instructions', 'total_weight_g', 'source_url', 'nutrition_note', 'difficulty', 'image_credit', 'nutrients')
 
 stats: Counter = Counter()
 
@@ -207,7 +207,8 @@ class Writer:
                     for row, rec in recipes:
                         cp.write_row((row['source'], row['source_id'], rec['prep_minutes'], rec['servings'],
                                       json.dumps(rec['ingredients'], ensure_ascii=False), json.dumps(rec['instructions'], ensure_ascii=False),
-                                      rec['total_weight_g'], rec['source_url'], rec['nutrition_note'], rec.get('difficulty'), rec.get('image_credit')))
+                                      rec['total_weight_g'], rec['source_url'], rec['nutrition_note'], rec.get('difficulty'), rec.get('image_credit'),
+                                      json.dumps(rec['nutrients']) if rec.get('nutrients') else None))
                 rupd = ', '.join(f'{c} = EXCLUDED.{c}' for c in RECIPE_COLS)
                 cur.execute(f"INSERT INTO recipe_details (food_id, {', '.join(RECIPE_COLS)}) "
                             f"SELECT f.id, {', '.join('s.' + c for c in RECIPE_COLS)} FROM recipe_stage s "
@@ -327,6 +328,14 @@ NUTR = {1008: 'kcal', 2048: 'kcal_specific', 2047: 'kcal_general', 1003: 'protei
         1079: 'fiber', 1018: 'alcohol',
         # The FNDDS (survey foods) file lists nutrients by their old USDA numbers instead of the new ids.
         208: 'kcal', 203: 'protein', 204: 'fat', 205: 'carbs', 291: 'fiber', 221: 'alcohol'}
+# Extra nutrients kept for the USDA generic foods recipes are worked out from (names and units as the app uses them:
+# g, mg or µg per 100 g). Only these foods keep them, so the big branded file doesn't fill the memory.
+EXTRA_NUTR = {2000: 'sugar', 1258: 'satFat', 1292: 'monoFat', 1293: 'polyFat', 1257: 'transFat', 1253: 'cholesterol',
+              1093: 'sodium', 1092: 'potassium', 1087: 'calcium', 1089: 'iron', 1090: 'magnesium', 1095: 'zinc', 1091: 'phosphorus',
+              1103: 'selenium', 1098: 'copper', 1101: 'manganese', 1106: 'vitA', 1162: 'vitC', 1114: 'vitD', 1109: 'vitE',
+              1185: 'vitK', 1165: 'thiamin', 1166: 'riboflavin', 1167: 'niacin', 1170: 'pantothenic', 1175: 'vitB6',
+              1178: 'vitB12', 1190: 'folate'}
+GENERIC_TYPES = ('sr_legacy_food', 'foundation_food')
 USDA_SOURCE = {'sr_legacy_food': 'usda_sr', 'foundation_food': 'usda_foundation', 'survey_fndds_food': 'usda_fndds', 'branded_food': 'usda_branded'}
 
 
@@ -340,6 +349,7 @@ class Generic:
     per100: tuple  # kcal, protein, carbs, fat, fiber
     portions: list = field(default_factory=list)  # (label, grams for one)
     liquid: bool = False
+    extra: dict = field(default_factory=dict)  # EXTRA_NUTR values per 100 g
 
 
 def _zip_member(z: zipfile.ZipFile, name: str) -> str | None:
@@ -406,7 +416,8 @@ def load_usda(path: str, w: Writer, seen: dict[str, str], branded: bool, generic
                                       r.get('market_country', ''))
     nut: dict[str, dict] = defaultdict(dict)
     for r in _zip_csv(z, 'food_nutrient.csv'):
-        k = NUTR.get(int(r['nutrient_id'] or 0))
+        nid = int(r['nutrient_id'] or 0)
+        k = NUTR.get(nid) or (EXTRA_NUTR.get(nid) if r['fdc_id'] in foods and foods[r['fdc_id']][0] in GENERIC_TYPES else None)
         if k and r['fdc_id'] in foods:
             v = num(r['amount'])
             if v is not None:
@@ -461,7 +472,8 @@ def load_usda(path: str, w: Writer, seen: dict[str, str], branded: bool, generic
             toks = frozenset(singular(t) for s in segs for t in s.split())
             liquid = bool(re.search(r'beverage|fats and oils|soups|dairy', cat.lower())) or bool(re.search(r'\b(milk|juice|water|broth|stock|vinegar|oil|sauce|syrup|cream)\b', normalize(desc)))
             generics.append(Generic(fid, desc, toks, tuple(singular(t) for t in segs[0].split()),
-                                    (kcal, p, carbs, fat, fib), [(l, g) for l, g, _ in port], liquid))
+                                    (kcal, p, carbs, fat, fib), [(l, g) for l, g, _ in port], liquid,
+                                    {k: n[k] for k in EXTRA_NUTR.values() if n.get(k) is not None}))
     w.flush()
     log('  loaded', {k: v for k, v in stats.items() if k.startswith('usda_')})
 
@@ -644,6 +656,20 @@ class Line:
     grams: float | None
     food: str | None
     status: str  # ok, tiny, unmatched, unweighed
+
+
+def ingredient_json(l: 'Line', ing: 'Ingredients') -> dict:
+    """One recipe ingredient for the app: the text, its weight, the USDA food it was matched to and that food's
+    values per 100 g (kcal, protein, carbs, fat, fiber), so the app can recount the dish when an amount is changed."""
+    out: dict = {'text': l.text, 'grams': round(l.grams, 1) if l.grams else None, 'food': l.food}
+    g = ing.by_fname.get(l.food) if l.food else None
+    if g:
+        out['per100'] = dict(zip(('kcal', 'protein', 'carbs', 'fat', 'fiber'), (None if v is None else round(v, 2) for v in g.per100)))
+        # The other nutrients as one short list in EXTRA_NUTR order (null = no USDA value), to keep the rows small.
+        more = [g.extra.get(k) for k in EXTRA_NUTR.values()]
+        if any(v is not None for v in more):
+            out['more'] = [None if v is None else float(f'{v:.4g}') for v in more]
+    return out
 
 
 class Ingredients:
@@ -857,10 +883,14 @@ class Ingredients:
             else:
                 tot[4] += g.per100[4] * l.grams / 100
         per100 = [x / total_g * 100 for x in tot]
+        # Each extra nutrient only when every weighed ingredient has a USDA value for it; otherwise it stays unknown.
+        gens = [(by_name[l.food], l.grams) for l in out if l.status == 'ok']
+        extra = {k: round(sum(g.extra[k] * w for g, w in gens) / total_g, 3)
+                 for k in EXTRA_NUTR.values() if all(k in g.extra for g, _ in gens)}
         if not macros_ok(per100[0], per100[1], per100[2], per100[3], per100[4] if fiber_known else None):
             return None, out
         return {'kcal': per100[0], 'protein': per100[1], 'carbs': per100[2], 'fat': per100[3], 'fiber': per100[4] if fiber_known else None,
-                'total_g': total_g, 'total_kcal': tot[0]}, out
+                'total_g': total_g, 'total_kcal': tot[0], 'extra': extra}, out
 
 
 # ======================================================================== recipes: meal type, filters, selection
@@ -1175,9 +1205,10 @@ def load_recipes(path: str, w: Writer, ing: Ingredients, fc: dict, limit_rows: i
             source=f'recipe:{source}', source_id=str(r.get('') or r.get('Unnamed: 0') or i), is_plus=plus, is_verified=False,
             image_url=img, image_license=lic),
             {'prep_minutes': minutes, 'servings': servings, 'difficulty': diff, 'image_credit': (r.get('image_credit') or None) if img else None,
-             'ingredients': [{'text': l.text, 'grams': round(l.grams, 1) if l.grams else None, 'food': l.food} for l in parsed],
+             'ingredients': [ingredient_json(l, ing) for l in parsed],
              'instructions': [step_details(x) for x in steps], 'total_weight_g': round(nut['total_g'], 1),
-             'source_url': ('https://' + link) if link and not link.startswith('http') else (link or None), 'nutrition_note': note})
+             'source_url': ('https://' + link) if link and not link.startswith('http') else (link or None), 'nutrition_note': note,
+             'nutrients': nut.get('extra') or None})
         stats['recipes_written'] += 1
         stats['recipes_plus' if plus else 'recipes_free'] += 1
     w.flush()

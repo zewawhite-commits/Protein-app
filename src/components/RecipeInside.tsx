@@ -28,7 +28,7 @@ export function RecipeInside({ recipe, grams, onAdjust }: { recipe: RecipeDef; g
   return (
     <section className="rounded-2xl bg-raised px-4 py-3" data-testid="recipe-inside">
       <button onClick={() => setOpen((x) => !x)} className="flex w-full items-center justify-between text-left" aria-expanded={open}>
-        <span className="text-[15px] font-semibold">What’s in it <span className="font-normal text-silver">· {recipe.ingredients.length} ingredients</span></span>
+        <span className="text-[15px] font-semibold">What’s in it <span className="font-normal text-silver">· {recipe.ingredients.length} ingredients · change amounts</span></span>
         <ChevronDown size={18} className={cx('text-silver transition', open && 'rotate-180')} />
       </button>
       {open && (

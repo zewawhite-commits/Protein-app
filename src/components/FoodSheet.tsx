@@ -3,7 +3,7 @@ import { useAddToGrocery } from './grocery/AddToGrocery';
 import { densityOf, measuresFor, groupOf, unitName, GROUP_NAMES, WEIGHT_BY_GROUP, parseQty, fmtQty } from '@/lib/units';
 import { VeganCheck } from './VeganCheck';
 import { CreateFood } from './CreateFood';
-import { useMealOptions } from '@/lib/meals';
+import { NO_MEAL, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
 import { rememberMeal } from '@/lib/meals';
 import { aiHeaders } from '@/lib/premium';
@@ -79,7 +79,9 @@ export function FoodSheet({ food, date, entry, onClose, onSaved, onSwitchFood, p
   );
 }
 
-function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Props & { food: Food }) {
+function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, preset }: Props & { food: Food }) {
+  // A new entry can go on any day: past days count it, days to come plan it.
+  const [date, setDate] = useState(startDate);
   const [toGrocery, grocerySheet] = useAddToGrocery();
   const [fixing, setFixing] = useState(false);
   const addEntry = useStore((s) => s.addEntry);
@@ -110,10 +112,11 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
   const [grams, setGrams] = useState(entry ? toUnit(entry.grams, unit) : preset?.grams ? toUnit(preset.grams, unit) : '');
   // The meal is always the person's choice (or the meal they came from); never guessed from the clock.
   const [meal, setMeal] = useState<Meal | undefined>(entry?.meal ?? preset?.meal);
-  const [needMeal, setNeedMeal] = useState(false);
+  const chosenMeal = meal;
   // Time eaten: starts at the current local time for food logged today (change it freely); the meal is separate.
   const [time, setTime] = useState(() => entry ? entry.time ?? '' : date === todayKey() && !preset?.plan ? new Date().toTimeString().slice(0, 5) : '');
   const MEALS = useMealOptions(meal);
+  const mealChoices = [...MEALS.filter((m) => m.value !== NO_MEAL), { value: NO_MEAL as Meal, label: 'No meal', time: undefined }];
   const [photoId, setPhotoId] = useState<string | undefined>(entry?.photoId ?? preset?.photoId);
   const [busy, setBusy] = useState(false);
   const [showSource, setShowSource] = useState(false);
@@ -135,7 +138,8 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
   // A recipe's ingredients changed for this time only (see RecipeInside).
   const [adjPer100, setAdjPer100] = useState<Per100 | null>(null);
   const per100 = adjPer100 ?? (entry ? entry.food.per100 : food.per100);
-  const ownRecipe = !entry && food.source === 'custom' ? (food as CustomFood).recipe : undefined;
+  // Own recipes and recipes from the library: ingredient amounts can be changed for this entry only.
+  const ownRecipe = !entry && (food.source === 'custom' || food.source === 'recipe') ? (food as CustomFood).recipe : undefined;
   const g = Math.max(0, (Number(grams.replace(',', '.')) || 0) * gPer(unit));
   /** Set the amount from a weight in grams, shown in the current unit. */
   const setG = (v: number) => setGrams(toUnit(v, unit));
@@ -227,18 +231,19 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
   /** Add without counting it yet ("I'll have this later"). */
   function planForLater() {
     if (g <= 0) { inputRef.current?.focus(); return; }
-    if (!meal) { setNeedMeal(true); toast('Choose which meal first'); return; }
     savedRef.current = true;
-    addEntry({ date, meal, food, grams: round1(g), photoId, planned: true });
+    const m = meal ?? NO_MEAL;
+    addEntry({ date, meal: m, food: adjPer100 ? { ...food, name: `${food.name} (my amounts)`, per100: adjPer100 } : food, grams: round1(g), photoId, planned: true });
     haptic(12);
     toast(isFuture ? `Planned for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })} — mark it eaten on the day` : 'Planned — it counts once you mark it eaten');
-    onSaved?.(meal);
+    onSaved?.(m);
     onClose();
   }
 
   function save() {
     if (g <= 0) { inputRef.current?.focus(); return; }
-    if (!meal) { setNeedMeal(true); document.querySelector('[data-testid=meal-picker]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Which meal is this for?'); return; }
+    // Meals are optional: food without one goes under "Other food" for the day.
+    const meal = chosenMeal ?? NO_MEAL;
     if (!entry && isFuture && avoidHits.length && !planAnyway) { setPlanAnyway(true); haptic([10, 40, 10]); toast(`Contains ${avoidHits.join(', ').toLowerCase()} — not added to your plan. Tap again only if you’re sure.`, { ms: 5000 }); return; }
     if (!entry && isFuture) { planForLater(); return; }
     savedRef.current = true;
@@ -548,9 +553,9 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
       </div>
 
       {/* Meal */}
-      <div data-testid="meal-picker" className={cx(needMeal && !meal && 'rounded-2xl ring-2 ring-accent ring-offset-4 ring-offset-bg')}>
-        <p className="mb-2 text-[14px] font-semibold">Which meal?{!meal && <span className="font-normal text-silver"> Choose one</span>}</p>
-        <MealPicker value={meal} onChange={(m) => { setMeal(m); setNeedMeal(false); }} options={MEALS} />
+      <div data-testid="meal-picker">
+        <p className="mb-2 text-[14px] font-semibold">Which meal? <span className="font-normal text-silver">Optional — skip it to just add it to the day’s food</span></p>
+        <MealPicker value={meal} onChange={(m) => setMeal(m)} options={mealChoices} />
       </div>
       {!entry && (
         <button onClick={() => { haptic(); toGrocery([makeItem(splitName(food.name).title, g > 0 ? g : 100, 'g', { manual: true, via: 'db' })], splitName(food.name).title); }} className="flex items-center gap-1.5 self-start text-[14px] font-semibold text-accent" data-testid="food-to-grocery"><ShoppingBasket size={15} /> Add to grocery list</button>
@@ -561,6 +566,12 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
         <span className="font-semibold">Time eaten <span className="font-normal text-dim">(you can change it)</span></span>
         <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="bg-transparent text-right font-semibold outline-none" aria-label="Time eaten" />
       </label>
+      {!entry && (
+        <label className="flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-2.5 text-sm" data-testid="log-date">
+          <span className="font-semibold">Day {date > todayKey() && <span className="font-normal text-dim">(planned, counts once eaten)</span>}</span>
+          <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="bg-transparent text-right font-semibold outline-none" aria-label="Day to add this food" />
+        </label>
+      )}
       {entry && (
         <label className="flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-2.5 text-sm">
           <span className="font-semibold">Day</span>
@@ -692,7 +703,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
           </button>
         )}
         <button onClick={save} disabled={g <= 0 || busy} className={cx('btn-primary flex-1', planAnyway && '!bg-danger !text-white')} data-testid="sheet-save">
-          {planAnyway && !entry && isFuture ? `Plan anyway · contains ${avoidHits[0].toLowerCase()}` : entry ? (entry.planned ? (isFuture ? 'Save plan' : 'Mark as eaten') : 'Save changes') : isFuture ? (g > 0 ? `Plan for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}` : 'Enter the weight first') : g > 0 ? !meal ? 'Choose a meal' : `Add to Diary · ${MEALS.find((m) => m.value === meal)?.label ?? 'meal'}` : 'Enter the weight first'}
+          {planAnyway && !entry && isFuture ? `Plan anyway · contains ${avoidHits[0].toLowerCase()}` : entry ? (entry.planned ? (isFuture ? 'Save plan' : 'Mark as eaten') : 'Save changes') : isFuture ? (g > 0 ? `Plan for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}` : 'Enter the weight first') : g > 0 ? !meal || meal === NO_MEAL ? 'Add to food' : `Add to Diary · ${MEALS.find((m) => m.value === meal)?.label ?? 'meal'}` : 'Enter the weight first'}
         </button>
       </div>
     </div>

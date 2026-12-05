@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { toCard, toFull, listRecipes } from '../../api/_lib/recipeDb';
-import { scaleLine } from '@/components/CookBook';
+import { readFileSync } from 'node:fs';
+import { toCard, toFull, listRecipes, EXTRA } from '../../api/_lib/recipeDb';
+import { editableRecipe, scaleLine } from '@/components/CookBook';
+import { EXTRA_KEYS } from '@/lib/nutrients';
+import { recipePer100 } from '@/lib/recipeMath';
 
 const row = {
   name: 'Lemon chicken with rice', meal: 'dinner', source: 'recipe:nutivili', source_id: '42', kcal_100g: '150', protein_100g: '12.5',
@@ -48,5 +51,50 @@ describe('scaling amounts with servings', () => {
     expect(scaleLine('1¼ tsp paprika', 3)).toBe('1¼ tbsp paprika');
     expect(scaleLine('4 tsp curry powder', 1)).toBe('4 tsp curry powder');
     expect(scaleLine('200 g onion, finely chopped', 0.5)).toBe('100 g onion, finely chopped');
+  });
+});
+
+describe('full nutrition and changing ingredient amounts', () => {
+  const more = (iron: number, sodium: number) => EXTRA.map((k) => (k === 'iron' ? iron : k === 'sodium' ? sodium : null));
+  const full = {
+    ...row,
+    ingredients: JSON.stringify([
+      { text: '300 g chicken breast', grams: 300, food: 'Chicken breast', per100: { kcal: 120, protein: 22.5, carbs: 0, fat: 2.6, fiber: 0 }, more: more(0.4, 45) },
+      { text: '200 g spinach', grams: 200, food: 'Spinach', per100: { kcal: 23, protein: 2.9, carbs: 3.6, fat: 0.4, fiber: 2.2 }, more: more(2.7, 79) },
+    ]),
+    nutrients: JSON.stringify({ iron: 1.32, sodium: 58.6, made_up: 5 }),
+    total_weight_g: '500', serving_size_g: '250',
+  };
+
+  it('keeps the app and the importer on the same nutrient list', () => {
+    const py = readFileSync('pipeline/etl_worldwide.py', 'utf8');
+    const block = /EXTRA_NUTR = \{([^}]*)\}/.exec(py)![1];
+    expect([...block.matchAll(/'(\w+)'/g)].map((m) => m[1])).toEqual([...EXTRA]);
+    for (const k of EXTRA) expect(EXTRA_KEYS as readonly string[]).toContain(k);
+  });
+
+  it('reads the dish nutrients and each ingredient’s values', () => {
+    const r = toFull(full)!;
+    expect(r.per100.iron).toBe(1.32);
+    expect(r.per100.sodium).toBe(58.6);
+    expect(r.per100).not.toHaveProperty('made_up');
+    expect(r.ingredients[1].per100).toMatchObject({ kcal: 23, iron: 2.7, sodium: 79, vitC: null });
+  });
+
+  it('recounts calories, protein and iron when an amount changes, without touching the recipe', () => {
+    const r = toFull(full)!;
+    const def = editableRecipe(r as never)!;
+    expect(def.ingredients.map((i) => i.grams)).toEqual([300, 200]);
+    const asWritten = recipePer100(def.ingredients, def.cookedGrams);
+    expect(asWritten.kcal).toBeCloseTo((120 * 3 + 23 * 2) / 5, 1);
+    expect(asWritten.iron).toBeCloseTo((0.4 * 3 + 2.7 * 2) / 5, 2);
+    const more = recipePer100(def.ingredients.map((i, n) => (n === 1 ? { ...i, grams: 400 } : i)), 700);
+    expect(more.kcal).toBeCloseTo((120 * 3 + 23 * 4) / 7, 1);
+    expect(more.iron).toBeCloseTo((0.4 * 3 + 2.7 * 4) / 7, 2);
+    expect(toFull(full)!.ingredients[1].grams).toBe(200);
+  });
+
+  it('offers no amount changes when the ingredients have no values', () => {
+    expect(editableRecipe(toFull(row)! as never)).toBeUndefined();
   });
 });

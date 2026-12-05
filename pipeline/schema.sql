@@ -96,6 +96,8 @@ CREATE TABLE IF NOT EXISTS recipe_details (
 -- Columns added after the first import (safe to re-run).
 ALTER TABLE recipe_details ADD COLUMN IF NOT EXISTS difficulty INT CHECK (difficulty IS NULL OR difficulty BETWEEN 1 AND 5);
 ALTER TABLE recipe_details ADD COLUMN IF NOT EXISTS image_credit TEXT;
+-- Sugars, saturated fat, sodium, iron, vitamins… per 100 g of the dish, from the USDA values of every ingredient.
+ALTER TABLE recipe_details ADD COLUMN IF NOT EXISTS nutrients JSONB;
 
 -- One picture per visual tag ("boiled egg", "jollof rice"), shared by every food with that tag.
 CREATE TABLE IF NOT EXISTS food_images (

@@ -112,7 +112,8 @@ export interface CustomFood extends Food {
   changes?: { at: number; per100: Food['per100']; portions?: Food['portions'] }[];
 }
 
-export type BaseMeal = 'breakfast' | 'brunch' | 'lunch' | 'dinner' | 'snack' | 'snack2' | 'snack3' | 'extra';
+/** 'other' = no meal: food added to the day without a meal (shown as "Other food"). */
+export type BaseMeal = 'breakfast' | 'brunch' | 'lunch' | 'dinner' | 'snack' | 'snack2' | 'snack3' | 'extra' | 'other';
 /** A meal section: one of the standard ones, or one the person added ("m-…", as many as they like). */
 export type Meal = BaseMeal | `m-${string}`;
 
