@@ -20,6 +20,7 @@ import json
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -34,21 +35,31 @@ SKIP_TITLE = re.compile(r'(^|/)(recipes|cuisine of|ingredients|equipment|techniq
 
 # ---------------------------------------------------------------- network
 
-def api(params: dict, tries: int = 5) -> dict:
+def wait_for(e: Exception, k: int) -> float:
+    """Seconds to wait before try k+1. Honours the server's Retry-After on 429/503 ("too many requests")."""
+    if isinstance(e, urllib.error.HTTPError) and e.code in (429, 503):
+        ra = (e.headers or {}).get('Retry-After', '')
+        base = float(ra) if ra.strip().isdigit() else 30.0
+        return min(600.0, max(base, 30.0 * 2 ** k))
+    return min(120.0, 5.0 * (k + 1))
+
+
+def api(params: dict, tries: int = 8) -> dict:
     q = {'format': 'json', 'formatversion': '2', 'maxlag': '5', **params}
     url = API + '?' + urllib.parse.urlencode(q)
     for k in range(tries):
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': UA})
+            req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Encoding': 'identity'})
             with urllib.request.urlopen(req, timeout=60) as r:
                 d = json.loads(r.read().decode('utf-8'))
             if d.get('error', {}).get('code') == 'maxlag':
                 time.sleep(5 * (k + 1))
                 continue
             return d
-        except Exception as e:  # network hiccup: wait and try again
-            print(f'  retry {k + 1}: {e}', file=sys.stderr)
-            time.sleep(3 * (k + 1))
+        except Exception as e:  # network hiccup or rate limit: wait and try again
+            w = wait_for(e, k)
+            print(f'  retry {k + 1} in {w:.0f}s: {e}', file=sys.stderr)
+            time.sleep(w)
     raise RuntimeError('Wikibooks did not answer')
 
 
@@ -58,7 +69,7 @@ def all_pages(limit: int | None):
     n = 0
     while True:
         d = api({'action': 'query', 'generator': 'allpages', 'gapnamespace': NS_COOKBOOK, 'gapfilterredir': 'nonredirects',
-                 'gaplimit': '50', 'prop': 'revisions|pageimages', 'rvprop': 'content', 'rvslots': 'main',
+                 'gaplimit': '25', 'prop': 'revisions|pageimages', 'rvprop': 'content', 'rvslots': 'main',
                  'piprop': 'name', **cont})
         for p in d.get('query', {}).get('pages', []):
             revs = p.get('revisions') or []
@@ -71,7 +82,7 @@ def all_pages(limit: int | None):
         if 'continue' not in d:
             return
         cont = {k: v for k, v in d['continue'].items()}
-        time.sleep(0.5)
+        time.sleep(2)
 
 
 OK_LICENCE = [(re.compile(r'^(cc0|cc-zero|cc zero)', re.I), 'cc0'), (re.compile(r'public domain|^pd\b|^pd-', re.I), 'pdm'),
