@@ -31,7 +31,6 @@ export function PhotoDiary({ entries, date }: { entries: LogEntry[]; date: strin
         <Link to={`/snap${date !== todayKey() ? `?date=${date}` : ''}`} className="btn-primary !h-11 !px-4 text-[15px]"><Camera size={17} /> Snap</Link>
       </div>
       {tiles.length > 0 && <div className="mt-4 grid grid-cols-3 gap-2">{tiles.map((e) => <Tile key={e.id} entry={e} />)}</div>}
-      <p className="mt-3 text-[12px] text-dim">Switch to Simple or Detailed in Settings whenever you want numbers again — nothing is lost.</p>
     </section>
   );
 }

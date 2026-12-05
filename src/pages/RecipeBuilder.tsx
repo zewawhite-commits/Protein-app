@@ -354,11 +354,10 @@ export default function RecipeBuilder() {
       <textarea id="rb-steps" value={steps} onChange={(e) => setSteps(e.target.value)} rows={5} maxLength={6000} placeholder={'One step per line\n1. Wash the rice…'} className="field !h-auto resize-y py-3 text-[15px]" />
       <section className="card mt-6 p-4" data-testid="save-options">
         <p className="text-[17px] font-bold">Save your creation</p>
-        <p className="mt-0.5 text-[13px] text-silver">Choose one or more. Saving never logs food.</p>
         <div className="mt-3 grid gap-2">
-          <Choice on={toRecipes} set={setToRecipes} icon={<BookOpen size={18} />} title={existing ? 'Update in My recipes' : 'Save to My recipes'} sub="Ingredients, method, servings and nutrition, to cook again" tag="Reusable recipe" testid="opt-recipes" />
-          <Choice on={toFoods} set={setToFoods} icon={<Apple size={18} />} title="Save to My foods" sub="The finished dish and its numbers, for quick logging and search" tag="Reusable food" testid="opt-foods" />
-          <Choice on={toDiary} set={setToDiary} icon={<CalendarPlus size={18} />} title="Add to food diary" sub="Choose the day, meal and how many servings you ate" tag="Logs what you ate" testid="opt-diary" />
+          <Choice on={toRecipes} set={setToRecipes} icon={<BookOpen size={18} />} title={existing ? 'Update in My recipes' : 'Save to My recipes'} tag="Reusable recipe" testid="opt-recipes" />
+          <Choice on={toFoods} set={setToFoods} icon={<Apple size={18} />} title="Save to My foods" tag="Reusable food" testid="opt-foods" />
+          <Choice on={toDiary} set={setToDiary} icon={<CalendarPlus size={18} />} title="Add to food diary" tag="Logs what you ate" testid="opt-diary" />
         </div>
         {toDiary && (
           <div className="mt-3 space-y-3 rounded-2xl bg-raised p-3">
@@ -386,11 +385,11 @@ export default function RecipeBuilder() {
   );
 }
 
-function Choice({ on, set, icon, title, sub, tag, testid }: { on: boolean; set: (v: boolean) => void; icon: React.ReactNode; title: string; sub: string; tag: string; testid: string }) {
+function Choice({ on, set, icon, title, tag, testid }: { on: boolean; set: (v: boolean) => void; icon: React.ReactNode; title: string; tag: string; testid: string }) {
   return (
     <button role="checkbox" aria-checked={on} onClick={() => { haptic(); set(!on); }} data-testid={testid} className={cx('flex items-start gap-3 rounded-2xl border-2 p-3 text-left transition', on ? 'border-accent bg-accent/8' : 'border-line bg-surface')}>
       <span className={cx('mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 text-[14px] font-bold', on ? 'border-accent bg-accent text-white' : 'border-line')}>{on ? '✓' : ''}</span>
-      <span className="min-w-0 flex-1"><span className="flex items-center gap-2 font-bold"><span className="text-accent">{icon}</span>{title}</span><span className="mt-0.5 block text-[13px] text-silver">{sub}</span><span className="mt-1.5 inline-block rounded-full bg-accent/10 px-2 py-0.5 text-[12px] font-semibold text-accent">{tag}</span></span>
+      <span className="min-w-0 flex-1"><span className="flex items-center gap-2 font-bold"><span className="text-accent">{icon}</span>{title}</span><span className="mt-1.5 inline-block rounded-full bg-accent/10 px-2 py-0.5 text-[12px] font-semibold text-accent">{tag}</span></span>
     </button>
   );
 }

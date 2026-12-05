@@ -170,10 +170,9 @@ function CreateList() {
   const [p, setP] = useState<Dates>(() => (startDay ? { period: 'week', ...periodRange('week', startDay) } : {}));
   const q = () => new URLSearchParams(draftQuery(name, p)).toString();
   const manual = () => { const l = newList(name.trim() || DEFAULT_NAME, 'manual', [], p.period ? { ...p } : {}); save(l); haptic(); nav(`/grocery?add=1&list=${l.id}`, { replace: true }); };
-  const Card = ({ icon: Icon, title, sub, cta, onClick, testId, main }: { icon: LucideIcon; title: string; sub: string; cta: string; onClick: () => void; testId: string; main?: boolean }) => (
+  const Card = ({ icon: Icon, title, cta, onClick, testId, main }: { icon: LucideIcon; title: string; cta: string; onClick: () => void; testId: string; main?: boolean }) => (
     <section className="mt-3 rounded-[24px] border-2 border-line p-5">
       <p className="flex items-center gap-3 text-[20px] font-bold leading-tight"><Icon size={24} className={main ? 'text-accent' : ''} />{title}</p>
-      <p className="mt-2 text-[16px] text-silver">{sub}</p>
       <button onClick={() => { haptic(); onClick(); }} className={cx('mt-4 w-full', main ? 'btn-primary' : outline)} data-testid={testId}>{cta}</button>
     </section>
   );
@@ -188,9 +187,9 @@ function CreateList() {
         </div>
       ) : <button onClick={() => setDates(true)} className="mt-2 px-1 text-[14px] font-semibold text-accent" data-testid="new-add-dates"><CalendarDays size={15} className="mr-1.5 inline align-[-2px]" />Daily, weekly or monthly? Add dates (optional)</button>}
 
-      <Card icon={CalendarDays} title="Generate from Week Plan" sub="Use ingredients from the meals you’ve already planned." cta="Choose a Week Plan" onClick={() => nav(`/grocery?plan=1&${q()}`)} testId="create-from-plan" />
-      <Card icon={Lightbulb} title="Create with AI (optional)" sub="Describe what you want. AI can suggest a personalised shopping list for you to review." cta="Personalise with AI" onClick={() => nav(`/grocery?ai=1&${q()}`)} testId="create-ai" main />
-      <Card icon={Pencil} title="Start manually" sub="Create a blank list and add exactly what you want." cta="Add items myself" onClick={manual} testId="create-manual" />
+      <Card icon={CalendarDays} title="Generate from Week Plan" cta="Choose a Week Plan" onClick={() => nav(`/grocery?plan=1&${q()}`)} testId="create-from-plan" />
+      <Card icon={Lightbulb} title="Create with AI (optional)" cta="Personalise with AI" onClick={() => nav(`/grocery?ai=1&${q()}`)} testId="create-ai" main />
+      <Card icon={Pencil} title="Start manually" cta="Add items myself" onClick={manual} testId="create-manual" />
     </GroceryShell>
   );
 }
@@ -483,7 +482,6 @@ function PlanFromList({ list }: { list: GroceryList }) {
   return (
     <section className="card mt-3 p-4" data-testid="grocery-to-plan">
       <p className="text-[15px] font-bold">Put these meals in your Week Plan</p>
-      <p className="mt-0.5 text-[13px] text-silver">Planned meals appear in your diary and count only when you confirm you ate them.</p>
       {list.meals?.length ? <PlanMeals list={list} /> : null}
       {recipes.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{recipes.map((r) => <button key={r.id} onClick={() => setPrep(r)} className="chip !h-9 text-[13px]" data-testid="grocery-plan-recipe"><CalendarPlus size={14} /> {splitName(r.name).title}</button>)}</div>}
       {prep && <MealPrepSheet food={prep} servingGrams={prep.portions?.[0]?.grams ?? 300} maxServings={prep.recipe?.servings} open onClose={() => setPrep(null)} />}

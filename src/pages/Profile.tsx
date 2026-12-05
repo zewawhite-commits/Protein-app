@@ -170,7 +170,6 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
         <div id="diet" className="px-4 py-3">
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Dietary preference">{DIETS_ORDER.map((d) => <button key={d} role="radio" aria-checked={(profile.diet ?? 'all') === d} onClick={() => { useStore.getState().saveProfile({ ...profile, diet: d }); toast(d === 'all' ? 'No dietary restriction' : `${DIET_INFO[d].label}: search, suggestions, recipes and plans now fit this`); }} className={cx('chip !h-9', (profile.diet ?? 'all') === d && 'chip-on')}>{d === 'all' ? 'No restriction' : DIET_INFO[d].label}</button>)}</div>
           <Link to="/plants" className="mt-3 flex items-center justify-between rounded-2xl bg-raised px-4 py-3 text-[14px] font-semibold" data-testid="plants-link">Plant-based: protein finder, world dishes and guide<ChevronRight size={16} className="text-dim" /></Link>
-          <p className="mt-2 text-[13px] text-silver">Used for food suggestions, meal plans, recipes and search filters. You can change your dietary preference anytime here.</p>
         </div>
       </Group>}
 

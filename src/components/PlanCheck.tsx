@@ -34,7 +34,6 @@ export function PlanCheckSheet({ entry, onClose }: { entry: LogEntry | null; onC
           <button onClick={() => setStep('yes')} className="btn-primary w-full"><Check size={18} /> Yes, I ate it</button>
           {!entry.cooked && <button onClick={() => { update(entry.id, answers.cooked()); toast('Marked as cooked. We’ll ask again when you eat it.'); close(); }} className="btn-ghost w-full"><ChefHat size={18} /> Cooked it, eating later</button>}
           <button onClick={() => setStep('no')} className="btn-ghost w-full"><X size={18} /> No</button>
-          <p className="mt-1 text-[13px] text-dim">Planned food is never counted until you say you ate it.</p>
         </div>
       )}
       {step === 'yes' && (

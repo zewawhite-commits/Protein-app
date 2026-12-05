@@ -340,7 +340,6 @@ function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey()
               </button></li>
             ))}
         </ul>
-        {pq.trim().length < 2 && <p className="py-2 text-[13px] text-silver">Your own recipes are listed first. Type to search all recipes.</p>}
       </Sheet>
 
       {plan.tips.length > 0 && (

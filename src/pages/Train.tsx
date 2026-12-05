@@ -141,7 +141,6 @@ function WorkoutSheet({ w, all, onClose }: { w: Workout | null; all: Exercise[] 
           <button onClick={start} className="btn-primary w-full"><Play size={18} /> Start workout</button>
           <button onClick={saveCopy} className="btn-ghost !px-4" aria-label="Save to My workouts"><Bookmark size={18} /> Save</button>
         </div>
-        <p className="mt-2 text-[13px] text-silver">Tap any exercise for exactly how to do it: starting position, steps, breathing, how many, mistakes and tips. During the workout each one shows its how-to too.</p>
         <ol className="mt-4 divide-y divide-line">
           {w.moves.map(([n, sets, amount], i) => {
             const e = findIn(all, n);
@@ -406,7 +405,7 @@ function AiPlanToggle() {
   return (
     <div className="mb-4">
       <button onClick={() => setOpen((v) => !v)} className="card flex w-full items-center justify-between gap-3 p-4 text-left" aria-expanded={open}>
-        <span><span className="block font-bold">Personal workout plan</span><span className="block text-[13px] text-silver">Made for your goals, equipment and schedule · Plus</span></span>
+        <span><span className="block font-bold">Personal workout plan</span></span>
         <span className="text-sm font-semibold text-accent">{open ? 'Hide' : 'Open'}</span>
       </button>
       {open && <div className="mt-3"><WorkoutView aiOnly /></div>}

@@ -369,7 +369,7 @@ export function SmartTarget() {
       </div>
       <label className="mt-3 flex items-start gap-3 text-[14px] leading-snug">
         <input type="checkbox" checked={!!profile.adaptiveTarget} onChange={(e) => { saveProfile({ ...profile, adaptiveTarget: e.target.checked, adaptiveCheckedAt: Date.now(), ...(e.target.checked ? { calorieMode: 'fixed' as const, calorieGoal: suggested } : {}) }); toast(e.target.checked ? 'Your target will update each week' : 'Weekly updates off'); }} className="mt-0.5 h-5 w-5 shrink-0 accent-[rgb(var(--accent))]" aria-label="Update my target automatically each week" />
-        <span>Update my target automatically each week<span className="block text-[12px] text-silver">Uses your logging and weigh-ins. We’ll tell you when it changes.</span></span>
+        <span>Update my target automatically each week</span>
       </label>
       <p className="mt-2 text-xs leading-relaxed text-dim">Based on {m.loggedDays} logged days and {m.weighIns} weigh-ins. It gets more accurate the more completely you log. You can change your target any time in Settings.</p>
     </section>

@@ -96,7 +96,6 @@ export function CoachHelp({ onAsk }: { onAsk: (q: string) => void }) {
 
       <section id="coach-personalise" className="card p-4" data-testid="coach-personalise">
         <h2 className="text-[17px] font-bold">Let’s personalise it</h2>
-        <p className="text-[13px] text-silver">For your meal plan. Every number comes from the food database.</p>
         <p className="mt-3 text-[13px] font-semibold text-silver">Your goals <span className="font-normal">(pick any)</span></p>
         <div className="mt-1.5 flex flex-wrap gap-2">{GOALS.map((g) => <button key={g} onClick={() => setGoals(goals.includes(g) ? goals.filter((x) => x !== g) : [...goals, g])} aria-pressed={goals.includes(g)} className={cx('chip !h-9 text-[14px]', goals.includes(g) && 'chip-on')}>{g}</button>)}</div>
         <p className="mt-3 text-[13px] font-semibold text-silver">Meal type</p>
@@ -235,7 +234,6 @@ export function MyCreations({ open, onClose }: { open: boolean; onClose: () => v
   return (
     <Sheet open={open} onClose={onClose} title="My Creations">
       <div data-testid="my-creations">
-        <p className="-mt-1 mb-3 text-[13px] text-silver">Plans, workouts, recipes and replies you saved from Coach. Chats are kept under Chat history.</p>
         <div className="flex items-center gap-2 rounded-full bg-raised px-3.5"><Search size={16} className="text-silver" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your creations" aria-label="Search your creations" className="h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none" data-testid="creations-search" />{q && <button onClick={() => setQ('')} aria-label="Clear"><X size={15} /></button>}</div>
         <div className="no-scrollbar -mx-1 mt-3 flex gap-2 overflow-x-auto px-1">
           {FILTERS.map((f) => <button key={f.value} onClick={() => setFilter(f.value)} className={cx('chip !h-9 shrink-0 text-[14px]', filter === f.value && 'chip-on')} data-testid={`creations-filter-${f.value}`}>{f.label}</button>)}

@@ -1380,7 +1380,6 @@ function ScanHistorySheet({ open, onClose, onAdd, onPlan, onSave }: { open: bool
   return (
     <Sheet open={open} onClose={onClose} title="Scan history">
       <div className="px-5" data-testid="scan-history">
-        <p className="text-[13px] leading-relaxed text-silver">Your recent scans on this phone. Adding one again doesn’t use an AI scan. Portions are the earlier estimate — adjust them in your diary.</p>
         {list.length === 0 ? (
           <p className="mt-6 rounded-2xl bg-raised px-4 py-6 text-center text-[14px] text-silver">No scans yet. Meals you scan will appear here.</p>
         ) : (

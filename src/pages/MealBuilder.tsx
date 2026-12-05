@@ -122,7 +122,6 @@ export default function MealBuilder() {
                 <button onClick={() => finish('plan')} className="btn-ghost w-full">Plan it instead (not eaten yet)</button></>}
             <button onClick={() => finish('save')} className="btn-ghost w-full">Only save it, don’t log</button>
           </div>
-          <p className="text-[13px] text-dim">Planned food isn’t counted until you say you ate it.</p>
         </section>
       )}
 

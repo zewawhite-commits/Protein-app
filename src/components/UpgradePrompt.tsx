@@ -102,7 +102,6 @@ export function UpgradePrompt() {
           <button onClick={() => { haptic(); close(); nav('/premium'); }} className="btn-primary mt-6 w-full">Explore Plus · $8.99/month</button>
           <p className="mt-2 text-center text-[13px] text-silver">or $44.99/year (save 58%). Cancel any time in two taps.</p>
           <button onClick={close} className="btn-ghost mt-2 w-full">Not now</button>
-          <p className="mt-2 text-center text-[12px] text-dim">Everything you use today stays free.</p>
         </div>
       )}
     </div>,

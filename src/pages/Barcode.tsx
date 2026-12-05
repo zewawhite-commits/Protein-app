@@ -112,7 +112,6 @@ export default function Barcode() {
             <Link to="/snap?mode=describe" className="btn-ghost !h-11 !bg-surface text-sm">Describe it</Link>
           </div>
           <button onClick={() => setCreating(true)} className="btn-ghost mt-2 w-full !h-11 !bg-surface text-sm">Add this product yourself</button>
-          <p className="mt-1 text-center text-[12px] text-dim">Type the numbers from the pack once; it’s saved in My foods for next time.</p>
         </div>
       )}
       <p className="mt-4 text-xs text-dim">Product data from Open Food Facts (ODbL) and USDA FoodData Central (public domain): label values per 100 g.</p>

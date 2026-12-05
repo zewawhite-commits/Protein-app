@@ -54,7 +54,6 @@ export default function NutrientsPage() {
         {NUTRIENT_PROFILES.map((p) => (
           <button key={p.id} onClick={() => { haptic(); save(p.keys); toast(`${p.title}: ${p.keys.length} nutrients`); }} className="w-44 shrink-0 rounded-[20px] bg-surface p-3.5 text-left" style={{ boxShadow: 'var(--shadow)' }}>
             <span className="block text-[15px] font-semibold">{p.title}</span>
-            <span className="mt-0.5 block text-[13px] text-silver">{p.note}</span>
           </button>
         ))}
       </div>

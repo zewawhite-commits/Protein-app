@@ -284,7 +284,6 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal }: { onClose
         {!chosen && (
           <div className="mt-4 rounded-2xl bg-surface p-4" style={{ boxShadow: 'var(--shadow)' }} role="group" aria-label="How should I answer you?">
             <p className="font-bold">How should I answer you?</p>
-            <p className="mt-0.5 text-[13px] text-silver">You can change this any time with the button at the top.</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button onClick={() => choose(true)} className="btn-primary !h-11 text-[14px]"><Volume2 size={16} /> Talk back</button>
               <button onClick={() => choose(false)} className="btn-ghost !h-11 text-[14px]"><VolumeX size={16} /> Write back</button>

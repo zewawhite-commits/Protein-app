@@ -10,7 +10,7 @@ export function GroceryShortcut() {
     return (
       <Link to="/grocery" className="card mb-3 flex items-center gap-3 px-4 py-3" data-testid="home-grocery">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-accent/12 text-accent"><ShoppingBasket size={18} /></span>
-        <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">Grocery lists</span><span className="block text-[13px] text-silver">Make a list by hand, from your Week Plan or with AI</span></span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">Grocery lists</span></span>
         <ChevronRight size={18} className="text-dim" />
       </Link>
     );

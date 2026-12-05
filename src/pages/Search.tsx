@@ -514,7 +514,6 @@ function FiltersSheet({ open, onClose, value, onChange }: { open: boolean; onClo
   return (
     <Sheet open={open} onClose={onClose} title="Filters">
       <div className="px-5" data-testid="filters-sheet">
-        <p className="mb-2 text-[13px] text-silver">Food values are per 100 g. Combine as many as you like.</p>
         <div className="grid grid-cols-2 gap-3">
           {num('maxKcal', 'Max calories')}{num('minProtein', 'Min protein (g)')}{num('maxCarbs', 'Max carbs (g)')}{num('maxFat', 'Max fat (g)')}
         </div>

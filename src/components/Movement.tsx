@@ -45,7 +45,6 @@ export function MovementCard({ date }: { date: string }) {
           </button>
         ))}
       </div>
-      <p className="mt-3 text-[12px] leading-relaxed text-dim">Active calories are movement only, not everything you burn in a day. They’re not taken off your food budget unless you turn that on.</p>
       <StepsSheet date={date} open={steps} onClose={() => setStepsOpen(false)} />
       <ExerciseSheet open={ex} onClose={() => setEx(false)} date={date} />
     </section>

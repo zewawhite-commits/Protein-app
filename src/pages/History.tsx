@@ -548,7 +548,6 @@ function MonthCalendar({ date, onOpen }: { date: string; onOpen: (d: string) => 
         <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-accent" />Photos</span>
       </div>
       {inMonth.length > 0 && <p className="mt-2 text-center text-[13px] text-silver" data-testid="cal-summary">{counts.complete ?? 0} complete · {counts.partial ?? 0} partly logged · {(counts.empty ?? 0) + (counts.planned ?? 0)} not logged</p>}
-      <p className="mt-1 text-center text-[13px] text-silver">Tap any day to open its diary. Ring: protein against your goal.</p>
     </section>
   );
 }
@@ -791,7 +790,7 @@ export function EverythingElse({ title = "Everything else", onProgress = false }
           <div key={r.title} className="px-4 py-3">
             <Link to={r.to} className="flex items-center gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-raised"><r.icon size={18} /></span>
-              <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{r.title}</span><span className="block truncate text-[13px] text-silver">{r.note}</span></span>
+              <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{r.title}</span></span>
               <ChevronRight size={16} className="shrink-0 text-dim" />
             </Link>
             {!!r.recent?.length && (

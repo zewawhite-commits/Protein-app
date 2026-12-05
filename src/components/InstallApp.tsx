@@ -46,7 +46,6 @@ export function InstallRow() {
   return (
     <div className="px-4 py-3">
       <p className="text-[15px] font-medium">Install Nutivili AI on this device</p>
-      <p className="text-[13px] text-silver">Full screen, its own icon, works offline. No app store needed.</p>
       {canPrompt ? (
         <button onClick={async () => { haptic(); if (await install()) toast('Installed'); }} className="chip mt-2 !h-9 !bg-accent/10 !text-accent"><Download size={15} /> Install app</button>
       ) : ios ? (steps ? <IOSSteps /> : <button onClick={() => setSteps(true)} className="chip mt-2 !h-9">Show me how</button>) : (

@@ -219,7 +219,7 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
           <div className="mt-2 space-y-2">
             {GOALS.map((g) => (
               <button key={g.id} onClick={() => { haptic(); setGoal(g.id); }} aria-pressed={goal === g.id} className={cx('card flex w-full items-center gap-3 p-4 text-left', goal === g.id && 'ring-2 ring-accent')} data-testid={`help-goal-${g.id}`}>
-                <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{g.title}</span><span className="block text-[13px] text-silver">{g.sub}</span></span>
+                <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{g.title}</span></span>
                 <span className={cx('grid h-6 w-6 place-items-center rounded-full border-2', goal === g.id ? 'border-accent bg-accent text-black' : 'border-line')}>{goal === g.id && <Check size={13} strokeWidth={3} />}</span>
               </button>
             ))}
@@ -257,7 +257,6 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
           </label>
           <p className="mt-4 text-[15px] font-semibold">Cuisines you like</p>
           <div className="mt-2 flex flex-wrap gap-2">{CUISINES.map((c) => <button key={c} onClick={() => setLikes((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))} aria-pressed={likes.includes(c)} className={cx('chip !h-9 text-[13px]', likes.includes(c) && 'chip-on')}>{c}</button>)}</div>
-          <p className="mt-3 text-[12px] text-dim">Just for this list: your profile stays as it is.</p>
           <button onClick={() => { haptic(); setStep('pantry'); }} className="btn-primary mt-5 w-full" data-testid="help-next">Next</button>
         </section>
       )}
@@ -340,7 +339,6 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
           {!planned
             ? <button onClick={planMeals} className="btn-ghost mt-2 w-full" data-testid="help-plan-meals">Add these meals to my Meal Planner</button>
             : <Link to="/coach?view=plan&sub=week" className="btn-ghost mt-2 w-full" data-testid="help-planned"><Check size={16} /> Added to your planner · View</Link>}
-          <p className="mt-1 text-[12px] text-dim">Planned meals show in your diary and only count when you confirm you ate them.</p>
           <button onClick={() => { setStep('goal'); setPicks([]); setSaved(null); setPlanned(false); }} className="mt-4 text-[14px] font-semibold text-accent">Plan another list</button>
         </section>
       )}

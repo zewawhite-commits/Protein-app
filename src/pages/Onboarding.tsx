@@ -576,7 +576,6 @@ function Choice<T>({ option, selected, onClick, multi, radio }: { option: Option
       <span className={cx('grid h-12 w-12 shrink-0 place-items-center rounded-2xl', selected ? 'bg-accent text-white' : 'bg-raised')}><Icon size={22} /></span>
       <span className="flex-1">
         <span className="block font-semibold">{option.label}</span>
-        {option.sub && <span className="block text-sm text-silver">{option.sub}</span>}
       </span>
       {radio && <span className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-full border-2', selected ? 'border-accent' : 'border-line')}>{selected && <span className="h-3 w-3 rounded-full bg-accent" />}</span>}
       {multi && (

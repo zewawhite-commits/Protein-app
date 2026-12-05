@@ -621,7 +621,6 @@ function FoodCards({ foods, onOpen, estimate }: { foods: CoachFood[]; onOpen: (f
           </Link>
         );
       })}
-      <p className="px-2 pb-1 pt-1 text-[12px] text-dim">Numbers come from the food database for the portion shown, never from the AI. Log it or plan it, then change the amount to what you really have.</p>
     </div>
   );
 }

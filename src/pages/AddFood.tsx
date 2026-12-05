@@ -278,7 +278,7 @@ export default function AddFood() {
       {added.count > 0 && !selected && (
         <div className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-lg px-5 pb-[max(env(safe-area-inset-bottom),1rem)]">
           <div className="flex items-center gap-3 rounded-[22px] bg-surface p-3 pl-4" style={{ boxShadow: 'var(--shadow)' }}>
-            <p className="min-w-0 flex-1 text-[14px] font-semibold">{added.count} food{added.count > 1 ? 's' : ''} added{added.meal ? ` to ${mealLabel(added.meal)}` : ''}<span className="block text-[12px] font-normal text-silver">Search for the next one, or finish.</span></p>
+            <p className="min-w-0 flex-1 text-[14px] font-semibold">{added.count} food{added.count > 1 ? 's' : ''} added{added.meal ? ` to ${mealLabel(added.meal)}` : ''}</p>
             <button onClick={back} className="btn-primary !h-11 !px-5">Done</button>
           </div>
         </div>
@@ -346,7 +346,6 @@ export function WorldProducts({ query, onPick, localCount, localMatch }: { query
         <button onClick={() => setRequested(true)} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-surface text-sm font-semibold" style={{ boxShadow: 'var(--shadow)' }}>
           <Search size={16} /> Search for more foods
         </button>
-        <p className="mt-1.5 text-center text-[12.5px] text-silver">Some foods require an extra search to find them.</p>
       </div>
     );
 

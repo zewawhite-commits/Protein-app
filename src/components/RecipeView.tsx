@@ -80,12 +80,10 @@ export function RecipeView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
             <Link to="/recipe" className="card flex flex-col items-start p-4 transition active:scale-[.98]">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-primary text-on-primary"><Plus size={19} /></span>
               <span className="mt-2.5 font-bold">Add a recipe</span>
-              <span className="text-[13px] text-silver">From your ingredients</span>
             </Link>
             <Link to="/recipe?import=1" className="card flex flex-col items-start p-4 transition active:scale-[.98]">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-primary text-on-primary"><Download size={18} /></span>
               <span className="mt-2.5 font-bold">Import a recipe</span>
-              <span className="text-[13px] text-silver">Link, photo or text</span>
             </Link>
           </div>
           <RecipeLibrary />

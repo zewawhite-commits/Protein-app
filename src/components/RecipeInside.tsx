@@ -56,7 +56,7 @@ export function RecipeInside({ recipe, grams, onAdjust }: { recipe: RecipeDef; g
           )}
           {edit ? (
             <p className="mt-2 text-[13px]"><span className="text-accent">Changed for this time only.</span> <button onClick={reset} className="font-semibold text-silver underline">Use the recipe’s amounts</button></p>
-          ) : grams > 0 && <p className="mt-2 text-[12px] text-dim">Change an amount to log it your way this time; your saved recipe stays as it is.</p>}
+          ) : null}
         </div>
       )}
     </section>

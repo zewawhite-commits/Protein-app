@@ -125,7 +125,6 @@ function FromIngredients({ initialName, onDone }: { initialName?: string; onDone
   return (
     <div className="space-y-3 pb-2">
       <input className="field" placeholder="Name, e.g. Mum’s coleslaw or Pepper sauce" value={name} onChange={(e) => setName(e.target.value)} aria-label="Food name" maxLength={80} />
-      <p className="text-[13px] text-silver">Add what's in it and how much of each. The nutrition is worked out from the database.</p>
       {items.length > 0 && (
         <div className="card divide-y divide-line p-1.5">
           {items.map((it, i) => (

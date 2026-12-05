@@ -92,7 +92,6 @@ export function Suggestions({ remaining, kcalLeft }: { remaining: number; kcalLe
           </Link>
         ))}
       </div>
-      <p className="mt-2 text-[12px] text-dim">One high-protein food from the database that fits your diet. Tap Chat ideas for meals from the coach.</p>
     </section>
   );
 }
