@@ -4,6 +4,8 @@ import { toCard, toFull, listRecipes, EXTRA } from '../../api/_lib/recipeDb';
 import { editableRecipe, scaleLine } from '@/components/CookBook';
 import { EXTRA_KEYS } from '@/lib/nutrients';
 import { recipePer100 } from '@/lib/recipeMath';
+import { sumEntries } from '@/lib/nutrition';
+import type { LogEntry } from '@/lib/types';
 
 const row = {
   name: 'Lemon chicken with rice', meal: 'dinner', source: 'recipe:nutivili', source_id: '42', kcal_100g: '150', protein_100g: '12.5',
@@ -96,5 +98,18 @@ describe('full nutrition and changing ingredient amounts', () => {
 
   it('offers no amount changes when the ingredients have no values', () => {
     expect(editableRecipe(toFull(row)! as never)).toBeUndefined();
+  });
+});
+
+describe('a logged recipe counts in the day', () => {
+  it('adds its calories, protein, iron and sodium to the day totals, and a planned one does not count yet', () => {
+    const per100 = { kcal: 160, protein: 9, carbs: 13, fat: 9, fiber: 3, iron: 2, sodium: 150, vitC: 9.6 };
+    const entry = (grams: number, planned = false) => ({ id: String(grams), date: '2026-12-05', loggedAt: 1, meal: 'other', foodId: 'cook:nutivili:1', food: { name: 'Tofu wrap', state: 'na', per100, source: 'recipe' }, grams, ...(planned ? { planned } : {}) }) as unknown as LogEntry;
+    const t = sumEntries([entry(250), entry(100, true)]);
+    expect(t.kcal).toBe(400);
+    expect(t.protein).toBeCloseTo(22.5);
+    expect(t.iron).toBeCloseTo(5);
+    expect(t.sodium).toBeCloseTo(375);
+    expect(t.vitC).toBeCloseTo(24);
   });
 });
