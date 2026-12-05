@@ -46,6 +46,62 @@ const NAV: [RegExp, string, string][] = [
   [/^(?:my )?recipes$/, '/recipes?tab=mine', 'My recipes'],
 ];
 
+/**
+ * Every place in the app, so the search bar finds features too ("water", "period", "plus",
+ * "notifications"), not just food. Shown as an "In the app" section next to the food results.
+ */
+export const APP_PLACES: { label: string; to: string; words: string }[] = [
+  { label: 'Home', to: '/', words: 'home today dashboard' },
+  { label: 'Food diary', to: '/history', words: 'diary log logged eaten history calendar day' },
+  { label: 'Food database', to: '/search?db=1', words: 'food database foods browse ingredients' },
+  { label: 'Log food', to: '/add', words: 'log food add food what did you eat manual entry create food' },
+  { label: 'Scan food', to: '/snap', words: 'scan camera photo picture plate' },
+  { label: 'Scan a food label', to: '/snap?mode=label', words: 'label nutrition facts scan label pack' },
+  { label: 'Scan a menu', to: '/snap?mode=menu', words: 'menu restaurant eating out' },
+  { label: 'Scan a barcode', to: '/barcode', words: 'barcode packaged product' },
+  { label: 'Build a meal', to: '/meal', words: 'build meal combine' },
+  { label: 'Saved meals', to: '/add?tab=saved', words: 'saved meals' },
+  { label: 'My foods', to: '/add?tab=myfoods', words: 'my foods custom foods own foods' },
+  { label: 'Favourites', to: '/add?tab=favs', words: 'favourites favorites hearts' },
+  { label: 'Recipes', to: '/recipes', words: 'recipes cook cooking import recipe' },
+  { label: 'Create a recipe', to: '/recipe', words: 'create recipe new recipe' },
+  { label: 'Week Plan', to: '/coach?view=plan&sub=week', words: 'week plan meal plan planner planning' },
+  { label: 'Grocery lists', to: '/grocery', words: 'grocery groceries shopping list' },
+  { label: 'Pantry', to: '/grocery?pantry=1', words: 'pantry kitchen have at home' },
+  { label: 'Coach', to: '/coach', words: 'coach ai chat ask advice' },
+  { label: 'Workouts and exercises', to: '/train', words: 'workout workouts exercise exercises training gym routine' },
+  { label: 'Progress', to: '/insights', words: 'progress weight charts trends stats graph photos' },
+  { label: 'Reports', to: '/reports', words: 'reports report pdf weekly monthly summary' },
+  { label: 'Streak', to: '/streak', words: 'streak days in a row' },
+  { label: 'Water and sleep', to: '/', words: 'water hydration drink sleep bed rest' },
+  { label: 'Nutrients I track', to: '/nutrients', words: 'nutrients vitamins minerals iron calcium fibre fiber sodium cholesterol' },
+  { label: 'Goals and focus', to: '/goals', words: 'goals goal focus targets target protein calories' },
+  { label: 'Iron support', to: '/goals', words: 'iron anaemia anemia' },
+  { label: 'Period tracker', to: '/wellness/cycle', words: 'period cycle menstrual' },
+  { label: 'Feed', to: '/feed', words: 'feed friends community posts groups' },
+  { label: 'Messages', to: '/messages', words: 'messages chat inbox dm' },
+  { label: 'Profile', to: '/profile', words: 'profile account me' },
+  { label: 'Settings', to: '/settings', words: 'settings preferences units theme colour color dark light' },
+  { label: 'Notifications and reminders', to: '/settings?s=notifications', words: 'notifications reminders alerts' },
+  { label: 'Food and diet settings', to: '/settings?s=diet', words: 'diet vegan vegetarian allergies allergy cuisines' },
+  { label: 'Privacy', to: '/privacy-settings', words: 'privacy data export delete account backup' },
+  { label: 'Nutivili Plus', to: '/premium', words: 'plus subscription premium upgrade price pricing billing cancel' },
+  { label: 'AI credits', to: '/credits', words: 'credits ai credits usage' },
+  { label: 'Help', to: '/help', words: 'help support contact faq' },
+];
+
+/** App places whose name or keywords start with what was typed. */
+export function findPlaces(raw: string, limit = 4) {
+  const q = clean(raw).replace(/^(?:open|show|go to|take me to|view)\s+/, '');
+  if (q.length < 3) return [];
+  const words = q.split(' ');
+  const hit = (p: { label: string; words: string }) => {
+    const hay = `${p.label} ${p.words}`.toLowerCase().split(/\s+/);
+    return words.every((w) => hay.some((h) => h.startsWith(w)));
+  };
+  return APP_PLACES.filter(hit).slice(0, limit);
+}
+
 const TYPE_WORDS: [RegExp, RecipeWants['type']][] = [
   [/\bbreakfasts?\b/, 'Breakfast'], [/\b(?:lunch(?:es)?|dinners?|suppers?|mains?)\b/, 'Mains'], [/\bsnacks?\b/, 'Snacks & street food'],
   [/\bdesserts?\b/, 'Desserts'], [/\b(?:soups?|stews?)\b/, 'Soups & stews'], [/\bsalads?\b/, 'Salads & sides'],

@@ -51,7 +51,7 @@ export function Suggestions({ remaining, kcalLeft }: { remaining: number; kcalLe
         seen.add(short);
         return true;
       })
-      .slice(0, 2)
+      .slice(0, 1)
       .map((f) => { const short = splitName(f.name).title.split(',')[0].trim(); return { key: f.id, title: short, food: f, query: short }; });
   }, [db, entries, profile, avoid]);
 
@@ -92,7 +92,7 @@ export function Suggestions({ remaining, kcalLeft }: { remaining: number; kcalLe
           </Link>
         ))}
       </div>
-      <p className="mt-2 text-[12px] text-dim">High-protein foods from the database that fit your diet. Tap Chat ideas for meals from the coach.</p>
+      <p className="mt-2 text-[12px] text-dim">One high-protein food from the database that fits your diet. Tap Chat ideas for meals from the coach.</p>
     </section>
   );
 }

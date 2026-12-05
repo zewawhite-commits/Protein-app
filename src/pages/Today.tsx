@@ -23,7 +23,6 @@ import { BrandName, CountUp, haptic, toast } from '@/components/fx';
 import { EXTRA_KEYS, NUTRIENTS } from '@/lib/nutrients';
 import { ironTarget } from '@/lib/iron';
 import { loggingStreak } from '@/lib/streak';
-import { EntryRow } from '@/components/EntryRow';
 import { PlanCheckSheet, PlanDueCard } from '@/components/PlanCheck';
 import { GroceryShortcut } from '@/components/GroceryShortcut';
 import { Suggestions } from '@/components/Suggestions';
@@ -135,19 +134,17 @@ export default function Today() {
       )}
       </div>
 
-      <section className="mt-8">
-        <div className="mb-3 flex items-baseline justify-between px-1">
-          <h2 className="text-[20px] font-bold tracking-tight">{isToday ? 'Recently eaten' : `${relativeDay(date)}`}</h2>
-          {entries.length > 0 && (
-            <span className="flex items-center gap-4">
-              <SaveMealButton entries={entries} />
-              <Link to={`/history?date=${date}`} className="hit text-sm font-semibold text-accent">Diary</Link>
-            </span>
-          )}
-        </div>
+      <section className="mt-6">
+        {/* "Recently eaten" list removed from Home: today's food is in the Diary. */}
+        {entries.length > 0 && (
+          <div className="mb-3 flex items-center justify-between px-1" data-testid="home-diary-row">
+            <span className="text-[15px] text-silver">{entries.length} food{entries.length === 1 ? '' : 's'} logged{isToday ? ' today' : ` · ${relativeDay(date)}`}</span>
+            <span className="flex items-center gap-4"><SaveMealButton entries={entries} /><Link to={`/history?date=${date}`} className="hit text-sm font-semibold text-accent">Diary</Link></span>
+          </div>
+        )}
         {isToday && <SwipeAway id={`plan-due-${date}`} className="mb-3"><PlanDueCard /></SwipeAway>}
         {isToday && <SwipeAway id={`grocery-${date}`}><GroceryShortcut /></SwipeAway>}
-        {entries.length === 0 ? (
+        {entries.length === 0 && (
           <>
           <SwipeAway id={`empty-${date}`} close>
             <Link to={`/add${!isToday ? `?date=${date}` : ''}`} draggable={false} className="card flex items-center gap-4 p-4 pr-11 transition active:scale-[.99]" data-testid="empty-card">
@@ -160,26 +157,14 @@ export default function Today() {
           </SwipeAway>
           {isToday && <SwipeAway id={`copy-yesterday-${date}`}><CopyYesterday /></SwipeAway>}
           </>
-        ) : (
-          <div className="card p-2">
-            {[...entries].reverse().map((e) => (
-              <SwipeAway key={e.id} action="delete" testId="swipe-entry" onSwipe={() => {
-                const st = useStore.getState();
-                st.removeEntry(e.id, { keepPhoto: true });
-                toast(`Removed ${e.food.name.split(',')[0]}`, { action: { label: 'Undo', run: () => useStore.getState().restoreEntry(e) }, ms: 6000 });
-              }}>
-                <EntryRow entry={e} onClick={() => (e.planned && !e.skipped ? setChecking(e) : setEditing(e))} />
-              </SwipeAway>
-            ))}
-          </div>
         )}
       </section>
       </div>
 
       <ExerciseList date={date} />
       {isToday && !quietAi && <SwipeAway id={`suggestions-${date}`} className="mt-2"><Suggestions remaining={Math.max(0, goal - totals.protein)} kcalLeft={targets ? targets.kcal - totals.kcal : undefined} /></SwipeAway>}
-      <WaterCard date={date} />
-      <SleepCard date={date} />
+      {/* Water and sleep together: water first. */}
+      <div className="card mt-4 overflow-hidden" data-testid="water-sleep"><WaterCard date={date} bare /><SleepCard date={date} bare /></div>
       <MovementCard date={date} />
       {isToday && fastRunning && <FastingCard />}
 

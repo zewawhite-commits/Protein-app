@@ -206,7 +206,7 @@ export function GoalsSummary() {
   );
 }
 
-/** Main focus, secondary focuses, a goal in their own words, and skippable follow-up questions. */
+/** Your goals (as many as you like), a goal in your own words, and skippable follow-up questions. */
 function FocusCard() {
   const profile = useStore((s) => s.profile);
   const saveProfile = useStore((s) => s.saveProfile);
@@ -219,6 +219,8 @@ function FocusCard() {
   const [step, setStep] = useState<'pick' | 'ask'>('pick');
   if (!profile) return null;
   const chosen = [primary, ...secondary].filter(Boolean) as string[];
+  /** Every goal counts the same; the first one picked is kept as the main one for older screens. */
+  const toggleGoal = (id: string) => { const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]; setPrimary(next[0]); setSecondary(next.slice(1)); };
   const questions = FOCUS.filter((x) => chosen.includes(x.id)).flatMap((x) => x.questions);
   function begin() { setPrimary(f.primary); setSecondary(f.secondary ?? []); setCustom(f.custom ?? ''); setAnswers(f.answers ?? {}); setStep('pick'); setOpen(true); }
   function finish() {
@@ -239,22 +241,18 @@ function FocusCard() {
         <p className="text-[13px] font-semibold uppercase tracking-wide text-silver">Your focus</p>
         {f.primary || f.custom ? (
           <>
-            <p className="mt-1 text-[17px] font-bold">{f.primary ? focusLabel(f.primary) : f.custom}</p>
-            {(f.secondary?.length || (f.primary && f.custom)) ? <p className="text-[13px] text-silver">{[...(f.secondary ?? []).map(focusLabel), ...(f.primary && f.custom ? [f.custom] : [])].join(' · ')}</p> : null}
+            <p className="mt-1 text-[17px] font-bold" data-testid="focus-summary">{[f.primary, ...(f.secondary ?? [])].filter(Boolean).map((x) => focusLabel(x!)).join(' · ') || f.custom}</p>
+            {f.primary && f.custom ? <p className="text-[13px] text-silver">{f.custom}</p> : null}
             <p className="mt-1 text-[13px] font-semibold text-accent">Edit</p>
           </>
-        ) : <p className="mt-1 text-[15px] text-silver">Pick a main goal and anything else you’re working on. <span className="font-semibold text-accent">Choose</span></p>}
+        ) : <p className="mt-1 text-[15px] text-silver">Choose all the goals you’re working on. <span className="font-semibold text-accent">Choose</span></p>}
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={step === 'pick' ? 'Your focus' : 'A few quick questions'}>
         {step === 'pick' ? (
           <div className="space-y-4 pb-2">
             <div>
-              <p className="mb-2 text-sm font-semibold">Main goal</p>
-              <div className="flex flex-wrap gap-2">{FOCUS.map((x) => <button key={x.id} onClick={() => { setPrimary(x.id); setSecondary((s) => s.filter((y) => y !== x.id)); }} className={cx('chip !h-10', primary === x.id && 'chip-on')} role="radio" aria-checked={primary === x.id}>{x.label}</button>)}</div>
-            </div>
-            <div>
-              <p className="mb-2 text-sm font-semibold">Also working on <span className="font-normal text-silver">(optional, pick any)</span></p>
-              <div className="flex flex-wrap gap-2">{FOCUS.filter((x) => x.id !== primary).map((x) => <button key={x.id} onClick={() => setSecondary((s) => (s.includes(x.id) ? s.filter((y) => y !== x.id) : [...s, x.id]))} className={cx('chip !h-10', secondary.includes(x.id) && 'chip-on')} role="checkbox" aria-checked={secondary.includes(x.id)}>{x.label}</button>)}</div>
+              <p className="mb-2 text-sm font-semibold">Your goals <span className="font-normal text-silver">(choose as many as you like)</span></p>
+              <div className="flex flex-wrap gap-2" data-testid="focus-goals">{FOCUS.map((x) => { const on = chosen.includes(x.id); return <button key={x.id} onClick={() => toggleGoal(x.id)} className={cx('chip !h-10', on && 'chip-on')} role="checkbox" aria-checked={on} data-testid="focus-goal">{x.label}</button>; })}</div>
             </div>
             <label className="block text-sm"><span className="font-semibold">Something else? <span className="font-normal text-silver">(in your own words)</span></span><input className="field mt-1" maxLength={200} value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="e.g. Feel strong for my wedding in June" /></label>
             <p className="text-xs text-dim">Diet, allergies, cuisines and exercise preferences are set separately, in Settings → Food & diet.</p>

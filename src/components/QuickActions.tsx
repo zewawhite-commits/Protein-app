@@ -8,7 +8,7 @@ export function QuickActions({ dateQuery = '' }: { dateQuery?: string }) {
   const tiles = [
     { to: `/snap${dateQuery}`, icon: Camera, label: 'Scan food', primary: true },
     { to: '/recipes', icon: ChefHat, label: 'Recipes' },
-    { to: '/add', icon: Utensils, label: 'Food' },
+    { to: '/search?db=1', icon: Utensils, label: 'Food' },
     { to: '/history', icon: BookOpen, label: 'Diary' },
     { to: '/train', icon: Dumbbell, label: 'Exercises' },
   ];
@@ -16,7 +16,7 @@ export function QuickActions({ dateQuery = '' }: { dateQuery?: string }) {
     <div className="mb-6">
       <div className="flex items-center gap-2">
         <Link to="/search" onClick={() => haptic()} className="flex h-14 min-w-0 flex-1 items-center gap-3 rounded-full bg-surface px-5 text-silver transition active:scale-[0.98]" style={{ boxShadow: 'var(--shadow)' }} aria-label="Search foods, recipes, ingredients" data-testid="home-search">
-          <Search size={19} className="shrink-0" /><span className="truncate text-[16px]">Search foods, recipes, ingredients…</span>
+          <Search size={19} className="shrink-0" /><span className="truncate text-[16px]">Search foods, recipes and the app…</span>
         </Link>
         <Link to={join('/add', 'voice=1')} onClick={() => haptic()} className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-surface text-ink transition active:scale-95" style={{ boxShadow: 'var(--shadow)' }} aria-label="Say what you ate"><Mic size={21} /></Link>
       </div>

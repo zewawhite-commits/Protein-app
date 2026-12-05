@@ -20,14 +20,14 @@ const QUALITY: { v: NonNullable<SleepEntry['quality']>; label: string }[] = [{ v
 const QTONE = { poor: 'bg-[#E5484D]/12 text-[#C93A3F]', ok: 'bg-[#F5A623]/15 text-[#B7791F]', good: 'bg-primary/15 text-primary' } as const;
 
 /** Last night's sleep on Home. Tap to enter or edit it; it's saved for the day you woke up. */
-export function SleepCard({ date }: { date: string }) {
+export function SleepCard({ date, bare }: { date: string; /** Inside the shared Water and sleep card. */ bare?: boolean }) {
   const entry = useStore((s) => s.sleep?.[date]);
   const all = useStore((s) => s.sleep ?? {});
   const goal = useStore((s) => s.settings.sleepGoalH) ?? 8;
   const [open, setOpen] = useState(false);
   const week = sleepAverage(all, date);
   return (
-    <section className="card mt-4 p-5" aria-label="Sleep">
+    <section className={bare ? 'border-t border-line p-5' : 'card mt-4 p-5'} aria-label="Sleep">
       <button onClick={() => { haptic(); setOpen(true); }} className="block w-full text-left" aria-label={entry ? 'Edit sleep' : 'Log sleep'}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">

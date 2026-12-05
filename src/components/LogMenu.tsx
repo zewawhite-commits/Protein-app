@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowUp, BarChart3, Barcode, Camera, CalendarPlus, Bookmark, Droplet, Mic, ChefHat, Dumbbell, PenLine, Search, Trash2, BookOpen, Layers, CalendarDays, ShoppingCart, CalendarHeart } from 'lucide-react';
+import { ArrowDown, ArrowUp, BarChart3, Barcode, Camera, CalendarPlus, Bookmark, Droplet, Mic, ChefHat, Dumbbell, PenLine, Search, Trash2, BookOpen, Layers, CalendarDays, ShoppingCart, CalendarHeart, ScanText } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { todayKey } from '@/lib/dates';
 import { EXERCISES, HAS_DISTANCE, HAS_STEPS, burnedKcal, parseExercise, type ExerciseType, type Intensity, type SaidExercise } from '@/lib/exercise';
@@ -34,6 +34,7 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
     { id: 'scan', icon: Camera, label: 'Scan food', sub: 'Photo of your plate', to: `/snap${q}` },
     { id: 'voice', icon: Mic, label: 'Say what you ate', sub: 'Speak or type it', to: and('/add', 'voice=1') },
     { id: 'barcode', icon: Barcode, label: 'Scan a barcode', sub: 'Packaged food', to: '/barcode' },
+    { id: 'label', icon: ScanText, label: 'Scan a food label', sub: 'Nutrition facts on the pack', to: and('/snap', 'mode=label') },
     { id: 'water', icon: Droplet, label: 'Log water', sub: 'Glass or bottle', to: '/?water=1' },
     // Only for women who switched the period tracker on (Profile → Wellness).
     ...(canPeriod ? [{ id: 'period', icon: CalendarHeart, label: 'Log period', sub: 'Dates, flow, symptoms', to: '/wellness/cycle?log=1' }] : []),

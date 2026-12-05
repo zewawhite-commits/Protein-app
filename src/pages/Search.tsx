@@ -12,7 +12,7 @@ import { fitsDiet } from '@/lib/goals';
 import { addDays, todayKey } from '@/lib/dates';
 import { addToActiveList, makeItem } from '@/lib/grocery';
 import { eatenOf } from '@/lib/diary';
-import { clearSearchHistory, forgetSearch, parseSearch, rememberSearch, searchHistory, type ParsedSearch } from '@/lib/universalSearch';
+import { clearSearchHistory, findPlaces, forgetSearch, parseSearch, rememberSearch, searchHistory, type ParsedSearch } from '@/lib/universalSearch';
 import { SR, type Recognizer } from '@/components/VoiceSheet';
 import { FoodSheet } from '@/components/FoodSheet';
 import { WorldProducts, closeMatch } from './AddFood';
@@ -63,7 +63,9 @@ export default function SearchPage() {
   const nav = useNavigate();
   const [params] = useSearchParams();
   const [text, setText] = useState(params.get('q') ?? '');
-  const [tab, setTab] = useState<Tab>('all');
+  /** The Food tab: the food database only (search it or browse a category); logging shortcuts live in the + menu. */
+  const dbMode = params.get('db') === '1';
+  const [tab, setTab] = useState<Tab>(dbMode ? 'foods' : 'all');
   const [filters, setFilters] = useState<Filters>({});
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [comparing, setComparing] = useState<Food[] | null>(null);
@@ -117,7 +119,9 @@ export default function SearchPage() {
         && (!filters.group || (GROUPS.find(([g]) => g === filters.group)?.[1].test(`${f.category} ${f.name}`) ?? true))
         && (!filters.diet || filters.diet === 'all' || fitsDiet(f, filters.diet));
     };
-    const found = p.query ? searchFoods(p.query, { custom, limit: 120 }) : [];
+    /** Everyday foods first when browsing a category. */
+    const common = new Set(db.quickPicks.map((f) => f.id));
+    const found = p.query ? searchFoods(p.query, { custom, limit: 120 }) : dbMode && filters.group && all ? all.filter((f) => f.source !== 'recipe' && passFood(f)).sort((a, b) => Number(!common.has(a.id)) - Number(!common.has(b.id)) || a.name.localeCompare(b.name)).slice(0, 200) : [];
     const seen = new Set<string>();
     const uniq = (f: Food) => { const k = `${f.name.toLowerCase()}|${f.per100.kcal}|${f.per100.protein}`; if (seen.has(k)) return false; seen.add(k); return true; };
     const foods = p.recipe || p.action?.kind === 'have' || p.action?.kind === 'pantry' ? [] : found.filter((f) => f.source !== 'recipe' && !('recipe' in f && (f as CustomFood).recipe)).filter(passFood).filter(uniq);
@@ -171,7 +175,7 @@ export default function SearchPage() {
       else if (libR) dishIngredients = { recipe: { name: libR.name, to: `/recipes?open=${encodeURIComponent(libR.food.id)}` }, items: libR.ingredients };
     }
     return { foods, ingredients, lib, myRecipes, aiRecipes, myFoods, meals, favs, dishIngredients };
-  }, [db, index, parsed, filters, custom, savedRecipes, savedMeals, favIds, pantry, diet]);
+  }, [db, index, parsed, filters, custom, savedRecipes, savedMeals, favIds, pantry, diet, dbMode, all]);
 
   const openFood = (f: Food) => {
     remember();
@@ -189,8 +193,9 @@ export default function SearchPage() {
     recipes: results.lib.length + results.myRecipes.length + results.aiRecipes.length,
     mine: results.myFoods.length + results.myRecipes.length + results.aiRecipes.length + results.meals.length + results.favs.length,
   };
-  const total = counts ? counts.foods + counts.recipes + counts.mine + (results?.dishIngredients ? 1 : 0) : 0;
-  const empty = !text.trim();
+  const total = counts ? counts.foods + counts.recipes + counts.mine + (results?.dishIngredients ? 1 : 0) + (dbMode ? 0 : findPlaces(q).length) : 0;
+  const empty = !text.trim() && !(dbMode && filters.group);
+  const places = useMemo(() => findPlaces(q), [q]);
   const canCompare = tab === 'foods' || tab === 'ingredients';
 
   return (
@@ -200,14 +205,20 @@ export default function SearchPage() {
           <button onClick={() => nav(-1)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" aria-label="Back"><ArrowLeft size={20} /></button>
           <form className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full bg-surface pl-4 pr-1.5" style={{ boxShadow: 'var(--shadow)' }} onSubmit={(e) => { e.preventDefault(); remember(); (document.activeElement as HTMLElement | null)?.blur(); }}>
             <SearchIcon size={18} className="shrink-0 text-silver" />
-            <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Search foods, recipes, ingredients…" enterKeyHint="search" className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-dim" aria-label="Search Nutivili" data-testid="search-input" />
+            <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={dbMode ? 'Search the food database' : 'Search foods, recipes and the app…'} enterKeyHint="search" className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-dim" aria-label="Search Nutivili" data-testid="search-input" />
             {text && <button type="button" onClick={() => setText('')} className="grid h-8 w-8 place-items-center rounded-full text-dim" aria-label="Clear search"><X size={16} /></button>}
             <button type="button" onClick={listen} className={cx('grid h-9 w-9 place-items-center rounded-full', listening ? 'bg-accent text-black' : 'bg-raised text-ink')} aria-label={listening ? 'Stop listening' : 'Search by voice'}><Mic size={17} /></button>
           </form>
         </div>
+        {dbMode && <h1 className="mt-3 text-[24px] font-extrabold tracking-tight" data-testid="food-db-title">Food database</h1>}
+        {dbMode && (
+          <div className="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto" data-testid="food-db-groups">
+            {GROUPS.map(([g]) => <button key={g} onClick={() => setFilters((f) => ({ ...f, group: f.group === g ? undefined : g }))} aria-pressed={filters.group === g} className={cx('chip !h-9 shrink-0 text-[13px]', filters.group === g && 'chip-on')} data-testid="food-db-group">{g}</button>)}
+          </div>
+        )}
         {!empty && (
           <div className="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto" role="tablist">
-            {TABS.map(([t, l]) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cx('chip !h-9 shrink-0 text-[13px]', tab === t && 'chip-on')} data-testid={`search-tab-${t}`}>{l}{counts && t !== 'all' ? ` ${Math.min(99, counts[t])}` : ''}</button>)}
+            {(dbMode ? [] : TABS).map(([t, l]) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cx('chip !h-9 shrink-0 text-[13px]', tab === t && 'chip-on')} data-testid={`search-tab-${t}`}>{l}{counts && t !== 'all' ? ` ${Math.min(99, counts[t])}` : ''}</button>)}
             <button onClick={() => setFiltersOpen(true)} className={cx('chip !h-9 shrink-0 text-[13px]', nFilters > 0 && 'chip-on')} data-testid="search-filters"><SlidersHorizontal size={14} /> Filters{nFilters ? ` ${nFilters}` : ''}</button>
           </div>
         )}
@@ -218,6 +229,11 @@ export default function SearchPage() {
         : !results ? <p className="mt-6 flex items-center justify-center gap-2 text-[14px] text-silver"><Loader2 size={16} className="animate-spin" /> Loading foods…</p>
         : (
         <div className="mt-2 space-y-4" onClickCapture={remember}>
+          {!dbMode && tab === 'all' && places.length > 0 && (
+            <Section title="In the app">
+              {places.map((pl) => <Link key={pl.label} to={pl.to} onClick={remember} className="flex items-center gap-3 rounded-2xl px-2 py-3 active:bg-raised/60" data-testid="search-place"><ChevronRight size={18} className="shrink-0 text-accent" /><span className="flex-1 text-[15px] font-semibold">{pl.label}</span></Link>)}
+            </Section>
+          )}
           <ActionCard parsed={parsed} foods={results.foods} custom={custom} onFood={openFood} onGrocery={toGrocery} dish={results.dishIngredients} />
 
           {(tab === 'all' || tab === 'foods') && results.foods.length > 0 && (

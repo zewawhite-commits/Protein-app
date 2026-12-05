@@ -38,7 +38,7 @@ const HOWS: { value: How; title: string; text: string; Icon: typeof PenLine }[] 
  * Add your own food, or your own corrected version of one: the numbers from a pack label
  * (per serving or per 100 g) or from anywhere you trust. Saved to My foods; nothing else changes.
  */
-export function CreateFood({ open, onClose, from, onSaved, initialName }: { open: boolean; onClose: () => void; from?: Food | null; onSaved?: (f: Food) => void; initialName?: string }) {
+export function CreateFood({ open, onClose, from, onSaved, initialName, onQuick }: { open: boolean; onClose: () => void; from?: Food | null; onSaved?: (f: Food) => void; initialName?: string; /** Manual entry without saving a food: just the calories and macros. */ onQuick?: () => void }) {
   const nav = useNavigate();
   const [step, setStep] = useState<'choose' | How>('choose');
   const [how, setHow] = useState<How>('numbers');
@@ -55,7 +55,7 @@ export function CreateFood({ open, onClose, from, onSaved, initialName }: { open
   }
   const editing = !!from;
   return (
-    <Sheet open={open} onClose={onClose} title={from ? 'Your own version' : 'Create your own food'}>
+    <Sheet open={open} onClose={onClose} title={from ? 'Your own version' : onQuick ? 'Manual entry' : 'Create your own food'}>
       {open && !editing && step === 'choose' && (
         <div className="space-y-3 pb-2" data-testid="create-choose">
           <p className="text-[14px] text-silver">Add a food to your personal food library. You can log it, use it in recipes and meal plans, and edit it any time.</p>
@@ -79,6 +79,7 @@ export function CreateFood({ open, onClose, from, onSaved, initialName }: { open
               </div>
             </div>
           )}
+          {onQuick && <button type="button" onClick={onQuick} className="w-full rounded-2xl bg-raised px-3.5 py-3 text-left text-[14px]" data-testid="create-quick"><span className="font-semibold">Only know the calories?</span> <span className="text-silver">Log calories and macros without saving a food.</span></button>}
           <button disabled={how !== 'label' && name.trim().length < 2} onClick={go} className="btn-primary w-full" data-testid="create-continue">{how !== 'label' && name.trim().length < 2 ? 'Give it a name first' : how === 'label' ? 'Open the label scanner' : 'Continue'}</button>
         </div>
       )}

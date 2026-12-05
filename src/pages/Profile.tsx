@@ -143,8 +143,11 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           </Group>
           <Group title="Wellness">
             <Link to="/goals" className="block" data-testid="wellness-iron"><Row icon={<Beef size={18} />} label="Iron support" chevron><span className="text-sm text-silver">{profile.iron?.low || profile.iron?.heavyPeriods || profile.iron?.plantBased ? 'On' : 'Optional · daily iron goal and food tips'}</span></Row></Link>
-            {profile.sex !== 'male' && <Link to="/wellness/cycle" className="block" data-testid="wellness-cycle"><Row icon={<CalendarHeart size={18} />} label="Period tracker" chevron><span className="text-sm text-silver">{settings.cycle?.on ? 'On' : 'Optional'}</span></Row></Link>}
           </Group>
+          {/* Period tracker: its own heading on Profile (women only). */}
+          {profile.sex !== 'male' && <Group title="Period tracker">
+            <Link to="/wellness/cycle" className="block" data-testid="wellness-cycle"><Row icon={<CalendarHeart size={18} />} label="Period tracker" chevron><span className="text-sm text-silver">{settings.cycle?.on ? 'On · log your period and see your cycle' : 'Optional · log your period and see your cycle'}</span></Row></Link>
+          </Group>}
           <PersonalDetails profile={profile} unit={settings.bodyUnit} dailyKcal={dailyKcal} onEdit={() => setEditing(true)} />
           <PreferencesCard onEdit={() => setEditing(true)} />
           <SubscriptionGroup />

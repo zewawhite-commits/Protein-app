@@ -54,7 +54,7 @@ const LENGTHS = [1, 3, 7, 14, 30] as const;
 /** "What would you like help with?" + "Let's personalise it" (the Coach prototype). */
 export function CoachHelp({ onAsk }: { onAsk: (q: string) => void }) {
   const nav = useNavigate();
-  const [goal, setGoal] = useState<string>('');
+  const [goals, setGoals] = useState<string[]>([]);
   const [styles, setStyles] = useState<string[]>([]);
   const [days, setDays] = useState<number>(7);
   const [custom, setCustom] = useState('');
@@ -73,7 +73,7 @@ export function CoachHelp({ onAsk }: { onAsk: (q: string) => void }) {
     haptic();
     const n = days === -1 ? Math.max(1, Math.min(14, Math.round(Number(custom) || 0))) : Math.min(days, 14);
     if (days === -1 && !Number(custom)) { toast('Type how many days (1–14)'); return; }
-    const parts = [goal && `Goal: ${goal.toLowerCase()}`, styles.length && `Meals: ${styles.join(', ').toLowerCase()}`].filter(Boolean).join('. ');
+    const parts = [goals.length && `Goals: ${goals.join(', ').toLowerCase()}`, styles.length && `Meals: ${styles.join(', ').toLowerCase()}`].filter(Boolean).join('. ');
     const q = new URLSearchParams({ view: 'plan', sub: 'ai', ask: parts, days: String(n === 1 ? 1 : n <= 3 ? 3 : n <= 7 ? 7 : 14), go: '1' });
     if (days === 30) toast('Plans are made 14 days at a time — make the next 14 when these are done.');
     nav(`/coach?${q}`);
@@ -97,8 +97,8 @@ export function CoachHelp({ onAsk }: { onAsk: (q: string) => void }) {
       <section id="coach-personalise" className="card p-4" data-testid="coach-personalise">
         <h2 className="text-[17px] font-bold">Let’s personalise it</h2>
         <p className="text-[13px] text-silver">For your meal plan. Every number comes from the food database.</p>
-        <p className="mt-3 text-[13px] font-semibold text-silver">Your goal</p>
-        <div className="mt-1.5 flex flex-wrap gap-2">{GOALS.map((g) => <button key={g} onClick={() => setGoal(goal === g ? '' : g)} aria-pressed={goal === g} className={cx('chip !h-9 text-[14px]', goal === g && 'chip-on')}>{g}</button>)}</div>
+        <p className="mt-3 text-[13px] font-semibold text-silver">Your goals <span className="font-normal">(pick any)</span></p>
+        <div className="mt-1.5 flex flex-wrap gap-2">{GOALS.map((g) => <button key={g} onClick={() => setGoals(goals.includes(g) ? goals.filter((x) => x !== g) : [...goals, g])} aria-pressed={goals.includes(g)} className={cx('chip !h-9 text-[14px]', goals.includes(g) && 'chip-on')}>{g}</button>)}</div>
         <p className="mt-3 text-[13px] font-semibold text-silver">Meal type</p>
         <div className="mt-1.5 flex flex-wrap gap-2">{STYLES.map((g) => { const on = styles.includes(g); return <button key={g} onClick={() => setStyles(on ? styles.filter((x) => x !== g) : [...styles, g])} aria-pressed={on} className={cx('chip !h-9 text-[14px]', on && 'chip-on')}>{g}</button>; })}</div>
         <p className="mt-3 text-[13px] font-semibold text-silver">Plan length</p>

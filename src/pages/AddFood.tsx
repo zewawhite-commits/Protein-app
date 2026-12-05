@@ -5,7 +5,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 import { AllergyTag, useAvoid } from '@/components/Allergy';
 import { foodAllergens } from '@/lib/allergens';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Camera, ChevronRight, Globe2, Heart, Layers, Loader2, Mic, ScanBarcode, Search, Share2, X, Plus, Zap } from 'lucide-react';
+import { ArrowLeft, Camera, Globe2, Heart, Layers, Loader2, Mic, ScanBarcode, ScanText, Search, Share2, X, Plus } from 'lucide-react';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { haptic, toast } from '@/components/fx';
 import { useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks';
@@ -174,8 +174,9 @@ export default function AddFood() {
         <div className="-mx-5 mb-3 flex gap-2 overflow-x-auto px-5 no-scrollbar" data-testid="food-actions">
           <Link to={`/barcode${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><ScanBarcode size={15} /> Barcode</Link>
           <Link to={`/meal${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><Layers size={15} /> Build a meal</Link>
-          <button onClick={() => setCreating(true)} className="chip !h-10 shrink-0 text-[14px]"><Plus size={15} /> Create a food</button>
-          <button onClick={() => setQuickAdd(true)} className="chip !h-10 shrink-0 text-[14px]" data-testid="quick-add"><Zap size={15} /> Manual entry</button>
+          <Link to={`/snap?mode=label${date !== todayKey() ? `&date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]" data-testid="scan-label"><ScanText size={15} /> Scan label</Link>
+          {/* Create a food and Manual entry are one thing: enter the numbers yourself (or just the calories). */}
+          <button onClick={() => setCreating(true)} className="chip !h-10 shrink-0 text-[14px]" data-testid="quick-add"><Plus size={15} /> Manual entry</button>
         </div>
       )}
 
@@ -251,12 +252,6 @@ export default function AddFood() {
         </p>
       )}
 
-      {!searching && plantOnly !== 'all' && (
-        <Link to="/plants" className="card mt-4 flex items-center gap-3 p-4 transition active:scale-[.99]" data-testid="plants-card">
-          <span className="min-w-0 flex-1"><span className="block font-bold">Plant protein finder</span><span className="block text-sm text-silver">Beans, tofu, seitan, nuts and {plantOnly} dishes from every region, ranked by protein</span></span>
-          <ChevronRight size={18} className="text-dim" />
-        </Link>
-      )}
       {searching && plateParts(dq).length > 1 && (
         <Link to={`/recipe?plate=${encodeURIComponent(dq)}`} className="card mt-4 flex items-center gap-3 p-4 transition active:scale-[.99]">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary"><Plus size={20} /></span>
@@ -276,7 +271,7 @@ export default function AddFood() {
           <RequestFood query={dq} />
         </div>
       )}
-      <CreateFood open={creating} onClose={() => setCreating(false)} onSaved={() => { setQ(''); setTab('myfoods'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
+      <CreateFood open={creating} onClose={() => setCreating(false)} onQuick={() => { setCreating(false); setQuickAdd(true); }} onSaved={() => { setQ(''); setTab('myfoods'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
 
       {db && <AboutFoodData db={db} />}
 

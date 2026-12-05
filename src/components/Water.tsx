@@ -16,7 +16,7 @@ export function waterGoal(kg?: number | null, chosen?: number): number {
 }
 
 /** Water on Home: a clean card. Tapping it (or + Add water) opens the bottle sizes. */
-export function WaterCard({ date }: { date: string }) {
+export function WaterCard({ date, bare }: { date: string; /** Inside the shared Water and sleep card. */ bare?: boolean }) {
   const ml = useStore((s) => s.water?.[date] ?? 0);
   const goal = waterGoal(useStore((s) => s.profile?.bodyWeightKg), useStore((s) => s.settings.waterGoalMl));
   const [open, setOpen] = useState(false);
@@ -29,7 +29,7 @@ export function WaterCard({ date }: { date: string }) {
   }, [params, setParams]);
   const pct = Math.min(1, ml / goal);
   return (
-    <section className="card mt-4 p-5" aria-label="Water">
+    <section className={bare ? 'p-5' : 'card mt-4 p-5'} aria-label="Water">
       <button onClick={() => { haptic(); setOpen(true); }} className="block w-full text-left" aria-label="Open water log">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">

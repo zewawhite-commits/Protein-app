@@ -34,13 +34,13 @@ export const FOCUS: { id: string; label: string; goal?: FitnessGoal; questions: 
 ];
 export const focusLabel = (id: string) => FOCUS.find((f) => f.id === id)?.label ?? id;
 
-/** Lines for the coach, so advice fits the main focus first. */
+/** Lines for the coach, so advice fits every goal they chose. */
 export function focusForCoach(p: Profile | null | undefined): string[] {
   const f = p?.focus;
   if (!f || !(f.primary || f.secondary?.length || f.custom)) return [];
   const out: string[] = [];
-  if (f.primary) out.push(`Main focus: ${focusLabel(f.primary)} (put this first).`);
-  if (f.secondary?.length) out.push(`Also working on: ${f.secondary.map(focusLabel).join(', ')}.`);
+  const all = [f.primary, ...(f.secondary ?? [])].filter(Boolean) as string[];
+  if (all.length) out.push(`Their goals (all of them matter, balance advice across them): ${all.map(focusLabel).join(', ')}.`);
   if (f.custom) out.push(`Their goal in their own words: “${f.custom.slice(0, 200)}”.`);
   const qs = FOCUS.flatMap((x) => x.questions);
   const answers = Object.entries(f.answers ?? {}).filter(([, v]) => v).map(([k, v]) => `${qs.find((q) => q.id === k)?.q ?? k} ${v}`);
