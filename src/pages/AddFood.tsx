@@ -5,7 +5,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 import { AllergyTag, useAvoid } from '@/components/Allergy';
 import { foodAllergens } from '@/lib/allergens';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Camera, Globe2, Heart, Layers, Loader2, Mic, ScanBarcode, ScanText, Search, Share2, X, Plus } from 'lucide-react';
+import { ArrowLeft, BookOpen, Camera, Globe2, Heart, Layers, Loader2, Mic, ScanBarcode, ScanText, Search, Share2, X, Plus } from 'lucide-react';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { haptic, toast } from '@/components/fx';
 import { useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks';
@@ -24,7 +24,8 @@ import { WorldFoods } from '@/components/WorldFoods';
 import { VoiceSheet, canUseVoice } from '@/components/VoiceSheet';
 import { SavedMealsList } from '@/components/SavedMeals';
 import { QuickCalories } from '@/components/QuickCalories';
-import { StateBadge, cx, fmt } from '@/components/ui';
+import { Sheet, StateBadge, cx, fmt } from '@/components/ui';
+import { CookBook } from '@/components/CookBook';
 import { AboutFoodData, FilterBar, NO_FILTERS, applyFilters, applySort, filterCount, type Filters, type SortBy } from '@/components/SearchFilters';
 
 type Sort = 'recent' | 'az' | 'used';
@@ -35,6 +36,7 @@ const TABS: [Tab, string][] = [['recent', 'Recent'], ['picks', 'Popular'], ['fav
 export default function AddFood() {
   const [quickAdd, setQuickAdd] = useState(false);
   const [creating, setCreating] = useState(() => new URLSearchParams(location.search).get('create') === '1');
+  const [choosingRecipe, setChoosingRecipe] = useState(() => new URLSearchParams(location.search).get('recipe') === '1');
   const nav = useNavigate();
   const [params] = useSearchParams();
   const date = params.get('date') ?? todayKey();
@@ -172,6 +174,7 @@ export default function AddFood() {
 
       {!searching && !photoId && (
         <div className="-mx-5 mb-3 flex gap-2 overflow-x-auto px-5 no-scrollbar" data-testid="food-actions">
+          <button onClick={() => { haptic(); setChoosingRecipe(true); }} className="chip !h-10 shrink-0 text-[14px]" data-testid="choose-recipe"><BookOpen size={15} /> Choose recipe</button>
           <Link to={`/barcode${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><ScanBarcode size={15} /> Barcode</Link>
           <Link to={`/meal${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><Layers size={15} /> Build a meal</Link>
           <Link to={`/snap?mode=label${date !== todayKey() ? `&date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]" data-testid="scan-label"><ScanText size={15} /> Scan label</Link>
@@ -283,6 +286,9 @@ export default function AddFood() {
           </div>
         </div>
       )}
+      <Sheet open={choosingRecipe} onClose={() => setChoosingRecipe(false)} title="Choose recipe">
+        {choosingRecipe && <div className="-mt-4"><CookBook logTo={{ date, meal: (params.get('meal') as Meal | null) ?? undefined }} /></div>}
+      </Sheet>
       <FoodSheet food={selected} date={date} preset={photoId || params.get('meal') || params.get('plan') ? { ...(photoId ? { photoId } : {}), ...(params.get('meal') ? { meal: params.get('meal') as Meal } : {}), ...(params.get('plan') === '1' ? { plan: true } : {}) } : undefined} onClose={() => setSelected(null)} onSaved={(m) => { setAdded((a) => ({ count: a.count + 1, meal: m ?? a.meal })); setQ(''); }} onSwitchFood={setSelected} />
     </div>
   );

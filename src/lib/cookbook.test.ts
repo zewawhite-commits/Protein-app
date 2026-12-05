@@ -30,6 +30,10 @@ describe('recipes from the database', () => {
     expect(params[0]).toEqual(['recipe:nutivili', 'recipe:wikibooks']);
     expect(sql).not.toContain('salmon');
     expect(await listRecipes('', 'dinner', 1, 20, null)).toBeNull();
+    await listRecipes('', '', 1, 20, async (t) => { sql = t; return []; }, 'vegetarian');
+    expect(sql).toMatch(/ingredients::text !~\* '\\m\(chicken\|/);
+    await listRecipes('', '', 1, 20, async (t) => { sql = t; return []; }, "x'; drop");
+    expect(sql).not.toContain('drop');
   });
 });
 
@@ -40,5 +44,9 @@ describe('scaling amounts with servings', () => {
     expect(scaleLine('1 tsp cumin', 0.5)).toBe('½ tsp cumin');
     expect(scaleLine('2 eggs', 1.5)).toBe('3 eggs');
     expect(scaleLine('a pinch of salt', 3)).toBe('a pinch of salt');
+    expect(scaleLine('4 tsp tomato paste', 1.5)).toBe('2 tbsp tomato paste');
+    expect(scaleLine('1¼ tsp paprika', 3)).toBe('1¼ tbsp paprika');
+    expect(scaleLine('4 tsp curry powder', 1)).toBe('4 tsp curry powder');
+    expect(scaleLine('200 g onion, finely chopped', 0.5)).toBe('100 g onion, finely chopped');
   });
 });

@@ -3,7 +3,8 @@ import { makeItem } from '@/lib/grocery';
 import { useAddToGrocery } from '@/components/grocery/AddToGrocery';
 import { splitName } from '@/lib/foods';
 import { RecipeView } from '@/components/RecipeView';
-import { CookBook } from '@/components/CookBook';
+import { CookBook, CookRow, CookSheet, recentlyViewed, useSavedCook, type CookCard } from '@/components/CookBook';
+import { useHasTier } from '@/lib/perks';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CalendarPlus, ChefHat, Download, Heart, Plus, Search, ShoppingBasket } from 'lucide-react';
@@ -36,6 +37,7 @@ export default function Recipes() {
   useEffect(() => { loadLibrary().then(setWritten, () => undefined); }, []);
   const writtenByName = useMemo(() => new Map(written.map((r) => [r.name.toLowerCase(), r])), [written]);
   const [saved, setSaved] = useState<string[]>(readSaved);
+  const savedCook = useSavedCook();
   const toggleSave = (id: string) => setSaved((s) => { const n = s.includes(id) ? s.filter((x) => x !== id) : [id, ...s]; try { localStorage.setItem(SAVED_KEY, JSON.stringify(n)); } catch { /* storage blocked */ } toast(s.includes(id) ? 'Removed from saved recipes' : 'Saved to your recipes'); return n; });
   const [open, setOpen] = useState<IndexedRecipe | null>(null);
   // Opened from a link (Home recipe ideas): show that dish.
@@ -55,10 +57,11 @@ export default function Recipes() {
         <Link to="/recipe?import=1" className="card flex flex-col items-center gap-1.5 p-3 text-center text-[14px] font-semibold"><span className="grid h-9 w-9 place-items-center rounded-full bg-raised"><Download size={18} /></span>Import recipe</Link>
         <button onClick={() => setParams({ tab: 'ai' }, { replace: true })} className="card flex flex-col items-center gap-1.5 p-3 text-center text-[14px] font-semibold"><span className="grid h-9 w-9 place-items-center rounded-full bg-raised"><ChefHat size={18} /></span>Create with AI <span className="-mt-1 text-[11px] font-bold text-accent">PLUS</span></button>
       </div>
-      <div className="mt-4"><Segmented<Tab> full value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[{ value: 'cook', label: 'Recipes' }, { value: 'discover', label: 'Dishes' }, { value: 'mine', label: `My recipes${custom.length + aiSaved.length ? ` (${custom.length + aiSaved.length})` : ''}` }, { value: 'saved', label: `Saved${saved.length ? ` (${saved.length})` : ''}` }]} /></div>
+      <div className="mt-4"><Segmented<Tab> full value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[{ value: 'cook', label: 'Recipes' }, { value: 'discover', label: 'Dishes' }, { value: 'mine', label: `My recipes${custom.length + aiSaved.length ? ` (${custom.length + aiSaved.length})` : ''}` }, { value: 'saved', label: `Saved${saved.length + savedCook.length ? ` (${saved.length + savedCook.length})` : ''}` }]} /></div>
       {tab === 'cook' && <CookBook />}
       {tab === 'discover' && <Discover index={index} writtenByName={writtenByName} onOpen={(r) => { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); }} saved={saved} onSave={toggleSave} />}
-      {tab === 'saved' && <List items={(index ?? []).filter((r) => saved.includes(r.food.id))} empty="Tap the heart on any recipe to keep it here." onOpen={(r) => { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); }} saved={saved} onSave={toggleSave} hasMethod={(r) => writtenByName.has(r.name.toLowerCase())} />}
+      {tab === 'saved' && <SavedCook />}
+      {tab === 'saved' && <List items={(index ?? []).filter((r) => saved.includes(r.food.id))} empty={savedCook.length ? '' : 'Tap the heart on any recipe to keep it here.'} onOpen={(r) => { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); }} saved={saved} onSave={toggleSave} hasMethod={(r) => writtenByName.has(r.name.toLowerCase())} />}
       {tab === 'ai' && <div className="mt-4"><RecipeView aiOnly /></div>}
       {tab === 'mine' && (
         <section className="mt-4">
@@ -148,7 +151,7 @@ function Discover({ index, writtenByName, onOpen, saved, onSave }: { index: Inde
 function List({ items, empty, onOpen, saved, onSave, hasMethod }: { items: IndexedRecipe[]; empty: string; onOpen: (r: IndexedRecipe) => void; saved: string[]; onSave: (id: string) => void; hasMethod: (r: IndexedRecipe) => boolean }) {
   const [shown, setShown] = useState(30);
   useEffect(() => setShown(30), [items]);
-  if (!items.length) return <p className="card mt-3 p-5 text-[15px] text-silver">{empty}</p>;
+  if (!items.length) return empty ? <p className="card mt-3 p-5 text-[15px] text-silver">{empty}</p> : null;
   return (
     <>
       <ul className="mt-2 grid grid-cols-1 gap-2.5">
@@ -273,4 +276,26 @@ function worldMix(list: IndexedRecipe[]): IndexedRecipe[] {
   const out: IndexedRecipe[] = [];
   for (let i = 0; out.length < list.length; i++) for (const lane of lanes) if (lane[i]) out.push(lane[i]);
   return out;
+}
+
+/** Saved recipes from the Recipes tab (the full recipes with steps), then the ones opened lately. */
+function SavedCook() {
+  const list = useSavedCook();
+  const [recent] = useState(recentlyViewed);
+  const [open, setOpen] = useState<CookCard | null>(null);
+  const plus = useHasTier('plus');
+  const lately = recent.filter((r) => !list.some((s) => s.id === r.id)).slice(0, 6);
+  if (!list.length && !lately.length) return null;
+  return (
+    <section className="mt-4" data-testid="saved-cook">
+      {list.length > 0 && <div className="grid gap-2.5">{list.map((r) => <CookRow key={r.id} r={r} locked={r.plus && !plus} onOpen={() => setOpen(r)} />)}</div>}
+      {lately.length > 0 && (
+        <>
+          <p className="mb-2 mt-5 px-1 text-[15px] font-bold">Recently viewed</p>
+          <div className="grid gap-2.5" data-testid="recent-cook">{lately.map((r) => <CookRow key={r.id} r={r} locked={r.plus && !plus} onOpen={() => setOpen(r)} />)}</div>
+        </>
+      )}
+      <CookSheet card={open} locked={!!open?.plus && !plus} onClose={() => setOpen(null)} />
+    </section>
+  );
 }

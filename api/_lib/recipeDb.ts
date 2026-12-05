@@ -8,6 +8,17 @@
 import { foodDb, searchKey, type Query } from './foodDb.js';
 
 export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack', 'starter', 'dessert', 'drink'] as const;
+/** Meat and fish words: a recipe whose ingredients name none of these is vegetarian (eggs and dairy allowed). */
+const MEAT = 'chicken|turkey|beef|steak|minced (beef|lamb|pork|meat)|pork|bacon|ham|sausage|chorizo|salami|pepperoni|prosciutto|lamb|mutton|goat|veal|duck|venison|'
+  + 'fish|salmon|tuna|cod|haddock|tilapia|mackerel|sardine|anchov|trout|prawn|shrimp|crab|lobster|mussel|clam|oyster|squid|scallop|'
+  + 'gelatin|gelatine|lard|suet|worcestershire|bone broth';
+/** Ready-made collections: per serving for protein and calories. */
+export const COLLECTIONS: Record<string, string> = {
+  high_protein: '(f.protein_100g * f.serving_size_g / 100) >= 30',
+  quick: 'd.prep_minutes <= 20',
+  low_calorie: '(f.kcal_100g * f.serving_size_g / 100) <= 400',
+  vegetarian: `d.ingredients::text !~* '\\m(${MEAT})'`,
+};
 const SOURCES = ['nutivili', 'wikibooks'];
 
 export interface RecipeCard {
@@ -58,7 +69,7 @@ export function toFull(r: Record<string, string | null>): RecipeFull | null {
   };
 }
 
-export async function listRecipes(q: string, meal: string, page: number, size: number, run: Query | null): Promise<{ recipes: RecipeCard[]; hasMore: boolean } | null> {
+export async function listRecipes(q: string, meal: string, page: number, size: number, run: Query | null, collection = ''): Promise<{ recipes: RecipeCard[]; hasMore: boolean } | null> {
   if (!run) return null;
   const params: unknown[] = [SOURCES.map((s) => `recipe:${s}`)];
   const where = ['f.source = ANY($1)'];
@@ -66,6 +77,7 @@ export async function listRecipes(q: string, meal: string, page: number, size: n
     params.push(meal);
     where.push(`f.meal_type = $${params.length}::meal_type`);
   }
+  if (COLLECTIONS[collection]) where.push(COLLECTIONS[collection]);
   const key = searchKey(q);
   const words = key.split(' ').filter((w) => w.length > 1).slice(0, 5);
   for (const w of words) {
@@ -109,7 +121,7 @@ export async function recipesHandler(request: Request, f: typeof fetch = fetch):
     }
     const page = Math.max(1, Math.min(500, Number(p.get('page')) || 1));
     const size = Math.max(5, Math.min(40, Number(p.get('size')) || 20));
-    const out = await listRecipes((p.get('q') ?? '').slice(0, 80), p.get('meal') ?? '', page, size, run);
+    const out = await listRecipes((p.get('q') ?? '').slice(0, 80), p.get('meal') ?? '', page, size, run, p.get('collection') ?? '');
     return reply(out ?? { recipes: [], hasMore: false });
   } catch {
     return reply({ error: 'Recipes are busy. Try again in a moment.' }, 503, 'no-store');

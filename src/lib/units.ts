@@ -120,6 +120,8 @@ const DISH_FIRST: [FoodGroup, RegExp][] = [
 export function groupOf(food: Pick<Food, 'name' | 'category' | 'source'>): FoodGroup {
   const name = food.name;
   for (const [g, re] of DISH_FIRST) if (re.test(name)) return g;
+  // A cooked recipe is a mixed dish, even when its name starts with an ingredient ("Turkey chilli").
+  if (food.source === 'recipe' && food.category === 'Recipe') return 'mixed';
   return firstMatch(name) ?? firstMatch(food.category ?? '') ?? ( food.source === 'recipe' ? 'mixed' : 'other');
 }
 

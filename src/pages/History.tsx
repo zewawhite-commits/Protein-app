@@ -73,7 +73,7 @@ export default function History() {
   const open = (d: string, from: View) => { haptic(); go({ view: 'day', date: d, back: from }); window.scrollTo({ top: 0 }); };
   return (
     <div className="animate-fade-up pb-28">
-      <PageHeader title="Diary" />
+      <PageHeader title="Diary" right={<Link to="/recipes" className="hit flex items-center gap-1.5 text-sm font-semibold text-accent" data-testid="diary-recipes"><BookOpen size={16} /> Recipes</Link>} />
       <div className="mb-4"><Segmented full value={view} onChange={(x) => go({ view: x, back: null })} options={[{ value: 'day', label: 'Day' }, { value: 'calendar', label: 'Calendar' }, { value: 'days', label: 'All days' }, { value: 'photos', label: 'Photos' }]} /></div>
       {view === 'days' && (
         <div className="relative mb-3">
@@ -86,6 +86,13 @@ export default function History() {
             style={{ boxShadow: 'var(--shadow)' }}
             data-testid="days-search"
           />
+        </div>
+      )}
+      {view === 'day' && date <= todayKey() && (
+        <div className="-mx-5 mb-3 flex gap-2 overflow-x-auto px-5 no-scrollbar" aria-label="Add to diary" data-testid="diary-add">
+          <Link to={`/add?date=${date}`} className="chip !h-10 shrink-0 text-[14px]"><Search size={15} /> Search food</Link>
+          <Link to={`/add?date=${date}&recipe=1`} className="chip !h-10 shrink-0 text-[14px]"><BookOpen size={15} /> Choose recipe</Link>
+          <Link to={`/snap${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><Camera size={15} /> Scan food</Link>
         </div>
       )}
       {view === 'day' ? <DayDiary date={date} setDate={(d) => go({ date: d })} back={back} onBack={() => back && go({ view: back, back: null })} />

@@ -1,13 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, Flame, Lock, Minus, Plus, Search, Thermometer, Users } from 'lucide-react';
+import { CalendarPlus, ChefHat, Clock, Flame, Heart, Lock, ShoppingBasket, Minus, Plus, Search, Thermometer, Users } from 'lucide-react';
 import { useHasTier } from '@/lib/perks';
 import { todayKey } from '@/lib/dates';
-import type { Food } from '@/lib/types';
+import type { Food, Meal } from '@/lib/types';
+import { makeItem } from '@/lib/grocery';
+import { useAddToGrocery } from './grocery/AddToGrocery';
+import { MealPrepSheet } from './MealPrep';
+import { CookMode } from './CookMode';
 import { FoodVisual } from './FoodIcon';
 import { FoodSheet } from './FoodSheet';
 import { Sheet, cx, fmt } from './ui';
-import { haptic } from './fx';
+import { haptic, toast } from './fx';
 
 /** Recipes with full steps, served from the food database (/api/recipes). */
 export interface CookCard { id: string; name: string; meal: string; minutes: number | null; servings: number | null; kcal: number | null; protein: number | null; image: string | null; plus: boolean; source: string }
@@ -20,6 +24,9 @@ export interface CookRecipe extends CookCard {
 }
 
 const MEALS: [string, string][] = [['', 'All'], ['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snacks'], ['starter', 'Starters'], ['dessert', 'Desserts'], ['drink', 'Drinks']];
+const COLLECTIONS: [string, string][] = [['high_protein', 'High protein'], ['quick', 'Quick (20 min)'], ['low_calorie', 'Under 400 kcal'], ['vegetarian', 'Vegetarian']];
+/** Where a logged serving goes: the day and meal the person came from (Diary → Add food → Choose recipe). */
+export interface LogTo { date: string; meal?: Meal }
 const HEAT: Record<string, [number, string]> = { low: [1, 'Low heat'], 'medium-low': [2, 'Medium-low heat'], medium: [3, 'Medium heat'], 'medium-high': [4, 'Medium-high heat'], high: [5, 'High heat'] };
 
 const api = (path: string) => fetch(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
@@ -32,17 +39,19 @@ export function scaleLine(text: string, k: number): string {
   if (k === 1) return text;
   const m = /^(\d+(?:\.\d+)?)?([¼½¾⅓⅔⅛])?\s*(g|ml|tsp|tbsp)?\b/.exec(text);
   if (!m || (!m[1] && !m[2])) return text;
-  const q = (m[1] ? Number(m[1]) : 0) + (m[2] ? FRAC[m[2]] : 0);
-  const v = q * k;
+  let v = ((m[1] ? Number(m[1]) : 0) + (m[2] ? FRAC[m[2]] : 0)) * k;
+  let unit = m[3] ?? '';
+  // 3 tsp = 1 tbsp: 6 tsp reads better as 2 tbsp, 3¾ tsp as 1¼ tbsp; 4 tsp stays as it is.
+  if (unit === 'tsp' && (v >= 6 || (v >= 3 && Math.abs(v / 0.75 - Math.round(v / 0.75)) < 0.01))) { v /= 3; unit = 'tbsp'; }
   let out: string;
-  if (m[3] === 'g' || m[3] === 'ml') out = String(v < 10 ? Math.max(1, Math.round(v)) : v < 100 ? Math.round(v / 5) * 5 : Math.round(v / 10) * 10);
+  if (unit === 'g' || unit === 'ml') out = String(v < 10 ? Math.max(1, Math.round(v)) : v < 100 ? Math.round(v / 5) * 5 : Math.round(v / 10) * 10);
   else {
     const whole = Math.floor(v);
     const rest = v - whole;
     const f = NICE.find(([x]) => Math.abs(x - rest) < 0.07);
     out = rest < 0.07 ? String(whole || 1) : rest > 0.93 ? String(whole + 1) : f ? `${whole || ''}${f[1]}` : String(Math.round(v * 10) / 10);
   }
-  return out + text.slice((m[1] ?? '').length + (m[2] ?? '').length);
+  return m[3] ? `${out} ${unit}${text.slice(m[0].length)}` : out + text.slice((m[1] ?? '').length + (m[2] ?? '').length);
 }
 
 function HeatBadge({ heat }: { heat: string }) {
@@ -56,8 +65,58 @@ function HeatBadge({ heat }: { heat: string }) {
   );
 }
 
-export function CookBook() {
-  const [meal, setMeal] = useState('');
+/** Recipes the person saved, kept on this device with the card details so the Saved tab shows them offline. */
+const SAVED_COOK = 'nutivili-saved-cook';
+const savedListeners = new Set<() => void>();
+let savedCache: CookCard[] | null = null;
+function readSavedCook(): CookCard[] {
+  if (savedCache) return savedCache;
+  try { savedCache = JSON.parse(localStorage.getItem(SAVED_COOK) ?? '[]'); } catch { savedCache = []; }
+  return savedCache!;
+}
+export function toggleSavedCook(card: CookCard) {
+  const now = readSavedCook();
+  const has = now.some((c) => c.id === card.id);
+  savedCache = has ? now.filter((c) => c.id !== card.id) : [card, ...now];
+  try { localStorage.setItem(SAVED_COOK, JSON.stringify(savedCache)); } catch { /* storage blocked: kept for this visit */ }
+  toast(has ? 'Removed from saved recipes' : 'Saved. Find it under Saved.');
+  savedListeners.forEach((f) => f());
+}
+export function useSavedCook(): CookCard[] {
+  return useSyncExternalStore((f) => { savedListeners.add(f); return () => savedListeners.delete(f); }, readSavedCook);
+}
+
+const RECENT = 'nutivili-recent-cook';
+export function rememberViewed(card: CookCard) {
+  try {
+    const now = JSON.parse(localStorage.getItem(RECENT) ?? '[]') as CookCard[];
+    localStorage.setItem(RECENT, JSON.stringify([card, ...now.filter((c) => c.id !== card.id)].slice(0, 20)));
+  } catch { /* storage blocked */ }
+}
+export function recentlyViewed(): CookCard[] { try { return JSON.parse(localStorage.getItem(RECENT) ?? '[]'); } catch { return []; } }
+
+/** Ingredient name for the grocery list: "200 g onion, finely chopped" → "onion". */
+export function groceryName(text: string): string {
+  return text.replace(/^[\d.¼½¾⅓⅔⅛]+\s*(g|ml|tsp|tbsp|cloves?|large|medium|small)?\s+/i, '').replace(/^(a few pinches|a pinch) of\s+/i, '').split(',')[0].replace(/\s*\(.*?\)/g, '').trim();
+}
+
+export function CookRow({ r, onOpen, locked }: { r: CookCard; onOpen: () => void; locked: boolean }) {
+  return (
+    <button onClick={() => { haptic(); onOpen(); }} className="card flex w-full items-center gap-3 p-3 text-left transition active:scale-[.99]">
+      {r.image ? <img src={r.image} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-2xl object-cover" /> : <FoodVisual name={r.name} size={64} dish />}
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 text-[15px] font-bold leading-snug">{r.name}</span>
+        <span className="num mt-0.5 block text-[13px] font-semibold">{r.kcal != null ? `${fmt(r.kcal)} kcal` : ''}{r.protein != null ? ` · ${fmt(r.protein)} g protein` : ''}</span>
+        <span className="block text-[12px] text-silver">{[r.minutes ? `${r.minutes} min` : '', r.servings ? `Serves ${r.servings}` : ''].filter(Boolean).join(' · ')}</span>
+      </span>
+      {locked && <Lock size={15} className="shrink-0 text-silver" aria-label="Plus" />}
+    </button>
+  );
+}
+
+export function CookBook({ logTo }: { logTo?: LogTo } = {}) {
+  const [meal, setMeal] = useState(logTo?.meal && ['breakfast', 'lunch', 'dinner', 'snack'].includes(logTo.meal) ? logTo.meal : '');
+  const [collection, setCollection] = useState('');
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [list, setList] = useState<CookCard[] | null>(null);
@@ -72,11 +131,11 @@ export function CookBook() {
     const n = ++seq.current;
     setErr(false);
     if (page === 1) setList(null);
-    api(`/api/recipes?meal=${meal}&q=${encodeURIComponent(query)}&page=${page}&size=20`)
+    api(`/api/recipes?meal=${meal}&collection=${collection}&q=${encodeURIComponent(query)}&page=${page}&size=20`)
       .then((d: { recipes: CookCard[]; hasMore: boolean }) => { if (n !== seq.current) return; setList((l) => (page === 1 ? d.recipes : [...(l ?? []), ...d.recipes])); setMore(d.hasMore); })
       .catch(() => { if (n === seq.current) { setErr(true); if (page === 1) setList([]); } });
-  }, [meal, query, page]);
-  useEffect(() => setPage(1), [meal, query]);
+  }, [meal, collection, query, page]);
+  useEffect(() => setPage(1), [meal, collection, query]);
 
   return (
     <section aria-label="Recipes with steps" className="mt-4">
@@ -87,43 +146,45 @@ export function CookBook() {
       <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-0.5 no-scrollbar" role="group" aria-label="Meals">
         {MEALS.map(([v, l]) => <button key={v} onClick={() => { haptic(); setMeal(v); }} className={cx('chip !h-9 shrink-0 text-[14px]', meal === v && 'chip-on')}>{l}</button>)}
       </div>
+      <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-0.5 no-scrollbar" role="group" aria-label="Collections">
+        {COLLECTIONS.map(([v, l]) => <button key={v} aria-pressed={collection === v} onClick={() => { haptic(); setCollection((c) => (c === v ? '' : v)); }} className={cx('chip !h-9 shrink-0 text-[14px]', collection === v && 'chip-on')}>{l}</button>)}
+      </div>
       {err && <p className="mt-4 text-sm text-silver">Couldn’t load recipes. Check your connection and try again.</p>}
       {!list && !err && <p className="mt-4 text-sm text-silver">Loading recipes…</p>}
       <ul className="mt-3 grid gap-2.5" data-testid="cook-list">
         {(list ?? []).map((r) => (
           <li key={r.id}>
-            <button onClick={() => { haptic(); setOpen(r); }} className="card flex w-full items-center gap-3 p-3 text-left transition active:scale-[.99]">
-              {r.image ? <img src={r.image} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-2xl object-cover" /> : <FoodVisual name={r.name} size={64} />}
-              <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 text-[15px] font-bold leading-snug">{r.name}</span>
-                <span className="num mt-0.5 block text-[13px] font-semibold">{r.kcal != null ? `${fmt(r.kcal)} kcal` : ''}{r.protein != null ? ` · ${fmt(r.protein)} g protein` : ''}</span>
-                <span className="block text-[12px] text-silver">{[r.minutes ? `${r.minutes} min` : '', r.servings ? `Serves ${r.servings}` : ''].filter(Boolean).join(' · ')}</span>
-              </span>
-              {r.plus && !plus && <Lock size={15} className="shrink-0 text-silver" aria-label="Plus" />}
-            </button>
+            <CookRow r={r} onOpen={() => setOpen(r)} locked={r.plus && !plus} />
           </li>
         ))}
       </ul>
       {list && !list.length && !err && <p className="mt-4 text-sm text-silver">No recipes match.</p>}
       {more && <button onClick={() => { haptic(); setPage((p) => p + 1); }} className="btn-ghost mt-3 w-full">Show more</button>}
-      <CookSheet card={open} locked={!!open?.plus && !plus} onClose={() => setOpen(null)} />
+      <CookSheet card={open} locked={!!open?.plus && !plus} logTo={logTo} onClose={() => setOpen(null)} />
     </section>
   );
 }
 
-export function CookSheet({ card, locked, onClose }: { card: CookCard | null; locked: boolean; onClose: () => void }) {
+export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | null; locked: boolean; onClose: () => void; logTo?: LogTo }) {
   const [r, setR] = useState<CookRecipe | null>(null);
   const [err, setErr] = useState(false);
   const [servings, setServings] = useState(1);
-  const [logFood, setLogFood] = useState<Food | null>(null);
+  const [log, setLog] = useState<{ food: Food; plan: boolean } | null>(null);
+  const [cooking, setCooking] = useState(false);
+  const [prep, setPrep] = useState(false);
+  const [toGrocery, grocerySheet] = useAddToGrocery();
+  const saved = useSavedCook();
   useEffect(() => {
     setR(null); setErr(false);
-    if (!card || locked) return;
+    if (!card) return;
+    rememberViewed(card);
+    if (locked) return;
     let live = true;
     api(`/api/recipes?id=${encodeURIComponent(card.id)}`).then((d: { recipe: CookRecipe }) => { if (live) { setR(d.recipe); setServings(d.recipe.servings ?? 1); } }).catch(() => live && setErr(true));
     return () => { live = false; };
   }, [card, locked]);
-  if (!card) return <FoodSheet food={logFood} date={todayKey()} onClose={() => setLogFood(null)} />;
+  if (!card) return <FoodSheet food={log?.food ?? null} date={logTo?.date ?? todayKey()} preset={log ? { grams: log.food.portions?.[0]?.grams, meal: logTo?.meal, plan: log.plan } : undefined} onClose={() => setLog(null)} />;
+  const isSaved = saved.some((c) => c.id === card.id);
   const base = r?.servings ?? 1;
   const k = servings / base;
   const g = r?.servingGrams ?? null;
@@ -159,7 +220,12 @@ export function CookSheet({ card, locked, onClose }: { card: CookCard | null; lo
             ))}
           </div>
           <p className="mt-1.5 text-center text-xs text-silver">Per serving</p>
-          <button disabled={!food} onClick={() => { haptic(); setLogFood(food); onClose(); }} className="btn-primary mt-4 !h-12 w-full text-[15px]">Log a serving</button>
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <button disabled={!food} onClick={() => { haptic(); setLog({ food: food!, plan: false }); onClose(); }} className="btn-primary !h-12 !px-2 text-[14px]">Add to diary</button>
+            <button disabled={!food} onClick={() => { haptic(); setLog({ food: food!, plan: true }); onClose(); }} className="btn-ghost !h-12 !px-2 text-[14px]"><CalendarPlus size={16} /> Plan</button>
+            <button onClick={() => { haptic(); toggleSavedCook(card); }} className="btn-ghost !h-12 !px-2 text-[14px]" aria-pressed={isSaved} aria-label={isSaved ? 'Saved' : 'Save recipe'}><Heart size={16} className={isSaved ? 'text-[#e11d48]' : ''} fill={isSaved ? 'currentColor' : 'none'} /> {isSaved ? 'Saved' : 'Save'}</button>
+          </div>
+          {r.steps.length > 0 && <button onClick={() => { haptic(); setCooking(true); }} className="btn-ghost mt-2 w-full !h-12 text-[15px]" data-testid="start-cooking"><ChefHat size={17} /> Cooking mode</button>}
 
           <div className="mt-6 flex items-center justify-between">
             <p className="text-[17px] font-bold">Ingredients</p>
@@ -173,10 +239,20 @@ export function CookSheet({ card, locked, onClose }: { card: CookCard | null; lo
             {r.ingredients.map((i, n) => (
               <li key={n} className="flex justify-between gap-3 py-2 text-[15px]">
                 <span>{scaleLine(i.text, k)}</span>
-                {i.grams ? <span className="num shrink-0 text-[13px] text-silver">{fmt(i.grams * k)} g</span> : null}
+                {i.grams && !/^[\d.¼½¾⅓⅔⅛]+\s*g\b/.test(i.text) ? <span className="num shrink-0 text-[13px] text-silver">{fmt(i.grams * k)} g</span> : null}
               </li>
             ))}
           </ul>
+
+          <button onClick={() => {
+            haptic();
+            const items = r.ingredients.filter((i) => i.grams).map((i) => makeItem(groceryName(i.text), Math.round((i.grams ?? 0) * k), 'g', { from: [r.name] }));
+            toGrocery(items, r.name, (n) => `Ingredients for ${servings} serving${servings === 1 ? '' : 's'} added to “${n}”`);
+          }} className="btn-ghost mt-3 w-full !h-11 text-sm" data-testid="cook-to-grocery"><ShoppingBasket size={16} /> Add ingredients to grocery list</button>
+          {food && g && <button onClick={() => setPrep(true)} className="btn-ghost mt-2 w-full !h-11 text-sm"><CalendarPlus size={16} /> Meal prep: plan over several days</button>}
+          {food && g && <MealPrepSheet food={food} servingGrams={Math.round(g)} maxServings={base} open={prep} onClose={() => setPrep(false)} />}
+          {grocerySheet}
+          {cooking && <CookMode title={r.name} servings={servings} ingredients={r.ingredients.map((i) => scaleLine(i.text, k))} steps={r.steps} onClose={() => setCooking(false)} />}
 
           <p className="mt-6 text-[17px] font-bold">Method</p>
           <ol className="mt-2 space-y-4">

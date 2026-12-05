@@ -322,7 +322,7 @@ function Body({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Pro
             )}
           </div>
         )}
-        {!entry && (
+        {!entry && food.source !== 'recipe' && (
           <p className="mb-3 text-center text-[14px] font-medium text-silver">{weighGuide(food.name)}</p>
         )}
         {!entry && onSwitchFood && boneIn && (
