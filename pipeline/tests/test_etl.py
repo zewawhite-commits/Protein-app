@@ -151,7 +151,7 @@ def test_recipes_end_to_end(tmp_path, ingredients):
     assert names['Test Jollof Rice'][0]['food_form'] == 'regional_dish'
     assert names['Test Mango Smoothie'][0]['food_form'] == 'drink'
     row, rec = names['Test Tomato Soup']
-    assert row['meal_type'] == 'starter' and rec['instructions'] == ['Mix.', 'Cook.'] and rec['ingredients'][0]['grams'] > 0
+    assert row['meal_type'] == 'starter' and rec['instructions'] == [{'text': 'Mix.'}, {'text': 'Cook.'}] and rec['ingredients'][0]['grams'] > 0
     assert all(r['is_plus'] for r, _ in added)  # one recipe per meal: 40 % of 1 rounds to 0 Free
 
 

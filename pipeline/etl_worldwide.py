@@ -50,7 +50,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, Iterator
 
 from common import (ALCOHOL_OFF_CATEGORIES, REGIONS, cooking_method, detect_cuisine, is_alcoholic_text, is_drink,
-                    is_restaurant, macros_ok, norm_barcode, normalize, num, region_from_countries, singular, visual_tag)
+                    is_restaurant, macros_ok, norm_barcode, normalize, num, region_from_countries, singular, step_details, visual_tag)
 
 csv.field_size_limit(sys.maxsize)
 
@@ -60,8 +60,11 @@ FREE_SHARE = 0.40
 
 FOOD_COLS = ('name', 'brand', 'barcode', 'category', 'food_form', 'meal_type', 'region', 'cuisine', 'visual_tag',
              'kcal_100g', 'protein_100g', 'carbs_100g', 'fat_100g', 'fiber_100g', 'serving_size_g',
-             'source', 'source_id', 'is_plus', 'is_verified', 'search_name')
-RECIPE_COLS = ('prep_minutes', 'servings', 'ingredients', 'instructions', 'total_weight_g', 'source_url', 'nutrition_note')
+             'source', 'source_id', 'is_plus', 'is_verified', 'search_name', 'image_url', 'image_license')
+# A re-import never wipes a picture: a row that arrives without one keeps the picture it already had.
+KEEP_IMAGE = ("image_url = COALESCE(EXCLUDED.image_url, foods.image_url), "
+              "image_license = CASE WHEN EXCLUDED.image_url IS NOT NULL THEN EXCLUDED.image_license ELSE foods.image_license END")
+RECIPE_COLS = ('prep_minutes', 'servings', 'ingredients', 'instructions', 'total_weight_g', 'source_url', 'nutrition_note', 'difficulty', 'image_credit')
 
 stats: Counter = Counter()
 
@@ -191,7 +194,7 @@ class Writer:
             self._write(items[half:])
 
     def _write_batch(self, items: list):
-        upd = ', '.join(f'{c} = EXCLUDED.{c}' for c in FOOD_COLS if c not in ('source', 'source_id'))
+        upd = ', '.join([f'{c} = EXCLUDED.{c}' for c in FOOD_COLS if c not in ('source', 'source_id', 'image_url', 'image_license')] + [KEEP_IMAGE])
         with self.conn.cursor() as cur:
             with cur.copy(f"COPY foods_stage ({', '.join(FOOD_COLS)}) FROM STDIN") as cp:
                 for row, _ in items:
@@ -204,7 +207,7 @@ class Writer:
                     for row, rec in recipes:
                         cp.write_row((row['source'], row['source_id'], rec['prep_minutes'], rec['servings'],
                                       json.dumps(rec['ingredients'], ensure_ascii=False), json.dumps(rec['instructions'], ensure_ascii=False),
-                                      rec['total_weight_g'], rec['source_url'], rec['nutrition_note']))
+                                      rec['total_weight_g'], rec['source_url'], rec['nutrition_note'], rec.get('difficulty'), rec.get('image_credit')))
                 rupd = ', '.join(f'{c} = EXCLUDED.{c}' for c in RECIPE_COLS)
                 cur.execute(f"INSERT INTO recipe_details (food_id, {', '.join(RECIPE_COLS)}) "
                             f"SELECT f.id, {', '.join('s.' + c for c in RECIPE_COLS)} FROM recipe_stage s "
@@ -779,9 +782,14 @@ class Ingredients:
             if w in MASS or w in VOLUME or w in COUNT or w in TINY or w in CONTAINERS:
                 unit = w
                 rest = rest[um.end():]
+                pm2 = re.match(r'^\s*\(\s*(\d+(?:\.\d+)?)\s*(oz|ounce|ounces|g|grams?|ml|lb|fl\.? ?oz)\.?\s*\)', rest, re.I)
+                if pm2 and size_g is None and w in CONTAINERS:  # "1 can (400 g) beans"
+                    u = pm2.group(2).lower().replace('.', '')
+                    size_g = float(pm2.group(1)) * (MASS.get(u) or MASS.get(u.rstrip('s')) or VOLUME.get(u) or 1)
+                    rest = rest[pm2.end():]
         line_name = re.split(r',|\bor\b|\band/or\b', re.sub(r'^\s*(?:\.|of\b)\s*', '', re.sub(r'\([^)]*\)', ' ', rest)))[0].strip()
         bracket = ' '.join(re.findall(r'\(([^)0-9]+)\)', rest))
-        cooked = bool(re.search(r'\b(cooked|leftover|boiled|steamed|roasted|grilled|baked)\b', low))
+        cooked = bool(re.search(r'\b(cooked|leftover|boiled|steamed|roasted|grilled|baked|canned|tinned)\b', low)) or unit in ('can', 'cans', 'tin', 'tins')
         g = None
         for cand in (bracket, line_name, name):  # a food named in brackets is the most specific: 'nuts (pecans)'
             if cand and ' '.join(self.clean(cand)):
@@ -991,7 +999,7 @@ def check_recipe(r: dict, ing: Ingredients, fc: dict, seen_keys: set[int]) -> tu
         return None, '', 'duplicate', None, 0, ()
     fid = foodcom_id(r.get('link', ''))
     extra = fc.get(fid) if fid and fc else None
-    meal = meal_of(title, set(extra[0]) if extra else None, key)
+    meal = meal_of(title, set(extra[0]) if extra else (set(parse_list(r.get('tags', '[]'))) or None), key)
     if not meal:
         return None, '', 'meal_unclear', None, 0, ()
     nut, _ = ing.nutrition(lines, ner)
@@ -1056,7 +1064,7 @@ def scaled_quotas(total: int | None) -> dict[str, int]:
 
 
 def load_recipes(path: str, w: Writer, ing: Ingredients, fc: dict, limit_rows: int | None, per_tag: int, seed: int,
-                 total: int | None = None):
+                 total: int | None = None, source: str = 'recipenlg'):
     log('Recipes, pass 1 (choose):', path)
     rng = random.Random(seed)
     quotas = scaled_quotas(total)
@@ -1108,10 +1116,12 @@ def load_recipes(path: str, w: Writer, ing: Ingredients, fc: dict, limit_rows: i
             continue
         fid = foodcom_id(r.get('link', ''))
         extra = fc.get(fid) if fid and fc else None
-        minutes = extra[1] if extra else None
-        servings = None
+        minutes = extra[1] if extra else (int(r['minutes']) if (r.get('minutes') or '').isdigit() else None)
+        servings = int(r['servings']) if (r.get('servings') or '').isdigit() and 1 <= int(r['servings']) <= 200 else None
         note = 'Worked out from the raw weight of each ingredient using USDA values; cooking changes the weight, so per-serving numbers are the most reliable.'
-        if extra and extra[2]:
+        if source == 'wikibooks':
+            note = 'Recipe from the Wikibooks Cookbook (CC BY-SA 4.0), adapted. ' + note
+        if not servings and extra and extra[2]:
             s = round(nut['total_kcal'] / extra[2])
             if 1 <= s <= 50:
                 servings = s
@@ -1119,15 +1129,20 @@ def load_recipes(path: str, w: Writer, ing: Ingredients, fc: dict, limit_rows: i
         cuisine, _ = detect_cuisine(title)
         form = 'drink' if meal == 'drink' else 'regional_dish' if cuisine else 'mixed_dish'
         link = r.get('link', '').strip()
+        img, lic = (r.get('image_url') or '').strip() or None, (r.get('image_license') or '').strip() or None
+        if not (img and lic in ('cc0', 'pdm', 'cc_by', 'cc_by_sa')):
+            img = lic = None
+        diff = int(r['difficulty']) if (r.get('difficulty') or '').isdigit() else None
         w.add(food_row(
             name=title, category=meal.capitalize(), food_form=form, meal_type=meal, region=region, cuisine=cuisine,
             visual_tag=visual_tag(title, table_style=False), kcal_100g=nut['kcal'], protein_100g=nut['protein'],
             carbs_100g=nut['carbs'], fat_100g=nut['fat'], fiber_100g=nut['fiber'],
             serving_size_g=(nut['total_g'] / servings) if servings else None,
-            source='recipe:recipenlg', source_id=str(r.get('') or r.get('Unnamed: 0') or i), is_plus=plus, is_verified=False),
-            {'prep_minutes': minutes, 'servings': servings,
+            source=f'recipe:{source}', source_id=str(r.get('') or r.get('Unnamed: 0') or i), is_plus=plus, is_verified=False,
+            image_url=img, image_license=lic),
+            {'prep_minutes': minutes, 'servings': servings, 'difficulty': diff, 'image_credit': (r.get('image_credit') or None) if img else None,
              'ingredients': [{'text': l.text, 'grams': round(l.grams, 1) if l.grams else None, 'food': l.food} for l in parsed],
-             'instructions': steps, 'total_weight_g': round(nut['total_g'], 1),
+             'instructions': [step_details(x) for x in steps], 'total_weight_g': round(nut['total_g'], 1),
              'source_url': ('https://' + link) if link and not link.startswith('http') else (link or None), 'nutrition_note': note})
         stats['recipes_written'] += 1
         stats['recipes_plus' if plus else 'recipes_free'] += 1
@@ -1150,6 +1165,7 @@ def main(argv: list[str] | None = None):
     ap.add_argument('--infoods-region', choices=REGIONS, help='region for the INFOODS tables given')
     ap.add_argument('--recipes', help='RecipeNLG full_dataset.csv')
     ap.add_argument('--foodcom', help='Food.com RAW_recipes.csv (tags, times, servings)')
+    ap.add_argument('--recipes-source', default='recipenlg', help="name stored as source 'recipe:<name>' (e.g. wikibooks)")
     ap.add_argument('--recipes-total', type=int, help='how many recipes to keep in all (default 50,000; e.g. 1000000). Same meal split, 40%% Free')
     ap.add_argument('--recipes-limit', type=int, help='read only this many recipe rows (for a quick test)')
     ap.add_argument('--per-tag', type=int, default=30, help='at most this many recipes with the same picture tag per meal, when there is choice')
@@ -1180,7 +1196,7 @@ def main(argv: list[str] | None = None):
     if a.recipes:
         ing = Ingredients(generics)
         fc = load_foodcom(a.foodcom) if a.foodcom else {}
-        load_recipes(a.recipes, w, ing, fc, a.recipes_limit, a.per_tag, a.seed, a.recipes_total)
+        load_recipes(a.recipes, w, ing, fc, a.recipes_limit, a.per_tag, a.seed, a.recipes_total, a.recipes_source)
     w.close()
     stats['rows_written'] = w.written
     stats['seconds'] = int(time.time() - t0)

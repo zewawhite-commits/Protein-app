@@ -381,3 +381,45 @@ def macros_ok(kcal, protein, carbs, fat, fiber=None) -> bool:
     atwater = 4 * protein + 4 * carbs + 9 * fat
     # Generous: fibre, polyols, organic acids and rounding all move real labels away from 4-4-9.
     return abs(atwater - kcal) <= max(40.0, 0.35 * max(atwater, kcal))
+
+
+# ---------------------------------------------------------------- recipe steps: time and heat
+
+_HEAT = [  # (pattern, heat). The last match in a step wins: "bring to a boil, then simmer" ends on low.
+    (r'\bmedium[- ]high\b', 'medium-high'), (r'\bmedium[- ]low\b', 'medium-low'),
+    (r'\bmedium (?:heat|flame)\b', 'medium'), (r'(?<!medium[- ])\bhigh (?:heat|flame)\b|\bover high\b|\bon high\b', 'high'),
+    (r'(?<!medium[- ])\blow (?:heat|flame)\b|\bover low\b|\bon low\b', 'low'),
+    (r'\b(?:rolling )?boil(?:ing)?\b|\bsear\b|\bstir[- ]fry\b|\bwok\b', 'high'),
+    (r'\bsimmer(?:ing)?\b|\bgently\b.*\bheat\b|\bwarm through\b|\bmelt\b', 'low'),
+    (r'\bfry\b|\bsaut[eé]\b|\bbrown\b', 'medium'),
+]
+_TIME = re.compile(r'(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:[.,]\d+)?))?\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b', re.I)
+_OVEN = re.compile(r'(\d{3})\s*°?\s*(?:degrees\s*)?([FC])\b', re.I)
+
+
+def step_details(text: str) -> dict:
+    """{'text', 'minutes'?, 'heat'?, 'oven_c'?} read from a recipe step. Nothing is guessed: a value is only set when the
+    step says it (a time like '10-12 minutes' keeps its upper end; heat from words like 'medium-high heat' or 'simmer')."""
+    out: dict = {'text': text}
+    t = text.lower()
+    total = 0.0
+    for m in _TIME.finditer(t):
+        n = float((m.group(2) or m.group(1)).replace(',', '.'))
+        u = m.group(3)
+        total += n / 60 if u.startswith('sec') else n * 60 if u.startswith(('hour', 'hr')) else n
+    if total:
+        out['minutes'] = round(total, 1) if total < 1 else int(round(total))
+    best = None
+    for rx, heat in _HEAT:
+        for m in re.finditer(rx, t):
+            if best is None or m.start() > best[0]:
+                best = (m.start(), heat)
+    oven = _OVEN.search(text)
+    if oven:
+        deg = int(oven.group(1))
+        c = deg if oven.group(2).upper() == 'C' else round((deg - 32) * 5 / 9)
+        if 60 <= c <= 300:
+            out['oven_c'] = int(round(c / 5) * 5)
+    elif best and not re.search(r'\b(oven|bake|roast)\b', t):
+        out['heat'] = best[1]
+    return out

@@ -58,3 +58,14 @@ def test_barcodes_and_macros():
     assert not macros_ok(520, 0.3, 14, 0.2)       # calories don't fit the macros
     assert not macros_ok(100, None, 10, 1)         # missing protein
     assert not macros_ok(400, 60, 60, 10)          # more than 100 g of macros in 100 g
+
+
+def test_step_details_reads_time_and_heat():
+    from common import step_details
+    assert step_details('Fry the onions over medium-high heat for 5-7 minutes.') == {
+        'text': 'Fry the onions over medium-high heat for 5-7 minutes.', 'minutes': 7, 'heat': 'medium-high'}
+    s = step_details('Bring to a boil, then reduce to a simmer for 1 hour 20 minutes.')
+    assert s['heat'] == 'low' and s['minutes'] == 80
+    assert step_details('Bake at 350°F for 25 minutes.') == {'text': 'Bake at 350°F for 25 minutes.', 'minutes': 25, 'oven_c': 175}
+    assert step_details('Preheat the oven to 200 C.')['oven_c'] == 200
+    assert step_details('Chop the parsley.') == {'text': 'Chop the parsley.'}

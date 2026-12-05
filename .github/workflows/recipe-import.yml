@@ -1,17 +1,27 @@
 # Loads recipes (dishes) into the PostgreSQL in the DATABASE_URL secret. Start it from the Actions tab
-# ("Recipe import" > "Run workflow") after the food import has finished. Safe to run again.
-# A recipe is only kept when every ingredient matches real USDA data, and alcohol is always skipped.
+# ("Recipe import" > "Run workflow"). Safe to run again.
+# Default source: the Wikibooks Cookbook (free, CC BY-SA 4.0: commercial use allowed with credit; photos only when
+# their licence allows it, with the photographer credited). A recipe is only kept when every ingredient matches
+# real USDA data, and alcohol is always skipped. Each step keeps its time and heat when the recipe says them.
 name: Recipe import
 
 on:
   workflow_dispatch:
     inputs:
+      source:
+        description: 'Where the recipes come from'
+        type: choice
+        options: [wikibooks, link]
+        default: wikibooks
       recipes_url:
-        description: 'Direct download link to the recipes CSV (RecipeNLG full_dataset.csv, or a .zip of it)'
-        required: true
+        description: 'Only for source "link": direct download link to a recipes CSV you are licensed to use'
+        required: false
       total:
-        description: 'How many dishes to keep'
-        default: '1000000'
+        description: 'Most dishes to keep'
+        default: '50000'
+      test_pages:
+        description: 'Wikibooks test run: only read this many pages (empty = all)'
+        required: false
 
 permissions:
   contents: read
@@ -26,8 +36,10 @@ jobs:
     timeout-minutes: 355
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SOURCE: ${{ inputs.source }}
       RECIPES_URL: ${{ inputs.recipes_url }}
       TOTAL: ${{ inputs.total }}
+      TEST_PAGES: ${{ inputs.test_pages }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,7 +48,9 @@ jobs:
       - name: Check the database secret
         run: |
           if [ -z "$DATABASE_URL" ]; then echo "::error::Add the DATABASE_URL secret first (Settings > Secrets and variables > Actions)."; exit 1; fi
-          case "$TOTAL" in ''|*[!0-9]*) echo "::error::'How many dishes' must be a number."; exit 1;; esac
+          case "$TOTAL" in ''|*[!0-9]*) echo "::error::'Most dishes' must be a number."; exit 1;; esac
+          case "$TEST_PAGES" in *[!0-9]*) echo "::error::'Test run' must be a number or empty."; exit 1;; esac
+          if [ "$SOURCE" = link ] && [ -z "$RECIPES_URL" ]; then echo "::error::Give the download link, or choose wikibooks."; exit 1; fi
       - name: Install
         run: pip install -q "psycopg[binary]>=3.1"
       - name: Download the recipes and USDA ingredient data
@@ -46,11 +60,18 @@ jobs:
           U=https://fdc.nal.usda.gov/fdc-datasets
           wget -q -O usda_sr.zip $U/FoodData_Central_sr_legacy_food_csv_2018-04.zip
           wget -q -O usda_foundation.zip $U/FoodData_Central_foundation_food_csv_2025-12-18.zip
-          wget -q -O recipes.download "$RECIPES_URL"
           mkdir -p recipes
-          if unzip -tq recipes.download >/dev/null 2>&1; then unzip -oq recipes.download -d recipes; else mv recipes.download recipes/full_dataset.csv; fi
-          CSV=$(find recipes -name '*.csv' -size +1M | head -1)
-          if [ -z "$CSV" ]; then echo "::error::The link did not give a recipes CSV file."; exit 1; fi
+          if [ "$SOURCE" = wikibooks ]; then
+            python -u "$GITHUB_WORKSPACE/pipeline/fetch_wikibooks.py" recipes/wikibooks.csv ${TEST_PAGES:+--limit "$TEST_PAGES"}
+            CSV=recipes/wikibooks.csv
+            echo "RECIPES_NAME=wikibooks" >> "$GITHUB_ENV"
+          else
+            wget -q -O recipes.download "$RECIPES_URL"
+            if unzip -tq recipes.download >/dev/null 2>&1; then unzip -oq recipes.download -d recipes; else mv recipes.download recipes/full_dataset.csv; fi
+            CSV=$(find recipes -name '*.csv' -size +1M | head -1)
+            echo "RECIPES_NAME=recipenlg" >> "$GITHUB_ENV"
+          fi
+          if [ -z "$CSV" ] || [ ! -s "$CSV" ]; then echo "::error::No recipes file was made."; exit 1; fi
           echo "RECIPES_CSV=/mnt/$CSV" >> "$GITHUB_ENV"
           ls -lh usda_*.zip "$CSV"
       - name: Tables
@@ -58,9 +79,9 @@ jobs:
       - name: Import recipes
         working-directory: pipeline
         run: |
-          python -u etl_worldwide.py --fast-load --report /mnt/report.json \
+          python -u etl_worldwide.py --report /mnt/report.json \
             --usda /mnt/usda_sr.zip --usda /mnt/usda_foundation.zip \
-            --recipes "$RECIPES_CSV" --recipes-total "$TOTAL"
+            --recipes "$RECIPES_CSV" --recipes-source "$RECIPES_NAME" --recipes-total "$TOTAL"
       - name: Totals
         run: |
           python - <<'PY'
@@ -70,7 +91,8 @@ jobs:
               free = c.execute("SELECT count(*) FROM foods WHERE source LIKE 'recipe:%' AND NOT is_plus").fetchone()[0]
               allf = c.execute('SELECT count(*) FROM foods').fetchone()[0]
               size = c.execute('SELECT pg_size_pretty(pg_database_size(current_database()))').fetchone()[0]
-              lines = [f'Done: {n:,} dishes ({free:,} Free). All foods: {allf:,}. Database size: {size}.', '']
+              pics = c.execute("SELECT count(*) FROM foods WHERE source LIKE 'recipe:%' AND image_url IS NOT NULL").fetchone()[0]
+              lines = [f'Done: {n:,} dishes ({free:,} Free, {pics:,} with a photo). All foods: {allf:,}. Database size: {size}.', '']
               lines += [f'- {m}: {k:,}' for m, k in c.execute("SELECT meal_type, count(*) FROM foods WHERE source LIKE 'recipe:%' GROUP BY 1 ORDER BY 2 DESC")]
           print('\n'.join(lines))
           open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\n'.join(lines) + '\n')
