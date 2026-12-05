@@ -17,6 +17,7 @@ import { todayKey } from '@/lib/dates';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { ActivitySummary } from '@/components/Movement';
 import { haptic, toast } from '@/components/fx';
+import { ExerciseSearchAll, WorkoutLibrary } from '@/components/WorkoutLibrary';
 
 type Tab = 'workouts' | 'exercises' | 'saved' | 'history';
 const LEVELS: [0 | 1 | 2 | 3, string][] = [[0, 'Any level'], [1, 'Beginner'], [2, 'Intermediate'], [3, 'Advanced']];
@@ -55,7 +56,7 @@ export default function Train() {
       <Segmented<Tab> full value={tab} onChange={(v) => { haptic(); setParams({ tab: v }, { replace: true }); }} options={[{ value: 'workouts', label: 'Workouts' }, { value: 'exercises', label: 'Exercises' }, { value: 'saved', label: 'Saved' }, { value: 'history', label: 'History' }]} />
       {err && <p className="mt-4 text-sm text-silver">Couldn’t load exercises. Check your connection and try again.</p>}
       <div className="mt-4">
-        {tab === 'workouts' ? <><ActivitySummary date={todayKey()} /><AiPlanToggle /><WorkoutsTab all={all} /></> : tab === 'exercises' ? <ExercisesTab all={all} /> : tab === 'saved' ? <SavedTab all={all} /> : <HistoryTab />}
+        {tab === 'workouts' ? <><ActivitySummary date={todayKey()} /><AiPlanToggle /><LibrarySwitch all={all} /></> : tab === 'exercises' ? <ExercisesTab all={all} /> : tab === 'saved' ? <SavedTab all={all} /> : <HistoryTab />}
       </div>
     </div>
   );
@@ -93,7 +94,7 @@ function WorkoutsTab({ all }: { all: Exercise[] | null }) {
       <Chips label="Equipment" value={kit} onChange={setKit} options={[['', 'Any equipment'], ...(Object.entries(KIT_NAMES) as ['' | Kit, string][])]} />
       <Chips label="Level" value={level} onChange={setLevel} options={LEVELS} />
       <p className="px-1 text-xs text-silver">{list.length} workout{list.length === 1 ? '' : 's'}</p>
-      <ul className="grid gap-2.5">
+      <ul className="grid grid-cols-1 gap-2.5">
         {list.map((w) => (
           <li key={w.id}>
             <button onClick={() => { haptic(); setOpen(w); }} className="card flex w-full items-center gap-3 p-3 text-left transition active:scale-[.99]">
@@ -163,7 +164,32 @@ function WorkoutSheet({ w, all, onClose }: { w: Workout | null; all: Exercise[] 
   );
 }
 
+/** Workouts tab: the 35,000-workout library (default) or the quick picks that also work offline. */
+function LibrarySwitch({ all }: { all: Exercise[] | null }) {
+  const [params, setParams] = useSearchParams();
+  const src = params.get('src') === 'quick' || params.get('w') ? 'quick' : 'library';
+  const pick = (v: string) => { haptic(); const p = new URLSearchParams(params); if (v === 'quick') p.set('src', 'quick'); else p.delete('src'); setParams(p, { replace: true }); };
+  return (
+    <>
+      <div className="mb-3"><Segmented<string> full value={src} onChange={pick} options={[{ value: 'library', label: '35,000 workouts' }, { value: 'quick', label: 'Quick picks (offline)' }]} /></div>
+      {src === 'library' ? <WorkoutLibrary /> : <WorkoutsTab all={all} />}
+    </>
+  );
+}
+
 function ExercisesTab({ all }: { all: Exercise[] | null }) {
+  const [params, setParams] = useSearchParams();
+  const every = params.get('src') === 'all';
+  const pick = (v: string) => { haptic(); const p = new URLSearchParams(params); if (v === 'all') p.set('src', 'all'); else p.delete('src'); setParams(p, { replace: true }); };
+  return (
+    <>
+      <div className="mb-3"><Segmented<string> full value={every ? 'all' : 'device'} onChange={pick} options={[{ value: 'device', label: 'With photos (offline)' }, { value: 'all', label: 'All 5,000' }]} /></div>
+      {every ? <ExerciseSearchAll /> : <DeviceExercises all={all} />}
+    </>
+  );
+}
+
+function DeviceExercises({ all }: { all: Exercise[] | null }) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<'' | Category>('');
   const [eq, setEq] = useState('');

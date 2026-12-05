@@ -72,7 +72,7 @@ def strength_met(category: str, equipment: str | None, mechanic: str | None) -> 
         return 8.0, 'Compendium 2011: calisthenics (e.g. jumping jacks, burpees), vigorous effort'
     if category in ('powerlifting', 'olympic weightlifting', 'strongman'):
         return 6.0, 'Compendium 2011: weight lifting, power lifting or body building, vigorous effort'
-    if equipment in (None, 'body only'):
+    if equipment in BODYWEIGHT:
         if mechanic == 'compound':
             return 3.8, 'Compendium 2011: calisthenics (e.g. push-ups, sit-ups, pull-ups, lunges), moderate effort'
         return 2.8, 'Compendium 2011: calisthenics (e.g. sit-ups, abdominal crunches), light effort'
@@ -186,12 +186,33 @@ def default_prescription(cat: str, tracking: str, mechanic: str | None) -> tuple
     return (3, 10, None, 90) if mechanic == 'compound' else (3, 12, None, 60)
 
 
+# free-exercise-db lists these as "body only", but you can't do them on the floor: they need something to hang from
+# or push down on. Labelled with the kit they really need, so "home, no equipment" workouts never include them.
+NEEDS_BAR = re.compile(r'pull ?-?ups?\b|pullup|chin ?-?up|hanging|muscle ?-?up|toes to bar|inverted row|bar hang')
+NEEDS_DIP_BARS = re.compile(r'^dips\b|\bdips? - |parallel bar dip|ring dip')
+
+
+# Your own body weight is the load, even when you need a bar to hang from.
+BODYWEIGHT = (None, 'body only', 'pull-up bar', 'dip bars')
+
+
+def real_equipment(name: str, equipment: str | None) -> str | None:
+    if equipment not in (None, 'body only'):
+        return equipment
+    n = name.lower()
+    if NEEDS_BAR.search(n):
+        return 'pull-up bar'
+    if NEEDS_DIP_BARS.search(n):
+        return 'dip bars'
+    return equipment
+
+
 def base_exercise(r: dict) -> Ex | None:
     name = (r.get('name') or '').strip()
     cat = r.get('category')
     if not name or cat not in ('strength', 'powerlifting', 'olympic weightlifting', 'strongman', 'plyometrics', 'stretching', 'cardio'):
         return None
-    eq, mech, force = r.get('equipment'), r.get('mechanic'), r.get('force')
+    eq, mech, force = real_equipment(name, r.get('equipment')), r.get('mechanic'), r.get('force')
     level = r.get('level') if r.get('level') in LEVELS else 'beginner'
     if cat == 'cardio':
         tracking, opts, i = CARDIO.get(name, ('time', [('general', 7.0, 'general')], 0))
@@ -201,7 +222,7 @@ def base_exercise(r: dict) -> Ex | None:
         met, met_source = strength_met(cat, eq, mech)
         if cat == 'stretching' or force == 'static':
             tracking = 'hold'
-        elif eq in (None, 'body only') or cat == 'plyometrics':
+        elif eq in BODYWEIGHT or cat == 'plyometrics':
             tracking = 'reps'
         else:
             tracking = 'weight_reps'
@@ -266,7 +287,7 @@ def expand(bases: list[Ex]) -> list[Ex]:
                 t = tc if b.mechanic != 'isolation' else ti
                 fam[kind].append(variant(b, kind, f'{b.name} (tempo {t})' if label != 'paused' else f'Paused {b.name}', f'tempo {t}',
                                          tempo_text(t) + f' This gives {why}.', tempo=t, reps=8 if b.reps and b.reps > 8 else b.reps))
-        body_ok = b.category == 'plyometrics' or (b.category == 'strength' and b.equipment in (None, 'body only') and b.tracking == 'reps')
+        body_ok = b.category == 'plyometrics' or (b.category == 'strength' and b.equipment in BODYWEIGHT and b.tracking == 'reps')
         if body_ok:
             for kind, (label, on, off, rounds) in INTERVALS.items():
                 fam[kind].append(variant(b, kind, f'{b.name} ({label})', label,
@@ -288,7 +309,7 @@ def expand(bases: list[Ex]) -> list[Ex]:
             else:
                 fam['unilateral'].append(variant(b, 'unilateral', f'Single-Arm {b.name}', 'single arm',
                                                  'One arm at a time: do every rep with one arm, then switch. Keep your body still.'))
-        if (reps_based and b.equipment in ('barbell', 'cable', 'e-z curl bar', 'machine', 'body only', None)
+        if (reps_based and b.equipment in ('barbell', 'cable', 'e-z curl bar', 'machine', 'body only', 'pull-up bar', 'dip bars', None)
                 and re.search(r'press|row|pulldown|pull-?up|chin|curl', b.name, re.I)
                 and not re.search(r'grip|wide|close|narrow|leg press|calf|hammer|one[- ]arm|single', b.name, re.I)):
             fam['grip_wide'].append(variant(b, 'grip_wide', f'Wide-Grip {b.name}', 'wide grip',
@@ -302,7 +323,7 @@ def expand(bases: list[Ex]) -> list[Ex]:
             fam['stance_narrow'].append(variant(b, 'stance_narrow', f'Narrow-Stance {b.name}', 'narrow stance',
                                                 'Narrow stance: feet about hip width apart, knees tracking over your toes.'))
         if reps_based:
-            met, src = HOLD_MET_BODY if b.equipment in (None, 'body only') else HOLD_MET_LOAD
+            met, src = HOLD_MET_BODY if b.equipment in BODYWEIGHT else HOLD_MET_LOAD
             fam['hold'].append(variant(b, 'hold', f'{b.name} (isometric hold)', 'isometric hold',
                                        'Hold: go to the hardest point of the movement (usually halfway) and stay still for the set time, breathing steadily.',
                                        tracking='hold', reps=None, seconds=20 if b.level == 'beginner' else 30, rest=60, met=met, met_source=src))

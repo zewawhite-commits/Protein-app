@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, Dumbbell, History, Pause, Play, Plus, RefreshCw, Search, SkipForward, Timer, Trash2, Trophy } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, ChevronLeft, ChevronRight, Dumbbell, History, Pause, Play, Plus, RefreshCw, Search, SkipForward, SlidersHorizontal, Timer, Trash2, Trophy, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { CATEGORY_NAMES, LIBRARY, findExercise } from '@/data/exerciseLibrary';
 import { GuideBrowser, GuideSheet } from '@/components/ExerciseGuide';
 import { HowToByName } from '@/components/HowTo';
-import { CATEGORY_LABEL, clock, elapsed, est1rm, type ActiveWorkout, type ExerciseKind, type LiveExercise, type WorkoutLog } from '@/lib/liveWorkout';
+import { CATEGORY_LABEL, SET_TYPES, clock, countsSet, elapsed, est1rm, guideAuto, guideClock, guideMove, guideToggle, nextSetType, paceOf, volumeOf, withSides, type ActiveWorkout, type ExerciseKind, type LiveExercise, type WorkoutLog } from '@/lib/liveWorkout';
+import type { Routine } from '@/lib/exercise';
+import { WorkoutPlanner, ExerciseProgress } from '@/components/WorkoutPlanner';
 import { fromKey } from '@/lib/dates';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
@@ -29,13 +31,29 @@ export function newExercise(name: string, muscle = '', kind: ExerciseKind = 'str
   return { key: key(), name, muscle, kind, sets: kind === 'cardio' ? [] : Array.from({ length: sets }, () => ({ done: false, ...(reps ? { reps } : {}), ...(weightKg ? { weightKg } : {}) })) };
 }
 
+/** A saved routine ready to train: keeps its rest times, supersets, warm-up / cool-down and left/right. */
+export function routineToLive(r: Routine): LiveExercise[] {
+  return r.exercises.map((e) => {
+    const kind = e.kind ?? (/^\d+\s*s$/i.test(e.reps) ? 'time' : 'strength');
+    const n = parseInt(e.reps, 10) || undefined;
+    const base = newExercise(e.name, e.muscle ?? '', kind, e.sets || 3, kind === 'time' ? undefined : n, e.weightKg);
+    const x: LiveExercise = {
+      ...base, ...(kind === 'time' && n ? { sets: base.sets.map((s) => ({ ...s, seconds: n })) } : {}),
+      ...(kind === 'cardio' && n ? { minutes: n } : {}),
+      ...(e.rest != null ? { rest: e.rest } : {}), ...(e.group ? { group: e.group } : {}), ...(e.block ? { block: e.block } : {}),
+      ...(e.exerciseId ? { exerciseId: e.exerciseId } : {}), ...(e.met ? { met: e.met } : {}),
+    };
+    return e.sides ? withSides(x, true) : x;
+  });
+}
+
 /**
  * A gentle next-step suggestion from last time (simple double progression): if every set reached
  * the top of the rep range, try a little more weight; if sets fell short, stay at that weight.
  */
 function progression(e: LiveExercise, prev: LiveExercise | null): string | null {
   if (e.kind !== 'strength' || !prev) return null;
-  const done = prev.sets.filter((s) => s.done && s.reps);
+  const done = prev.sets.filter((s) => countsSet(s) && s.reps);
   if (!done.length) return null;
   const kg = Math.max(...done.map((s) => s.weightKg ?? 0));
   const lib = findExercise(e.name);
@@ -62,11 +80,11 @@ function Start() {
   const guide = useStore((s) => s.workoutPlan);
   const logs = useStore((s) => s.workoutLogs);
   const [browse, setBrowse] = useState(false);
-  const start = (name: string, exercises: LiveExercise[]) => { haptic(); setActive({ name, startedAt: Date.now(), pausedMs: 0, rest: 90, exercises }); };
+  const start = (name: string, exercises: LiveExercise[], routineId?: string) => { haptic(); setActive({ name, startedAt: Date.now(), pausedMs: 0, rest: 90, exercises, ...(routineId ? { routineId } : {}) }); };
   // Started from somewhere else (a routine or the AI guide): ?routine=<id> or ?guideDay=<n>.
   useEffect(() => {
     const r = routines.find((x) => x.id === params.get('routine'));
-    if (r) start(r.name, r.exercises.map((e) => newExercise(e.name, e.muscle ?? '', 'strength', e.sets || 3, parseInt(e.reps, 10) || undefined, e.weightKg)));
+    if (r) start(r.name, routineToLive(r), r.id);
     const d = params.get('guideDay') != null ? guide?.plan.days[Number(params.get('guideDay'))] : undefined;
     if (d) start(d.name, d.exercises.map((e) => newExercise(e.name, '', findExercise(e.name)?.kind ?? 'strength', e.sets || 3, parseInt(String(e.reps), 10) || undefined)));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -81,6 +99,7 @@ function Start() {
         <Link to="/train" className="chip !h-10"><BookOpen size={15} /> Workouts & exercises</Link>
       </header>
 
+      <WorkoutPlanner onStartRoutine={(r) => start(r.name, routineToLive(r), r.id)} />
       <button onClick={() => start('Workout', [])} className="btn-primary w-full !h-14 text-[17px]"><Play size={20} /> Start an empty workout</button>
       <p className="mt-2 text-center text-sm text-silver">Add exercises as you go — anything you do, gym, home or outdoors.</p>
 
@@ -89,7 +108,7 @@ function Start() {
           <p className="mb-2 px-1 font-semibold">From my routines</p>
           <div className="card divide-y divide-line p-1">
             {routines.map((r) => (
-              <button key={r.id} onClick={() => start(r.name, r.exercises.map((e) => newExercise(e.name, e.muscle ?? '', 'strength', e.sets || 3, parseInt(e.reps, 10) || undefined, e.weightKg)))} className="flex w-full items-center gap-3 p-3 text-left">
+              <button key={r.id} onClick={() => start(r.name, routineToLive(r), r.id)} className="flex w-full items-center gap-3 p-3 text-left">
                 <span className="grid h-10 w-10 place-items-center rounded-full bg-accent/10 text-accent"><Dumbbell size={18} /></span>
                 <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{r.name}</span><span className="text-sm text-silver">{r.exercises.length} exercises</span></span>
                 <Play size={18} className="text-accent" />
@@ -127,6 +146,7 @@ function Start() {
             <ul className="mt-2 space-y-1 text-sm">{prs.slice(0, 8).map((p) => <li key={p.name} className="flex justify-between gap-2"><span>{p.name}</span><span className="num text-silver">{fmt(p.kg, 1)} kg × {p.reps} <span className="text-dim">(~{fmt(p.e1rm)} kg 1RM est.)</span></span></li>)}</ul>
           </div>
         )}
+        {logs.length > 0 && <ExerciseProgress />}
         {logs.length === 0 ? <p className="card p-5 text-sm text-silver">Finished workouts show here, with every set, so you can see your progress.</p> : (
           <div className="space-y-2">{[...logs].reverse().slice(0, 30).map((l) => <LogCard key={l.id} log={l} />)}</div>
         )}
@@ -141,7 +161,7 @@ function usePRs() {
   return useMemo(() => {
     const best = new Map<string, { name: string; kg: number; reps: number; e1rm: number }>();
     for (const l of logs) for (const e of l.exercises) for (const s of e.sets) {
-      if (!s.done || !s.weightKg || !s.reps) continue;
+      if (!countsSet(s) || s.assistKg || !s.weightKg || !s.reps) continue;
       const v = est1rm(s.weightKg, s.reps);
       const cur = best.get(e.name.toLowerCase());
       if (!cur || v > cur.e1rm) best.set(e.name.toLowerCase(), { name: e.name, kg: s.weightKg, reps: s.reps, e1rm: v });
@@ -154,7 +174,7 @@ function LogCard({ log }: { log: WorkoutLog }) {
   const [open, setOpen] = useState(false);
   const remove = useStore((s) => s.removeWorkoutLog);
   const sets = log.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
-  const volume = log.exercises.reduce((a, e) => a + e.sets.reduce((b, s) => b + (s.done ? (s.weightKg ?? 0) * (s.reps ?? 0) : 0), 0), 0);
+  const volume = log.exercises.reduce((a, e) => a + volumeOf(e), 0);
   return (
     <div className="card p-4">
       <button onClick={() => setOpen((v) => !v)} className="flex w-full items-start justify-between gap-2 text-left">
@@ -163,7 +183,7 @@ function LogCard({ log }: { log: WorkoutLog }) {
       {open && (
         <div className="mt-2 space-y-1.5 text-sm">
           {log.exercises.map((e) => (
-            <p key={e.key}><b>{e.name}</b> <span className="num text-silver">{e.kind === 'cardio' ? `${e.minutes ?? '–'} min${e.km ? ` · ${e.km} km` : ''}` : e.sets.filter((s) => s.done).map((s) => (s.seconds ? `${s.seconds}s` : `${s.weightKg ? `${s.weightKg}kg×` : ''}${s.reps ?? ''}`)).join(', ')}</span></p>
+            <p key={e.key}><b>{e.name}</b> <span className="num text-silver">{e.kind === 'cardio' ? `${e.minutes ?? '–'} min${e.km ? ` · ${e.km} km` : ''}${paceOf(e.minutes, e.km) ? ` · ${paceOf(e.minutes, e.km)!.pace} /km` : ''}${e.heartRate ? ` · ${e.heartRate} bpm` : ''}` : e.sets.filter((s) => s.done).map((s) => `${s.type && s.type !== 'working' ? `${SET_TYPES[s.type].short} ` : ''}${s.side ? `${s.side[0].toUpperCase()} ` : ''}${s.seconds ? `${s.weightKg ? `${s.weightKg}kg ` : ''}${s.seconds}s` : `${s.assistKg ? `−${s.assistKg}kg assist ` : ''}${s.weightKg ? `${s.weightKg}kg×` : ''}${s.reps ?? ''}`}${s.rpe ? ` @${s.rpe}` : ''}`).join(', ')}</span></p>
           ))}
           {log.note && <p className="text-silver">“{log.note}”</p>}
           <button onClick={() => { if (confirm('Delete this workout from history?')) remove(log.id); }} className="mt-1 text-xs font-semibold text-danger">Delete</button>
@@ -188,6 +208,8 @@ function Active({ w }: { w: ActiveWorkout }) {
   const setView = (v: 'list' | 'focus') => { setViewState(v); try { localStorage.setItem('nutivili-workout-view', v); } catch { /* storage blocked */ } };
   const [focusIdx, setFocusIdx] = useState(0);
   const [hurt, setHurt] = useState<{ name: string; key: string } | null>(null);
+  // Exercises showing the extra set fields (RPE, reps in reserve, assistance, set notes).
+  const [details, setDetails] = useState<Record<string, boolean>>({});
   const update = (k: string, f: (e: LiveExercise) => LiveExercise) => set((cur) => ({ ...cur, exercises: cur.exercises.map((e) => (e.key === k ? f(e) : e)) }));
   const move = (i: number, d: number) => set((cur) => { const ex = [...cur.exercises]; const j = i + d; if (j < 0 || j >= ex.length) return cur; [ex[i], ex[j]] = [ex[j], ex[i]]; return { ...cur, exercises: ex }; });
   const previous = (name: string) => { for (let i = logs.length - 1; i >= 0; i--) { const e = logs[i].exercises.find((x) => x.name.toLowerCase() === name.toLowerCase()); if (e) return e; } return null; };
@@ -196,8 +218,21 @@ function Active({ w }: { w: ActiveWorkout }) {
 
   function tickSet(e: LiveExercise, i: number) {
     const was = e.sets[i].done;
+    const step = w.guide?.steps[w.guide.index];
+    // Ticking the set the follow-along timer is on moves the timer on too.
+    if (!was && step?.type === 'work' && step.key === e.key && step.set === i + 1) { haptic(); set((c) => guideMove(c, 1, true)); return; }
     update(e.key, (x) => ({ ...x, sets: x.sets.map((s, j) => (j === i ? { ...s, done: !s.done } : s)) }));
-    if (!was) { haptic(); setRest({ until: Date.now() + w.rest * 1000, total: w.rest }); }
+    if (was || w.guide) return;
+    haptic();
+    // Left then right: no rest between sides. In a superset, go straight to the next exercise; rest after the last one.
+    if (e.sets[i].side === 'left' && e.sets[i + 1]?.side === 'right') return;
+    const length = e.rest ?? w.rest;
+    if (length === 0 && e.group) {
+      const next = w.exercises.find((x, j) => j > w.exercises.indexOf(e) && x.group === e.group);
+      if (next) toast(`Superset: now ${next.name}`);
+      return;
+    }
+    setRest({ until: Date.now() + length * 1000, total: length });
   }
   function end() {
     if (!doneSets && !w.exercises.some((e) => e.minutes || e.km)) { if (confirm('Nothing recorded yet. Discard this workout?')) set(null); return; }
@@ -213,9 +248,11 @@ function Active({ w }: { w: ActiveWorkout }) {
     return (
             <section key={e.key} className={cx('card p-4', e.skipped && 'opacity-50')}>
               <div className="flex items-start gap-2">
+                {e.group && <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-bold text-white" title="Superset">{e.group}</span>}
                 <button onClick={() => setGuideFor({ name: e.name, key: e.key })} className="min-w-0 flex-1 text-left">
+                  {e.block && e.block !== 'main' && <p className="text-[11px] font-bold uppercase tracking-wide text-silver">{e.block === 'warm_up' ? 'Warm-up' : 'Cool-down'}</p>}
                   <p className="truncate text-[16px] font-bold text-accent">{e.name}</p>
-                  <p className="text-xs text-silver">{[e.muscle, CATEGORY_LABEL[e.kind]].filter(Boolean).join(' · ')} · tap for how-to</p>
+                  <p className="text-xs text-silver">{[e.muscle, CATEGORY_LABEL[e.kind], e.tempo && `tempo ${e.tempo}`, e.rest != null && (e.rest ? `rest ${e.rest} s` : e.group ? 'no rest — next exercise' : '')].filter(Boolean).join(' · ')} · tap for how-to</p>
                 </button>
                 <ExerciseTimer k={e.key} seconds={e.kind === 'time' ? (e.sets.find((x) => !x.done)?.seconds ?? e.sets[0]?.seconds ?? (lib ? timedSeconds({ kind: lib.kind, level: lib.level, guide: lib }) : null) ?? 30) : null} />
                 <button onClick={() => move(i, -1)} disabled={i === 0} className="grid h-8 w-8 place-items-center rounded-full bg-raised disabled:opacity-30" aria-label={`Move ${e.name} up`}><ArrowUp size={14} /></button>
@@ -232,19 +269,28 @@ function Active({ w }: { w: ActiveWorkout }) {
               </details>
               {e.kind === 'cardio' ? (
                 <div className="mt-3 grid grid-cols-2 gap-2">
+                  {(() => { const pc = paceOf(e.minutes, e.km); return pc ? <p className="col-span-2 num text-[13px] font-semibold text-accent">Pace {pc.pace} /km · {fmt(pc.speed, 1)} km/h</p> : null; })()}
                   <label className="rounded-2xl bg-raised px-3 py-2"><span className="block text-xs font-semibold text-silver">Minutes</span><input inputMode="decimal" aria-label={`${e.name} minutes`} value={e.minutes ?? ''} onChange={(x) => update(e.key, (y) => ({ ...y, minutes: Number(x.target.value) || undefined }))} className="num w-full bg-transparent text-lg font-bold outline-none" /></label>
                   <label className="rounded-2xl bg-raised px-3 py-2"><span className="block text-xs font-semibold text-silver">Distance (km)</span><input inputMode="decimal" aria-label={`${e.name} distance`} value={e.km ?? ''} onChange={(x) => update(e.key, (y) => ({ ...y, km: Number(x.target.value.replace(',', '.')) || undefined }))} className="num w-full bg-transparent text-lg font-bold outline-none" /></label>
+                  {([['incline', 'Incline (%)'], ['resistance', 'Resistance level'], ['heartRate', 'Avg heart rate (bpm)']] as const).map(([f, l]) => (
+                    <label key={f} className="rounded-2xl bg-raised px-3 py-2"><span className="block text-xs font-semibold text-silver">{l}</span><input inputMode="decimal" aria-label={`${e.name} ${l}`} value={e[f] ?? ''} placeholder="optional" onChange={(x) => update(e.key, (y) => ({ ...y, [f]: Number(x.target.value.replace(',', '.')) || undefined }))} className="num w-full bg-transparent text-lg font-bold outline-none placeholder:text-[14px] placeholder:font-normal placeholder:text-dim" /></label>
+                  ))}
                 </div>
               ) : (
                 <div className="mt-3">
-                  <div className="grid grid-cols-[1.5rem_1fr_4.2rem_4.2rem_2.5rem] gap-2 px-1 text-[11px] font-bold uppercase tracking-wide text-dim">
+                  <div className="grid grid-cols-[2rem_1fr_4.2rem_4.2rem_2.5rem] gap-2 px-1 text-[11px] font-bold uppercase tracking-wide text-dim">
                     <span>Set</span><span>Previous</span><span>{e.kind === 'time' ? 'Kg' : 'Kg'}</span><span>{e.kind === 'time' ? 'Secs' : 'Reps'}</span><span />
                   </div>
                   {e.sets.map((s, j) => {
                     const p = prev?.sets[j];
+                    const n = e.sides ? Math.floor(j / 2) + 1 : j + 1;
+                    const setFor = (patch: Partial<typeof s>) => update(e.key, (y) => ({ ...y, sets: y.sets.map((z, k) => (k === j ? { ...z, ...patch } : z)) }));
+                    const on = w.guide?.steps[w.guide.index]?.key === e.key && w.guide.steps[w.guide.index].set === j + 1;
                     return (
-                      <div key={j} className={cx('mt-1.5 grid grid-cols-[1.5rem_1fr_4.2rem_4.2rem_2.5rem] items-center gap-2 rounded-xl px-1 py-1', s.done && 'bg-accent/10')}>
-                        <span className="num text-sm font-bold">{j + 1}</span>
+                      <div key={j}>
+                      <div className={cx('mt-1.5 grid grid-cols-[2rem_1fr_4.2rem_4.2rem_2.5rem] items-center gap-2 rounded-xl px-1 py-1', s.done && 'bg-accent/10', on && !s.done && 'ring-2 ring-accent')}>
+                        <button onClick={() => { haptic(); setFor({ type: nextSetType(s.type) }); }} aria-label={`Set ${j + 1} type: ${SET_TYPES[s.type ?? 'working'].label}. Tap to change`} title="Tap: warm-up, drop set, to failure"
+                          className={cx('num h-8 rounded-lg text-sm font-bold', s.type && s.type !== 'working' ? 'bg-accent/15 text-accent' : '')}>{s.type && s.type !== 'working' ? SET_TYPES[s.type].short : n}{s.side ? <span className="text-[10px]">{s.side === 'left' ? 'L' : 'R'}</span> : null}</button>
                         <span className="num truncate text-xs text-silver">{p ? (p.seconds ? `${p.seconds}s` : `${p.weightKg ? `${p.weightKg}×` : ''}${p.reps ?? '–'}`) : '—'}</span>
                         <input inputMode="decimal" aria-label={`Set ${j + 1} kg`} value={s.weightKg ?? ''} placeholder={p?.weightKg ? String(p.weightKg) : '–'} onChange={(x) => update(e.key, (y) => ({ ...y, sets: y.sets.map((z, k) => (k === j ? { ...z, weightKg: Number(x.target.value.replace(',', '.')) || undefined } : z)) }))} className="field !h-9 !px-2 text-center" />
                         {e.kind === 'time'
@@ -252,14 +298,36 @@ function Active({ w }: { w: ActiveWorkout }) {
                           : <input inputMode="numeric" aria-label={`Set ${j + 1} reps`} value={s.reps ?? ''} placeholder={p?.reps ? String(p.reps) : '–'} onChange={(x) => update(e.key, (y) => ({ ...y, sets: y.sets.map((z, k) => (k === j ? { ...z, reps: Number(x.target.value) || undefined } : z)) }))} className="field !h-9 !px-2 text-center" />}
                         <button onClick={() => tickSet(e, j)} className={cx('grid h-9 w-9 place-items-center rounded-xl', s.done ? 'bg-accent text-white' : 'bg-raised text-dim')} aria-label={`Set ${j + 1} done`} aria-pressed={s.done}><Check size={17} strokeWidth={3} /></button>
                       </div>
+                      {details[e.key] && (
+                        <div className="ml-[2.5rem] mt-1 grid grid-cols-3 gap-1.5" data-testid="set-details">
+                          <label className="rounded-lg bg-raised px-2 py-1 text-[11px] font-semibold text-silver">RPE
+                            <select value={s.rpe ?? ''} onChange={(x) => setFor({ rpe: Number(x.target.value) || undefined })} aria-label={`Set ${j + 1} RPE`} className="block w-full bg-transparent text-[14px] font-bold text-ink outline-none"><option value="">–</option>{[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => <option key={v} value={v}>{v}</option>)}</select>
+                          </label>
+                          <label className="rounded-lg bg-raised px-2 py-1 text-[11px] font-semibold text-silver">Reps left
+                            <select value={s.rir ?? ''} onChange={(x) => setFor({ rir: x.target.value === '' ? undefined : Number(x.target.value) })} aria-label={`Set ${j + 1} reps in reserve`} className="block w-full bg-transparent text-[14px] font-bold text-ink outline-none"><option value="">–</option>{[0, 1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}</select>
+                          </label>
+                          <label className="rounded-lg bg-raised px-2 py-1 text-[11px] font-semibold text-silver">Assist kg
+                            <input inputMode="decimal" value={s.assistKg ?? ''} placeholder="–" onChange={(x) => setFor({ assistKg: Number(x.target.value.replace(',', '.')) || undefined })} aria-label={`Set ${j + 1} assistance kg`} className="block w-full bg-transparent text-[14px] font-bold text-ink outline-none" />
+                          </label>
+                          <input value={s.note ?? ''} onChange={(x) => setFor({ note: x.target.value.slice(0, 100) || undefined })} placeholder="Set note" aria-label={`Set ${j + 1} note`} className="col-span-3 rounded-lg bg-raised px-2 py-1.5 text-[13px] outline-none" />
+                        </div>
+                      )}
+                      </div>
                     );
                   })}
-                  <button onClick={() => update(e.key, (y) => ({ ...y, sets: [...y.sets, { done: false, ...(y.sets.at(-1)?.weightKg ? { weightKg: y.sets.at(-1)!.weightKg } : {}), ...(y.sets.at(-1)?.reps ? { reps: y.sets.at(-1)!.reps } : {}) }] }))} className="mt-2 w-full rounded-xl bg-raised py-2 text-sm font-semibold">+ Add set</button>
+                  <button onClick={() => update(e.key, (y) => {
+                    const last = y.sets.at(-1);
+                    const next = { done: false, ...(last?.weightKg ? { weightKg: last.weightKg } : {}), ...(last?.reps ? { reps: last.reps } : {}), ...(last?.seconds ? { seconds: last.seconds } : {}) };
+                    return { ...y, sets: [...y.sets, ...(y.sides ? [{ ...next, side: 'left' as const }, { ...next, side: 'right' as const }] : [next])] };
+                  })} className="mt-2 w-full rounded-xl bg-raised py-2 text-sm font-semibold">+ Add set</button>
+                  <p className="mt-1.5 text-[12px] text-dim">Tap a set number for warm-up (W), drop set (D) or to failure (F). Warm-ups don’t count towards records.</p>
                 </div>
               )}
               <input value={e.note ?? ''} onChange={(x) => update(e.key, (y) => ({ ...y, note: x.target.value.slice(0, 200) }))} placeholder="Note (optional)" aria-label={`${e.name} note`} className="mt-2 w-full bg-transparent text-sm text-silver outline-none" />
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <button onClick={() => setAdding({ replace: e.key })} className="chip !h-8 !px-3 text-[13px]"><RefreshCw size={13} /> Replace</button>
+                {e.kind !== 'cardio' && <button onClick={() => setDetails((d) => ({ ...d, [e.key]: !d[e.key] }))} aria-pressed={!!details[e.key]} className={cx('chip !h-8 !px-3 text-[13px]', details[e.key] && 'chip-on')}><SlidersHorizontal size={13} /> RPE & notes</button>}
+                {e.kind !== 'cardio' && <button onClick={() => update(e.key, (y) => withSides(y, !y.sides))} aria-pressed={!!e.sides} className={cx('chip !h-8 !px-3 text-[13px]', e.sides && 'chip-on')}>Left & right</button>}
                 <button onClick={() => update(e.key, (y) => ({ ...y, skipped: !y.skipped }))} className="chip !h-8 !px-3 text-[13px]"><SkipForward size={13} /> {e.skipped ? 'Unskip' : 'Skip'}</button>
                 <button onClick={() => set((c) => ({ ...c, exercises: c.exercises.filter((x) => x.key !== e.key) }))} className="chip !h-8 !px-3 text-[13px]"><Trash2 size={13} /> Remove</button>
                 <button onClick={() => setHurt({ name: e.name, key: e.key })} className="chip !h-8 !px-3 text-[13px] !text-danger">This hurts</button>
@@ -277,7 +345,7 @@ function Active({ w }: { w: ActiveWorkout }) {
         </div>
         <div className="mt-1 flex items-center gap-3">
           <span className={cx('num text-[28px] font-extrabold tabular-nums', paused && 'text-silver')} aria-label="Workout time">{clock(elapsed(w))}</span>
-          <button onClick={() => set((c) => (c.pausedAt ? { ...c, pausedMs: c.pausedMs + (Date.now() - c.pausedAt), pausedAt: undefined } : { ...c, pausedAt: Date.now() }))} className="chip !h-9">{paused ? <><Play size={14} /> Resume</> : <><Pause size={14} /> Pause</>}</button>
+          <button onClick={() => set((c) => (c.pausedAt ? { ...c, pausedMs: c.pausedMs + (Date.now() - c.pausedAt), pausedAt: undefined } : { ...(c.guide?.stepStartedAt != null ? guideToggle(c) : c), pausedAt: Date.now() }))} className="chip !h-9">{paused ? <><Play size={14} /> Resume</> : <><Pause size={14} /> Pause</>}</button>
           <span className="num ml-auto text-sm text-silver">{doneSets} set{doneSets === 1 ? '' : 's'} done</span>
         </div>
         {w.exercises.length > 1 && (
@@ -303,7 +371,7 @@ function Active({ w }: { w: ActiveWorkout }) {
       <textarea value={w.note ?? ''} onChange={(e) => set((c) => ({ ...c, note: e.target.value.slice(0, 500) }))} rows={2} placeholder="How did it feel? (optional)" className="field mt-3 !h-auto py-3" aria-label="Workout note" />
       <button onClick={() => { if (confirm('Discard this workout? Nothing will be saved.')) set(null); }} className="mt-3 w-full text-sm font-semibold text-danger">Discard workout</button>
 
-      <RestBar rest={rest} restLength={w.rest} onLength={(v) => set((c) => ({ ...c, rest: v }))} onAdjust={(d) => setRest((r) => (r ? { until: r.until + d * 1000, total: r.total + d } : r))} onSkip={() => setRest(null)} />
+      {w.guide && w.guide.index < w.guide.steps.length ? <GuidePlayer w={w} /> : <RestBar rest={rest} restLength={w.rest} onLength={(v) => set((c) => ({ ...c, rest: v }))} onAdjust={(d) => setRest((r) => (r ? { until: r.until + d * 1000, total: r.total + d } : r))} onSkip={() => setRest(null)} />}
       <AddExercise open={!!adding} onClose={() => setAdding(null)} onPick={(x) => {
         const ex = newExercise(x.name, x.muscle, x.kind);
         set((c) => ({ ...c, exercises: adding?.replace ? c.exercises.map((e) => (e.key === adding.replace ? ex : e)) : [...c.exercises, ex] }));
@@ -321,6 +389,68 @@ function Active({ w }: { w: ActiveWorkout }) {
   );
 }
 
+/** End-of-timer signal: vibration plus a short beep (where the phone allows sound). */
+function beep(long = false) {
+  try { navigator.vibrate?.(long ? [200, 100, 200] : 120); } catch { /* none */ }
+  try { const ctx = new AudioContext(); const o = ctx.createOscillator(); const g = ctx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.2, ctx.currentTime); o.start(); o.stop(ctx.currentTime + (long ? 0.4 : 0.15)); } catch { /* no sound */ }
+}
+
+/**
+ * Follow-along timer for library workouts: work, rest and the move between exercises, step by step.
+ * Rests and timed exercises move on by themselves (with a beep); a set of reps waits for "Done".
+ */
+function GuidePlayer({ w }: { w: ActiveWorkout }) {
+  const set = useStore((s) => s.setActiveWorkout);
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 250); return () => clearInterval(t); }, []);
+  const g = w.guide!;
+  const step = g.steps[g.index];
+  const { left, running } = guideClock(w);
+  const auto = guideAuto(w, step);
+  const ex = step.key ? w.exercises.find((x) => x.key === step.key) : undefined;
+  const nextWork = g.steps.slice(g.index + 1).find((x) => x.type === 'work');
+  const nextEx = nextWork?.key ? w.exercises.find((x) => x.key === nextWork.key) : undefined;
+  const idx = useRef(-1);
+  useEffect(() => {
+    if (!running || left > 0 || idx.current === g.index) return;
+    if (auto) {
+      idx.current = g.index; beep(step.type !== 'work');
+      set((c) => (c.guide?.index === g.index ? guideMove(c, 1, true) : c));
+    } else if (idx.current !== -g.index - 2) { idx.current = -g.index - 2; beep(); }
+  }, [left, running, auto, g.index, step.type, set]);
+  const total = g.steps.length;
+  const label = step.type === 'work'
+    ? `${ex?.name ?? 'Exercise'} · set ${step.set}${ex && ex.sets.length > 1 ? ` of ${ex.sets.length}` : ''}`
+    : step.type === 'set_rest' ? 'Rest' : 'Get ready';
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-lg px-5" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }} data-testid="guide-player">
+      <div className="card p-3">
+        <div className="flex items-center justify-between gap-2 text-[12px] font-semibold text-silver">
+          <span>Follow-along · step {g.index + 1} of {total}</span>
+          <button onClick={() => { if (confirm('Turn off the follow-along timer? You can keep logging sets yourself.')) set((c) => ({ ...c, guide: undefined })); }} aria-label="Turn off follow-along timer" className="grid h-7 w-7 place-items-center rounded-full bg-raised"><X size={14} /></button>
+        </div>
+        <p className="mt-1 truncate text-[17px] font-bold">{label}</p>
+        <p className="text-[13px] text-silver">
+          {step.type === 'work' ? (ex?.kind === 'time' || !step.reps ? `${step.seconds} s` : `${step.reps} reps — about ${step.seconds} s${ex?.tempo ? `, tempo ${ex.tempo}` : ''}`) : nextEx ? `Next: ${nextEx.name}${nextWork?.reps ? ` × ${nextWork.reps}` : ''}` : 'Last one done next'}
+        </p>
+        <div className="mt-2 flex items-center gap-2">
+          <span className={cx('num w-16 text-[26px] font-extrabold tabular-nums', !auto && left === 0 && 'text-accent')} aria-label="Step time left">{clock(left)}</span>
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${Math.min(100, (left / Math.max(1, step.seconds)) * 100)}%` }} /></div>
+        </div>
+        <div className="mt-2 grid grid-cols-[auto_1fr_auto] gap-2">
+          <button onClick={() => { haptic(); set((c) => guideMove(c, -1, false)); }} disabled={g.index === 0} className="chip !h-11 !px-3 disabled:opacity-40" aria-label="Previous step"><ChevronLeft size={18} /></button>
+          {!running && g.stepSpent === 0 && g.index === 0
+            ? <button onClick={() => { haptic(); set((c) => guideToggle(c)); }} className="btn-primary !h-11"><Play size={17} /> Start follow-along</button>
+            : step.type === 'work' && !auto
+              ? <button onClick={() => { haptic(); set((c) => guideMove(c, 1, true)); }} className="btn-primary !h-11"><Check size={17} strokeWidth={3} /> Done set</button>
+              : <button onClick={() => { haptic(); set((c) => guideToggle(c)); }} className="btn-primary !h-11">{running ? <><Pause size={17} /> Pause</> : <><Play size={17} /> Resume</>}</button>}
+          <button onClick={() => { haptic(); set((c) => guideMove(c, 1, false)); }} className="chip !h-11 !px-3" aria-label="Skip this step"><ChevronRight size={18} /></button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Rest timer: counts down after each set; beeps and vibrates at the end. */
 function RestBar({ rest, restLength, onLength, onAdjust, onSkip }: { rest: { until: number; total: number } | null; restLength: number; onLength: (v: number) => void; onAdjust: (d: number) => void; onSkip: () => void }) {
   const [, tick] = useState(0);
@@ -331,8 +461,7 @@ function RestBar({ rest, restLength, onLength, onAdjust, onSkip }: { rest: { unt
   useEffect(() => {
     if (!rest || left > 0 || rang.current) return;
     rang.current = true;
-    try { navigator.vibrate?.([200, 100, 200]); } catch { /* none */ }
-    try { const ctx = new AudioContext(); const o = ctx.createOscillator(); const g = ctx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.2, ctx.currentTime); o.start(); o.stop(ctx.currentTime + 0.4); } catch { /* no sound */ }
+    beep(true);
     toast('Rest over — next set');
     onSkip();
   }, [left, rest, onSkip]);

@@ -137,6 +137,19 @@ def test_home_bodyweight_workouts_need_no_equipment(built):
     home = {w['id'] for w in workouts if w['place'] == 'home_bodyweight'}
     used = {by_id[r['exercise_id']].equipment for r in rows if r['workout_id'] in home}
     assert used <= set(W.PLACE_EQUIPMENT['home_bodyweight'])
+    names = {by_id[r['exercise_id']].name.lower() for r in rows if r['workout_id'] in home}
+    assert not [n for n in names if W.NEEDS_BAR.search(n) or W.NEEDS_DIP_BARS.search(n)]
+
+
+def test_bar_exercises_need_a_bar():
+    assert W.real_equipment('Pullups', 'body only') == 'pull-up bar'
+    assert W.real_equipment('Chin-Up', 'body only') == 'pull-up bar'
+    assert W.real_equipment('Hanging Leg Raise', None) == 'pull-up bar'
+    assert W.real_equipment('Inverted Row', 'body only') == 'pull-up bar'
+    assert W.real_equipment('Dips - Triceps Version', 'body only') == 'dip bars'
+    assert W.real_equipment('Bench Dips', 'body only') == 'body only'  # a chair or bench at home works
+    assert W.real_equipment('Pushups', 'body only') == 'body only'
+    assert W.real_equipment('Weighted Pull Ups', 'other') == 'other'
 
 
 # ------------------------------------------------------------------ database + API

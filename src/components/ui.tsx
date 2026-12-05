@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import type { PrepState } from '@/lib/types';
@@ -72,18 +72,26 @@ export function Ring({
   );
 }
 
+/** Open sheets, newest last: Escape closes only the top one when sheets are stacked. */
+const sheetStack: object[] = [];
+
 export function Sheet({ open, onClose, children, title, action }: { open: boolean; onClose: () => void; children: ReactNode; title?: string; action?: ReactNode }) {
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const me = {};
+    sheetStack.push(me);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && sheetStack[sheetStack.length - 1] === me && close.current();
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      sheetStack.splice(sheetStack.indexOf(me), 1);
+      document.body.style.overflow = sheetStack.length ? 'hidden' : prev;
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>

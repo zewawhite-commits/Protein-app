@@ -12,6 +12,10 @@
       "destination": "/api/photos?route=recipes"
     },
     {
+      "source": "/api/workouts",
+      "destination": "/api/photos?route=workouts"
+    },
+    {
       "source": "/((?!api/|data/|assets/|icons/).*)",
       "destination": "/index.html"
     }

@@ -6,10 +6,46 @@
 
 export type ExerciseKind = 'strength' | 'cardio' | 'time';
 export interface CustomExercise { id: string; name: string; muscle: string; category: ExerciseKind; equipment: string; createdAt: number; updatedAt?: number }
-export interface LiveSet { weightKg?: number; reps?: number; seconds?: number; done: boolean }
-export interface LiveExercise { key: string; name: string; muscle: string; kind: ExerciseKind; sets: LiveSet[]; minutes?: number; km?: number; note?: string; skipped?: boolean }
+/** Warm-up sets don't count towards records or volume; drop and to-failure sets are marked as such. */
+export type SetType = 'warmup' | 'working' | 'drop' | 'failure';
+export const SET_TYPES: Record<SetType, { short: string; label: string }> = {
+  warmup: { short: 'W', label: 'Warm-up' }, working: { short: '', label: 'Working' }, drop: { short: 'D', label: 'Drop set' }, failure: { short: 'F', label: 'To failure' },
+};
+export interface LiveSet {
+  weightKg?: number; reps?: number; seconds?: number; done: boolean;
+  /** Default: a working set. */
+  type?: SetType;
+  /** For one-side exercises: which side this set was. */
+  side?: 'left' | 'right';
+  /** Help from a machine or band (assisted pull-up, dip): kg taken off your body weight. */
+  assistKg?: number;
+  /** How hard it was: RPE 1–10, or reps left in reserve. */
+  rpe?: number; rir?: number;
+  note?: string;
+}
+export interface LiveExercise {
+  key: string; name: string; muscle: string; kind: ExerciseKind; sets: LiveSet[]; minutes?: number; km?: number; note?: string; skipped?: boolean;
+  /** Cardio extras: incline (%), resistance level, average heart rate (bpm). Pace and speed come from minutes and km. */
+  incline?: number; resistance?: number; heartRate?: number;
+  /** Rest after each set of this exercise (seconds); else the workout's rest length. */
+  rest?: number;
+  /** Exercises with the same group letter are a superset or circuit: one set of each in turn. */
+  group?: string;
+  /** Where it sits: warm-up, main part or cool-down. */
+  block?: 'warm_up' | 'main' | 'cool_down';
+  /** Log left and right sides separately. */
+  sides?: boolean;
+  /** From the workout library: its id, MET value (for calories), tempo and equipment. */
+  exerciseId?: number; met?: number; tempo?: string; equipment?: string; photo?: string;
+}
 export type Feel = 'easy' | 'right' | 'hard';
-export interface ActiveWorkout { name: string; startedAt: number; pausedAt?: number; pausedMs: number; rest: number; exercises: LiveExercise[]; note?: string; feel?: Feel }
+/** One step of a guided workout: work on an exercise (by key and set number) or rest. */
+export interface GuideStep { type: 'work' | 'set_rest' | 'transition_rest'; seconds: number; key?: string; set?: number; reps?: number | null }
+export interface ActiveWorkout {
+  name: string; startedAt: number; pausedAt?: number; pausedMs: number; rest: number; exercises: LiveExercise[]; note?: string; feel?: Feel;
+  /** Library workout id and its follow-along timer (optional). */
+  workoutId?: number; routineId?: string; guide?: { steps: GuideStep[]; index: number; stepStartedAt: number | null; stepSpent: number };
+}
 export interface WorkoutLog { id: string; date: string; name: string; startedAt: number; minutes: number; exercises: LiveExercise[]; note?: string; feel?: Feel; createdAt: number }
 
 /** Seconds the workout has been running (pauses don't count). */
@@ -21,6 +57,19 @@ export const clock = (s: number) => `${Math.floor(s / 3600) ? `${Math.floor(s / 
 
 /** Estimated one-rep max (Epley), for spotting personal records. An estimate, labelled as such. */
 export const est1rm = (kg: number, reps: number) => (reps <= 1 ? kg : kg * (1 + reps / 30));
+
+/** Sets that count for records and volume: done, and not warm-ups. */
+export const countsSet = (s: LiveSet) => s.done && s.type !== 'warmup';
+
+/** kg × reps over the sets that count. Assisted sets don't add volume (the machine took part of the load). */
+export const volumeOf = (e: LiveExercise) => e.sets.reduce((a, s) => a + (countsSet(s) && !s.assistKg ? (s.weightKg ?? 0) * (s.reps ?? 0) : 0), 0);
+
+/** Pace (min per km) and speed (km/h) from time and distance; null when either is missing. */
+export function paceOf(minutes?: number, km?: number): { pace: string; speed: number } | null {
+  if (!minutes || !km) return null;
+  const secPerKm = Math.round((minutes * 60) / km);
+  return { pace: `${Math.floor(secPerKm / 60)}:${String(secPerKm % 60).padStart(2, '0')}`, speed: Math.round((km / (minutes / 60)) * 10) / 10 };
+}
 
 export const CATEGORY_LABEL: Record<ExerciseKind, string> = { strength: 'Sets & reps', cardio: 'Time & distance', time: 'Timed' };
 
@@ -37,4 +86,52 @@ export function parseRoutineText(text: string): { name: string; sets: number; re
     const w = kg ? Number(kg[1].replace(',', '.')) * (/lb/i.test(kg[2]) ? 0.4536 : 1) : undefined;
     return { name: name.slice(0, 40), sets: Math.min(20, Number(sxr[1])), reps: `${sxr[2].replace(/\s/g, '')}${sxr[3] && /^s/i.test(sxr[3]) ? 's' : ''}`, ...(w ? { weightKg: Math.round(w * 10) / 10 } : {}) };
   }).filter((x): x is NonNullable<typeof x> => !!x);
+}
+
+/** The next set type when the set number is tapped: working → warm-up → drop → to failure → working. */
+export const nextSetType = (t: SetType = 'working'): SetType => (({ working: 'warmup', warmup: 'drop', drop: 'failure', failure: 'working' }) as const)[t];
+
+/** Turn left/right logging on (each set becomes a left and a right set) or off (one set each again). */
+export function withSides(e: LiveExercise, on: boolean): LiveExercise {
+  if (on) return { ...e, sides: true, sets: e.sets.flatMap((s) => (s.side ? [s] : [{ ...s, side: 'left' as const }, { ...s, side: 'right' as const, done: false }])) };
+  return { ...e, sides: false, sets: e.sets.filter((s) => s.side !== 'right').map(({ side: _s, ...rest }) => rest) };
+}
+
+// ---- follow-along timer ------------------------------------------------------------------------------
+
+/** Seconds spent on the current step and seconds left (never below 0). */
+export function guideClock(w: ActiveWorkout, now = Date.now()): { spent: number; left: number; running: boolean } {
+  const g = w.guide;
+  if (!g || g.index >= g.steps.length) return { spent: 0, left: 0, running: false };
+  const spent = g.stepSpent + (g.stepStartedAt != null ? (now - g.stepStartedAt) / 1000 : 0);
+  return { spent, left: Math.max(0, Math.ceil(g.steps[g.index].seconds - spent)), running: g.stepStartedAt != null };
+}
+
+/** Start or pause the follow-along timer. */
+export function guideToggle(w: ActiveWorkout, now = Date.now()): ActiveWorkout {
+  const g = w.guide;
+  if (!g) return w;
+  return g.stepStartedAt != null
+    ? { ...w, guide: { ...g, stepSpent: g.stepSpent + (now - g.stepStartedAt) / 1000, stepStartedAt: null } }
+    : { ...w, guide: { ...g, stepStartedAt: now } };
+}
+
+/** Move to the next step (or back one). Moving on from a work step can tick that set as done. Keeps running if it was. */
+export function guideMove(w: ActiveWorkout, by: 1 | -1, markDone: boolean, now = Date.now()): ActiveWorkout {
+  const g = w.guide;
+  if (!g) return w;
+  const step = g.steps[g.index];
+  let exercises = w.exercises;
+  if (by === 1 && markDone && step?.type === 'work' && step.key && step.set) {
+    exercises = exercises.map((e) => (e.key === step.key ? { ...e, sets: e.sets.map((s, i) => (i === step.set! - 1 ? { ...s, done: true } : s)) } : e));
+  }
+  const index = Math.max(0, Math.min(g.steps.length, g.index + by));
+  return { ...w, exercises, guide: { ...g, index, stepSpent: 0, stepStartedAt: g.stepStartedAt != null && index < g.steps.length ? now : null } };
+}
+
+/** Does this step end by itself? Rests and timed work do; a set of reps waits for "Done". */
+export function guideAuto(w: ActiveWorkout, step: GuideStep): boolean {
+  if (step.type !== 'work') return true;
+  const e = w.exercises.find((x) => x.key === step.key);
+  return !!e && (e.kind === 'time' || e.kind === 'cardio' || !step.reps);
 }

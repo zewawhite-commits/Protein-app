@@ -13,6 +13,7 @@ import { admin, userFromToken } from './_lib/accounts.js';
 import { isAdmin } from './_lib/quota.js';
 import { PHOTO_QUERIES } from '../src/data/photoQueries.js';
 import { foodsHandler } from './_lib/foodSearch.js';
+import { workoutsHandler } from './_lib/workoutDb.js';
 import { recipesHandler } from './_lib/recipeDb.js';
 import { FREE_PHOTOS } from './_lib/freePhotos.js';
 
@@ -128,6 +129,7 @@ export async function GET(request: Request): Promise<Response> {
   const route = new URL(request.url).searchParams.get('route');
   if (route === 'foods') return foodsHandler(request);
   if (route === 'recipes') return recipesHandler(request);
+  if (route === 'workouts') return workoutsHandler(request);
   const db = admin();
   const params = new URL(request.url).searchParams;
   if (db && params.get('review')) return review(request, db, params);

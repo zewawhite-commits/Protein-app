@@ -59,7 +59,12 @@ export function burnedKcal(type: ExerciseType, intensity: Intensity, minutes: nu
 }
 
 /** A saved workout routine: exercises with planned sets, reps and weight (no videos needed). */
-export interface RoutineExercise { name: string; sets: number; reps: string; weightKg?: number; muscle?: string }
+export interface RoutineExercise {
+  name: string; sets: number; reps: string; weightKg?: number; muscle?: string;
+  /** Optional plan details: rest after each set (s), superset letter, warm-up / main / cool-down, sets per side. */
+  rest?: number; group?: string; block?: 'warm_up' | 'main' | 'cool_down'; sides?: boolean;
+  kind?: 'strength' | 'cardio' | 'time'; exerciseId?: number; met?: number;
+}
 export interface Routine { id: string; name: string; exercises: RoutineExercise[]; createdAt: number; updatedAt?: number }
 
 /** Common exercises to pick from (any other name can be typed): the strength moves in the library. */
