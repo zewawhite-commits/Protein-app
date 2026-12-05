@@ -182,7 +182,7 @@ export const STEPS = {
   'Boli (roasted plantain)': [30, ['Peel ripe plantains.', 'Roast over charcoal or under a grill, turning, until charred in spots and soft inside.']],
   'Zobo drink': [60, ['Boil dried hibiscus leaves in the water with the ginger and pineapple for 20 minutes.', 'Leave to cool, then strain.', 'Stir in the sugar and chill.']],
   'Kunu': [720, ['Soak the millet with the ginger overnight, then blend with some of the water and strain.', 'Boil part of the liquid until it thickens, then stir it into the rest.', 'Sweeten with the sugar and chill.']],
-  'Chapman': [5, ['Mix the two soft drinks with the water and sugar over ice.', 'Add the lemon juice and cucumber slices (and a dash of grenadine and bitters).']],
+  'Chapman': [5, ['Mix the two soft drinks with the water and sugar over ice.', 'Add the lemon juice and cucumber slices, and a dash of grenadine syrup if you like.']],
   'Fura da nono': [20, ['Crumble the millet balls (fura).', 'Mix with the cold fermented milk (nono) and water.', 'Sweeten with sugar.']],
   'Kuli kuli': [40, ['Knead the groundnut paste to squeeze out the oil, adding the chilli and salt.', 'Shape into small rings or sticks.', 'Fry in the oil until hard and golden.']],
   'Agidi': [40, ['Mix the fermented maize paste with water and cook, stirring, until very thick.', 'Wrap in leaves or pour into moulds and leave to set.']],
