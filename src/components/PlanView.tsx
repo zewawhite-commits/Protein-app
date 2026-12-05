@@ -57,13 +57,18 @@ export function PlanView() {
   // Coach's "Let's personalise it" opens this with ?ask=…&days=N&go=1 (go = start straight away).
   const url = new URLSearchParams(location.search);
   const [ask, setAsk] = useState(() => url.get('ask') ?? '');
+  const budget = useStore((s) => s.settings.planBudget ?? '');
+  const updateSettings = useStore((s) => s.updateSettings);
+  /** Their budget, in their own words, steers the AI towards cheaper staples. No prices or currencies are written. */
+  const withBudget = (extra: string) => (budget.trim() ? `${extra ? `${extra}. ` : ''}My budget (in my own words): ${budget.trim()}. Keep the plan within it by choosing cheaper everyday staples; don't write prices or currencies` : extra);
   const [state, setState] = useState<{ busy: boolean; error?: string; premium?: boolean; signIn?: boolean }>({ busy: false });
   const [span, setSpanDays] = useState<number>(() => { const n = Number(url.get('days')); return [1, 3, 7, 14].includes(n) ? n : 1; });
   const [week, setWeek] = useState<{ date: string; plan: DayPlan }[] | null>(null);
   const [dayIdx, setDayIdx] = useState(0);
 
   /** Several days (3, 7 or 14) made at the same time, each a little different. */
-  async function makeWeek(extra = ask, n = span) {
+  async function makeWeek(extra0 = ask, n = span) {
+    const extra = withBudget(extra0);
     haptic();
     setState({ busy: true });
     const days = Array.from({ length: n }, (_, i) => addDays(todayKey(), i));
@@ -90,7 +95,8 @@ export function PlanView() {
     setState({ busy: false, error: ok.length < n ? `${n - ok.length} day${n - ok.length > 1 ? 's' : ''} didn’t come through — tap Make again to fill them.` : undefined });
   }
 
-  async function make(extra = ask) {
+  async function make(extra0 = ask) {
+    const extra = withBudget(extra0);
     haptic();
     setState({ busy: true });
     try {
@@ -138,6 +144,9 @@ export function PlanView() {
           {IDEAS.map((i) => <button key={i} onClick={() => setAsk((a) => (a === i ? '' : i))} className={cx('chip !h-9', ask === i && 'chip-on')}>{i}</button>)}
         </div>
         <input value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={300} placeholder="Anything else? e.g. ‘no cooking at lunch’" className="field mt-3" />
+        <label className="mt-3 block"><span className="text-[14px] font-semibold text-silver">Budget (optional)</span>
+          <input value={budget} onChange={(e) => updateSettings({ planBudget: e.target.value.slice(0, 60) })} maxLength={60} placeholder="Your budget and currency, or e.g. ‘tight this week’" className="field mt-1" data-testid="plan-budget" />
+        </label>
         <button onClick={() => (span > 1 ? makeWeek() : make())} disabled={state.busy} className="btn-primary mt-3 w-full" data-testid="plan-make">
           {state.busy ? <><Loader2 size={18} className="animate-spin" /> {span > 1 ? `Building your ${span} days…` : 'Building your day…'}</> : span > 1 ? (week ? `Make a new ${span}-day plan` : `Make my ${span}-day plan`) : plan ? 'Make a new plan' : 'Make my plan for today'}
         </button>

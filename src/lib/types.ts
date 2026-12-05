@@ -296,6 +296,8 @@ export interface Settings {
   dashView?: 'left' | 'eaten';
   /** Nutrients shown as bars on Home (default protein, carbs, fat). */
   homeNutrients?: HomeNutrient[];
+  /** Optional budget for AI meal plans, in their own words (no currency assumed). */
+  planBudget?: string;
   /** Nutrients the person chose to follow, most important first (Profile → Nutrients I track). */
   priorityNutrients?: HomeNutrient[];
   /** Hours of sleep to aim for (default 8). */
