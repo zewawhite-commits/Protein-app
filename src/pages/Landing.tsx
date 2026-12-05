@@ -14,7 +14,7 @@ const M = USD_PRICES.plus_monthly, Y = USD_PRICES.plus_yearly;
 const WAYS = [
   { icon: Camera, title: 'Snap it', text: 'Take a photo of your plate. Nutivili names each food and estimates the portion. You check it before it’s saved.' },
   { icon: Mic, title: 'Say it', text: '“Two scrambled eggs, a slice of toast and a latte.” It asks only what it needs, like how big the latte was.' },
-  { icon: Search, title: 'Search it', text: '18,000+ foods from official food tables, plus dishes from around the world. Typos and local names welcome.' },
+  { icon: Search, title: 'Search it', text: '3 million+ foods: official food tables, supermarket products and dishes from around the world. Typos welcome.' },
   { icon: Scale, title: 'Weigh it', text: 'Type the grams from your kitchen scale for exact numbers. Raw and cooked are kept separate.' },
 ];
 
@@ -99,7 +99,7 @@ function Credit({ p, className = '' }: { p: Photo; className?: string }) {
 }
 
 const FAQ: [string, string][] = [
-  ['What is Nutivili and how does it work?', 'Nutivili tracks what you eat and shows your calories, protein, carbs, fat, vitamins and minerals. Search 18,000+ foods, scan a meal with your camera, scan a barcode or say what you ate. Your diary, reports and trends update as you log.'],
+  ['What is Nutivili and how does it work?', 'Nutivili tracks what you eat and shows your calories, protein, carbs, fat, vitamins and minerals. Search 3 million+ foods, scan a meal with your camera, scan a barcode or say what you ate. Your diary, reports and trends update as you log.'],
   ['How do I track my food?', 'Tap + and pick a way: search the database, snap a photo, scan a barcode or nutrition label, or type or say it (“2 eggs and toast”). Choose the amount in grams, pieces, cups or servings, and it’s saved to your diary.'],
   ['Does Nutivili know foods from different countries and cuisines?', 'Yes. Dishes from around the world, with local names and common spellings, measured the way they’re really served: by the plate, bowl, piece, cup or gram.'],
   ['What if I can’t find a food?', 'Create your own in seconds with the numbers from the pack, or build a meal from its ingredients and save it. You can also edit any dish, for example add an egg or swap the protein, and keep your version for next time.'],

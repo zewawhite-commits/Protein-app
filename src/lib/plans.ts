@@ -1,6 +1,6 @@
 /** What each plan includes: one list for the website, the Plus page, sign-up and Profile. Plus includes everything in Free. */
 export const FREE_FEATURES = [
-  'Full food database (18,000+ foods) and world dishes',
+  'Full food database (3 million+ foods) and world dishes',
   'Unlimited manual food logging',
   'Calories, protein, carbs, fat, vitamins and minerals',
   'Daily macro tracking',

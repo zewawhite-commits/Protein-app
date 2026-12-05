@@ -10,6 +10,7 @@
  * Pages are 1-based; `hasMore` says whether to offer "Load more".
  */
 import { admin } from './accounts.js';
+import { barcodeFoodDb, foodDb, searchFoodDb } from './foodDb.js';
 import { dedupe, interleave, offByBarcode, offSearch, usdaByBarcode, usdaKeyCheck, usdaSearch, type ExtFood } from './foodSources.js';
 
 const DAY = 86400;
@@ -55,7 +56,8 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
     const key = `barcode:${barcode}`;
     const hit = await cached(db, key).catch(() => null);
     if (hit) return reply(hit);
-    const food = (await offByBarcode(barcode, f).catch(() => null)) ?? (await usdaByBarcode(barcode, f).catch(() => null))
+    // The live label has more nutrients and the ingredient list, so it wins; our database covers it when a source is down.
+    const food = (await offByBarcode(barcode, f).catch(() => null)) ?? (await usdaByBarcode(barcode, f).catch(() => null)) ?? (await barcodeFoodDb(barcode, foodDb(f)).catch(() => null))
       ?? (db ? (((await db.from('external_foods').select('data').eq('barcode', barcode).limit(1)).data ?? [])[0] as { data: ExtFood } | undefined)?.data ?? null : null);
     const body = { food, attribution: ATTRIBUTION };
     if (food) await remember(db, key, body, [food]).catch(() => undefined);
@@ -67,26 +69,32 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
   const page = Math.max(1, Math.min(50, Number(params.get('page')) || 1));
   const size = Math.max(5, Math.min(50, Number(params.get('size')) || 20));
   const want = new Set((params.get('sources') ?? 'usda,off').split(','));
-  const key = `q:${q.toLowerCase()}|${page}|${size}|${[...want].sort().join(',')}`;
+  const key = `q2:${q.toLowerCase()}|${page}|${size}|${[...want].sort().join(',')}`;
   const hit = await cached(db, key).catch(() => null);
   if (hit) return reply(hit);
 
   // Each source gives half a page so both are represented; they run side by side.
   const half = Math.ceil(size / 2);
-  const [usda, off] = await Promise.allSettled([
+  const [mine, usda, off] = await Promise.allSettled([
+    want.has('db') || want.has('usda') ? searchFoodDb(q, page, size, foodDb(f)) : Promise.resolve(null),
     want.has('usda') ? usdaSearch(q, page, half, f) : Promise.resolve({ foods: [], total: 0 }),
     want.has('off') ? offSearch(q, page, half, f) : Promise.resolve({ foods: [], total: 0 }),
   ]);
   const u = usda.status === 'fulfilled' ? usda.value : null;
   const o = off.status === 'fulfilled' ? off.value : null;
-  let foods = dedupe(interleave(u?.foods ?? [], o?.foods ?? []));
+  // Our own database (3.6 million foods) first, then anything extra the live sources found.
+  const m = mine.status === 'fulfilled' ? mine.value : null;
+  // When a live source returns the same food, its copy is used: it carries more nutrients.
+  const live = interleave(u?.foods ?? [], o?.foods ?? []);
+  const liveById = new Map(live.map((x) => [x.id, x]));
+  let foods = dedupe([...(m?.foods ?? []).map((x) => liveById.get(x.id) ?? x), ...live]);
   const failed = [!u && want.has('usda') && 'USDA', !o && want.has('off') && 'Open Food Facts'].filter(Boolean) as string[];
-  if (!u && !o) foods = await fromStore(db, q, page, size).catch(() => []);
+  if (!u && !o && !m?.foods.length) foods = await fromStore(db, q, page, size).catch(() => []);
   const total = (u?.total ?? 0) + (o?.total ?? 0);
   // Why a source failed (status only, never the key) and whether a USDA key is configured: lets the owner check setup.
   const why = (x: PromiseSettledResult<unknown>) => (x.status === 'rejected' ? String((x.reason as Error)?.message ?? x.reason).slice(0, 60) : undefined);
   const diagnostics = failed.length ? { usdaKey: usdaKeyCheck(), usda: why(usda), openFoodFacts: why(off) } : undefined;
-  const body = { foods, page, size, hasMore: page * half < Math.max(u?.total ?? 0, o?.total ?? 0), total, unavailable: failed, ...(diagnostics && { diagnostics }), attribution: ATTRIBUTION };
+  const body = { foods, page, size, hasMore: !!m?.hasMore || page * half < Math.max(u?.total ?? 0, o?.total ?? 0), total, unavailable: failed, ...(diagnostics && { diagnostics }), attribution: ATTRIBUTION };
   // Don't keep a page cached for long if a source was down: try it again soon.
   if (!failed.length) await remember(db, key, body, foods).catch(() => undefined);
   return reply(body, 200, failed.length ? 'public, s-maxage=300' : undefined);

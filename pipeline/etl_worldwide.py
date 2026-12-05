@@ -321,7 +321,9 @@ def load_off(path: str, w: Writer, seen: dict[str, str], limit: int | None):
 # ======================================================================== USDA FoodData Central
 
 NUTR = {1008: 'kcal', 2048: 'kcal_specific', 2047: 'kcal_general', 1003: 'protein', 1004: 'fat', 1005: 'carbs', 1050: 'carbs_sum',
-        1079: 'fiber', 1018: 'alcohol'}
+        1079: 'fiber', 1018: 'alcohol',
+        # The FNDDS (survey foods) file lists nutrients by their old USDA numbers instead of the new ids.
+        208: 'kcal', 203: 'protein', 204: 'fat', 205: 'carbs', 291: 'fiber', 221: 'alcohol'}
 USDA_SOURCE = {'sr_legacy_food': 'usda_sr', 'foundation_food': 'usda_foundation', 'survey_fndds_food': 'usda_fndds', 'branded_food': 'usda_branded'}
 
 
@@ -384,7 +386,7 @@ def load_usda(path: str, w: Writer, seen: dict[str, str], branded: bool, generic
     z = zipfile.ZipFile(path)
     cats = {r['id']: r['description'] for r in _zip_csv(z, 'food_category.csv')}
     wweia = {r.get('wweia_food_category', ''): r.get('wweia_food_category_description', '') for r in _zip_csv(z, 'wweia_food_category.csv')}
-    fndds_cat = {r['fdc_id']: wweia.get(r.get('wweia_category_code', ''), '') for r in _zip_csv(z, 'survey_fndds_food.csv')}
+    fndds_cat = {r['fdc_id']: wweia.get(r.get('wweia_category_number') or r.get('wweia_category_code', ''), '') for r in _zip_csv(z, 'survey_fndds_food.csv')}
     keep = {'sr_legacy_food', 'foundation_food', 'survey_fndds_food'} | ({'branded_food'} if branded else set())
     foods: dict[str, tuple[str, str, str]] = {}
     for r in _zip_csv(z, 'food.csv'):
