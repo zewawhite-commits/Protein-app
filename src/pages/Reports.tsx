@@ -13,6 +13,8 @@ import { Segmented, cx, fmt } from '@/components/ui';
 import { downloadReport, reportFileName } from '@/lib/dailyReport';
 import { activityName } from '@/lib/exercise';
 import { fmtSleep } from '@/components/Sleep';
+import { NutrientList, usePriorityNutrients } from '@/components/Nutrients';
+import { EXTRA_KEYS, type ExtraKey } from '@/lib/nutrients';
 
 type Period = 'day' | 'week' | 'month' | 'year' | 'custom';
 
@@ -44,6 +46,8 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
   const [day, setDay] = useState(todayKey());
   const [offset, setOffset] = useState(0);
   const st = useStore();
+  const priority = usePriorityNutrients();
+  const myExtra = priority.filter((k): k is ExtraKey => (EXTRA_KEYS as readonly string[]).includes(k));
   // Custom: any dates they pick (defaults to the last 14 days); compared with the same number of days before.
   const [from, setFrom] = useState(addDays(todayKey(), -13));
   const [to, setTo] = useState(todayKey());
@@ -67,6 +71,8 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
       const foods = new Map<string, number>();
       for (const list of days.values()) for (const e of list) foods.set(splitName(e.food.name).title, (foods.get(splitName(e.food.name).title) ?? 0) + 1);
       return {
+        extra: Object.fromEntries(EXTRA_KEYS.map((k) => [k, n ? totals.reduce((a, t) => a + (t[k] ?? 0), 0) / n : null])) as Partial<Record<ExtraKey, number | null>>,
+        extraGaps: Object.fromEntries(EXTRA_KEYS.map((k) => [k, totals.some((t) => t.incomplete[k])])) as Partial<Record<ExtraKey, boolean>>,
         logged: n, kcal: avg('kcal'), protein: avg('protein'), carbs: avg('carbs'), fat: avg('fat'), fiber: avg('fiber'),
         water: water.length ? water.reduce((a, b) => a + b, 0) / water.length : null,
         sleep: nights.length ? nights.reduce((a, b) => a + b, 0) / nights.length : null,
@@ -196,6 +202,14 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
             </div>
             <p className="mt-3 text-xs text-dim">Bars show the average against your daily target (fibre vs 30 g, water vs your water goal).</p>
           </section>
+
+          {myExtra.length > 0 && (
+            <section className="card mt-4 p-5" data-testid="report-my-nutrients">
+              <p className="font-bold">Your nutrients</p>
+              <p className="text-xs text-silver">Daily average on the days you logged. Change which ones in Profile → Nutrients I track.</p>
+              <NutrientList values={now.extra} incomplete={now.extraGaps} keys={myExtra} />
+            </section>
+          )}
 
           {showBars && (
             <section className="card mt-4 p-5" data-testid="report-days">

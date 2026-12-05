@@ -32,6 +32,8 @@ import { ironForCoach } from '@/lib/iron';
 import { focusForCoach } from '@/lib/focus';
 import { cycleForCoach } from '@/lib/cycle';
 import { sumEntries } from '@/lib/nutrition';
+import { EXTRA_KEYS, NUTRIENTS, type ExtraKey } from '@/lib/nutrients';
+import { fmtAmount } from '@/components/Nutrients';
 const st0 = () => useStore.getState();
 import type { Food } from '@/lib/types';
 import { FoodSheet } from '@/components/FoodSheet';
@@ -109,6 +111,12 @@ export function useCoachContext(): CoachContext {
     for (const g of goalsForCoach()) progress.push(`Goal — ${g}`);
     { const day = sumEntries(st0().entries.filter((e) => e.date === todayKey() && !e.planned)); progress.push(...ironForCoach(st0().profile, day.iron, day.incomplete.iron)); }
     progress.unshift(...focusForCoach(st0().profile));
+    { // The nutrients they chose to track, with today's amounts so advice can focus on them.
+      const pri = (st0().settings.priorityNutrients?.length ? st0().settings.priorityNutrients : st0().settings.homeNutrients) ?? [];
+      const day = sumEntries(st0().entries.filter((e) => e.date === todayKey() && !e.planned));
+      const parts = pri.map((k) => (EXTRA_KEYS as readonly string[]).includes(k) ? `${NUTRIENTS[k as ExtraKey].label} ${fmtAmount(day[k as ExtraKey], NUTRIENTS[k as ExtraKey].unit)}${day.incomplete[k as ExtraKey] ? ' (some foods have no value)' : ''}` : ['protein', 'carbs', 'fat', 'fiber', 'kcal'].includes(k) ? k : null).filter(Boolean);
+      if (parts.length) progress.push(`Nutrients they track most (today so far): ${parts.join(', ')}.`);
+    }
     progress.push(...cycleForCoach(st0().settings.cycle, todayKey()));
     const mean = (a: string, b: string) => { const v = weights.filter((w) => w.date > a && w.date <= b).map((w) => w.kg); return v.length ? v.reduce((s, n) => s + n, 0) / v.length : null; };
     const now = mean(from, todayKey()), prev = mean(addDays(todayKey(), -14), from);

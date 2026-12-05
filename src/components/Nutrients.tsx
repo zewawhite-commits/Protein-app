@@ -27,7 +27,7 @@ export function MacroBar({ label, value, target, color, incomplete }: { label: s
   );
 }
 
-const fmtAmount = (v: number, unit: string) => `${v < 10 && v > 0 ? fmt(v, 1) : fmt(v)} ${unit}`;
+export const fmtAmount = (v: number, unit: string) => `${v < 10 && v > 0 ? fmt(v, 1) : fmt(v)} ${unit}`;
 
 /**
  * Sugars, fats, minerals and vitamins with % of the FDA daily value.

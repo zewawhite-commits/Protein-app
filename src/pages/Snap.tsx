@@ -26,6 +26,8 @@ import { suggestPortions, type PortionRow } from '@/lib/portion';
 import { dailyTargets } from '@/lib/energy';
 import { useDay } from '@/lib/hooks';
 import { PortionCoach } from '@/components/PortionCoach';
+import { PriorityGlance, usePriorityNutrients } from '@/components/Nutrients';
+import { EXTRA_KEYS } from '@/lib/nutrients';
 import { AllergyTag } from '@/components/Allergy';
 import { MealDateSheet, MEAL_PARAM } from '@/components/MealDateSheet';
 import { MEAL_LABELS } from '@/lib/meals';
@@ -1225,6 +1227,13 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
     const k = r.grams / 100;
     return { kcal: a.kcal + (r.food.per100.kcal ?? 0) * k, protein: a.protein + r.food.per100.protein * k, carbs: a.carbs + (r.food.per100.carbs ?? 0) * k, fat: a.fat + (r.food.per100.fat ?? 0) * k };
   }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+  // The person's own nutrients (Profile → Nutrients I track) for the whole plate; unknown when a food has no value.
+  const priority = usePriorityNutrients();
+  const mineExtra = Object.fromEntries(EXTRA_KEYS.map((k) => {
+    let sum = 0, gap = false;
+    for (const r of [...usable, ...extras]) { const v = r.food.per100[k]; if (v == null) gap = true; else sum += (v * r.grams) / 100; }
+    return [k, gap && sum === 0 ? null : sum];
+  }));
   const step = (d: number) => { haptic(); setServings((x) => Math.min(10, Math.max(0.5, Math.round((x + d) * 2) / 2))); };
   const tiles = [
     { label: 'Calories', value: fmt(t.kcal), icon: Flame, tone: 'text-ink' },
@@ -1267,6 +1276,7 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
             </button>
           ))}
         </div>
+        <div data-testid="scan-my-nutrients"><PriorityGlance priority={priority} values={mineExtra} /></div>
         <p className="mt-5 text-[15px] font-semibold">Ingredients</p>
         <ul className="card mt-2 divide-y divide-line px-4">
           {rows.map((r, i) => (
