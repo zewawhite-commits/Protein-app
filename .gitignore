@@ -7,3 +7,8 @@ coverage
 *.tsbuildinfo
 dist-acct
 __pycache__/
+
+# Local secrets
+.env
+.env.*
+!.env.example
