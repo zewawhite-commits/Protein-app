@@ -196,7 +196,6 @@ export default function Coach() {
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><MessageCircle size={20} /></span>
           <div className="min-w-0">
             <h1 className="flex items-center gap-2 text-[22px] font-bold leading-tight tracking-tight">{APP_NAME.replace(/\s*AI$/, '')} Coach {!(paid || freePro) && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold tracking-wide text-accent">PLUS</span>}</h1>
-            <p className="text-xs leading-snug text-silver">Your personal nutrition and fitness companion</p>
           </div>
         </div>
         <button onClick={() => { haptic(); setCreations(true); }} className="chip !h-9 shrink-0 !px-3 text-[13px]" data-testid="my-creations-btn"><FolderOpen size={15} /> My Creations</button>

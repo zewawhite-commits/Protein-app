@@ -88,7 +88,7 @@ export function CoachHelp({ onAsk }: { onAsk: (q: string) => void }) {
             <button key={h.id} onClick={() => pick(h.id)} data-testid={`help-${h.id}`}
               className={cx('card flex items-start gap-3 p-3.5 text-left active:scale-[0.98]', i === HELP.length - 1 && 'col-span-2', h.id === what && h.id === 'meal' && 'ring-1 ring-accent/50')}>
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><h.icon size={17} /></span>
-              <span className="min-w-0"><span className="block text-[14.5px] font-semibold leading-snug">{h.title}</span><span className="block text-[12.5px] leading-snug text-silver">{h.note}</span></span>
+              <span className="min-w-0"><span className="block text-[14.5px] font-semibold leading-snug">{h.title}</span></span>
             </button>
           ))}
         </div>
@@ -137,7 +137,7 @@ export function CoachMore({ onAsk, onStart }: { onAsk: (q: string) => void; onSt
         {MORE.map((m) => (
           <button key={m.title} onClick={() => { haptic(); (m.ask.endsWith(' ') ? onStart : onAsk)(m.ask); }} className="card flex items-start gap-2.5 p-3 text-left active:scale-[0.98]">
             <m.icon size={17} className="mt-0.5 shrink-0 text-accent" />
-            <span className="min-w-0"><span className="block text-[14px] font-semibold leading-snug">{m.title}</span><span className="block text-[12.5px] leading-snug text-silver">{m.note}</span></span>
+            <span className="min-w-0"><span className="block text-[14px] font-semibold leading-snug">{m.title}</span></span>
           </button>
         ))}
       </div>
@@ -158,7 +158,6 @@ export function CoachExplore() {
         <button key={c.id} onClick={() => { haptic(); nav(c.to); }} className="card p-3.5 text-left" data-testid={c.id}>
           <c.icon size={18} className="text-accent" />
           <p className="mt-2 text-[14.5px] font-semibold leading-snug">{c.title}</p>
-          <p className="text-[12.5px] leading-snug text-silver">{c.note}</p>
           <p className="mt-2 text-[13px] font-semibold text-accent">Explore →</p>
         </button>
       ))}

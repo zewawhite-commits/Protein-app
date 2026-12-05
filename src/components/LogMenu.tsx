@@ -76,12 +76,11 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
               <button key={i.id} onClick={() => (i.run ? i.run() : go(i.to!))} className="flex flex-col items-start rounded-[22px] bg-surface p-3.5 text-left transition active:scale-[.97]" style={{ boxShadow: 'var(--shadow)' }} data-testid={`menu-${i.id}`}>
                 <span className="grid h-11 w-11 place-items-center rounded-full bg-primary text-on-primary"><i.icon size={20} /></span>
                 <span className="mt-2 font-bold">{i.label}</span>
-                <span className="text-sm text-silver">{i.sub}</span>
               </button>
             ))}
           </div>
           <button onClick={() => go('/reports')} className="mt-3 flex w-full items-center gap-3 rounded-[22px] bg-raised px-4 py-3 text-left" data-testid="menu-reports">
-            <BarChart3 size={18} className="text-accent" /><span className="flex-1 font-semibold">Reports</span><span className="text-sm text-silver">Daily, weekly, monthly</span>
+            <BarChart3 size={18} className="text-accent" /><span className="flex-1 font-semibold">Reports</span>
           </button>
         </div>
         )}

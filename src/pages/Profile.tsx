@@ -6,13 +6,13 @@ import { SignInButtons } from '@/components/SignIn';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEffect } from 'react';
-import { Link2, Beef, Bell, Type, Settings, CalendarHeart, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
+import { Beef, Bell, Type, Settings, CalendarHeart, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
 import { useStore, exportData } from '@/store/useStore';
 import { cancelSubscription, fetchBilling, isPremiumActive, manageSubscription, type Billing } from '@/lib/premium';
 import { SUPPORT_EMAIL } from '@/pages/Legal';
 import { ImportHistoryRow } from '@/components/ImportHistory';
 import { setMarketingOptIn } from '@/lib/account';
-import { accountsEnabled, cleanPhone, deleteAccount, linkGoogle, setPhoneNumber, signOut, syncNow, useSession, useSyncStatus, validPhone } from '@/lib/account';
+import { accountsEnabled, cleanPhone, deleteAccount, setPhoneNumber, signOut, syncNow, useSession, useSyncStatus, validPhone } from '@/lib/account';
 import { useOnline } from '@/lib/online';
 import { usePendingSync } from '@/components/NetStatus';
 import { toast } from '@/components/fx';
@@ -131,23 +131,23 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           <ProfileHero onEdit={() => setEditing(true)} />
           {/* The things people look for most, first. */}
           <Group title="Quick access">
-            <Link to="/history" className="block"><Row icon={<CalendarDays size={18} />} label="Diary" chevron><span className="text-sm text-silver">Every meal, by date</span></Row></Link>
-            <Link to="/goals" className="block"><Row icon={<Target size={18} />} label="My goals" chevron><span className="text-sm text-silver">{goalCount ? `${goalCount} active` : 'Weight, protein, water, workouts'}</span></Row></Link>
+            <Link to="/history" className="block"><Row icon={<CalendarDays size={18} />} label="Diary" chevron></Row></Link>
+            <Link to="/goals" className="block"><Row icon={<Target size={18} />} label="My goals" chevron><span className="text-sm text-silver">{goalCount ? `${goalCount} active` : ''}</span></Row></Link>
             <InviteRow />
           </Group>
           {/* Food, nutrition and reminders live here on Profile (not inside Settings). */}
           <Group title="Food & nutrition">
-            <Link to="/settings?s=diet" className="block" data-testid="profile-diet"><Row icon={<Utensils size={18} />} label="Food & diet" chevron><span className="text-sm text-silver">Diet, plant-based guide, recipes</span></Row></Link>
-            <Link to="/nutrients" className="block" data-testid="profile-nutrients"><Row icon={<SlidersHorizontal size={18} />} label="Nutrients I track" chevron><span className="text-sm text-silver">Choose and order the vitamins and minerals you see</span></Row></Link>
-            <Link to="/settings?s=tracking" className="block" data-testid="profile-tracking"><Row icon={<Scale size={18} />} label="Tracking & nutrition" chevron><span className="text-sm text-silver">Units, meals, exercise, calories</span></Row></Link>
-            <Link to="/settings?s=notifications" className="block" data-testid="profile-notifications"><Row icon={<Bell size={18} />} label="Notifications & reminders" chevron><span className="text-sm text-silver">{settings.reminders?.enabled ? `Meals at ${settings.reminders.breakfast} · ${settings.reminders.lunch} · ${settings.reminders.dinner}` : 'Off'}</span></Row></Link>
+            <Link to="/settings?s=diet" className="block" data-testid="profile-diet"><Row icon={<Utensils size={18} />} label="Food & diet" chevron></Row></Link>
+            <Link to="/nutrients" className="block" data-testid="profile-nutrients"><Row icon={<SlidersHorizontal size={18} />} label="Nutrients I track" chevron></Row></Link>
+            <Link to="/settings?s=tracking" className="block" data-testid="profile-tracking"><Row icon={<Scale size={18} />} label="Tracking & nutrition" chevron></Row></Link>
+            <Link to="/settings?s=notifications" className="block" data-testid="profile-notifications"><Row icon={<Bell size={18} />} label="Notifications & reminders" chevron><span className="text-sm text-silver">{settings.reminders?.enabled ? 'On' : 'Off'}</span></Row></Link>
           </Group>
           <Group title="Wellness">
-            <Link to="/goals" className="block" data-testid="wellness-iron"><Row icon={<Beef size={18} />} label="Iron support" chevron><span className="text-sm text-silver">{profile.iron?.low || profile.iron?.heavyPeriods || profile.iron?.plantBased ? 'On' : 'Optional · daily iron goal and food tips'}</span></Row></Link>
+            <Link to="/goals" className="block" data-testid="wellness-iron"><Row icon={<Beef size={18} />} label="Iron support" chevron><span className="text-sm text-silver">{profile.iron?.low || profile.iron?.heavyPeriods || profile.iron?.plantBased ? 'On' : 'Off'}</span></Row></Link>
           </Group>
           {/* Period tracker: its own heading on Profile (women only). */}
           {profile.sex !== 'male' && <Group title="Period tracker">
-            <Link to="/wellness/cycle" className="block" data-testid="wellness-cycle"><Row icon={<CalendarHeart size={18} />} label="Period tracker" chevron><span className="text-sm text-silver">{settings.cycle?.on ? 'On · log your period and see your cycle' : 'Optional · log your period and see your cycle'}</span></Row></Link>
+            <Link to="/wellness/cycle" className="block" data-testid="wellness-cycle"><Row icon={<CalendarHeart size={18} />} label="Period tracker" chevron><span className="text-sm text-silver">{settings.cycle?.on ? 'On' : 'Off'}</span></Row></Link>
           </Group>}
           <PersonalDetails profile={profile} unit={settings.bodyUnit} dailyKcal={dailyKcal} onEdit={() => setEditing(true)} />
           <PreferencesCard onEdit={() => setEditing(true)} />
@@ -157,7 +157,7 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           <InviteCard className="mt-5" />
           <OwnerLink />
           <Group title="App">
-            <Link to="/settings" className="block" data-testid="profile-settings"><Row icon={<Settings size={18} />} label="Settings" chevron><span className="text-sm text-silver">Appearance, account, privacy, your data</span></Row></Link>
+            <Link to="/settings" className="block" data-testid="profile-settings"><Row icon={<Settings size={18} />} label="Settings" chevron></Row></Link>
           </Group>
         </>
       )}
@@ -234,14 +234,12 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
         <Row icon={<HeartHandshake size={18} />} label="Gentle mode">
           <Toggle on={!!settings.gentle} onChange={(v) => updateSettings({ gentle: v })} label="Gentle mode" />
         </Row>
-        <p className="px-4 pb-2 text-xs leading-relaxed text-dim">Hides streaks and “over target” notices. If tracking ever makes you anxious about food, take a break; your data stays safe. Free support in the UK: <a className="font-semibold text-accent" href="https://www.beateatingdisorders.org.uk" target="_blank" rel="noreferrer">Beat</a>.</p>
       </Group>
 
       <Group title="AI">
         <Row icon={<Lightbulb size={18} />} label="Suggestions on Home">
           <Toggle on={!settings.quietAi} onChange={(v) => updateSettings({ quietAi: !v })} label="Suggestions on Home" />
         </Row>
-        <p className="px-4 pb-2 text-xs leading-relaxed text-dim">Shows “What to eat next”. The coach only replies when you ask.</p>
       </Group></>}
 
       {show('notifications') && <section id="notifications" className="mt-6 scroll-mt-6">
@@ -371,36 +369,24 @@ function AccountCard() {
     setBusy(true); setNote('');
     try { await fn(); if (ok) setNote(ok); } catch (e) { setNote((e as Error).message); } finally { setBusy(false); }
   };
+  // Still checking who is signed in: show nothing (never flash the sign-in box at signed-in people).
+  if (session === undefined) return null;
   if (!session) {
     return (
       <section className="mt-6">
         <p className="mb-3 px-1 text-sm font-semibold text-silver">Account</p>
         <div className="card p-5">
           <p className="font-semibold">Save your data to an account</p>
-          <p className="mt-0.5 text-xs text-silver">Use the app on any phone and never lose your log.</p>
           <div className="mt-3"><SignInButtons /></div>
         </div>
       </section>
     );
   }
-  const viaGoogle = session.user.app_metadata?.provider === 'google';
-  // Every way into this account (email code, Google…), so they can see them and add Google.
-  const ways = [...new Set((session.user.identities ?? []).map((i) => i.provider))];
-  const hasGoogle = ways.includes('google') || viaGoogle;
-  const hasEmail = ways.includes('email') || !viaGoogle;
   return (
     <Group title="Account">
       <Row icon={<Cloud size={18} />} label="Signed in as">
         <span className="max-w-[55%] truncate text-sm font-semibold text-silver">{session.user.email}</span>
       </Row>
-      <Row icon={<ShieldCheck size={18} />} label="Sign-in method">
-        <span className="text-sm font-semibold text-silver" data-testid="signin-ways">{[hasEmail && 'Email code', hasGoogle && 'Google'].filter(Boolean).join(' + ')}</span>
-      </Row>
-      {!hasGoogle && (
-        <button onClick={() => void run(linkGoogle)} disabled={busy} className="w-full" data-testid="link-google">
-          <Row icon={<Link2 size={18} />} label="Link your Google account"><span className="text-xs text-silver">Sign in either way</span></Row>
-        </button>
-      )}
       <SyncRow userId={session.user.id} />
       <PhoneRow saved={(session.user.user_metadata?.phone_number as string | undefined) ?? ''} />
       <button onClick={() => { if (confirm('Sign out? Your log is saved to your account and removed from this phone.')) signOut().catch((e) => alert((e as Error).message)); }} className="w-full"><Row icon={<LogOut size={18} />} label="Sign out" chevron /></button>
@@ -416,7 +402,6 @@ function AccountCard() {
         <Row icon={<Trash2 size={18} />} label={busy ? 'Deleting…' : 'Delete account'} danger />
       </button>
       {note && <p className="px-4 pb-3 text-sm text-silver">{note}</p>}
-      <p className="px-4 pb-3 pt-1 text-xs text-dim">You can always sign in with Google or a one-time email code. The same email address opens the same account either way; link Google to use a different Google address. A password is optional.</p>
     </Group>
   );
 }
@@ -567,7 +552,6 @@ function MarketingRow() {
       <Row icon={<Mail size={18} />} label="Tips & offers by email">
         <Toggle on={on} onChange={(v) => { setOn(v); setMarketingOptIn(v).then(() => toast(v ? 'You’ll get tips and offers by email' : 'Unsubscribed from tips and offers'), (e: Error) => { setOn(!v); toast(e.message); }); }} label="Tips and offers by email" />
       </Row>
-      <p className="px-4 pb-2 text-xs leading-relaxed text-dim">Occasional recipes, tips and offers from Nutivili AI. Account emails (like confirming your email) are always sent.</p>
     </>
   );
 }
@@ -600,7 +584,7 @@ function OwnerLink() {
   if (!admin) return null;
   return (
     <Group title="Owner">
-      <Link to="/owner" className="block"><Row icon={<Lightbulb size={18} />} label="Owner dashboard" chevron><span className="text-sm text-silver">Users, AI costs, revenue</span></Row></Link>
+      <Link to="/owner" className="block"><Row icon={<Lightbulb size={18} />} label="Owner dashboard" chevron></Row></Link>
     </Group>
   );
 }
