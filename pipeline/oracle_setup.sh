@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Nutivili food database on a free Oracle Cloud server (Ubuntu, "Always Free" Ampere A1 or AMD micro).
+# Nutivili food database on your own Ubuntu server (Hetzner Cloud, Oracle Cloud, Google Cloud...).
+#
+# Hetzner, no Terminal: when adding the server, paste this into "Cloud config" (it then sets itself up):
+#   #!/bin/bash
+#   curl -fsSL https://raw.githubusercontent.com/zewawhite-commits/protein-app/claude/protein-app-audit-jwq2vx/pipeline/oracle_setup.sh | HOME=/root bash > /var/log/nutivili-setup.log 2>&1
 #
 # Run it on the server with ONE line (after `ssh` into it):
 #   curl -fsSL https://raw.githubusercontent.com/zewawhite-commits/protein-app/claude/protein-app-audit-jwq2vx/pipeline/oracle_setup.sh | bash
@@ -17,6 +21,8 @@
 # The import runs in the background: you can close the Terminal and your laptop can sleep.
 # Watch it any time with:  tail -f ~/nutivili/import.log
 set -euo pipefail
+# cloud-init (first boot) may start us without USER/HOME set.
+USER="${USER:-$(id -un)}"; HOME="${HOME:-$(getent passwd "$(id -un)" | cut -d: -f6)}"; export USER HOME
 
 BRANCH="${BRANCH:-claude/protein-app-audit-jwq2vx}"
 REPO="https://github.com/zewawhite-commits/protein-app.git"
