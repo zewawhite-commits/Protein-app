@@ -154,10 +154,29 @@ class Writer:
                             f"ON CONFLICT (food_id) DO UPDATE SET {rupd}")
         self.conn.commit()
 
+    SEARCH_INDEXES = {
+        'foods_search_trgm': 'CREATE INDEX IF NOT EXISTS foods_search_trgm ON foods USING gin (search_name gin_trgm_ops)',
+        'foods_search_prefix': 'CREATE INDEX IF NOT EXISTS foods_search_prefix ON foods (search_name text_pattern_ops)',
+    }
+
+    def drop_search_indexes(self):
+        """For a big first load: inserting into the search indexes row by row is slow; building them once at the end is fast."""
+        if self.conn:
+            with self.conn.cursor() as cur:
+                for name in self.SEARCH_INDEXES:
+                    cur.execute(f'DROP INDEX IF EXISTS {name}')
+            self.conn.commit()
+            self.dropped = True
+
     def close(self):
         self.flush()
         if self.conn:
             with self.conn.cursor() as cur:
+                if getattr(self, 'dropped', False):
+                    log('Building the search indexes')
+                    cur.execute("SET maintenance_work_mem = '256MB'")
+                    for sql in self.SEARCH_INDEXES.values():
+                        cur.execute(sql)
                 cur.execute('ANALYZE foods')
             self.conn.commit()
             self.conn.close()
@@ -385,6 +404,62 @@ def load_usda(path: str, w: Writer, seen: dict[str, str], branded: bool, generic
 
 
 # ======================================================================== FAO / INFOODS
+
+# ---------------------------------------------------------------- the app's own checked tables
+APP_TABLES = {  # source letter in public/data/foods*.json -> (source name, region, official table?)
+    'w': ('infoods:wafct_2019', 'Africa', True),        # FAO/INFOODS West African Food Composition Table 2019
+    'u': ('cofid_uk', 'Europe', True),                   # McCance and Widdowson's CoFID (UK)
+    'a': ('afcd_au', 'Oceania', True),                   # Australian Food Composition Database
+    'r': ('world_dishes', None, False),                  # standard recipes worked out from official ingredient records
+}
+
+
+def load_app_foods(path: str, w: 'Writer', categories: dict | None = None) -> dict:
+    """Foods the Nutivili app already ships (public/data/foods.json and foods-more.json, path or URL):
+    the FAO/INFOODS West African table, UK and Australian tables, and about 12,000 world dishes.
+    USDA rows in those files are skipped here because --usda loads them from USDA directly."""
+    log('App food tables:', path)
+    if path.startswith('http'):
+        import urllib.request
+        data = json.load(urllib.request.urlopen(path, timeout=120))
+    else:
+        data = json.load(open(path, encoding='utf-8'))
+    cats = {**(categories or {}), **data.get('categories', {})}
+    for r in data.get('foods', []):
+        fid, name, cat_id, state, p, kcal, fat, carbs, fib, portions, src = r[:11]
+        if src not in APP_TABLES:
+            continue
+        stats['app_read'] += 1
+        source, region, official = APP_TABLES[src]
+        category = cats.get(str(cat_id), '')
+        if is_alcoholic_text(name) or is_alcoholic_text(category):
+            stats['app_skip_alcohol'] += 1
+            continue
+        if not macros_ok(kcal, p, carbs, fat, fib):
+            stats['app_skip_macros'] += 1
+            continue
+        cuisine, reg = detect_cuisine(name)
+        low = category.lower()
+        if src == 'r':
+            form = 'drink' if is_drink(name) else 'regional_dish' if cuisine else 'mixed_dish'
+        elif 'beverage' in low:
+            form = 'drink'
+        elif re.search(r'dish|soups?|sauces|mixed', low) or cuisine:
+            form = 'regional_dish' if src == 'w' or cuisine else 'mixed_dish'
+        elif state == 'raw':
+            form = 'raw_ingredient'
+        else:
+            form = 'single_cooked' if state == 'cooked' or cooking_method(name) else 'raw_ingredient'
+        meal = 'drink' if form == 'drink' else usda_meal(name, category, form)
+        serving = next((g for _, g in portions or [] if g and 0 < g <= 5000), None)
+        w.add(food_row(
+            name=name, category=category or None, food_form=form, meal_type=meal, region=region or reg or 'Global',
+            cuisine=cuisine, visual_tag=visual_tag(name, table_style=src != 'r'),
+            kcal_100g=kcal, protein_100g=p, carbs_100g=carbs, fat_100g=fat, fiber_100g=fib, serving_size_g=serving,
+            source=source, source_id=str(fid), is_plus=False, is_verified=official))
+        stats[f'app_loaded_{source}'] += 1
+    return cats
+
 
 def load_infoods(path: str, w: Writer, region: str | None):
     log('FAO/INFOODS:', path)
@@ -1000,12 +1075,15 @@ def main(argv: list[str] | None = None):
     ap.add_argument('--usda', action='append', default=[], help='USDA FoodData Central CSV zip (repeat for several)')
     ap.add_argument('--usda-branded', action='store_true', help='also load USDA branded foods (deduplicated against Open Food Facts by barcode)')
     ap.add_argument('--infoods', action='append', default=[], help='FAO/INFOODS table as JSON (scripts/convert-wafct.py) or CSV (repeat)')
+    ap.add_argument('--app-foods', action='append', default=[],
+                    help="the app's public/data/foods.json and foods-more.json (path or URL): regional tables and world dishes")
     ap.add_argument('--infoods-region', choices=REGIONS, help='region for the INFOODS tables given')
     ap.add_argument('--recipes', help='RecipeNLG full_dataset.csv')
     ap.add_argument('--foodcom', help='Food.com RAW_recipes.csv (tags, times, servings)')
     ap.add_argument('--recipes-limit', type=int, help='read only this many recipe rows (for a quick test)')
     ap.add_argument('--per-tag', type=int, default=30, help='at most this many recipes with the same picture tag per meal, when there is choice')
     ap.add_argument('--seed', type=int, default=20261205)
+    ap.add_argument('--fast-load', action='store_true', help='drop the search indexes while loading and rebuild them at the end (for big loads)')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--report', help='write the counts to this JSON file')
     a = ap.parse_args(argv)
@@ -1014,6 +1092,8 @@ def main(argv: list[str] | None = None):
     if a.recipes and not a.usda:
         ap.error('recipes need --usda (SR Legacy or Foundation) to work out ingredient nutrition')
     w = Writer(a.db, a.dry_run)
+    if a.fast_load:
+        w.drop_search_indexes()
     seen = w.existing_barcodes()
     generics: list[Generic] = []
     t0 = time.time()
@@ -1023,6 +1103,9 @@ def main(argv: list[str] | None = None):
         load_usda(z, w, seen, a.usda_branded, generics)
     for f in a.infoods:
         load_infoods(f, w, a.infoods_region)
+    cats: dict = {}
+    for f in a.app_foods:
+        cats = load_app_foods(f, w, cats)
     if a.recipes:
         ing = Ingredients(generics)
         fc = load_foodcom(a.foodcom) if a.foodcom else {}

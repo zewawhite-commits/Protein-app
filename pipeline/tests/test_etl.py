@@ -153,3 +153,19 @@ def test_recipes_end_to_end(tmp_path, ingredients):
     row, rec = names['Test Tomato Soup']
     assert row['meal_type'] == 'starter' and rec['instructions'] == ['Mix.', 'Cook.'] and rec['ingredients'][0]['grams'] > 0
     assert all(r['is_plus'] for r, _ in added)  # one recipe per meal: 40 % of 1 rounds to 0 Free
+
+
+def test_app_foods_tables(tmp_path):
+    import json
+    import etl_worldwide as E
+    p = tmp_path / 'foods.json'
+    p.write_text(json.dumps({'categories': {'9013': 'Soups and sauces (West Africa)', '9900': 'World dishes (standard recipes)'}, 'foods': [
+        ['13_001', 'Egusi soup', 9013, 'cooked', 8.1, 190, 15.0, 5.0, 2.0, [['1 bowl', 250]], 'w'],
+        ['r1', 'Jollof rice with chicken', 9900, 'cooked', 7.0, 160, 4.5, 22.0, 1.0, [['1 plate', 350]], 'r'],
+        ['r2', 'Coq au vin, alcohol-free', 9900, 'cooked', 15.0, 150, 6.0, 4.0, 1.0, [], 'r'],
+        ['171287', 'Egg, whole, raw, fresh', 1, 'raw', 12.6, 143, 9.5, 0.7, 0, [], 's']]}))
+    w = E.Writer(None, dry=True)
+    E.stats.clear()
+    E.load_app_foods(str(p), w)
+    assert E.stats['app_read'] == 3 and E.stats['app_skip_alcohol'] == 1   # USDA rows come from --usda instead
+    assert E.stats['app_loaded_infoods:wafct_2019'] == 1 and E.stats['app_loaded_world_dishes'] == 1
