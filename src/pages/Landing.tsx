@@ -1,3 +1,4 @@
+import { REVIEWS } from '@/data/reviews';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Camera, Check, CloudOff, Globe2, Mic, Scale, Search, ShieldCheck } from 'lucide-react';
@@ -107,6 +108,29 @@ const FAQ: [string, string][] = [
   ['What’s included in Free and Plus?', 'Free: the full food diary, search, barcode and voice logging, the recipe database, workouts, weight, water, sleep and steps, daily and weekly reports, 3 AI photo scans a day, 2 personalised recipes and 1 personalised meal plan a month. Plus ($8.99 a month or $44.99 a year) includes everything in Free and adds unlimited AI photo scans, 300 AI credits a month for the AI coach, recipes and plans, personalised meal plans, recipes and workouts, a weekly meal planner with grocery lists, restaurant menu scans, a weekly review from your AI coach, a smart calorie target and advanced insights.'],
   ['Can I cancel, and is my data secure?', 'Cancel any time in Profile → Subscription in two taps; you keep Plus until the end of the period you paid for, and your data stays yours. Your diary is private, sent over encrypted connections, never sold, and you can download or delete everything from Profile.'],
 ];
+
+/** What real people say. Hidden until there are real reviews (src/data/reviews.ts); never invented. */
+function Reviews() {
+  if (!REVIEWS.length) return null;
+  return (
+    <section className="relative overflow-hidden py-14 md:py-20" data-testid="landing-reviews">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(45%_40%_at_85%_20%,rgba(52,211,153,0.14),transparent),radial-gradient(40%_40%_at_10%_90%,rgba(163,230,53,0.12),transparent)] blur-2xl" aria-hidden />
+      <div className="relative mx-auto max-w-6xl px-5">
+        <p className="text-[13px] font-bold uppercase tracking-wider text-accent">Reviews</p>
+        <h2 className="mt-2 text-[30px] font-extrabold tracking-tight md:text-[40px]">What people say</h2>
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          {REVIEWS.map((r) => (
+            <figure key={r.name + r.date} className="m-0 rounded-[24px] border border-black/5 bg-white/75 p-6 shadow-sm backdrop-blur-xl" data-testid="landing-review">
+              {r.stars && <p aria-label={`${r.stars} out of 5 stars`} className="mb-3 text-[15px] tracking-[2px] text-amber-500">{'★'.repeat(r.stars)}<span className="text-black/15">{'★'.repeat(5 - r.stars)}</span></p>}
+              <blockquote className="m-0 text-[15px] leading-relaxed text-ink">“{r.text}”</blockquote>
+              <figcaption className="mt-4 text-[14px] font-bold">{r.name}{r.about && <span className="block text-[13px] font-medium text-silver">{r.about}</span>}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 /** "See it in action": real app screens in phone frames, in dark or light. */
 function AppTour() {
@@ -258,6 +282,8 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             <div className="card p-6"><CloudOff className="text-accent" size={24} /><p className="mt-3 text-[18px] font-bold">Works offline</p><p className="mt-1 text-[15px] leading-relaxed text-silver">Search and log without internet. Everything syncs when you’re back online, and you can download your data any time.</p></div>
           </div>
         </section>
+
+        <Reviews />
 
         <section id="pricing" className="bg-surface/60 py-14">
           <div className="mx-auto max-w-5xl px-5">
