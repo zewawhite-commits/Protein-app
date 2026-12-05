@@ -91,7 +91,38 @@ def food_row(**kw) -> dict:
     row['region'] = row['region'] or 'Global'
     for k in ('kcal_100g', 'protein_100g', 'carbs_100g', 'fat_100g', 'fiber_100g', 'serving_size_g'):
         row[k] = r1(row[k])
+    # Optional values the database would refuse are dropped (left empty) rather than stopping the import.
+    if row['serving_size_g'] is not None and not 0 < row['serving_size_g'] <= 5000:
+        row['serving_size_g'] = None
+    if row['fiber_100g'] is not None and not 0 <= row['fiber_100g'] <= 100:
+        row['fiber_100g'] = None
+    if row.get('barcode') and not BARCODE_RE.fullmatch(str(row['barcode'])):
+        row['barcode'] = None
+    if row['name']:
+        row['name'] = row['name'][:300]
     return row
+
+
+BARCODE_RE = re.compile(r'[0-9]{6,14}')
+
+
+def row_problem(row: dict, recipe: dict | None) -> str | None:
+    """Why the database would refuse this row (mirrors the CHECKs in schema.sql), or None if it is fine."""
+    if not row.get('name') or not row.get('source') or not row.get('source_id'):
+        return 'missing_name'
+    m = [row.get(k) for k in ('kcal_100g', 'protein_100g', 'carbs_100g', 'fat_100g')]
+    if any(v is None or (isinstance(v, float) and math.isnan(v)) for v in m):
+        return 'missing_macros'
+    if not 0 <= m[0] <= 950 or not all(0 <= v <= 100 for v in m[1:]) or sum(m[1:]) > 105:
+        return 'macros_out_of_range'
+    if row.get('image_url') and not row.get('image_license'):
+        return 'image_without_license'
+    if recipe:
+        if recipe.get('prep_minutes') is not None and not 0 <= recipe['prep_minutes'] <= 10080:
+            recipe['prep_minutes'] = None
+        if recipe.get('servings') is not None and not 1 <= recipe['servings'] <= 200:
+            recipe['servings'] = None
+    return None
 
 
 # ======================================================================== database writer
@@ -122,6 +153,10 @@ class Writer:
             return {b: s for b, s in cur}
 
     def add(self, row: dict, recipe: dict | None = None):
+        why = row_problem(row, recipe)
+        if why:
+            stats[f'skip_{why}'] += 1
+            return
         self.buf[(row['source'], row['source_id'])] = (row, recipe)  # same key twice in one batch: keep the last
         if len(self.buf) >= BATCH:
             self.flush()
@@ -134,6 +169,28 @@ class Writer:
         self.written += len(items)
         if self.dry:
             return
+        self._write(items)
+
+    def _write(self, items: list):
+        """Write a batch. If the database refuses it, split it in half until the one bad row is found, skip that row
+        (counted in the report as skip_refused) and keep going, so one odd product can't stop a six-hour import."""
+        import psycopg
+        try:
+            self._write_batch(items)
+        except (psycopg.errors.IntegrityError, psycopg.errors.DataError) as e:
+            self.conn.rollback()
+            if len(items) == 1:
+                self.written -= 1
+                stats['skip_refused'] += 1
+                if stats['skip_refused'] <= 20:
+                    log(f"  skipped one row the database refused ({items[0][0]['source']} {items[0][0]['source_id']}): "
+                        f"{str(e).splitlines()[0][:160]}")
+                return
+            half = len(items) // 2
+            self._write(items[:half])
+            self._write(items[half:])
+
+    def _write_batch(self, items: list):
         upd = ', '.join(f'{c} = EXCLUDED.{c}' for c in FOOD_COLS if c not in ('source', 'source_id'))
         with self.conn.cursor() as cur:
             with cur.copy(f"COPY foods_stage ({', '.join(FOOD_COLS)}) FROM STDIN") as cp:
@@ -988,10 +1045,20 @@ def free_counts(picked: dict[str, list[Candidate]], share: float) -> dict[str, i
     return base
 
 
-def load_recipes(path: str, w: Writer, ing: Ingredients, fc: dict, limit_rows: int | None, per_tag: int, seed: int):
+def scaled_quotas(total: int | None) -> dict[str, int]:
+    """Same meal split as MEAL_QUOTAS, scaled to `total` recipes (default 50,000)."""
+    base = sum(MEAL_QUOTAS.values())
+    if not total or total == base:
+        return dict(MEAL_QUOTAS)
+    return {m: max(1, round(q * total / base)) for m, q in MEAL_QUOTAS.items()}
+
+
+def load_recipes(path: str, w: Writer, ing: Ingredients, fc: dict, limit_rows: int | None, per_tag: int, seed: int,
+                 total: int | None = None):
     log('Recipes, pass 1 (choose):', path)
     rng = random.Random(seed)
-    cap = {m: int(q * 1.6) for m, q in MEAL_QUOTAS.items()}  # reservoir size per meal + region
+    quotas = scaled_quotas(total)
+    cap = {m: int(q * 1.6) for m, q in quotas.items()}  # reservoir size per meal + region
     pools: dict[tuple[str, str], list[Candidate]] = defaultdict(list)
     counts: Counter = Counter()
     seen_keys: set[int] = set()
@@ -1015,7 +1082,7 @@ def load_recipes(path: str, w: Writer, ing: Ingredients, fc: dict, limit_rows: i
         if stats['recipes_read'] % 200000 == 0:
             log(f"  read {stats['recipes_read']:,}, usable {stats['recipes_ok']:,}")
     chosen: dict[int, tuple[str, str, bool]] = {}
-    for meal, quota in MEAL_QUOTAS.items():
+    for meal, quota in quotas.items():
         picked = allocate({rg: pools[(meal, rg)] for rg in REGIONS if pools.get((meal, rg))}, quota, per_tag)
         free = free_counts(picked, FREE_SHARE)
         for rg, lst in picked.items():
@@ -1081,6 +1148,7 @@ def main(argv: list[str] | None = None):
     ap.add_argument('--infoods-region', choices=REGIONS, help='region for the INFOODS tables given')
     ap.add_argument('--recipes', help='RecipeNLG full_dataset.csv')
     ap.add_argument('--foodcom', help='Food.com RAW_recipes.csv (tags, times, servings)')
+    ap.add_argument('--recipes-total', type=int, help='how many recipes to keep in all (default 50,000; e.g. 1000000). Same meal split, 40%% Free')
     ap.add_argument('--recipes-limit', type=int, help='read only this many recipe rows (for a quick test)')
     ap.add_argument('--per-tag', type=int, default=30, help='at most this many recipes with the same picture tag per meal, when there is choice')
     ap.add_argument('--seed', type=int, default=20261205)
@@ -1110,7 +1178,7 @@ def main(argv: list[str] | None = None):
     if a.recipes:
         ing = Ingredients(generics)
         fc = load_foodcom(a.foodcom) if a.foodcom else {}
-        load_recipes(a.recipes, w, ing, fc, a.recipes_limit, a.per_tag, a.seed)
+        load_recipes(a.recipes, w, ing, fc, a.recipes_limit, a.per_tag, a.seed, a.recipes_total)
     w.close()
     stats['rows_written'] = w.written
     stats['seconds'] = int(time.time() - t0)

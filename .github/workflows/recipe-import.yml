@@ -1,0 +1,83 @@
+# Loads recipes (dishes) into the PostgreSQL in the DATABASE_URL secret. Start it from the Actions tab
+# ("Recipe import" > "Run workflow") after the food import has finished. Safe to run again.
+# A recipe is only kept when every ingredient matches real USDA data, and alcohol is always skipped.
+name: Recipe import
+
+on:
+  workflow_dispatch:
+    inputs:
+      recipes_url:
+        description: 'Direct download link to the recipes CSV (RecipeNLG full_dataset.csv, or a .zip of it)'
+        required: true
+      total:
+        description: 'How many dishes to keep'
+        default: '1000000'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: food-import
+  cancel-in-progress: false
+
+jobs:
+  recipes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      RECIPES_URL: ${{ inputs.recipes_url }}
+      TOTAL: ${{ inputs.total }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check the database secret
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "::error::Add the DATABASE_URL secret first (Settings > Secrets and variables > Actions)."; exit 1; fi
+          case "$TOTAL" in ''|*[!0-9]*) echo "::error::'How many dishes' must be a number."; exit 1;; esac
+      - name: Install
+        run: pip install -q "psycopg[binary]>=3.1"
+      - name: Download the recipes and USDA ingredient data
+        working-directory: /mnt
+        run: |
+          sudo chown "$USER" /mnt
+          U=https://fdc.nal.usda.gov/fdc-datasets
+          wget -q -O usda_sr.zip $U/FoodData_Central_sr_legacy_food_csv_2018-04.zip
+          wget -q -O usda_foundation.zip $U/FoodData_Central_foundation_food_csv_2025-12-18.zip
+          wget -q -O recipes.download "$RECIPES_URL"
+          mkdir -p recipes
+          if unzip -tq recipes.download >/dev/null 2>&1; then unzip -oq recipes.download -d recipes; else mv recipes.download recipes/full_dataset.csv; fi
+          CSV=$(find recipes -name '*.csv' -size +1M | head -1)
+          if [ -z "$CSV" ]; then echo "::error::The link did not give a recipes CSV file."; exit 1; fi
+          echo "RECIPES_CSV=/mnt/$CSV" >> "$GITHUB_ENV"
+          ls -lh usda_*.zip "$CSV"
+      - name: Tables
+        run: python -c "import os, psycopg; c = psycopg.connect(os.environ['DATABASE_URL'], autocommit=True); c.execute(open('pipeline/schema.sql').read()); print('Tables ready.')"
+      - name: Import recipes
+        working-directory: pipeline
+        run: |
+          python -u etl_worldwide.py --fast-load --report /mnt/report.json \
+            --usda /mnt/usda_sr.zip --usda /mnt/usda_foundation.zip \
+            --recipes "$RECIPES_CSV" --recipes-total "$TOTAL"
+      - name: Totals
+        run: |
+          python - <<'PY'
+          import os, psycopg
+          with psycopg.connect(os.environ['DATABASE_URL']) as c:
+              n = c.execute("SELECT count(*) FROM foods WHERE source LIKE 'recipe:%'").fetchone()[0]
+              free = c.execute("SELECT count(*) FROM foods WHERE source LIKE 'recipe:%' AND NOT is_plus").fetchone()[0]
+              allf = c.execute('SELECT count(*) FROM foods').fetchone()[0]
+              size = c.execute('SELECT pg_size_pretty(pg_database_size(current_database()))').fetchone()[0]
+              lines = [f'Done: {n:,} dishes ({free:,} Free). All foods: {allf:,}. Database size: {size}.', '']
+              lines += [f'- {m}: {k:,}' for m, k in c.execute("SELECT meal_type, count(*) FROM foods WHERE source LIKE 'recipe:%' GROUP BY 1 ORDER BY 2 DESC")]
+          print('\n'.join(lines))
+          open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\n'.join(lines) + '\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recipe-report
+          path: /mnt/report.json
+          if-no-files-found: ignore
