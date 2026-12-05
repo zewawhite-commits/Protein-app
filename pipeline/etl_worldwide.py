@@ -819,8 +819,25 @@ class Ingredients:
             return Line(raw, name, None, g.name, 'tiny' if SEASONING.match(cleaned) else 'unweighed')
         return Line(raw, name, grams, g.name, 'ok')
 
+    def exact(self, lines: list[str], foods: list) -> tuple[dict | None, list[Line]]:
+        """Recipes that name the exact USDA food and grams for each ingredient (our own collection): no guessing."""
+        if len(foods) != len(lines):
+            return None, []
+        out = []
+        for text, f in zip(lines, foods):
+            name, grams = (f + [None, None])[:2] if isinstance(f, list) else (None, None)
+            if not name:
+                out.append(Line(text, text, 0.0, None, 'tiny'))
+            elif name in self.by_fname and isinstance(grams, (int, float)) and 0 < grams <= 20000:
+                out.append(Line(text, text, float(grams), name, 'ok'))
+            else:
+                out.append(Line(text, text, None, None, 'unmatched'))
+        return self._total(out)
+
     def nutrition(self, lines: list[str], ner: list[str]) -> tuple[dict | None, list[Line]]:
-        out = [self.line(t, ner) for t in lines if t and t.strip()]
+        return self._total([self.line(t, ner) for t in lines if t and t.strip()])
+
+    def _total(self, out: list[Line]) -> tuple[dict | None, list[Line]]:
         if not out or any(l.status in ('unmatched', 'unweighed') for l in out):
             return None, out
         total_g = sum(l.grams or 0 for l in out)
@@ -979,6 +996,17 @@ class Candidate:
     order: int
 
 
+def recipe_nutrition(r: dict, ing: Ingredients, lines: list[str], ner: list[str]):
+    """A `foods` column (exact USDA food + grams per line) wins over matching names in the text."""
+    try:
+        foods = json.loads(r['foods']) if r.get('foods') else None
+    except ValueError:
+        return None, []
+    if isinstance(foods, list) and foods:
+        return ing.exact(lines, foods)
+    return ing.nutrition(lines, ner)
+
+
 def check_recipe(r: dict, ing: Ingredients, fc: dict, seen_keys: set[int]) -> tuple[str | None, str, str, str | None, int, tuple]:
     """(meal or None, region, reason, tag, key, extras). reason is 'ok' or why it was skipped."""
     title = (r.get('title') or '').strip()
@@ -1002,7 +1030,7 @@ def check_recipe(r: dict, ing: Ingredients, fc: dict, seen_keys: set[int]) -> tu
     meal = meal_of(title, set(extra[0]) if extra else (set(parse_list(r.get('tags', '[]'))) or None), key)
     if not meal:
         return None, '', 'meal_unclear', None, 0, ()
-    nut, _ = ing.nutrition(lines, ner)
+    nut, _ = recipe_nutrition(r, ing, lines, ner)
     if not nut:
         return None, '', 'nutrition_incomplete', None, 0, ()
     seen_keys.add(key)
@@ -1072,6 +1100,7 @@ def load_recipes(path: str, w: Writer, ing: Ingredients, fc: dict, limit_rows: i
     pools: dict[tuple[str, str], list[Candidate]] = defaultdict(list)
     counts: Counter = Counter()
     seen_keys: set[int] = set()
+    chosen: dict[int, tuple[str, str, bool]] = {}
     for i, r in read_recipenlg(path):
         if limit_rows and i >= limit_rows:
             break
@@ -1079,6 +1108,10 @@ def load_recipes(path: str, w: Writer, ing: Ingredients, fc: dict, limit_rows: i
         meal, region, why, tag, key, _ = check_recipe(r, ing, fc, seen_keys)
         stats[f'recipes_{why}'] += 1
         if why != 'ok':
+            continue
+        if source == 'nutivili':  # our own collection: the writer already chose the meal split; 40% Free
+            chosen[i] = (meal, region, i % 5 >= 2)
+            stats[f'chosen_{meal}'] += 1
             continue
         b = (meal, region)
         counts[b] += 1
@@ -1091,8 +1124,7 @@ def load_recipes(path: str, w: Writer, ing: Ingredients, fc: dict, limit_rows: i
                 pools[b][j] = c
         if stats['recipes_read'] % 200000 == 0:
             log(f"  read {stats['recipes_read']:,}, usable {stats['recipes_ok']:,}")
-    chosen: dict[int, tuple[str, str, bool]] = {}
-    for meal, quota in quotas.items():
+    for meal, quota in (quotas.items() if source != 'nutivili' else ()):
         picked = allocate({rg: pools[(meal, rg)] for rg in REGIONS if pools.get((meal, rg))}, quota, per_tag)
         free = free_counts(picked, FREE_SHARE)
         for rg, lst in picked.items():
@@ -1111,7 +1143,7 @@ def load_recipes(path: str, w: Writer, ing: Ingredients, fc: dict, limit_rows: i
         meal, region, plus = chosen[i]
         title = r['title'].strip()
         ner, lines, steps = parse_list(r.get('NER', '[]')), parse_list(r.get('ingredients', '[]')), parse_list(r.get('directions', '[]'))
-        nut, parsed = ing.nutrition(lines, ner)
+        nut, parsed = recipe_nutrition(r, ing, lines, ner)
         if not nut:
             continue
         fid = foodcom_id(r.get('link', ''))
@@ -1121,6 +1153,8 @@ def load_recipes(path: str, w: Writer, ing: Ingredients, fc: dict, limit_rows: i
         note = 'Worked out from the raw weight of each ingredient using USDA values; cooking changes the weight, so per-serving numbers are the most reliable.'
         if source == 'wikibooks':
             note = 'Recipe from the Wikibooks Cookbook (CC BY-SA 4.0), adapted. ' + note
+        elif source == 'nutivili':
+            note = 'Worked out from the exact weight of each ingredient using USDA values; cooking changes the weight, so per-serving numbers are the most reliable.'
         if not servings and extra and extra[2]:
             s = round(nut['total_kcal'] / extra[2])
             if 1 <= s <= 50:

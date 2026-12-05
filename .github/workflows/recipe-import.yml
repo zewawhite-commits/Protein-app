@@ -1,6 +1,7 @@
 # Loads recipes (dishes) into the PostgreSQL in the DATABASE_URL secret. Start it from the Actions tab
 # ("Recipe import" > "Run workflow"). Safe to run again.
-# Default source: the Wikibooks Cookbook (free, CC BY-SA 4.0: commercial use allowed with credit; photos only when
+# Sources: "nutivili" (our own 50,000 recipes from pipeline/write_recipes.py, each ingredient tied to an exact USDA food),
+# or the Wikibooks Cookbook (free, CC BY-SA 4.0: commercial use allowed with credit; photos only when
 # their licence allows it, with the photographer credited). A recipe is only kept when every ingredient matches
 # real USDA data, and alcohol is always skipped. Each step keeps its time and heat when the recipe says them.
 name: Recipe import
@@ -11,7 +12,7 @@ on:
       source:
         description: 'Where the recipes come from'
         type: choice
-        options: [wikibooks, link]
+        options: [nutivili, wikibooks, link]
         default: wikibooks
       recipes_url:
         description: 'Only for source "link": direct download link to a recipes CSV you are licensed to use'
@@ -61,7 +62,11 @@ jobs:
           wget -q -O usda_sr.zip $U/FoodData_Central_sr_legacy_food_csv_2018-04.zip
           wget -q -O usda_foundation.zip $U/FoodData_Central_foundation_food_csv_2025-12-18.zip
           mkdir -p recipes
-          if [ "$SOURCE" = wikibooks ]; then
+          if [ "$SOURCE" = nutivili ]; then
+            python -u "$GITHUB_WORKSPACE/pipeline/write_recipes.py" recipes/nutivili.csv --total "$TOTAL"
+            CSV=recipes/nutivili.csv
+            echo "RECIPES_NAME=nutivili" >> "$GITHUB_ENV"
+          elif [ "$SOURCE" = wikibooks ]; then
             python -u "$GITHUB_WORKSPACE/pipeline/fetch_wikibooks.py" recipes/wikibooks.csv ${TEST_PAGES:+--limit "$TEST_PAGES"}
             CSV=recipes/wikibooks.csv
             echo "RECIPES_NAME=wikibooks" >> "$GITHUB_ENV"
