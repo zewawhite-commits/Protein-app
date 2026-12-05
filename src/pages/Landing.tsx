@@ -20,17 +20,37 @@ const WAYS = [
 /** Real photos (free licences), shown with their credits. Nothing here is generated. */
 type Photo = { src: string; alt: string; name: string; by: string; byUrl: string; lic: string; licUrl: string };
 const CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
-const BYSA2 = 'https://creativecommons.org/licenses/by-sa/2.0/', BYSA3 = 'https://creativecommons.org/licenses/by-sa/3.0/', BYSA4 = 'https://creativecommons.org/licenses/by-sa/4.0/', BY2 = 'https://creativecommons.org/licenses/by/2.0/';
-const HERO_BACKUP: Photo = { src: 'https://live.staticflickr.com/5486/12149680454_311343300c_b.jpg', alt: 'A pan of shakshuka with bread', name: 'Shakshuka', by: 'adactio', byUrl: 'https://www.flickr.com/photos/adactio/12149680454', lic: 'CC BY 2.0', licUrl: BY2 };
-const HERO: Photo = { src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Dinner_is_served_%28Unsplash%29.jpg/960px-Dinner_is_served_%28Unsplash%29.jpg', alt: 'Friends sharing dinner around a table', name: 'Dinner is served', by: 'NeONBRAND', byUrl: 'https://commons.wikimedia.org/wiki/File:Dinner_is_served_(Unsplash).jpg', lic: 'CC0', licUrl: CC0 };
+const HERO: Photo = { src: "/site/food-salmon.webp", alt: "A grilled salmon fillet with salad, avocado and lemon", name: "Grilled salmon", by: "rawpixel", byUrl: "https://www.rawpixel.com/image/5920113/photo-image-public-domain-plant-food", lic: 'CC0', licUrl: CC0 };
+const HERO_BACKUP: Photo = { src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Dinner_is_served_%28Unsplash%29.jpg/960px-Dinner_is_served_%28Unsplash%29.jpg', alt: 'Friends sharing dinner around a table', name: 'Dinner is served', by: 'NeONBRAND', byUrl: 'https://commons.wikimedia.org/wiki/File:Dinner_is_served_(Unsplash).jpg', lic: 'CC0', licUrl: CC0 };
 const DISHES: Photo[] = [
-  { src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/Pho_soup_x.jpg/960px-Pho_soup_x.jpg', alt: 'A bowl of pho', name: 'Pho', by: 'MOs810', byUrl: 'https://commons.wikimedia.org/wiki/File:Pho_soup_x.jpg', lic: 'CC BY-SA 3.0', licUrl: BYSA3 },
-  { src: 'https://live.staticflickr.com/8082/8418480180_9e6d78a7d6_b.jpg', alt: 'A pan of paella', name: 'Paella', by: 'jacilluch', byUrl: 'https://www.flickr.com/photos/jacilluch/8418480180', lic: 'CC BY-SA 2.0', licUrl: BYSA2 },
-  { src: 'https://live.staticflickr.com/3655/3643374430_fba00b9ed7_b.jpg', alt: 'A plate of biryani', name: 'Biryani', by: 'avlxyz', byUrl: 'https://www.flickr.com/photos/avlxyz/3643374430', lic: 'CC BY-SA 2.0', licUrl: BYSA2 },
-  { src: 'https://live.staticflickr.com/3124/3122887625_dc94b6f021_b.jpg', alt: 'A bowl of hummus', name: 'Hummus', by: 'Albertas Agejevas', byUrl: 'https://www.flickr.com/photos/74699799@N00/3122887625', lic: 'CC BY 2.0', licUrl: BY2 },
-  { src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a2/Gado_gado.jpg/960px-Gado_gado.jpg', alt: 'A plate of gado-gado', name: 'Gado-gado', by: 'Sakurai Midori', byUrl: 'https://commons.wikimedia.org/wiki/File:Gado_gado.jpg', lic: 'CC BY-SA 3.0', licUrl: BYSA3 },
-  { src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/WLA2025-Osun012.jpg/960px-WLA2025-Osun012.jpg', alt: 'Jollof rice with chicken and plantain', name: 'Jollof rice', by: 'Teame01', byUrl: 'https://commons.wikimedia.org/w/index.php?curid=164398108', lic: 'CC BY-SA 4.0', licUrl: BYSA4 },
+  { src: "/site/food-salmon-salad.webp", alt: "Grilled salmon on a green salad with grains", name: "Salmon salad", by: "usembassynewzealand", byUrl: "https://www.rawpixel.com/image/8752623/photo-image-plant-public-domain-green", lic: 'CC0', licUrl: CC0 },
+  { src: "/site/food-steak.webp", alt: "Steak with roasted carrots and greens", name: "Steak dinner", by: "rawpixel", byUrl: "https://www.rawpixel.com/image/3283009/free-photo-image-steak-food-photography", lic: 'CC0', licUrl: CC0 },
+  { src: "/site/food-caesar.webp", alt: "A bowl of Caesar salad with croutons", name: "Caesar salad", by: "rawpixel", byUrl: "https://www.rawpixel.com/image/5912165/image-white-background-light-public-domain", lic: 'CC0', licUrl: CC0 },
+  { src: "/site/food-burger.webp", alt: "A cheeseburger with fries", name: "Burger and fries", by: "rawpixel", byUrl: "https://www.rawpixel.com/image/5968216/burger-fries", lic: 'CC0', licUrl: CC0 },
+  { src: "/site/food-pancakes.webp", alt: "Pancakes with raspberries and mint", name: "Pancakes with berries", by: "rawpixel", byUrl: "https://www.rawpixel.com/image/5912647/image-background-public-domain-food", lic: 'CC0', licUrl: CC0 },
+  { src: "/site/food-avocado-toast.webp", alt: "Avocado toast with lemon", name: "Avocado toast", by: "rawpixel", byUrl: "https://www.rawpixel.com/image/3304033/free-photo-image-avocado-blur-background-bokeh", lic: 'CC0', licUrl: CC0 },
 ];
+/** Real screenshots of the app (sample diary), kept in public/site. */
+const SCREENS = [
+  { key: 'home', title: 'Your day at a glance', text: 'Calories left, protein, carbs, fat and the nutrients you chose, updated as you log.' },
+  { key: 'food', title: 'Log it your way', text: 'Grams, plates, bowls or pieces. Grilled chicken with rice and vegetables: one plate is 465 g.' },
+  { key: 'diary', title: 'A diary that adds up', text: 'Every meal with its totals, and where each number came from.' },
+  { key: 'progress', title: 'See your progress', text: 'Weight trend, streaks and weekly consistency, without the guilt.' },
+  { key: 'recipes', title: 'Recipes from everywhere', text: 'Dishes from every cuisine, filtered by meal, protein and calories.' },
+] as const;
+type Look = 'dark' | 'light';
+const shot = (look: Look, key: string) => `/site/app-${look}-${key}.webp`;
+
+/** A modern phone frame around a real app screenshot. */
+function Phone({ src, alt, className = '', eager = false }: { src: string; alt: string; className?: string; eager?: boolean }) {
+  return (
+    <div className={`relative rounded-[2.6rem] bg-[#0b0f0d] p-[9px] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.65)] ring-1 ring-white/10 ${className}`}>
+      <div className="absolute left-1/2 top-[14px] z-10 h-[18px] w-[30%] -translate-x-1/2 rounded-full bg-black" aria-hidden />
+      <img src={src} alt={alt} width={390} height={664} loading={eager ? 'eager' : 'lazy'} decoding="async" className="block aspect-[390/664] w-full rounded-[2.05rem] object-cover object-top" />
+    </div>
+  );
+}
+
 const STEPS = [
   { n: 1, title: 'Set your goal', text: 'Tell us about you and what you want: lose, gain or keep your weight, more protein, more energy. Nutivili works out your calories, protein, carbs and fat.' },
   { n: 2, title: 'Log what you eat', text: 'Snap a photo, scan a barcode or label, say it out loud, or search. Pick grams, pieces, cups or plates, whatever you know.' },
@@ -70,6 +90,42 @@ const FAQ: [string, string][] = [
   ['Can I cancel, and is my data secure?', 'Cancel any time in Profile → Subscription in two taps; you keep Plus until the end of the period you paid for, and your data stays yours. Your diary is private, sent over encrypted connections, never sold, and you can download or delete everything from Profile.'],
 ];
 
+/** "See it in action": real app screens in phone frames, in dark or light. */
+function AppTour() {
+  const [look, setLook] = useState<Look>('light');
+  return (
+    <section className="relative overflow-hidden bg-gradient-to-b from-white via-emerald-50/70 to-white py-16 text-ink md:py-24" data-testid="landing-app-tour">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_45%_at_15%_10%,rgba(52,211,153,0.18),transparent),radial-gradient(45%_40%_at_90%_90%,rgba(163,230,53,0.16),transparent)] blur-2xl" aria-hidden />
+      <div className="relative mx-auto max-w-6xl px-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[13px] font-bold uppercase tracking-wider text-emerald-700">See it in action</p>
+            <h2 className="mt-2 text-[30px] font-extrabold tracking-tight md:text-[40px]">Everything you eat, in one calm place.</h2>
+          </div>
+          <div className="flex rounded-full border border-black/5 bg-white/70 p-1 text-[14px] font-semibold shadow-sm backdrop-blur-xl" role="group" aria-label="App look">
+            {(['dark', 'light'] as const).map((l) => (
+              <button key={l} type="button" onClick={() => setLook(l)} aria-pressed={look === l}
+                className={`rounded-full px-4 py-1.5 capitalize transition ${look === l ? 'bg-emerald-600 text-white' : 'text-ink/70'}`}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div className="-mx-5 mt-10 flex snap-x snap-mandatory gap-6 overflow-x-auto px-5 pb-4 md:mx-0 md:grid md:grid-cols-5 md:gap-5 md:overflow-visible md:px-0">
+          {SCREENS.map((x, i) => (
+            <figure key={x.key} className={`m-0 w-[64%] shrink-0 snap-center sm:w-[42%] md:w-auto ${i % 2 ? 'md:translate-y-8' : ''}`}>
+              <Phone src={shot(look, x.key)} alt={`Nutivili app: ${x.title}`} />
+              <figcaption className="mt-4">
+                <p className="text-[16px] font-bold">{x.title}</p>
+                <p className="mt-1 text-[14px] leading-relaxed text-silver">{x.text}</p>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+        <p className="mt-10 text-[12px] text-dim">Real screens from the app, with a sample diary.</p>
+      </div>
+    </section>
+  );
+}
+
 /** The public website: what Nutivili is, for people who haven't signed in yet. */
 /** Scroll to a section without adding #section to the web address. */
 const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -86,8 +142,8 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
   // Someone who already uses the app on this device: one tap back into it (this tab then stays in the app).
   const openApp = () => { try { sessionStorage.setItem('nutivili-in-app', '1'); } catch { /* storage blocked */ } nav('/', { replace: true }); };
   return (
-    <div className="min-h-dvh bg-bg text-ink">
-      <header className="pt-safe sticky top-0 z-30 border-b border-line/60 bg-bg/90 backdrop-blur">
+    <div data-theme="light" className="min-h-dvh bg-white text-ink">
+      <header className="pt-safe sticky top-0 z-30 border-b border-black/5 bg-white/70 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3">
           <div className="flex items-center gap-2"><Logo size={30} /><BrandName className="text-lg" /></div>
           <nav className="flex items-center gap-2 text-[14px] font-semibold">
@@ -101,7 +157,13 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-8 px-5 pb-14 pt-10 md:grid-cols-[1.05fr_1fr] md:gap-12 md:pt-16" data-testid="landing-hero">
+        <div className="relative overflow-hidden">
+        <div className="pointer-events-none absolute inset-0" aria-hidden>
+          <div className="absolute -left-32 -top-24 h-[420px] w-[420px] rounded-full bg-emerald-200/60 blur-3xl" />
+          <div className="absolute -right-24 top-40 h-[380px] w-[380px] rounded-full bg-lime-200/60 blur-3xl" />
+          <div className="absolute bottom-0 left-1/3 h-[260px] w-[260px] rounded-full bg-sky-100/70 blur-3xl" />
+        </div>
+        <section className="relative mx-auto grid max-w-6xl items-center gap-8 px-5 pb-14 pt-10 md:grid-cols-[1.05fr_1fr] md:gap-12 md:pt-16" data-testid="landing-hero">
           <div>
             <p className="text-[13px] font-bold uppercase tracking-wider text-accent">Nutrition tracking for real life</p>
             <h1 className="mt-3 text-[40px] font-extrabold leading-[1.05] tracking-tight md:text-[52px]">Eat the food you love. <span className="text-accent">Know what’s in it.</span></h1>
@@ -112,8 +174,19 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             </div>
             <p className="mt-4 text-[13px] text-dim">Free forever plan. No card needed.</p>
           </div>
-          <Pic photos={[HERO, HERO_BACKUP]} eager className="aspect-[4/3] w-full rounded-[28px] object-cover shadow-xl" testId="landing-hero-photo" />
+          <div className="relative pb-10 md:pb-0" data-testid="landing-hero-visual">
+            <Pic photos={[HERO]} eager figClass="m-0 md:ml-16" className="aspect-[4/3] w-full rounded-[28px] object-cover shadow-xl" testId="landing-hero-photo" />
+            <Phone src={shot('light', 'food')} alt="Nutivili app: logging a plate of grilled chicken with rice and vegetables" eager className="absolute -bottom-2 left-2 w-[38%] max-w-[210px] -rotate-3 md:bottom-auto md:top-[20%] md:-left-2 md:w-[36%]" />
+            <div className="absolute right-3 top-3 rounded-2xl border border-white/60 bg-white/75 px-4 py-2.5 text-ink shadow-lg backdrop-blur-xl md:right-5 md:top-5">
+              <p className="text-[12px] font-semibold uppercase tracking-wider text-ink/60">½ fillet · 178 g</p>
+              <p className="text-[15px] font-bold">Grilled salmon</p>
+              <p className="text-[13px] text-ink/75">367 kcal · 39 g protein</p>
+            </div>
+          </div>
         </section>
+        </div>
+
+        <AppTour />
 
         <section id="how" className="bg-surface/60 py-14 md:py-20">
           <div className="mx-auto max-w-6xl px-5">
@@ -210,7 +283,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
               <p className="mt-3 text-[16px] leading-relaxed text-silver">Set your goal, log your first meal, and see your numbers. Upgrade to Plus only if you want more.</p>
               {signedIn ? <button onClick={openApp} className="btn-primary mt-6 !h-12 !px-8">Open the app</button> : <Link to="/start" className="btn-primary mt-6 !h-12 !px-8">Start free</Link>}
             </div>
-            <Pic photos={[DISHES[3], HERO_BACKUP]} figClass="relative m-0 h-full" className="h-full min-h-[220px] w-full object-cover" caption={(x) => <Credit p={x} className="absolute bottom-2 right-3 rounded-md bg-black/55 px-2 py-0.5 !text-white/90" />} />
+            <Pic photos={[DISHES[1], HERO_BACKUP]} figClass="relative m-0 h-full" className="h-full min-h-[220px] w-full object-cover" caption={(x) => <Credit p={x} className="absolute bottom-2 right-3 rounded-md bg-black/55 px-2 py-0.5 !text-white/90" />} />
           </div>
         </section>
       </main>
