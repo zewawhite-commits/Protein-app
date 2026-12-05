@@ -13,6 +13,9 @@ Nutivili food search and recipe API (FastAPI).
 
   GET /api/health
 
+  Workouts (workout_routes.py): /api/search-exercises, /api/exercise/{id}, /api/workouts, /api/workout/{id},
+  POST /api/workout/{id}/start, /api/workout-session/{id}/log-set, /api/workout-session/{id}/complete.
+
 Run:  uvicorn main:app --host 0.0.0.0 --port 8000
 
 Environment (never put keys in code):
@@ -50,6 +53,7 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, Field
 
 from common import ALCOHOL_OFF_CATEGORIES, is_alcoholic_text, is_drink, macros_ok, normalize, num, visual_tag
+import workout_routes
 
 Region = Literal['Africa', 'Asia', 'Europe', 'North America', 'Latin America', 'Middle East', 'Oceania', 'Global']
 Meal = Literal['breakfast', 'lunch', 'dinner', 'starter', 'snack', 'dessert', 'drink', 'any']
@@ -75,7 +79,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title='Nutivili food API', version='1.0', lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in os.getenv('CORS_ORIGINS', 'https://www.nutivili.com,https://nutivili.com').split(',') if o.strip()],
-                   allow_methods=['GET'], allow_headers=['authorization', 'x-user-token', 'x-device-id'])
+                   allow_methods=['GET', 'POST'], allow_headers=['authorization', 'x-user-token', 'x-device-id', 'content-type'])
 
 
 # ======================================================================== who is calling (mirrors api/_lib/quota.ts)
@@ -393,3 +397,9 @@ async def health() -> dict[str, Any]:
     async with pool.connection() as conn:
         cur = await conn.execute('SELECT count(*) AS foods FROM foods')
         return {'ok': True, **(await cur.fetchone())}
+
+
+# ======================================================================== workouts (workout_routes.py)
+
+workout_routes.setup(lambda: pool, caller)
+app.include_router(workout_routes.router)
