@@ -282,7 +282,7 @@ function Thread({ other, chat, profile, onBack, preRecipe, prePost }: { other: s
         <div className="card mt-3 p-3">
           <p className="mb-2 text-sm font-semibold">Share a recipe</p>
           {recipes.length ? recipes.map((r) => <button key={r.id} onClick={() => void send(r.id)} className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-[15px] active:bg-raised"><ChefHat size={16} className="text-accent" /> {r.name}</button>)
-            : <p className="text-sm text-silver">No recipes yet. Build one from + → Build a meal.</p>}
+            : <p className="text-sm text-silver">No recipes yet. Build one from + → Create a recipe.</p>}
         </div>
       )}
       {canWrite && (

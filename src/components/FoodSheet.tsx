@@ -9,7 +9,7 @@ import { rememberMeal } from '@/lib/meals';
 import { aiHeaders } from '@/lib/premium';
 import { Link } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, ChevronDown, ExternalLink, Heart, ImagePlus, Minus, Plus, Trash2, Copy, ArrowLeftRight, Scale, Mic, ShoppingBasket } from 'lucide-react';
+import { Camera, ChevronDown, ExternalLink, Heart, ImagePlus, Minus, Plus, Trash2, Copy, ArrowLeftRight, Scale, Mic, ShoppingBasket, Layers } from 'lucide-react';
 import type { CustomFood, Food, LogEntry, Meal, Per100 } from '@/lib/types';
 import { RecipeInside } from './RecipeInside';
 import { alcoholPer100, nutrientsFor, round1, scale } from '@/lib/nutrition';
@@ -17,6 +17,7 @@ import { EXTRA_KEYS } from '@/lib/nutrients';
 import { GroupedNutrientList, MACRO_COLOR, PriorityGlance, usePriorityNutrients } from './Nutrients';
 import { boneInFood, counterparts, dataQuality, similarFoods, sourceInfo, splitName } from '@/lib/foods';
 import { fitsDiet } from '@/lib/goals';
+import { plateFor } from '@/lib/plates';
 import { foodAllergens } from '@/lib/allergens';
 import { useAvoid } from './Allergy';
 import { deletePhoto, savePhoto } from '@/lib/photos';
@@ -554,6 +555,11 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         )}
       </div>
 
+      {!entry && plateFor(food.id) && (
+        <Link to={`/meal?dish=${food.id}&date=${date}${meal ? `&meal=${meal}` : ''}`} onClick={onClose} className="flex min-h-12 items-center gap-3 rounded-2xl bg-accent/10 px-4 py-3 text-[14px]" data-testid="open-as-plate">
+          <Layers size={18} className="shrink-0 text-accent" /><span className="min-w-0 flex-1"><b>Had it with sides?</b> Open it as a plate with {plateFor(food.id)!.parts.slice(1).map((p) => p.name.toLowerCase()).join(', ')}.</span>
+        </Link>
+      )}
       {/* Meal */}
       <div data-testid="meal-picker">
         <p className="mb-2 text-[14px] font-semibold">Which meal? <span className="font-normal text-silver">Optional — skip it to just add it to the day’s food</span></p>

@@ -2,6 +2,7 @@
  * Shared diary rules for the Day, Calendar, All days and Photos views, so all four agree.
  * An empty day is "not logged", never "0 kcal eaten".
  */
+import { freshPlates } from './plates';
 import type { LogEntry, Meal } from './types.js';
 
 export type DayStatus = 'complete' | 'partial' | 'planned' | 'empty';
@@ -31,7 +32,8 @@ export const STATUS_LABEL: Record<DayStatus, string> = { complete: 'Complete', p
  * future is a plan, not food eaten. The copies are new entries; the originals stay.
  */
 export function copyPlan(list: LogEntry[], date: string, today: string, meal?: Meal) {
-  return list.map((e) => ({ date, meal: meal ?? e.meal, food: e.food, foodId: e.foodId, grams: e.grams, time: e.time, planned: date > today ? true : undefined }));
+  const plate = freshPlates();
+  return list.map((e) => ({ date, meal: meal ?? e.meal, food: e.food, foodId: e.foodId, grams: e.grams, time: e.time, plate: plate(e.plate), planned: date > today ? true : undefined }));
 }
 
 /** Days grouped by ISO week (Monday start) or by month, newest first. */

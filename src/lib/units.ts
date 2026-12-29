@@ -220,6 +220,8 @@ function referenceFor(group: FoodGroup, name: string): [string, number][] {
   const n = name.toLowerCase();
   // Dried ground spices and herbs are light: about 2.5 g a teaspoon, 7 g a tablespoon.
   if (/\b(dried|ground)\b/.test(n) && /\b(cinnamon|cumin|paprika|turmeric|ginger|nutmeg|pepper|chil+i|curry powder|cardamom|coriander|cloves?|oregano|thyme|basil|herbs?|garam masala|allspice|mace|fenugreek|caraway|fennel|sage|rosemary|parsley|dill|bay|mint|mustard seed|anise|saffron|cayenne)\b/.test(n)) return [['1 tsp', 2.5], ['1 tbsp', 7]];
+  // Dry gari is eaten by the spoon, not by the bowl like cooked rice: about 10 g a level tablespoon.
+  if (/\bgari\b/.test(n) && /\b(cassava|flour|dry)\b/.test(n)) return [['1 tbsp', 10]];
   const named = NAMED.find(([re]) => re.test(n));
   if (named && !/\b(sauce|flavou?r|powder|bean|peanut|nut butter|cocoa)\b/.test(n)) return [...named[1], ...(group === 'mixed' ? [] : REFERENCE[group] ?? [])];
   switch (group) {

@@ -91,7 +91,8 @@ interface State {
   coachChats: { id: string; title: string; at: number; updatedAt: number; msgs: { role: string; content: string; thumb?: string }[] }[];
   saveRecipe: (recipe: Recipe) => string;
   removeRecipe: (id: string) => void;
-  saveMeal: (name: string, entries: LogEntry[]) => SavedMeal;
+  saveMeal: (name: string, entries: LogEntry[], plate?: SavedMeal['plate']) => SavedMeal;
+  updateSavedMeal: (id: string, patch: Pick<SavedMeal, 'name' | 'items'>) => void;
   removeSavedMeal: (id: string) => void;
   savePlan: (p: Omit<SavedPlan, 'id' | 'createdAt'>) => SavedPlan;
   removeSavedPlan: (id: string) => void;
@@ -139,8 +140,8 @@ interface State {
 
   saveProfile: (p: Profile) => void;
   updateSettings: (s: Partial<Settings>) => void;
-  addEntry: (e: { date: string; meal: Meal; food: Food; grams: number; photoId?: string; note?: string; planned?: boolean; time?: string }) => LogEntry;
-  updateEntry: (id: string, patch: Partial<Pick<LogEntry, 'grams' | 'meal' | 'photoId' | 'note' | 'date' | 'planned' | 'time' | 'pos'>>) => void;
+  addEntry: (e: { date: string; meal: Meal; food: Food; grams: number; photoId?: string; note?: string; planned?: boolean; time?: string; plate?: LogEntry['plate'] }) => LogEntry;
+  updateEntry: (id: string, patch: Partial<Pick<LogEntry, 'grams' | 'meal' | 'photoId' | 'note' | 'date' | 'planned' | 'time' | 'pos' | 'plate'>>) => void;
   removeEntry: (id: string, opts?: { keepPhoto?: boolean }) => void;
   toggleFavorite: (foodId: string) => void;
   rememberFood: (food: Food) => void;
@@ -262,11 +263,12 @@ export const useStore = create<State>()(
         return { progressPhotos: s.progressPhotos.filter((x) => x.id !== id) };
       }),
 
-      saveMeal: (name, list) => {
-        const meal: SavedMeal = { id: crypto.randomUUID(), name: name.trim() || 'My meal', createdAt: Date.now(), items: list.map((e) => ({ foodId: e.foodId, food: e.food, grams: e.grams })) };
+      saveMeal: (name, list, plate) => {
+        const meal: SavedMeal = { id: crypto.randomUUID(), name: name.trim() || 'My meal', createdAt: Date.now(), items: list.map((e) => ({ foodId: e.foodId, food: e.food, grams: e.grams, ...(e.plate?.unit && { unit: e.plate.unit }) })), ...(plate && { plate }) };
         set((s) => ({ savedMeals: [meal, ...s.savedMeals].slice(0, 1000) }));
         return meal;
       },
+      updateSavedMeal: (id, patch) => set((s) => ({ savedMeals: s.savedMeals.map((m) => (m.id === id ? { ...m, ...patch, updatedAt: Date.now() } : m)) })),
       removeSavedMeal: (id) => set((s) => ({ savedMeals: s.savedMeals.filter((m) => m.id !== id), deleted: { ...s.deleted, [id]: Date.now() } })),
       savePlan: (p) => {
         const plan: SavedPlan = { ...p, id: crypto.randomUUID(), createdAt: Date.now() };
@@ -352,7 +354,7 @@ export const useStore = create<State>()(
 
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch, updatedAt: Date.now() } })),
 
-      addEntry: ({ date, meal, food, grams, photoId, note, planned, time }) => {
+      addEntry: ({ date, meal, food, grams, photoId, note, planned, time, plate }) => {
         const entry: LogEntry = {
           id: crypto.randomUUID(),
           date,
@@ -373,6 +375,7 @@ export const useStore = create<State>()(
           photoId,
           note,
           ...(planned && { planned: true }),
+          ...(plate && { plate }),
         };
         set((s) => ({
           entries: [...s.entries, entry],
@@ -511,7 +514,7 @@ export function exportData() {
 
 // Look-only mode (sign-up code not entered yet): saving is blocked and the code sheet opens.
 {
-  const WRITES = ['addEntry', 'updateEntry', 'removeEntry', 'restoreEntry', 'addExercise', 'updateExercise', 'logWeight', 'addMeasurement', 'saveMeal', 'savePlan', 'saveRecipe', 'upsertCustomFood', 'addWater', 'saveRoutine', 'saveCustomExercise', 'addProgressPhoto', 'toggleFavorite', 'setActiveWorkout', 'logSleep', 'removeDrink', 'setSteps', 'startFast', 'endFast'] as const;
+  const WRITES = ['addEntry', 'updateEntry', 'removeEntry', 'restoreEntry', 'addExercise', 'updateExercise', 'logWeight', 'addMeasurement', 'saveMeal', 'updateSavedMeal', 'savePlan', 'saveRecipe', 'upsertCustomFood', 'addWater', 'saveRoutine', 'saveCustomExercise', 'addProgressPhoto', 'toggleFavorite', 'setActiveWorkout', 'logSleep', 'removeDrink', 'setSteps', 'startFast', 'endFast'] as const;
   const s = useStore.getState() as unknown as Record<string, unknown>;
   const patch: Record<string, unknown> = {};
   for (const k of WRITES) {

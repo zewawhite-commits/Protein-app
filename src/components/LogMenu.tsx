@@ -26,7 +26,7 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
     { id: 'search', icon: Search, label: 'Search food', sub: 'Foods, recipes, your foods', to: `/add${q}` },
     { id: 'barcode', icon: Barcode, label: 'Scan a barcode', sub: 'Packaged food', to: '/barcode' },
     { id: 'scan', icon: Camera, label: 'Scan food', sub: 'Photo of your plate', to: `/snap${q}` },
-    { id: 'meal', icon: Layers, label: 'Build a meal', sub: 'Combine foods, see totals', to: `/meal${q}` },
+    { id: 'meal', icon: Layers, label: 'Build your plate', sub: 'A dish and its sides, as one meal', to: `/meal${q}` },
     { id: 'recipe', icon: ChefHat, label: 'Create a recipe', sub: 'Ingredients → per serving', to: '/recipe' },
     { id: 'plan', icon: CalendarPlus, label: 'Add to meal plan', sub: 'Pick a day and meal', to: and('/add', 'plan=1') },
     { id: 'saved', icon: Bookmark, label: 'Saved meals', sub: 'Log in one tap', to: and('/add', 'tab=saved') },

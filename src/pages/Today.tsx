@@ -7,6 +7,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Check, ChevronRight, Copy, Droplet, Drumstick, Flame, Gem, GlassWater, Leaf, Plus, Search as SearchIcon, Wheat } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { useDay, useFoodLookup } from '@/lib/hooks';
+import { freshPlates } from '@/lib/plates';
 import { addDays, fromKey, relativeDay, todayKey, weekOf } from '@/lib/dates';
 import { missingAll, sumEntries, type Totals } from '@/lib/nutrition';
 import { adjustTargets } from '@/lib/dayTargets';
@@ -528,7 +529,8 @@ function CopyYesterday() {
       onClick={() => {
         if (tappedTwice('yesterday')) return;
         haptic([10, 30, 10]);
-        list.forEach((e) => addEntry({ date: todayKey(), meal: e.meal, food: { ...e.food, id: e.foodId, category: '', portions: [] } as Food, grams: e.grams }));
+        const plate = freshPlates();
+        list.forEach((e) => addEntry({ date: todayKey(), meal: e.meal, food: { ...e.food, id: e.foodId, category: '', portions: [] } as Food, grams: e.grams, plate: plate(e.plate) }));
         toast(`Copied ${list.length} food${list.length > 1 ? 's' : ''} from yesterday — edit anything that changed`);
       }}
       className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-surface text-sm font-semibold"

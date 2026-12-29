@@ -147,6 +147,18 @@ export interface LogEntry {
   skipped?: boolean;
   photoId?: string;
   note?: string;
+  /** Part of a plate built from several foods: the diary shows them as one meal. */
+  plate?: PlateRef;
+}
+
+export interface PlateRef {
+  /** Shared by every part of the same plate. */
+  id: string;
+  name: string;
+  /** The dish the plate was started from, if any (src/data/plates.ts). */
+  dish?: string;
+  /** The measure this part was set in ("1 tbsp"); grams is always what's counted. */
+  unit?: string;
 }
 
 export type BodyUnit = 'kg' | 'lb';
@@ -311,8 +323,11 @@ export interface Settings {
 export interface SavedMeal {
   id: string;
   name: string;
-  items: { foodId: string; food: LogEntry['food']; grams: number }[];
+  items: { foodId: string; food: LogEntry['food']; grams: number; unit?: string }[];
   createdAt: number;
+  updatedAt?: number;
+  /** Built as a plate: logs as one meal and opens again in the plate builder. */
+  plate?: { dish?: string };
 }
 
 /** An AI eating plan the user saved. Item weights are suggestions, never logged automatically. */

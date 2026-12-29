@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Lock, Plus, Repeat, ShoppingBasket, Trash2, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Lock, Plus, Repeat, ShoppingBasket, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
 import { addDays, fromKey, todayKey, weekOf } from '@/lib/dates';
 import { dailyGoal } from '@/lib/nutrition';
 import { dailyTargets } from '@/lib/energy';
 import { splitName } from '@/lib/foods';
+import { freshPlates, planBlocks } from '@/lib/plates';
+import { PlanAllergy, PlannedPlate } from '@/components/PlannedPlate';
 import type { LogEntry } from '@/lib/types';
 import { Sheet, cx, fmt } from '@/components/ui';
 import { PlanCheckSheet, confirmAllPlanned, skipAllPlanned } from '@/components/PlanCheck';
@@ -16,7 +18,6 @@ import { mealLabel, useMealOptions } from '@/lib/meals';
 import { entryAsFood } from './Today';
 import { planStatus, plannedVsActual } from '@/lib/mealPlan';
 import { haptic, tappedTwice, toast } from '@/components/fx';
-import { useAllergens } from '@/components/Allergy';
 import { WeekGrocery } from '@/components/grocery/WeekGrocery';
 
 
@@ -78,13 +79,14 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
   const copy = (from: string, to: string) => {
     if (tappedTwice(`copy:${from}:${to}`)) return;
     const src = planned.filter((e) => e.date === from && e.planned && !e.skipped);
-    for (const e of src) addEntry({ date: to, meal: e.meal, food: e.food as never, grams: e.grams, planned: true });
+    const plate = freshPlates();
+    for (const e of src) addEntry({ date: to, meal: e.meal, food: { ...e.food, id: e.foodId } as never, grams: e.grams, planned: true, plate: plate(e.plate) });
     toast(`Copied ${src.length} item${src.length === 1 ? '' : 's'} to ${fromKey(to).toLocaleDateString(undefined, { weekday: 'long' })}`);
   };
   const repeat = (e: LogEntry) => {
     if (tappedTwice(`repeat:${e.id}`)) return;
     let n = 0;
-    for (let i = 1; i <= 6; i++) { const d = addDays(e.date, i); if (week.includes(d)) { addEntry({ date: d, meal: e.meal, food: e.food as never, grams: e.grams, planned: true }); n++; } }
+    for (let i = 1; i <= 6; i++) { const d = addDays(e.date, i); if (week.includes(d)) { addEntry({ date: d, meal: e.meal, food: { ...e.food, id: e.foodId } as never, grams: e.grams, planned: true }); n++; } }
     toast(n ? `Repeated on the next ${n} day${n === 1 ? '' : 's'} this week` : 'Nothing left this week to repeat on');
   };
 
@@ -143,7 +145,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
             )}
             {items.length === 0 ? <p className="mt-2 px-1 text-[14px] text-dim">Nothing planned yet</p> : (
               <ul className="mt-2 space-y-2">
-                {items.map((e) => { const st = planStatus(e); return (
+                {planBlocks(items).map((x) => { if (x.kind === 'plate') return <PlannedPlate key={x.plate.id} plate={x.plate} entries={x.entries} week={week} />; const e = x.entry; const st = planStatus(e); return (
                   <li key={e.id} className={cx('card p-3.5', st === 'skipped' && 'opacity-60')}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -192,9 +194,3 @@ function Header({ onBack, onShop }: { onBack: () => void; onShop?: () => void })
 }
 
 
-/** A planned food that hits the avoid list (planned before the allergy was added, or confirmed anyway). */
-function PlanAllergy({ food }: { food: { name: string; sourceNote?: string; recipe?: unknown } }) {
-  const hits = useAllergens(food as never);
-  if (!hits.length) return null;
-  return <p className="mt-0.5 flex items-center gap-1 text-[13px] font-semibold text-danger" data-testid="plan-allergy"><TriangleAlert size={13} /> Contains {hits.join(', ').toLowerCase()} · on your avoid list</p>;
-}

@@ -5,6 +5,7 @@ import { useStore } from '@/store/useStore';
 import { answers, dueToConfirm } from '@/lib/mealPlan';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
 import { splitName } from '@/lib/foods';
+import { diaryBlocks } from '@/lib/plates';
 import { MEAL_LABELS } from '@/lib/meals';
 import type { LogEntry } from '@/lib/types';
 import { Sheet, fmt } from './ui';
@@ -97,20 +98,27 @@ export function PlanDueCard() {
   const entries = useStore((s) => s.entries);
   const [open, setOpen] = useState<LogEntry | null>(null);
   const today = todayKey();
-  const due = dueToConfirm(entries, today, new Date().getHours()).filter((e) => e.date >= addDays(today, -3)).slice(0, 3);
+  // A plate is asked about once, as one meal.
+  const due = diaryBlocks(dueToConfirm(entries, today, new Date().getHours()).filter((e) => e.date >= addDays(today, -3))).slice(0, 3);
   if (!due.length && !open) return null;
   return (
     <section className="card p-4" data-testid="plan-due">
       <p className="text-[15px] font-bold">From your meal plan</p>
       <ul className="mt-2 space-y-2">
-        {due.map((e) => (
+        {due.map((b) => { const e = b.kind === 'food' ? b.entry : b.entries[0]; return b.kind === 'plate' ? (
+          <li key={b.plate.id} className="flex items-center gap-2" data-testid="due-plate">
+            <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{b.plate.name}</span><span className="block text-[13px] text-silver">{MEAL_LABELS[e.meal]}{e.date !== today ? ` · ${fromKey(e.date).toLocaleDateString(undefined, { weekday: 'long' })}` : ''}</span></span>
+            <button onClick={() => skipAllPlanned(b.entries)} className="chip !h-9 shrink-0 !px-3 text-[14px]">Skipped</button>
+            <button onClick={() => confirmAllPlanned(b.entries)} className="chip chip-on !h-9 shrink-0 !px-3 text-[14px]">Ate it</button>
+          </li>
+        ) : (
           <li key={e.id} className="flex items-center gap-2">
             <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{splitName(e.food.name).title}</span><span className="block text-[13px] text-silver">{MEAL_LABELS[e.meal]}{e.date !== today ? ` · ${fromKey(e.date).toLocaleDateString(undefined, { weekday: 'short' })}` : ''}{e.cooked ? ' · cooked' : ''}</span></span>
             <button onClick={() => setOpen(e)} className="chip chip-on !h-9 shrink-0 text-[14px]">Did you make it?</button>
           </li>
-        ))}
+        ); })}
       </ul>
-      {due.length > 1 && <button onClick={() => confirmAllPlanned(due)} className="btn-ghost mt-3 w-full !h-10 text-[14px]" data-testid="plan-due-all"><Check size={16} /> Ate all as planned</button>}
+      {due.length > 1 && <button onClick={() => confirmAllPlanned(due.flatMap((b) => (b.kind === 'food' ? [b.entry] : b.entries)))} className="btn-ghost mt-3 w-full !h-10 text-[14px]" data-testid="plan-due-all"><Check size={16} /> Ate all as planned</button>}
       <PlanCheckSheet entry={open} onClose={() => setOpen(null)} />
     </section>
   );

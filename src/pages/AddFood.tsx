@@ -181,7 +181,7 @@ export default function AddFood() {
         <div className="-mx-5 mb-3 flex gap-2 overflow-x-auto px-5 no-scrollbar" data-testid="food-actions">
           <button onClick={() => { haptic(); setChoosingRecipe(true); }} className="chip !h-10 shrink-0 text-[14px]" data-testid="choose-recipe"><BookOpen size={15} /> Choose recipe</button>
           <Link to={`/barcode${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><ScanBarcode size={15} /> Barcode</Link>
-          <Link to={`/meal${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><Layers size={15} /> Build a meal</Link>
+          <Link to={`/meal?date=${date}${params.get('meal') ? `&meal=${params.get('meal')}` : ''}${fromPlanner ? '&from=planner' : ''}`} className="chip !h-10 shrink-0 text-[14px]"><Layers size={15} /> Build your plate</Link>
           <Link to={`/snap?mode=label${date !== todayKey() ? `&date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]" data-testid="scan-label"><ScanText size={15} /> Scan label</Link>
           {/* Create a food and Manual entry are one thing: enter the numbers yourself (or just the calories). */}
           <button onClick={() => setCreating(true)} className="chip !h-10 shrink-0 text-[14px]" data-testid="quick-add"><Plus size={15} /> Manual entry</button>

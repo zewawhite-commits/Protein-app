@@ -59,7 +59,7 @@ export const APP_PLACES: { label: string; to: string; words: string }[] = [
   { label: 'Scan a food label', to: '/snap?mode=label', words: 'label nutrition facts scan label pack' },
   { label: 'Scan a menu', to: '/snap?mode=menu', words: 'menu restaurant eating out' },
   { label: 'Scan a barcode', to: '/barcode', words: 'barcode packaged product' },
-  { label: 'Build a meal', to: '/meal', words: 'build meal combine' },
+  { label: 'Build your plate', to: '/meal', words: 'build your plate meal combine' },
   { label: 'Saved meals', to: '/add?tab=saved', words: 'saved meals' },
   { label: 'My foods', to: '/add?tab=myfoods', words: 'my foods custom foods own foods' },
   { label: 'Favourites', to: '/add?tab=favs', words: 'favourites favorites hearts' },

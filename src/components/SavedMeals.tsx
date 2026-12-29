@@ -1,7 +1,7 @@
 import { MEAL_LABELS, MEAL_ORDER, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
 import { useMemo, useState } from 'react';
-import { Bookmark, Plus, Trash2 } from 'lucide-react';
+import { Bookmark, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { Link } from 'react-router-dom';
 import { nutrientsFor } from '@/lib/nutrition';
@@ -68,7 +68,8 @@ export function SavedMealsList({ date, meal: preMeal }: { date: string; meal?: M
     haptic([10, 30, 10]);
     if (!meal) { toast('Choose which meal first'); return; }
     if (tappedTwice(`saved:${m.id}`)) return;
-    const added = m.items.map((i, k) => addEntry({ date, meal, grams: gramsOf(m, k), food: { id: i.foodId, name: i.food.name, state: i.food.state, per100: i.food.per100, source: i.food.source, fdcId: i.food.fdcId, ref: i.food.ref, sourceNote: i.food.sourceNote, category: '', portions: [] } }));
+    const id = crypto.randomUUID();
+    const added = m.items.map((i, k) => addEntry({ date, meal, ...(m.plate && { plate: { id, name: m.name, dish: m.plate.dish, unit: i.unit } }), grams: gramsOf(m, k), food: { id: i.foodId, name: i.food.name, state: i.food.state, per100: i.food.per100, source: i.food.source, fdcId: i.food.fdcId, ref: i.food.ref, sourceNote: i.food.sourceNote, category: '', portions: [] } }));
     toast(`${m.name} logged to ${meal}`, { action: { label: 'Undo', run: () => added.forEach((e) => removeEntry(e.id)) } });
   }
 
@@ -76,7 +77,7 @@ export function SavedMealsList({ date, meal: preMeal }: { date: string; meal?: M
     return (
       <div className="card p-5 text-[15px] text-silver" data-testid="saved-empty">
         <p>No saved meals yet. A saved meal is a combination you eat often, like eggs, toast and avocado, logged again in one tap.</p>
-        <Link to="/meal" className="btn-primary mt-3 w-full !h-11">Build a meal</Link>
+        <Link to="/meal" className="btn-primary mt-3 w-full !h-11">Build your plate</Link>
         <p className="mt-2 text-[13px]">Or on Home, tap <b className="text-ink">Save meal</b> next to a meal you’ve logged.</p>
       </div>
     );
@@ -115,6 +116,7 @@ export function SavedMealsList({ date, meal: preMeal }: { date: string; meal?: M
             ) : (
               <p className="mt-2 line-clamp-2 text-xs text-silver">{m.items.map((i) => `${splitName(i.food.name).title} ${fmt(i.grams * mult)} g`).join(' · ')} · <button onClick={() => setEdit((x) => ({ ...x, [m.id]: m.items.map((_, k) => Math.round(m.items[k].grams * mult)) }))} className="font-semibold text-accent" data-testid="adjust-items">Change amounts</button></p>
             )}
+            {m.plate && <Link to={`/meal?saved=${m.id}&date=${date}${meal ? `&meal=${meal}` : ''}`} className="chip mt-3 !h-10 text-[14px]" data-testid="saved-open"><Pencil size={14} /> Open this plate</Link>}
             <button onClick={() => logAll(m)} disabled={!meal} className={cx('btn-primary mt-3 w-full !h-11')}><Plus size={17} /> {meal ? `Log to ${MEALS.find((x) => x.value === meal)?.label.toLowerCase()}` : 'Choose a meal above'}</button>
           </div>
         );

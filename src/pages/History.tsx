@@ -1,7 +1,7 @@
 import { RecentlyDeleted } from '@/components/RecentlyDeleted';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, GripVertical, FileText, Images, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed, XCircle, CopyPlus, Repeat } from 'lucide-react';
+import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, GripVertical, FileText, Images, Layers, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed, XCircle, CopyPlus, Repeat } from 'lucide-react';
 import { pastChats } from '@/lib/chats';
 import { useStore, goalOn } from '@/store/useStore';
 import { useFoodLookup, usePhotoUrl } from '@/lib/hooks';
@@ -22,6 +22,8 @@ import { dailyTargets } from '@/lib/energy';
 import { adjustTargets } from '@/lib/dayTargets';
 import { NutrientSources } from '@/components/NutrientSources';
 import { MealSectionsSheet } from '@/components/MealSections';
+import { PlateRow } from '@/components/PlateRow';
+import { diaryBlocks, planBlocks } from '@/lib/plates';
 import { NutrientBreakdown, NutrientList, usePriorityNutrients } from '@/components/Nutrients';
 import { NUTRIENTS } from '@/lib/nutrients';
 import { mealLabel, useMealOptions } from '@/lib/meals';
@@ -93,6 +95,7 @@ export default function History() {
         <div className="-mx-5 mb-3 flex gap-2 overflow-x-auto px-5 no-scrollbar" aria-label="Add to diary" data-testid="diary-add">
           <Link to={`/add?date=${date}`} className="chip !h-10 shrink-0 text-[14px]"><Search size={15} /> Search food</Link>
           <Link to={`/add?date=${date}&recipe=1`} className="chip !h-10 shrink-0 text-[14px]"><BookOpen size={15} /> Choose recipe</Link>
+          <Link to={`/meal?date=${date}`} className="chip !h-10 shrink-0 text-[14px]"><Layers size={15} /> Build your plate</Link>
           <Link to={`/snap${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><Camera size={15} /> Scan food</Link>
         </div>
       )}
@@ -205,6 +208,40 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
     });
     if (entry.meal !== d.over.meal) toast(`Moved to ${mealLabel(d.over.meal)}`);
   };
+  const foodRow = (e: LogEntry, meal: Meal) => (
+                  <div key={e.id} data-entry-id={e.id} className={cx('relative flex items-center', drag?.id === e.id && 'opacity-30')}>
+                    {drag?.over?.meal === meal && drag.over.before === e.id && drag.id !== e.id && <span className="pointer-events-none absolute inset-x-2 -top-px h-0.5 rounded bg-accent" />}
+                    {!selecting && (
+                      <button className="grid h-10 w-6 shrink-0 cursor-grab touch-none place-items-center text-dim" aria-label={`Drag ${splitName(e.food.name).title} to another meal or place`} data-testid="drag-handle"
+                        onPointerDown={(ev) => startDrag(ev, e)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => setDrag(null)}>
+                        <GripVertical size={16} />
+                      </button>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <EntryRow entry={e} compact={compact}
+                        selected={picked.includes(e.id)} onSelect={selecting ? () => setPicked((p) => (p.includes(e.id) ? p.filter((x) => x !== e.id) : [...p, e.id])) : undefined}
+                        onClick={() => setEditing(e)} />
+                    </div>
+                  </div>
+  );
+  const planRow = (e: LogEntry) => e.planned ? (
+                <div key={e.id}>
+                  <EntryRow entry={e} compact={compact} onClick={() => (e.skipped ? setEditing(e) : setChecking(e))} />
+                  {!e.skipped && date <= today && (
+                    <div className="flex flex-wrap gap-1.5 px-3 pb-2">
+                      <button onClick={() => confirmAllPlanned([e])} className="chip !h-8 !px-3 text-[13px]" data-testid="plan-mark-eaten"><CheckCircle2 size={14} /> Mark as eaten</button>
+                      <button onClick={() => setChecking(e)} className="chip !h-8 !px-3 text-[13px]" data-testid="plan-other-amount">Different amount</button>
+                      <button onClick={() => skipAllPlanned([e])} className="chip !h-8 !px-3 text-[13px]" data-testid="plan-skip"><XCircle size={14} /> Skipped</button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <button key={e.id} onClick={() => setEditing(e)} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[14px]" data-testid="plan-done-row">
+                  <CheckCircle2 size={16} className="shrink-0 text-accent" />
+                  <span className="min-w-0 flex-1 truncate">{splitName(e.food.name).title}</span>
+                  <span className="num shrink-0 text-silver">eaten {fmt(e.grams)} g{Math.round(e.planGrams!) !== Math.round(e.grams) ? ` (planned ${fmt(e.planGrams!)} g)` : ''}</span>
+                </button>
+              );
   const eaten = eatenOf(entries);
   const planned = entries.filter((e) => e.planned && !e.skipped);
   const totals = sumEntries(eaten);
@@ -300,22 +337,11 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
               </div>
               {!isClosed && (list.length === 0
                 ? <p className={cx('px-3 pb-2 pt-1 text-sm text-dim', drag && 'py-3')}>{drag ? 'Drop here' : 'Nothing eaten'}</p>
-                : list.map((e) => (
-                  <div key={e.id} data-entry-id={e.id} className={cx('relative flex items-center', drag?.id === e.id && 'opacity-30')}>
-                    {drag?.over?.meal === m.value && drag.over.before === e.id && drag.id !== e.id && <span className="pointer-events-none absolute inset-x-2 -top-px h-0.5 rounded bg-accent" />}
-                    {!selecting && (
-                      <button className="grid h-10 w-6 shrink-0 cursor-grab touch-none place-items-center text-dim" aria-label={`Drag ${splitName(e.food.name).title} to another meal or place`} data-testid="drag-handle"
-                        onPointerDown={(ev) => startDrag(ev, e)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => setDrag(null)}>
-                        <GripVertical size={16} />
-                      </button>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <EntryRow entry={e} compact={compact}
-                        selected={picked.includes(e.id)} onSelect={selecting ? () => setPicked((p) => (p.includes(e.id) ? p.filter((x) => x !== e.id) : [...p, e.id])) : undefined}
-                        onClick={() => setEditing(e)} />
-                    </div>
+                : diaryBlocks(list).map((b) => (b.kind === 'food' ? foodRow(b.entry, m.value) : (
+                  <div key={b.plate.id} data-entry-id={b.entries[0].id}>
+                    <PlateRow plate={b.plate} entries={b.entries} compact={compact} open={selecting}>{b.entries.map((e) => foodRow(e, m.value))}</PlateRow>
                   </div>
-                )))}
+                ))))}
               {!isClosed && list.length > 0 && drag?.over?.meal === m.value && !drag.over.before && <span className="mx-2 block h-0.5 rounded bg-accent" />}
             </section>
           );
@@ -340,24 +366,17 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           {mealOrder.filter((m) => planList.some((e) => e.meal === m.value)).map((m) => (
             <div key={m.value} data-testid={`planned-${m.value}`}>
               <p className="px-3 pt-2 text-[13px] font-semibold text-silver">{m.label}</p>
-              {planList.filter((e) => e.meal === m.value).map((e) => e.planned ? (
-                <div key={e.id}>
-                  <EntryRow entry={e} compact={compact} onClick={() => (e.skipped ? setEditing(e) : setChecking(e))} />
-                  {!e.skipped && date <= today && (
+              {planBlocks(planList.filter((e) => e.meal === m.value)).map((x) => x.kind === 'plate' ? (
+                <div key={x.plate.id} data-testid="planned-plate">
+                  <PlateRow plate={x.plate} entries={x.entries} compact={compact}>{x.entries.map((e) => <EntryRow key={e.id} entry={e} compact={compact} onClick={() => setChecking(e)} />)}</PlateRow>
+                  {date <= today && (
                     <div className="flex flex-wrap gap-1.5 px-3 pb-2">
-                      <button onClick={() => confirmAllPlanned([e])} className="chip !h-8 !px-3 text-[13px]" data-testid="plan-mark-eaten"><CheckCircle2 size={14} /> Mark as eaten</button>
-                      <button onClick={() => setChecking(e)} className="chip !h-8 !px-3 text-[13px]" data-testid="plan-other-amount">Different amount</button>
-                      <button onClick={() => skipAllPlanned([e])} className="chip !h-8 !px-3 text-[13px]" data-testid="plan-skip"><XCircle size={14} /> Skipped</button>
+                      <button onClick={() => confirmAllPlanned(x.entries)} className="chip !h-8 !px-3 text-[13px]"><CheckCircle2 size={14} /> Mark as eaten</button>
+                      <button onClick={() => skipAllPlanned(x.entries)} className="chip !h-8 !px-3 text-[13px]"><XCircle size={14} /> Skipped</button>
                     </div>
                   )}
                 </div>
-              ) : (
-                <button key={e.id} onClick={() => setEditing(e)} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[14px]" data-testid="plan-done-row">
-                  <CheckCircle2 size={16} className="shrink-0 text-accent" />
-                  <span className="min-w-0 flex-1 truncate">{splitName(e.food.name).title}</span>
-                  <span className="num shrink-0 text-silver">eaten {fmt(e.grams)} g{Math.round(e.planGrams!) !== Math.round(e.grams) ? ` (planned ${fmt(e.planGrams!)} g)` : ''}</span>
-                </button>
-              ))}
+              ) : planRow(x.entry))}
             </div>
           ))}
         </section>

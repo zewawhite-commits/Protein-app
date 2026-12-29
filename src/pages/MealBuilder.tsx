@@ -1,173 +1,425 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check, Minus, Plus, Search, Trash2 } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowLeftRight, Check, ChevronDown, Layers, Minus, Plus, Search, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useFoodDb } from '@/lib/hooks';
-import { searchFoods, splitName } from '@/lib/foods';
-import { servingOf } from '@/lib/plantProtein';
+import { foodById, searchFoods, splitName } from '@/lib/foods';
+import { foodAllergens } from '@/lib/allergens';
+import { fitsDiet } from '@/lib/goals';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
-import { MEAL_LABELS } from '@/lib/meals';
+import { MEAL_LABELS, isMeal, mealLabel, useMealOptions } from '@/lib/meals';
+import { EXTRA_KEYS } from '@/lib/nutrients';
+import { addOnce, amountText, foodItem, nudge, partItem, plateFor, plateTotals, resize, unitFor, versionsOf, type PlateItem, type PlateSize } from '@/lib/plates';
+import { PLATES, PROTEINS, SIDES, type PlatePart, type PlateProfile } from '@/data/plates';
 import type { Food, LogEntry, Meal } from '@/lib/types';
-import { cx, fmt } from '@/components/ui';
+import { AllergyTag, useAvoid } from '@/components/Allergy';
+import { IngredientAmount } from '@/components/IngredientAmount';
+import { GroupedNutrientList, usePriorityNutrients } from '@/components/Nutrients';
+import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, tappedTwice, toast } from '@/components/fx';
-
-type Item = { food: Food; grams: number };
-const MEALS: Meal[] = ['breakfast', 'brunch', 'lunch', 'dinner', 'snack'];
-const n = (v: number | null | undefined) => v ?? 0;
 
 /** The plate being built, kept while the app is open so leaving the screen doesn't lose it. */
 const DRAFT = 'nutivili-plate';
-interface Draft { items: Item[]; name: string; cooked: string }
-function readDraft(): Draft | null {
-  try { const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null') as Draft | null; return d && Array.isArray(d.items) && d.items.length ? d : null; } catch { return null; }
+interface Plate { items: PlateItem[]; name: string; cooked: string; dish?: string; size: PlateSize }
+const EMPTY: Plate = { items: [], name: '', cooked: '', size: 'regular' };
+function readDraft(): Plate | null {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null') as Partial<Plate> | null;
+    if (!d || !Array.isArray(d.items) || !d.items.length) return null;
+    return { ...EMPTY, ...d, items: d.items.map((i) => ({ ...i, name: i.name ?? splitName(i.food.name).title, unit: i.unit ?? 'g' })) };
+  } catch { return null; }
 }
-const writeDraft = (d: Draft | null) => { try { if (d) sessionStorage.setItem(DRAFT, JSON.stringify(d)); else sessionStorage.removeItem(DRAFT); } catch { /* storage blocked: still works on this screen */ } };
+const writeDraft = (d: Plate | null) => { try { if (d) sessionStorage.setItem(DRAFT, JSON.stringify(d)); else sessionStorage.removeItem(DRAFT); } catch { /* storage blocked: still works on this screen */ } };
+
+/** A logged or saved food: numbers as they were logged, name and measures from its own record (the plate's short name doesn't say which measures fit). */
+const restore = (foodId: string, snap: LogEntry['food']): Food => { const rec = foodById(foodId) ?? useStore.getState().customFoods.find((c) => c.id === foodId) ?? useStore.getState().remoteFoods[foodId]; return { ...(rec ?? { category: '', portions: [] }), ...snap, name: rec?.name ?? snap.name, id: foodId } as Food; };
+const isProtein = (i: PlateItem) => { const p = i.food.per100; return p.protein >= 8 && (p.protein * 4) / Math.max(p.kcal ?? 0, 1) >= 0.25; };
+const defaultName = (items: PlateItem[]) => items.slice(0, 2).map((i) => i.name).join(' + ') + (items.length > 2 ? ` + ${items.length - 2} more` : '');
+const DAYS = [-1, 0, 1, 2, 3, 4, 5, 6];
+
+type Picker = { kind: 'protein' | 'side' | 'swap'; swap?: string } | null;
 
 /**
- * Build a meal, step by step: 1) add the foods on your plate, 2) check the amounts and totals,
- * 3) choose what to do with it: add it to your diary, plan it for later, and/or save it to reuse.
- * Nothing is logged until you choose.
+ * Build your plate: pick a dish and its usual parts are already on the plate, or add foods one by one.
+ * Every part can be changed, swapped or removed; totals always come from the parts. The plate is logged,
+ * planned or saved as one meal, and opens here again to change (?edit=<plate>, ?saved=<meal>).
  */
 export default function MealBuilder() {
   const nav = useNavigate();
   const [params] = useSearchParams();
-  const { db } = useFoodDb();
-  const custom = useStore((s) => s.customFoods);
-  const addEntry = useStore((s) => s.addEntry);
-  const saveMeal = useStore((s) => s.saveMeal);
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [q, setQ] = useState('');
-  const [draft] = useState(readDraft);
-  const [restored, setRestored] = useState(!!draft);
-  const [items, setItems] = useState<Item[]>(draft?.items ?? []);
-  const [name, setName] = useState(draft?.name ?? '');
-  const [meal, setMeal] = useState<Meal | undefined>(() => (params.get('meal') as Meal) || undefined);
-  const [date, setDate] = useState(params.get('date') ?? todayKey());
-  const [keep, setKeep] = useState(true);
-  const [cooked, setCooked] = useState(draft?.cooked ?? '');
-  useEffect(() => writeDraft(items.length ? { items, name, cooked } : null), [items, name, cooked]);
-  const results = useMemo(() => (db && q.trim().length > 1 ? searchFoods(q, { limit: 12, custom }) : []), [db, q, custom]);
-  const total = items.reduce((t, i) => ({ kcal: t.kcal + (n(i.food.per100.kcal) * i.grams) / 100, protein: t.protein + (n(i.food.per100.protein) * i.grams) / 100, carbs: t.carbs + (n(i.food.per100.carbs) * i.grams) / 100, fat: t.fat + (n(i.food.per100.fat) * i.grams) / 100 }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
-  const add = (f: Food) => { haptic(); setItems((x) => [...x, { food: f, grams: servingOf(f).grams }]); setQ(''); toast(`${splitName(f.name).title} added`); };
-  const setGrams = (i: number, g: number) => setItems((x) => x.map((it, j) => (j === i ? { ...it, grams: Math.max(0, Math.round(g)) } : it)));
+  const { db, error } = useFoodDb();
+  const { addEntry, updateEntry, removeEntry, saveMeal, updateSavedMeal } = useStore.getState();
+  const avoid = useAvoid();
+  const diet = useStore((s) => s.profile?.diet);
+  const priority = usePriorityNutrients();
+  const editId = params.get('edit');
+  const savedId = params.get('saved');
+  const fromPlanner = params.get('from') === 'planner';
+  const urlMeal = params.get('meal');
   const today = todayKey();
+
+  const [draft] = useState(() => (editId || savedId ? null : readDraft()));
+  const [restored, setRestored] = useState(!!draft);
+  const [plate, setPlate] = useState<Plate>(draft ?? EMPTY);
+  const [ready, setReady] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [picker, setPicker] = useState<Picker>(null);
+  const [finishing, setFinishing] = useState(false);
+  const [meal, setMeal] = useState<Meal | undefined>(isMeal(urlMeal) ? urlMeal : undefined);
+  const [date, setDate] = useState(params.get('date') ?? today);
+  const [keep, setKeep] = useState(false);
+  const mealOptions = useMealOptions(meal);
+  const { items, dish, size, cooked } = plate;
+  const profile = plateFor(dish);
+  const editing = !!editId;
+  const patch = (p: Partial<Plate>) => setPlate((x) => ({ ...x, ...p }));
+  const setItems = (f: (x: PlateItem[]) => PlateItem[]) => setPlate((x) => ({ ...x, items: f(x.items) }));
+
+  /** Turn profile parts into items, leaving out anything on the person's avoid list or outside their diet. */
+  function partsOf(p: PlateProfile, s: PlateSize): { items: PlateItem[]; left: string[] } {
+    const left: string[] = [];
+    const list = p.parts.flatMap((x) => {
+      const food = foodById(x.foodId);
+      if (!food) return [];
+      const main = x.foodId === p.parts[0].foodId;
+      if (!main && (foodAllergens(food, avoid).length || !fitsDiet(food, diet))) { left.push(x.name); return []; }
+      return [partItem(x, food, p.sizes[s], true)];
+    });
+    return { items: list, left };
+  }
+  function openDish(p: PlateProfile) {
+    const made = partsOf(p, 'regular');
+    setPlate((x) => ({ items: addOnce(made.items, x.dish ? x.items.filter((i) => i.base == null) : x.items), name: !x.name || PLATES.some((q) => q.name === x.name) ? p.name : x.name, cooked: '', dish: p.dish, size: 'regular' }));
+    setOpen(null);
+    if (made.left.length) toast(`${made.left.join(' and ')} left out to fit your food preferences. You can still add ${made.left.length === 1 ? 'it' : 'them'}.`, { ms: 6000 });
+  }
+
+  // Open what the link asks for once the foods are loaded: a logged plate, a saved meal, or a dish.
+  useEffect(() => {
+    if (!db || ready) return;
+    setReady(true);
+    const s = useStore.getState();
+    if (editId) {
+      const list = s.entries.filter((e) => e.plate?.id === editId && e.date === date && (!meal || e.meal === meal) && (!!e.planned === (params.get('plan') === '1')));
+      if (!list.length) return;
+      const ref = list[0].plate!;
+      const base = plateFor(ref.dish)?.parts;
+      setPlate({ ...EMPTY, name: ref.name, dish: ref.dish, items: list.map((e) => { const food = restore(e.foodId, e.food); return { food, name: base?.find((x) => x.foodId === e.foodId)?.name ?? splitName(e.food.name).title, grams: e.grams, unit: unitFor(food, e.plate?.unit, ref.dish), touched: true, entryId: e.id }; }) });
+      setMeal(list[0].meal);
+    } else if (savedId) {
+      const m = s.savedMeals.find((x) => x.id === savedId);
+      if (m) setPlate({ ...EMPTY, name: m.name, dish: m.plate?.dish, items: m.items.map((i) => { const food = restore(i.foodId, i.food); return { food, name: splitName(i.food.name).title, grams: i.grams, unit: unitFor(food, i.unit, m.plate?.dish), touched: true }; }) });
+    } else {
+      const p = plateFor(params.get('dish'));
+      if (p && !(draft?.dish === p.dish)) { setRestored(false); setPlate({ ...EMPTY }); openDish(p); }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db, ready]);
+  useEffect(() => { if (!editing && !savedId) writeDraft(items.length ? plate : null); }, [plate, items.length, editing, savedId]);
+
+  const { totals, known } = useMemo(() => plateTotals(items), [items]);
+  const noKcal = items.filter((i) => i.food.per100.kcal == null).map((i) => i.name);
+  const setAmount = (id: string, p: Partial<PlateItem>) => setItems((x) => x.map((i) => (i.food.id === id ? { ...i, ...p, touched: true } : i)));
+  const has = (id: string) => items.some((i) => i.food.id === id);
+
+  function add(item: PlateItem) {
+    haptic();
+    if (has(item.food.id)) { toast(`${item.name} is already on your plate. Change its amount there.`); setPicker(null); return; }
+    setItems((x) => addOnce(x, [item]));
+    toast(`${item.name} added`);
+    setPicker(null);
+  }
+  const addPart = (p: PlatePart) => {
+    const food = foodById(p.foodId);
+    if (!food) return;
+    // A usual part put back returns at this plate's size, once.
+    const inProfile = profile?.parts.find((x) => x.foodId === p.foodId);
+    add(partItem(inProfile ?? p, food, inProfile ? profile!.sizes[size] : 1, !!inProfile));
+  };
+  function pick(food: Food, name: string, part?: PlatePart) {
+    if (picker?.kind === 'swap' && picker.swap) {
+      if (food.id !== picker.swap && has(food.id)) { toast(`${name} is already on your plate`); return; }
+      const next = part ? partItem(part, food) : foodItem(food, name);
+      haptic();
+      setItems((x) => x.map((i) => (i.food.id === picker.swap ? { ...next, entryId: i.entryId } : i)));
+      setPicker(null);
+      return;
+    }
+    const p = !dish ? plateFor(food.id) : undefined;
+    if (p) { haptic(); setPicker(null); openDish(p); return; }
+    if (part) addPart(part); else add(foodItem(food, name));
+  }
+  function remove(item: PlateItem) {
+    haptic();
+    const before = items;
+    setItems((x) => x.filter((i) => i.food.id !== item.food.id));
+    toast(`${item.name} removed`, { action: { label: 'Undo', run: () => patch({ items: before }) } });
+  }
+  function startOver() { setPlate(EMPTY); setRestored(false); setOpen(null); }
+
   const future = date > today;
+  const list = items.filter((i) => i.grams > 0);
+  const plateName = plate.name.trim() || defaultName(list);
+  /** The food as the diary keeps it: the record's own numbers under its everyday name. */
+  const named = (i: PlateItem): Food => ({ ...i.food, name: i.name });
+  const asSaved = () => list.map((i) => ({ foodId: i.food.id, food: named(i), grams: i.grams, unit: i.unit }));
+  const leave = () => {
+    if (fromPlanner) nav(`/coach?view=plan&sub=week&day=${date}${meal ? `&slot=${meal}` : ''}`, { replace: true });
+    else nav(editing ? `/history?date=${date}` : date === today ? '/' : `/?date=${date}`, { replace: true });
+  };
 
   function finish(action: 'diary' | 'plan' | 'save') {
-    const list = items.filter((i) => i.grams > 0);
     if (!list.length) return;
     if (action !== 'save' && !meal) { toast('Choose which meal first'); return; }
     if (tappedTwice('plate')) return;
-    if (action !== 'save' && meal) for (const i of list) addEntry({ date, meal, food: i.food, grams: i.grams, planned: action === 'plan' || future });
-    if (action === 'save' || keep) saveMeal(name.trim() || defaultName(list), list.map((i) => ({ foodId: i.food.id, food: i.food, grams: i.grams }) as unknown as LogEntry));
+    const planned = action === 'plan' || future;
+    if (action !== 'save' && meal) {
+      const id = crypto.randomUUID();
+      for (const i of list) addEntry({ date, meal, food: named(i), grams: i.grams, planned, plate: { id, name: plateName, dish, unit: i.unit } });
+    }
+    if (action === 'save' || keep) saveMeal(plateName, asSaved().map((x) => ({ ...x, plate: { id: '', name: '', unit: x.unit } }) as unknown as LogEntry), { dish });
     writeDraft(null);
     haptic([10, 30, 10]);
-    toast(action === 'save' ? 'Saved to Saved meals' : action === 'plan' || future ? `Planned for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}${keep ? ' and saved' : ''}` : `Added to ${meal ? MEAL_LABELS[meal] : 'your diary'}${keep ? ' and saved to Saved meals' : ''}`);
-    nav(action === 'save' ? '/add?tab=saved' : date === today ? '/' : `/?date=${date}`, { replace: true });
+    toast(action === 'save' ? 'Saved to Saved meals' : planned ? `Planned for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}${keep ? ' and saved' : ''}` : `${plateName} added to ${meal ? MEAL_LABELS[meal] ?? mealLabel(meal) : 'your diary'}${keep ? ' and saved' : ''}`);
+    if (action === 'save') nav('/add?tab=saved', { replace: true }); else leave();
+  }
+  /** Changing a logged plate: the same diary entries are updated, so nothing is counted twice. */
+  function saveChanges() {
+    if (!list.length || tappedTwice('plate')) return;
+    const old = useStore.getState().entries.filter((e) => e.plate?.id === editId && e.date === date && e.meal === meal && !!e.planned === (params.get('plan') === '1'));
+    if (!old.length) { toast('This plate is no longer in your diary'); return; }
+    const ref = { id: editId!, name: plateName, dish };
+    // A swapped part is a different food, so it becomes a new entry in the same place.
+    const same = (e: LogEntry, i: PlateItem) => i.entryId === e.id && e.foodId === i.food.id;
+    for (const e of old) if (!list.some((i) => same(e, i))) removeEntry(e.id, { keepPhoto: true });
+    for (const i of list) {
+      const e = old.find((x) => same(x, i));
+      if (e) updateEntry(e.id, { grams: i.grams, plate: { ...ref, unit: i.unit } });
+      else addEntry({ date, meal: meal!, food: named(i), grams: i.grams, planned: old[0].planned, time: old[0].time, plate: { ...ref, unit: i.unit } });
+    }
+    haptic([10, 30, 10]);
+    toast(`${plateName} updated`);
+    leave();
   }
 
+  const offered = profile ? [...profile.parts, ...profile.sides].filter((p) => !has(p.foodId)) : [];
+  const onlyDish = !profile && items.length === 1 && items[0].food.source === 'recipe' ? items[0] : null;
+  const weight = items.reduce((t, i) => t + i.grams, 0);
+  const gone = ready && (editing || !!savedId) && !items.length && !plate.name;
+
   return (
-    <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-28">
+    <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-36">
       <header className="pt-safe flex items-center gap-3 pb-3">
-        <button onClick={() => (step > 1 ? setStep((s) => (s - 1) as 1 | 2) : nav(-1))} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Build a meal</h1>
+        <button onClick={() => nav(-1)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">{editing ? 'Change your plate' : 'Build your plate'}</h1>
       </header>
-      <ol className="mb-4 grid grid-cols-3 gap-2 text-center text-[13px] font-semibold" aria-label="Steps">
-        {['Add foods', 'Check amounts', 'Log or save'].map((l, i) => (
-          <li key={l} className={cx('rounded-full px-2 py-1.5', step === i + 1 ? 'bg-primary text-on-primary' : step > i + 1 ? 'bg-accent/12 text-accent' : 'bg-surface text-silver')}>{i + 1}. {l}</li>
-        ))}
-      </ol>
 
       {restored && items.length > 0 && (
-        <p className="mb-3 flex items-center justify-between gap-3 px-1 text-[14px] text-silver" data-testid="plate-restored">Your unfinished plate is still here.
-          <button onClick={() => { setItems([]); setName(''); setCooked(''); setStep(1); setRestored(false); }} className="min-h-11 shrink-0 font-semibold text-accent">Start over</button>
+        <p className="mb-2 flex items-center justify-between gap-3 px-1 text-[14px] text-silver" data-testid="plate-restored">Your unfinished plate is still here.
+          <button onClick={startOver} className="min-h-11 shrink-0 font-semibold text-accent">Start over</button>
         </p>
       )}
-      {step === 1 && (
-        <section data-testid="meal-step-1">
-          <label className="relative block">
-            <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-silver" />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a food, e.g. rice, grilled chicken" className="field !pl-11" aria-label="Search foods to add" />
-          </label>
-          {results.length > 0 && (
-            <ul className="card mt-2 divide-y divide-line p-1">
-              {results.map((f) => (
-                <li key={f.id}><button onClick={() => add(f)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
-                  <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{splitName(f.name).title}</span><span className="block truncate text-[13px] text-silver">{splitName(f.name).detail || f.category} · {fmt(f.per100.kcal ?? 0)} kcal / 100 g</span></span>
-                  <Plus size={18} className="shrink-0 text-accent" />
-                </button></li>
+      {error && <p className="card p-4 text-[15px]">The food list couldn’t load. Check your connection and open this again.</p>}
+      {gone && <p className="card p-5 text-[15px] text-silver">This plate isn’t there any more. It may have been deleted. <Link to="/meal" replace className="font-semibold text-accent" onClick={() => setPlate(EMPTY)}>Build a new one</Link></p>}
+
+      {!items.length && !gone && (
+        <section data-testid="plate-start">
+          <p className="px-1 text-[15px] text-silver">Pick a dish and we’ll put its usual parts on the plate, or add your foods one by one.</p>
+          <div className="mt-3"><FoodSearch autoFocus={!editing} onPick={pick} placeholder="Search a dish or food, e.g. waakye" /></div>
+          <h2 className="mt-5 px-1 text-[17px] font-bold">Ready-made plates</h2>
+          <ul className="mt-2 space-y-2">
+            {PLATES.map((p) => (
+              <li key={p.dish}><button disabled={!db} onClick={() => { haptic(); openDish(p); }} className="card flex w-full items-center gap-3 p-4 text-left" data-testid={`dish-${p.dish}`}>
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent/12 text-accent"><Layers size={20} /></span>
+                <span className="min-w-0 flex-1"><span className="block font-semibold">{p.name}</span><span className="block text-[14px] text-silver">{p.parts.map((x) => x.name).join(', ')}</span></span>
+                <Plus size={18} className="shrink-0 text-accent" />
+              </button></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {items.length > 0 && (
+        <>
+          <section className="card p-4" data-testid="plate-card">
+            <label className="sr-only" htmlFor="meal-name">Plate name</label>
+            <input id="meal-name" value={plate.name} maxLength={60} onChange={(e) => patch({ name: e.target.value })} placeholder={defaultName(items)} className="w-full rounded-xl bg-transparent text-[20px] font-bold outline-none placeholder:text-ink focus:bg-raised focus:px-2" />
+            {profile && versionsOf(profile).length > 1 && !editing && (
+              <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Which one did you have?">
+                {versionsOf(profile).map((v) => <button key={v.dish} role="radio" aria-checked={v.dish === dish} onClick={() => { if (v.dish !== dish) { haptic(); openDish(v); } }} className={cx('chip !h-auto min-h-10 !px-3 py-1.5 text-left text-[13px]', v.dish === dish && 'chip-on')}>{v.version}</button>)}
+              </div>
+            )}
+            {profile && items.some((i) => i.base != null) && (
+              <div className="mt-3" data-testid="plate-size">
+                <Segmented full value={size} onChange={(s: PlateSize) => { haptic(); setPlate((x) => ({ ...x, size: s, items: resize(x.items, profile.sizes[s]) })); }} options={[{ value: 'small', label: 'Small' }, { value: 'regular', label: 'Regular' }, { value: 'large', label: 'Large' }]} />
+              </div>
+            )}
+            {profile && !editing && !savedId && <p className="mt-2 text-[13px] text-silver">{profile.basis === 'recipe' ? 'Amounts from our stored recipe for this dish.' : 'Amounts are typical, not measured.'} Change them to match your plate.</p>}
+            {onlyDish && <p className="mt-2 text-[13px] text-silver" data-testid="no-breakdown">We don’t have the separate parts of this dish yet, so it counts as one food. Add anything you had with it below.</p>}
+
+            <ul className="-mx-1 mt-3 divide-y divide-line" aria-label="On your plate">
+              {items.map((i) => (
+                <li key={i.food.id} className="px-1 py-3" data-testid="plate-part">
+                  <div className="flex items-start gap-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-x-2 text-[16px] font-semibold">{i.name}<AllergyTag food={i.food} /></span>
+                      <span className="num block text-[13px] text-silver">{i.food.per100.kcal == null ? 'Calories unknown' : `${fmt((i.food.per100.kcal * i.grams) / 100)} kcal`} · {fmt((i.food.per100.protein * i.grams) / 100, 1)} g protein</span>
+                    </span>
+                    <button onClick={() => setPicker({ kind: 'swap', swap: i.food.id })} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-silver active:bg-raised" aria-label={`Swap ${i.name}`}><ArrowLeftRight size={17} /></button>
+                    <button onClick={() => remove(i)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-silver active:bg-raised" aria-label={`Remove ${i.name}`}><Trash2 size={17} /></button>
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <button onClick={() => { haptic(); setAmount(i.food.id, { grams: nudge(i, -1) }); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised" aria-label={`Less ${i.name}`}><Minus size={17} /></button>
+                    <button onClick={() => setOpen(open === i.food.id ? null : i.food.id)} aria-expanded={open === i.food.id} aria-label={`Amount of ${i.name}: ${amountText(i)}. Type an exact amount`} className="num flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-raised px-2 py-1 text-[15px] font-bold leading-tight" data-testid="part-amount">
+                      <span className="min-w-0 text-center">{amountText(i)} {!/ g$/.test(amountText(i)) && <span className="block text-[12px] font-medium text-silver">{fmt(i.grams)} g</span>}</span><ChevronDown size={15} className={cx('shrink-0 text-dim transition', open === i.food.id && 'rotate-180')} />
+                    </button>
+                    <button onClick={() => { haptic(); setAmount(i.food.id, { grams: nudge(i, 1) }); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised" aria-label={`More ${i.name}`}><Plus size={17} /></button>
+                  </div>
+                  {open === i.food.id && <ExactAmount item={i} onChange={(p) => setAmount(i.food.id, p)} />}
+                </li>
               ))}
             </ul>
-          )}
-          {db && q.trim().length > 1 && !results.length && <p className="mt-3 px-1 text-[14px] text-silver">Nothing found. Try another word.</p>}
-          <Plate items={items} onGrams={setGrams} onRemove={(i) => setItems((x) => x.filter((_, j) => j !== i))} />
-        </section>
+
+            {offered.length > 0 && (
+              <div className="mt-2" data-testid="usual-sides">
+                <p className="text-[13px] font-semibold text-silver">Also usual with it</p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">{offered.map((p) => <button key={p.foodId} onClick={() => addPart(p)} className="chip !h-10 text-[14px]"><Plus size={14} /> {p.name}</button>)}</div>
+              </div>
+            )}
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button onClick={() => setPicker({ kind: 'protein' })} className="btn-ghost !h-12 !px-2 text-[15px]" data-testid="add-protein"><Plus size={16} /> Add protein</button>
+              <button onClick={() => setPicker({ kind: 'side' })} className="btn-ghost !h-12 !px-2 text-[15px]" data-testid="add-side"><Plus size={16} /> Add a side</button>
+            </div>
+          </section>
+
+          <section className="card mt-3 p-4" data-testid="plate-nutrition">
+            <h2 className="text-[17px] font-bold">Whole plate</h2>
+            <dl className="mt-2 grid grid-cols-4 gap-2 text-center">
+              {([['Calories', known.kcal, ''], ['Protein', totals.protein, ' g'], ['Carbs', known.carbs, ' g'], ['Fat', known.fat, ' g']] as const).map(([l, v, u]) => (
+                <div key={l} className="rounded-2xl bg-raised px-1 py-2"><dd className="num text-[17px] font-extrabold">{v == null ? '?' : `${fmt(v)}${u}`}</dd><dt className="text-[12px] text-silver">{l}</dt></div>
+              ))}
+            </dl>
+            {noKcal.length > 0 && <p className="mt-2 text-[13px] text-silver">No calorie figure for {noKcal.join(', ')}, so the real total is higher.</p>}
+            <details className="group mt-3">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[15px] font-semibold">All nutrients <ChevronDown size={17} className="text-dim transition group-open:rotate-180" /></summary>
+              <GroupedNutrientList compact priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((k) => [k, known[k]]))} incomplete={Object.fromEntries(EXTRA_KEYS.map((k) => [k, totals.incomplete[k]]))} />
+              {EXTRA_KEYS.some((k) => totals.incomplete[k] && known[k] != null) && <p className="mt-2 text-[12px] text-dim">* At least one food has no figure for this, so the real amount may be higher.</p>}
+            </details>
+            <details className="group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[15px] font-semibold">Cooked it all together? <ChevronDown size={17} className="text-dim transition group-open:rotate-180" /></summary>
+              <label className="label" htmlFor="meal-cooked">Weight after cooking (g)</label>
+              <input id="meal-cooked" inputMode="decimal" className="field" value={cooked} onChange={(e) => patch({ cooked: e.target.value.replace(/[^\d.]/g, '') })} placeholder={`${fmt(weight)} g before cooking`} />
+              {(() => { const w = Number(cooked) > 0 ? Number(cooked) : weight; return w > 0 && (
+                <p className="num mt-2 rounded-2xl bg-raised px-4 py-3 text-[14px]" data-testid="meal-per100">Per 100 g of the finished meal: <b>{fmt((totals.kcal * 100) / w)} kcal</b> · {fmt((totals.protein * 100) / w, 1)} g protein</p>
+              ); })()}
+            </details>
+          </section>
+        </>
       )}
 
-      {step === 2 && (
-        <section data-testid="meal-step-2">
-          <Plate items={items} onGrams={setGrams} onRemove={(i) => setItems((x) => x.filter((_, j) => j !== i))} />
-          <label className="label mt-5" htmlFor="meal-name">Name this meal</label>
-          <input id="meal-name" className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder={items.length ? defaultName(items) : 'e.g. My usual breakfast'} maxLength={60} />
-          <label className="label mt-5" htmlFor="meal-cooked">Weight after cooking (optional)</label>
-          <div className="relative"><input id="meal-cooked" inputMode="decimal" className="field pr-10" value={cooked} onChange={(e) => setCooked(e.target.value.replace(/[^\d.]/g, ''))} placeholder={`Raw total ${fmt(items.reduce((t, i) => t + i.grams, 0))} g`} /><span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-silver">g</span></div>
-          {(() => { const w = Number(cooked) > 0 ? Number(cooked) : items.reduce((t, i) => t + i.grams, 0); return w > 0 && (
-            <p className="num mt-2 rounded-2xl bg-raised px-4 py-3 text-[14px]" data-testid="meal-per100">Per 100 g of the finished meal: <b>{fmt((total.kcal * 100) / w)} kcal</b> · {fmt((total.protein * 100) / w, 1)} g protein · {fmt((total.carbs * 100) / w, 1)} g carbs · {fmt((total.fat * 100) / w, 1)} g fat</p>
-          ); })()}
-        </section>
-      )}
+      <Sheet open={!!picker} onClose={() => setPicker(null)} title={picker?.kind === 'protein' ? 'Add protein' : picker?.kind === 'swap' ? `Swap ${items.find((i) => i.food.id === picker.swap)?.name ?? ''}` : 'Add a side'}>
+        {picker && (() => {
+          const swapping = items.find((i) => i.food.id === picker.swap);
+          const mine = items.filter(isProtein);
+          const wantProtein = picker.kind === 'protein' || (!!swapping && isProtein(swapping));
+          const ideas = (wantProtein ? PROTEINS : SIDES).flatMap((p) => { const food = foodById(p.foodId); return food && !has(p.foodId) && fitsDiet(food, diet) && !foodAllergens(food, avoid).length ? [{ p, food }] : []; });
+          return (
+            <div className="pb-2" data-testid="plate-picker">
+              {picker.kind === 'protein' && mine.length > 0 && <p className="mb-3 rounded-2xl bg-raised px-4 py-3 text-[14px]">Already on your plate: <b>{mine.map((i) => i.name).join(', ')}</b>. What you pick here is added as well. To change {mine.length === 1 ? 'it' : 'one'} instead, use <ArrowLeftRight size={13} className="inline" aria-label="Swap" /> on the plate.</p>}
+              <FoodSearch onPick={pick} placeholder={wantProtein ? 'Search, e.g. goat, turkey, prawns' : 'Search any food'}
+                empty={<ul className="card mt-3 divide-y divide-line p-1">{ideas.map(({ p, food }) => (
+                  <li key={p.foodId}><button onClick={() => pick(food, p.name, p)} className="flex min-h-12 w-full items-center gap-3 px-3 py-2.5 text-left">
+                    <span className="min-w-0 flex-1"><span className="block font-semibold">{p.name}</span><span className="num block text-[13px] text-silver">{amountText({ food, unit: p.unit, grams: p.grams })} · {fmt(((food.per100.kcal ?? 0) * p.grams) / 100)} kcal · {fmt((food.per100.protein * p.grams) / 100)} g protein</span></span>
+                    <Plus size={18} className="shrink-0 text-accent" />
+                  </button></li>
+                ))}</ul>} />
+            </div>
+          );
+        })()}
+      </Sheet>
 
-      {step === 3 && (
-        <section data-testid="meal-step-3" className="space-y-4">
+      <Sheet open={finishing} onClose={() => setFinishing(false)} title={plateName}>
+        <div className="space-y-4 pb-2" data-testid="plate-finish">
           <div>
-            <p className="label">Meal</p>
-            <div className="grid grid-cols-5 gap-1.5">{MEALS.map((m) => <button key={m} onClick={() => setMeal(m)} aria-pressed={meal === m} className={cx('chip !h-10 justify-center !px-1 text-[13px]', meal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
+            <p className="label">Which meal?</p>
+            <div className="flex flex-wrap gap-1.5">{mealOptions.map((m) => <button key={m.value} onClick={() => setMeal(m.value)} aria-pressed={meal === m.value} className={cx('chip !h-11 text-[14px]', meal === m.value && 'chip-on')}>{m.label}</button>)}</div>
           </div>
           <div>
             <p className="label">Day</p>
-            <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5">
-              {[-1, 0, 1, 2, 3, 4, 5, 6].map((d) => addDays(today, d)).map((d) => <button key={d} onClick={() => setDate(d)} aria-pressed={date === d} className={cx('chip !h-10 shrink-0 text-[14px]', date === d && 'chip-on')}>{d === today ? 'Today' : d === addDays(today, -1) ? 'Yesterday' : fromKey(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</button>)}
+            <div className="no-scrollbar -mx-5 -my-1 flex gap-2 overflow-x-auto px-5 py-1">
+              {[...new Set([...(DAYS.some((d) => addDays(today, d) === date) ? [] : [date]), ...DAYS.map((d) => addDays(today, d))])].map((d) => <button key={d} onClick={() => setDate(d)} aria-pressed={date === d} className={cx('chip !h-11 shrink-0 text-[14px]', date === d && 'chip-on')}>{d === today ? 'Today' : d === addDays(today, -1) ? 'Yesterday' : d === addDays(today, 1) ? 'Tomorrow' : fromKey(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</button>)}
             </div>
           </div>
-          <label className="flex items-center gap-3 rounded-2xl bg-raised px-4 py-3 text-[15px]">
+          <label className="flex min-h-12 items-center gap-3 rounded-2xl bg-raised px-4 py-3 text-[15px]">
             <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="h-5 w-5 accent-[rgb(var(--accent))]" />
-            Also save it to Saved meals, to log again in one tap
+            Also save it to use again
           </label>
           <div className="grid gap-2">
             {future
               ? <button onClick={() => finish('plan')} className="btn-primary w-full">Plan it for {fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}</button>
-              : <><button onClick={() => finish('diary')} className="btn-primary w-full"><Check size={18} /> Add to food diary</button>
-                <button onClick={() => finish('plan')} className="btn-ghost w-full">Plan it instead (not eaten yet)</button></>}
-            <button onClick={() => finish('save')} className="btn-ghost w-full">Only save it, don’t log</button>
+              : <><button onClick={() => finish('diary')} className="btn-primary w-full" data-testid="plate-log"><Check size={18} /> Add to diary</button>
+                <button onClick={() => finish('plan')} className="btn-ghost w-full">Plan it, I haven’t eaten it yet</button></>}
+            {savedId
+              ? <button onClick={() => { if (tappedTwice('plate')) return; updateSavedMeal(savedId, { name: plateName, items: asSaved() }); toast('Saved meal updated'); nav('/add?tab=saved', { replace: true }); }} className="btn-ghost w-full">Update the saved meal only</button>
+              : <button onClick={() => finish('save')} className="btn-ghost w-full">Only save it, don’t log</button>}
           </div>
-        </section>
-      )}
-
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/95 px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur">
-        <div className="mx-auto flex max-w-lg items-center gap-3">
-          <p className="num min-w-0 flex-1 text-[14px]"><b>{fmt(total.kcal)} kcal</b> · {fmt(total.protein)} g protein<span className="block text-[12px] text-silver">{items.length} food{items.length === 1 ? '' : 's'} · carbs {fmt(total.carbs)} g · fat {fmt(total.fat)} g</span></p>
-          {step < 3 && <button onClick={() => setStep((s) => (s + 1) as 2 | 3)} disabled={!items.length} className="btn-primary !h-12 !px-6" data-testid="meal-next">Next</button>}
         </div>
-      </div>
+      </Sheet>
+
+      {items.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/95 px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur">
+          <div className="mx-auto flex max-w-lg items-center gap-3">
+            <p className="num min-w-0 flex-1 text-[15px]" aria-live="polite" data-testid="plate-total"><b>{known.kcal == null ? '?' : fmt(totals.kcal)} kcal</b><span className="block text-[13px] text-silver">{fmt(totals.protein)} g protein · {items.length} food{items.length === 1 ? '' : 's'}</span></p>
+            {editing
+              ? <button onClick={saveChanges} disabled={!list.length} className="btn-primary !h-12 !px-6" data-testid="plate-save"><Check size={18} /> Save changes</button>
+              : <button onClick={() => { haptic(); setFinishing(true); }} disabled={!list.length} className="btn-primary !h-12 !px-6" data-testid="meal-next">{savedId ? 'Save or log' : 'Add to diary'}</button>}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-const defaultName = (items: Item[]) => items.slice(0, 2).map((i) => splitName(i.food.name).title).join(' + ') + (items.length > 2 ? ` + ${items.length - 2} more` : '');
-
-function Plate({ items, onGrams, onRemove }: { items: Item[]; onGrams: (i: number, g: number) => void; onRemove: (i: number) => void }) {
-  if (!items.length) return <p className="card mt-4 p-5 text-[15px] text-silver">Your plate is empty. Search and tap + to add each food (e.g. rice, stew, chicken, salad).</p>;
+/** Type an exact amount in any measure this food has. */
+function ExactAmount({ item, onChange }: { item: PlateItem; onChange: (p: Partial<PlateItem>) => void }) {
+  const [qty, setQty] = useState<string | undefined>();
+  // The + and − buttons above change the amount too: show the new number then.
+  useEffect(() => setQty(undefined), [item.unit]);
+  const [mine, setMine] = useState(item.grams);
   return (
-    <ul className="card mt-4 divide-y divide-line p-1" aria-label="On your plate">
-      {items.map((it, i) => (
-        <li key={i} className="flex items-center gap-2 px-3 py-2.5">
-          <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{splitName(it.food.name).title}</span><span className="num block text-[13px] text-silver">{fmt((n(it.food.per100.kcal) * it.grams) / 100)} kcal · {fmt((n(it.food.per100.protein) * it.grams) / 100)} g protein</span></span>
-          <button onClick={() => onGrams(i, it.grams - 10)} className="grid h-8 w-8 place-items-center rounded-full bg-raised" aria-label={`Less ${it.food.name}`}><Minus size={14} /></button>
-          <label className="flex items-center rounded-xl bg-raised px-2"><input inputMode="numeric" value={it.grams} onChange={(e) => onGrams(i, Number(e.target.value.replace(/\D/g, '')) || 0)} className="num w-12 bg-transparent py-1.5 text-center font-bold outline-none" aria-label={`Grams of ${it.food.name}`} /><span className="text-[13px] text-silver">g</span></label>
-          <button onClick={() => onGrams(i, it.grams + 10)} className="grid h-8 w-8 place-items-center rounded-full bg-raised" aria-label={`More ${it.food.name}`}><Plus size={14} /></button>
-          <button onClick={() => onRemove(i)} className="grid h-8 w-8 place-items-center text-dim" aria-label={`Remove ${it.food.name}`}><Trash2 size={15} /></button>
-        </li>
-      ))}
-    </ul>
+    <div className="mt-1" data-testid="exact-amount">
+      <IngredientAmount food={item.food} item={{ foodId: item.food.id, name: item.name, grams: item.grams, per100: item.food.per100, unit: item.unit, qty: mine === item.grams ? qty : undefined }}
+        onChange={(n) => { setQty(n.qty); setMine(n.grams); onChange({ grams: n.grams, unit: n.unit ?? 'g' }); }} />
+    </div>
+  );
+}
+
+/** Search the food database; `empty` shows until something is typed. */
+function FoodSearch({ onPick, placeholder, empty, autoFocus }: { onPick: (f: Food, name: string) => void; placeholder: string; empty?: React.ReactNode; autoFocus?: boolean }) {
+  const { db } = useFoodDb();
+  const custom = useStore((s) => s.customFoods);
+  const [q, setQ] = useState('');
+  const results = useMemo(() => (db && q.trim().length > 1 ? searchFoods(q, { limit: 15, custom }) : []), [db, q, custom]);
+  return (
+    <>
+      <label className="relative block">
+        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-silver" />
+        <input autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className="field !pl-11" aria-label="Search foods to add" />
+      </label>
+      {q.trim().length < 2 ? empty : results.length > 0 ? (
+        <ul className="card mt-2 divide-y divide-line p-1" data-testid="plate-results">
+          {results.map((f) => {
+            const s = splitName(f.name), p = plateFor(f.id);
+            return (
+              <li key={f.id}><button onClick={() => { onPick(f, s.title); setQ(''); }} className="flex min-h-12 w-full items-center gap-3 px-3 py-2.5 text-left">
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{s.title}</span><span className="block truncate text-[13px] text-silver">{p ? `Full plate: ${p.parts.map((x) => x.name).join(', ')}` : `${s.detail || f.category} · ${f.per100.kcal == null ? 'calories unknown' : `${fmt(f.per100.kcal)} kcal`} per 100 g`}</span></span>
+                <AllergyTag food={f} />
+                {p ? <Layers size={18} className="shrink-0 text-accent" /> : <Plus size={18} className="shrink-0 text-accent" />}
+              </button></li>
+            );
+          })}
+        </ul>
+      ) : db ? <p className="mt-3 px-1 text-[14px] text-silver">Nothing found. Try another word.</p> : <p className="mt-3 px-1 text-[14px] text-silver">Loading foods…</p>}
+    </>
   );
 }
