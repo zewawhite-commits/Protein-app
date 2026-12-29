@@ -9,6 +9,7 @@
  * live USDA and Open Food Facts lookups.
  */
 import type { ExtFood, ExtSource, Kind } from './foodSources.js';
+import { correctSearch } from './spelling.js';
 
 const SOURCE: Record<string, ExtSource> = {
   off: 'off', usda_sr: 'usda-sr', usda_foundation: 'usda-foundation', usda_fndds: 'usda-fndds', usda_branded: 'usda-branded',
@@ -91,21 +92,19 @@ const CONTAINS_POOL = 600;
 
 /**
  * Every word must appear in the name. Names that start with the search, official tables and shorter
- * (more generic) names come first. If nothing matches, a typo-tolerant similarity search runs instead.
+ * (more generic) names come first. A misspelled search is corrected and run again (see searchFoodDb).
  *
  * A common word ("milk") matches tens of thousands of products, and reading them all to sort them takes
  * seconds. So only a pool is ranked: every official match, the first names starting with the search, and
  * a capped number of other matches. Searches with fewer matches than the caps still rank all of them.
  */
-export async function searchFoodDb(q: string, page: number, size: number, run: Query | null): Promise<{ foods: ExtFood[]; hasMore: boolean } | null> {
-  if (!run) return null;
-  const key = searchKey(q);
+async function matches(key: string, offset: number, limit: number, run: Query): Promise<Record<string, string | null>[]> {
   const words = key.split(' ').filter((w) => w.length > 1).slice(0, 5);
-  if (!words.length) return { foods: [], hasMore: false };
+  if (!words.length) return [];
   const where = words.map((_, i) => `search_name LIKE $${i + 1}`).join(' AND ');
   const params: unknown[] = words.map((w) => `%${w}%`);
   const n = params.length;
-  let rows = await run(
+  return run(
     `WITH hits AS (
        (SELECT id FROM foods WHERE ${where} AND ${OFFICIAL})
        UNION (SELECT id FROM foods WHERE search_name LIKE $${n + 1} AND ${ONLY} ORDER BY search_name USING ~<~, id LIMIT ${PREFIX_POOL})
@@ -114,10 +113,40 @@ export async function searchFoodDb(q: string, page: number, size: number, run: Q
      SELECT ${COLS} FROM foods JOIN hits USING (id)
      ORDER BY (search_name LIKE $${n + 1}) DESC, is_verified DESC, length(search_name), id
      LIMIT $${n + 2} OFFSET $${n + 3}`,
-    [...params, `${key}%`, size + 1, (page - 1) * size],
+    [...params, `${key}%`, limit, offset],
   );
-  if (!rows.length && page === 1) {
-    rows = await run(`SELECT ${COLS} FROM foods WHERE search_name % $1 AND ${ONLY} ORDER BY similarity(search_name, $1) DESC, is_verified DESC LIMIT $2`, [key, size]);
+}
+
+/** Fewer matches than this for a misspelled search means they are mostly products with the same typo. */
+const FEW = 10;
+
+/**
+ * One page of results. A search with an unknown word and few or no matches ("chiken brest") also gets the
+ * matches for the corrected words; its own matches, if any, stay first on page 1.
+ */
+export async function searchFoodDb(q: string, page: number, size: number, run: Query | null): Promise<{ foods: ExtFood[]; hasMore: boolean } | null> {
+  if (!run) return null;
+  const key = searchKey(q);
+  const offset = (page - 1) * size;
+  const fixed = correctSearch(key);
+  let rows: Record<string, string | null>[];
+  if (!fixed) rows = await matches(key, offset, size + 1, run);
+  else {
+    // Both run side by side, so a typo costs no extra waiting.
+    const [asTyped, corrected] = await Promise.all([
+      matches(key, page === 1 ? 0 : offset, Math.max(size + 1, FEW), run),
+      matches(fixed, offset, size + 1, run),
+    ]);
+    // On later pages, a full page as typed proves the search is a real one.
+    const few = page === 1 ? asTyped.length < FEW : !asTyped.length && (await matches(key, 0, FEW, run)).length < FEW;
+    if (!few) rows = asTyped;
+    else {
+      const more = corrected.length > size;
+      const seen = new Set<string>();
+      const foods = [...(page === 1 ? asTyped : []), ...corrected.slice(0, size)].map(rowToFood)
+        .filter((x): x is ExtFood => !!x && !seen.has(x.id) && !!seen.add(x.id));
+      return { foods, hasMore: more };
+    }
   }
   const foods = rows.slice(0, size).map(rowToFood).filter((x): x is ExtFood => !!x);
   return { foods, hasMore: rows.length > size };

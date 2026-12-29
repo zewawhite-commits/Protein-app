@@ -69,7 +69,7 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
   const page = Math.max(1, Math.min(50, Number(params.get('page')) || 1));
   const size = Math.max(5, Math.min(50, Number(params.get('size')) || 20));
   const want = new Set((params.get('sources') ?? 'usda,off').split(','));
-  const key = `q3:${q.toLowerCase()}|${page}|${size}|${[...want].sort().join(',')}`;
+  const key = `q4:${q.toLowerCase()}|${page}|${size}|${[...want].sort().join(',')}`;
   const hit = await cached(db, key).catch(() => null);
   if (hit) return reply(hit);
 
