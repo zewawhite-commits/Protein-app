@@ -5,12 +5,15 @@ insert into profiles_public (user_id, display_name, username) values ('aaaaaaaa-
 insert into group_members (group_id, user_id) values ('00000000-0000-0000-0000-00000000c0de','aaaaaaaa-0000-0000-0000-000000000000'),('00000000-0000-0000-0000-00000000c0de','bbbbbbbb-0000-0000-0000-000000000000');
 insert into posts (id, group_id, user_id, title) values ('11111111-0000-0000-0000-000000000000','00000000-0000-0000-0000-00000000c0de','aaaaaaaa-0000-0000-0000-000000000000','Ada lunch');
 create or replace function pg_temp.as_user(u text) returns void language plpgsql as $$ begin perform set_config('request.jwt.claim.sub', u, false); end $$;
+-- The app can't call these two helpers (checked at the end), so the test reads them through its own wrappers.
+create function pg_temp.trusted(a uuid, b uuid) returns boolean language sql security definer as 'select public.dm_trusted(a, b)';
+create function pg_temp.banned(t text) returns boolean language sql security definer as 'select public.has_banned(t)';
 \echo '--- 1. B messages A (not followed): lands as a request'
 set role authenticated; select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000000');
 insert into direct_messages (id, recipient, body) values ('22222222-0000-0000-0000-000000000000','aaaaaaaa-0000-0000-0000-000000000000','hi Ada');
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000000');
 select 'A sees msgs: ' || count(*) from direct_messages;
-select 'trusted before accept: ' || public.dm_trusted('aaaaaaaa-0000-0000-0000-000000000000','bbbbbbbb-0000-0000-0000-000000000000');
+select 'trusted before accept: ' || pg_temp.trusted('aaaaaaaa-0000-0000-0000-000000000000','bbbbbbbb-0000-0000-0000-000000000000');
 update direct_messages set read_at = now() where id = '22222222-0000-0000-0000-000000000000';
 select 'read hidden for request (expect t): ' || (read_at is null) from direct_messages;
 select 'A notifications: ' || string_agg(kind, ',') from notifications;
@@ -64,7 +67,7 @@ delete from blocks where blocked = 'bbbbbbbb-0000-0000-0000-000000000000';
 update privacy_settings set dm_from = 'everyone';
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000000');
 insert into direct_messages (recipient, body) values ('aaaaaaaa-0000-0000-0000-000000000000','sorry');
-select 'trusted after unblock (expect f): ' || public.dm_trusted('aaaaaaaa-0000-0000-0000-000000000000','bbbbbbbb-0000-0000-0000-000000000000');
+select 'trusted after unblock (expect f): ' || pg_temp.trusted('aaaaaaaa-0000-0000-0000-000000000000','bbbbbbbb-0000-0000-0000-000000000000');
 \echo '--- 9. Delete conversation for me only'
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000000');
 insert into dm_cleared (other) values ('bbbbbbbb-0000-0000-0000-000000000000');
@@ -84,8 +87,10 @@ select 'B (following) sees posts (expect 1): ' || count(*) from posts;
 \echo '--- 12. Abuse filter and hidden streak'
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000000');
 insert into direct_messages (recipient, body) values ('aaaaaaaa-0000-0000-0000-000000000000','just kys lol');
-select 'skyscraper not blocked (expect t): ' || not public.has_banned('I love skyscrapers');
+select 'skyscraper not blocked (expect t): ' || not pg_temp.banned('I love skyscrapers');
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000000');
 update privacy_settings set show_activity = false;
 update profiles_public set streak = 12 where user_id = 'aaaaaaaa-0000-0000-0000-000000000000';
 select 'streak hidden (expect 0): ' || streak from profiles_public where user_id = 'aaaaaaaa-0000-0000-0000-000000000000';
+\echo '--- 13. Internal helpers are closed to signed-in people'
+select 'can call helpers (expect 0): ' || count(*) from (values ('public.setting_of(uuid)'), ('public.follows_user(uuid,uuid)'), ('public.dm_trusted(uuid,uuid)'), ('public.has_banned(text)')) f(n) where has_function_privilege('authenticated', n, 'execute') or has_function_privilege('anon', n, 'execute');

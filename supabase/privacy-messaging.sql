@@ -71,7 +71,7 @@ begin
     else false end;
 end $$;
 revoke all on function public.setting_of(uuid), public.follows_user(uuid, uuid), public.dm_trusted(uuid, uuid), public.can_message(uuid, uuid) from public, anon;
-grant execute on function public.can_message(uuid, uuid), public.dm_trusted(uuid, uuid) to authenticated;
+grant execute on function public.can_message(uuid, uuid) to authenticated;
 
 -- ───────────────────────── Direct messages: replies, edits, files, delivery ─────────────────────────
 alter table public.direct_messages add column if not exists reply_to uuid references public.direct_messages (id) on delete set null;
@@ -423,3 +423,8 @@ drop trigger if exists block_abuse on public.comments;
 create trigger block_abuse before insert or update on public.comments for each row execute function public.block_abuse();
 drop trigger if exists block_abuse on public.messages;
 create trigger block_abuse before insert or update on public.messages for each row execute function public.block_abuse();
+
+-- ───────────────────────── Internal helpers stay internal ─────────────────────────
+-- Supabase lets signed-in people call every new function by default. These are only used inside the
+-- functions above, and would otherwise tell anyone another person's privacy settings, follows or restrictions.
+revoke all on function public.setting_of(uuid), public.follows_user(uuid, uuid), public.dm_trusted(uuid, uuid), public.has_banned(text) from public, anon, authenticated;
