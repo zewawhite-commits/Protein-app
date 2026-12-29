@@ -8,7 +8,7 @@ import { goBack } from '@/lib/back';
 import { ArrowLeft, Lock, Plus, Search, Trash2, Share2, TriangleAlert } from 'lucide-react';
 import { useHasTier } from '@/lib/perks';
 import { useStore } from '@/store/useStore';
-import { useFoodDb } from '@/lib/hooks';
+import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { searchFoods, splitName } from '@/lib/foods';
 import type { Food, RecipeDef } from '@/lib/types';
 import { cx, fmt } from '@/components/ui';
@@ -151,7 +151,8 @@ export default function RecipeBuilder() {
     toast(`${r.items.length} ingredient${r.items.length === 1 ? '' : 's'} added`);
   };
 
-  const results = useMemo(() => (db && q.trim().length >= 2 ? searchFoods(q, { limit: 6, custom: custom.filter((c) => !c.archived && c.id !== existing?.id) }) : []), [db, q, custom]);
+  const all = useAllFoods(); // more dishes arrive just after the app opens: search again then
+  const results = useMemo(() => (db && q.trim().length >= 2 ? searchFoods(q, { limit: 6, custom: custom.filter((c) => !c.archived && c.id !== existing?.id) }) : []), [db, all, q, custom]); // eslint-disable-line react-hooks/exhaustive-deps
   const rawTotal = items.reduce((s, i) => s + i.grams, 0);
   const cookedGrams = Number(cooked) > 0 ? Number(cooked) : rawTotal;
   const nServings = Math.max(1, Math.round(Number(servings) || 1));

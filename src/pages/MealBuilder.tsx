@@ -2,9 +2,9 @@ import { mayOffer } from '@/lib/tastes';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { goBack } from '@/lib/back';
-import { ArrowLeft, ArrowLeftRight, Check, ChevronDown, Layers, Minus, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, Bookmark, Check, ChevronDown, Layers, ListTree, Minus, Plus, Search, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { useFoodDb } from '@/lib/hooks';
+import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { foodById, splitName } from '@/lib/foods';
 import { searchInOrder } from '@/lib/searchOrder';
 import { foodAllergens } from '@/lib/allergens';
@@ -12,8 +12,9 @@ import { fitsDiet } from '@/lib/goals';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
 import { MEAL_LABELS, isMeal, mealLabel, useMealOptions } from '@/lib/meals';
 import { EXTRA_KEYS } from '@/lib/nutrients';
-import { addOnce, amountText, chooseMeat, foodItem, meatChoices, meatKind, meatPart, nudge, partFood, partItem, plateFor, plateTotals, resize, unitFor, versionsOf, type PlateItem, type PlateSize } from '@/lib/plates';
-import { MORE_PLATES, PLATES, PROTEINS, SIDES, type MeatChoice, type PlatePart, type PlateProfile } from '@/data/plates';
+import { addOnce, alternativesTo, amountText, chooseMeat, cookedName, cookingWays, everydayName, foodItem, ingredientParts, meatChoices, meatKind, meatPart, nudge, partFood, partItem, plateFor, plateTotals, resize, scaleItems, splitItem, unitFor, versionsOf, type PlateItem, type PlateSize } from '@/lib/plates';
+import { EMPTY, canOpen, readDraft, writeDraft, type Plate } from '@/lib/plateDraft';
+import { EXTRAS, MORE_PLATES, PLATES, PROTEINS, SIDES, type MeatChoice, type PlatePart, type PlateProfile } from '@/data/plates';
 import type { Food, LogEntry, Meal } from '@/lib/types';
 import { AllergyTag, useAvoid } from '@/components/Allergy';
 import { IngredientAmount } from '@/components/IngredientAmount';
@@ -22,31 +23,21 @@ import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, tappedTwice, toast } from '@/components/fx';
 import { WorldProducts, closeMatch } from './AddFood';
 
-/** The plate being built, kept while the app is open so leaving the screen doesn't lose it. */
-const DRAFT = 'nutivili-plate';
-interface Plate { items: PlateItem[]; name: string; cooked: string; dish?: string; size: PlateSize }
-const EMPTY: Plate = { items: [], name: '', cooked: '', size: 'regular' };
-function readDraft(): Plate | null {
-  try {
-    const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null') as Partial<Plate> | null;
-    if (!d || !Array.isArray(d.items) || !d.items.length) return null;
-    return { ...EMPTY, ...d, items: d.items.map((i) => ({ ...i, name: i.name ?? splitName(i.food.name).title, unit: i.unit ?? 'g' })) };
-  } catch { return null; }
-}
-const writeDraft = (d: Plate | null) => { try { if (d) sessionStorage.setItem(DRAFT, JSON.stringify(d)); else sessionStorage.removeItem(DRAFT); } catch { /* storage blocked: still works on this screen */ } };
-
 /** A logged or saved food: numbers as they were logged, name and measures from its own record (the plate's short name doesn't say which measures fit). */
-const restore = (foodId: string, snap: LogEntry['food']): Food => { const rec = foodById(foodId) ?? useStore.getState().customFoods.find((c) => c.id === foodId) ?? useStore.getState().remoteFoods[foodId]; return { ...(rec ?? { category: '', portions: [] }), ...snap, name: rec?.name ?? snap.name, id: foodId } as Food; };
+const restore = (foodId: string, snap: LogEntry['food']): Food => { const rec = partFood(foodId) ?? useStore.getState().customFoods.find((c) => c.id === foodId) ?? useStore.getState().remoteFoods[foodId]; return { ...(rec ?? { category: '', portions: [] }), ...snap, name: rec?.name ?? snap.name, id: foodId } as Food; };
 const isProtein = (i: PlateItem) => { const p = i.food.per100; return p.protein >= 8 && (p.protein * 4) / Math.max(p.kcal ?? 0, 1) >= 0.25; };
 const defaultName = (items: PlateItem[]) => items.slice(0, 2).map((i) => i.name).join(' + ') + (items.length > 2 ? ` + ${items.length - 2} more` : '');
 const DAYS = [-1, 0, 1, 2, 3, 4, 5, 6];
 
-type Picker = { kind: 'protein' | 'side' | 'swap'; swap?: string } | null;
+type Picker = { kind: 'protein' | 'side' | 'extra' | 'swap'; swap?: string } | null;
+const SCALES: [number, string][] = [[0.25, '¼'], [0.5, '½'], [0.75, '¾'], [1, 'All of it'], [1.5, '1½×'], [2, '2×']];
 
 /**
  * Build your plate: pick a dish and its usual parts are already on the plate, or add foods one by one.
  * Every part can be changed, swapped or removed; totals always come from the parts. The plate is logged,
- * planned or saved as one meal, and opens here again to change (?edit=<plate>, ?saved=<meal>).
+ * planned or saved as one meal, and opens here again to change (?edit=<plate>, ?saved=<meal>). Any dish opens down
+ * to its ingredients too (?dish=<id>&open=1), as does one already in the diary (?entry=<id>), and what voice, a photo
+ * or Coach found arrives here the same way (?new=1).
  */
 export default function MealBuilder() {
   const nav = useNavigate();
@@ -57,13 +48,15 @@ export default function MealBuilder() {
   const diet = useStore((s) => s.profile?.diet);
   const priority = usePriorityNutrients();
   const editId = params.get('edit');
+  const entryId = params.get('entry');
+  const handed = params.get('new') === '1';
   const savedId = params.get('saved');
   const fromPlanner = params.get('from') === 'planner';
   const urlMeal = params.get('meal');
   const today = todayKey();
 
-  const [draft] = useState(() => (editId || savedId ? null : readDraft()));
-  const [restored, setRestored] = useState(!!draft);
+  const [draft] = useState(() => (editId || savedId || entryId ? null : readDraft()));
+  const [restored, setRestored] = useState(!!draft && !handed);
   const [plate, setPlate] = useState<Plate>(draft ?? EMPTY);
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -75,10 +68,11 @@ export default function MealBuilder() {
   const mealOptions = useMealOptions(meal);
   const { items, dish, size, cooked } = plate;
   const profile = plateFor(dish);
+  const all = useAllFoods();
   const [allPlates, setAllPlates] = useState(false);
   const cuisines = useStore((s) => s.profile?.cuisines);
-  const readyMade = useMemo(() => [...PLATES, ...(db ? MORE_PLATES.flatMap((id) => plateFor(id) ?? []) : [])].filter((p) => versionsOf(p)[0]?.dish === p.dish || !versionsOf(p).length).filter((p) => { const first = partFood(p.parts[0].foodId); return mayOffer(p.name, cuisines) && (!first || (p.meats !== false && !!meatKind(first)) || (fitsDiet(first, diet) && !foodAllergens(first, avoid).length)); }).filter((p) => { const d = foodById(p.dish); return PLATES.includes(p) || !d || (fitsDiet(d, diet) && !foodAllergens(d, avoid).length); }), [db, cuisines, diet, avoid]);
-  const editing = !!editId;
+  const readyMade = useMemo(() => [...PLATES, ...(db ? MORE_PLATES.flatMap((id) => plateFor(id) ?? []) : [])].filter((p) => versionsOf(p)[0]?.dish === p.dish || !versionsOf(p).length).filter((p) => { const first = partFood(p.parts[0].foodId); return mayOffer(p.name, cuisines) && (!first || (p.meats !== false && !!meatKind(first)) || (fitsDiet(first, diet) && !foodAllergens(first, avoid).length)); }).filter((p) => { const d = foodById(p.dish); return PLATES.includes(p) || !d || (fitsDiet(d, diet) && !foodAllergens(d, avoid).length); }), [db, all, cuisines, diet, avoid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const editing = !!editId || !!entryId;
   const patch = (p: Partial<Plate>) => setPlate((x) => ({ ...x, ...p }));
   const setItems = (f: (x: PlateItem[]) => PlateItem[]) => setPlate((x) => ({ ...x, items: f(x.items) }));
 
@@ -96,10 +90,24 @@ export default function MealBuilder() {
   }
   function openDish(p: PlateProfile) {
     const made = partsOf(p, 'regular');
+    // A bigger or smaller serving was chosen before opening it: every part follows.
+    const dishFood = foodById(p.dish), usual = dishFood?.portions[0]?.grams, asked = Number(params.get('g'));
+    const by = usual && asked > 0 && p.dish === params.get('dish') && Math.abs(asked / usual - 1) > 0.02 ? asked / usual : 1;
+    if (by !== 1) made.items = scaleItems(made.items, by);
     setPlate((x) => ({ items: addOnce(made.items, x.dish ? x.items.filter((i) => i.base == null) : x.items), name: !x.name || PLATES.some((q) => q.name === x.name) ? p.name : x.name, cooked: '', dish: p.dish, size: 'regular' }));
     setOpen(null);
     window.scrollTo(0, 0);
     if (made.left.length) toast(`${made.left.join(' and ')} left out to fit your food preferences. You can still add ${made.left.length === 1 ? 'it' : 'them'}.`, { ms: 6000 });
+  }
+
+  /** Opens one part down to its ingredients, in its place. What's on the avoid list stays, marked: it was in the dish. */
+  function openPart(id: string) {
+    const before = plate, item = items.find((i) => i.food.id === id), next = splitItem(items, id);
+    if (!item || !next) return;
+    haptic();
+    setOpen(null);
+    patch({ items: next, name: plate.name || item.name });
+    toast(`${item.name} opened. Change any ingredient.`, { action: { label: 'Undo', run: () => setPlate(before) } });
   }
 
   // Open what the link asks for once the foods are loaded: a logged plate, a saved meal, or a dish.
@@ -114,12 +122,32 @@ export default function MealBuilder() {
       const base = plateFor(ref.dish)?.parts;
       setPlate({ ...EMPTY, name: ref.name, dish: ref.dish, items: list.map((e) => { const food = restore(e.foodId, e.food); return { food, name: base?.find((x) => x.foodId === e.foodId)?.name ?? splitName(e.food.name).title, grams: e.grams, unit: unitFor(food, e.plate?.unit, ref.dish), touched: true, entryId: e.id }; }) });
       setMeal(list[0].meal);
+    } else if (entryId) {
+      const e = s.entries.find((x) => x.id === entryId);
+      if (!e) return;
+      const food = restore(e.foodId, e.food), one: PlateItem = { food, name: splitName(e.food.name).title, grams: e.grams, unit: 'g', touched: true, entryId: e.id };
+      // A plate dish opens as its parts, anything else as its ingredients, both at the amount that was logged.
+      const p = plateFor(e.foodId), whole = p?.parts.reduce((t, x) => t + x.grams, 0) ?? 0;
+      const parts = p?.basis === 'recipe' && p.parts.length > 1 ? scaleItems(p.parts.flatMap((x) => { const f = partFood(x.foodId); return f ? [{ ...partItem(x, f), touched: true }] : []; }), e.grams / whole) : null;
+      setPlate({ ...EMPTY, name: one.name, dish: e.foodId, items: (params.get('open') === '1' && (parts ?? splitItem([one], food.id))) || [one] });
+      setMeal(e.meal);
+      setDate(e.date);
     } else if (savedId) {
       const m = s.savedMeals.find((x) => x.id === savedId);
       if (m) setPlate({ ...EMPTY, name: m.name, dish: m.plate?.dish, items: m.items.map((i) => { const food = restore(i.foodId, i.food); return { food, name: splitName(i.food.name).title, grams: i.grams, unit: unitFor(food, i.unit, m.plate?.dish), touched: true }; }) });
+    } else if (handed) {
+      if (params.get('open') === '1') setPlate((x) => ({ ...x, items: (x.items.length === 1 && splitItem(x.items, x.items[0].food.id)) || x.items }));
     } else {
-      const p = plateFor(params.get('dish'));
-      if (p && !(draft?.dish === p.dish)) { setRestored(false); setPlate({ ...EMPTY }); openDish(p); }
+      const id = params.get('dish'), p = plateFor(id), alone = !p || p.parts.length < 2;
+      if (!id || draft?.dish === id) return;
+      const food = foodById(id) ?? s.customFoods.find((c) => c.id === id) ?? s.remoteFoods[id];
+      if (alone && food) {
+        setRestored(false);
+        const one: PlateItem = { ...foodItem(food, splitName(food.name).title), touched: true };
+        const asked = Number(params.get('g'));
+        if (asked > 0) Object.assign(one, { grams: asked, unit: Math.abs(asked - one.grams) < 0.5 ? one.unit : 'g' });
+        setPlate({ ...EMPTY, name: one.name, dish: id, items: (params.get('open') === '1' && splitItem([one], id)) || [one] });
+      } else if (p) { setRestored(false); setPlate({ ...EMPTY }); openDish(p); }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, ready]);
@@ -127,7 +155,7 @@ export default function MealBuilder() {
 
   const { totals, known } = useMemo(() => plateTotals(items), [items]);
   const noKcal = items.filter((i) => i.food.per100.kcal == null).map((i) => i.name);
-  const setAmount = (id: string, p: Partial<PlateItem>) => setItems((x) => x.map((i) => (i.food.id === id ? { ...i, ...p, touched: true } : i)));
+  const setAmount = (id: string, p: Partial<PlateItem>) => setItems((x) => x.map((i) => (i.food.id === id ? { ...i, ...p, touched: true, ai: undefined } : i)));
   const has = (id: string) => items.some((i) => i.food.id === id);
 
   function add(item: PlateItem) {
@@ -144,10 +172,23 @@ export default function MealBuilder() {
     const inProfile = profile?.parts.find((x) => x.foodId === p.foodId);
     add(partItem(inProfile ?? p, food, inProfile ? profile!.sizes?.[size] ?? 1 : 1, !!inProfile));
   };
-  function pick(food: Food, name: string, part?: PlatePart) {
+  /** Cooked another way: the same food and amount, with that way's own figures. */
+  function setWay(item: PlateItem, way: { way: string; food: Food }) {
+    if (way.food.id === item.food.id) return;
+    if (has(way.food.id)) { toast(`${everydayName(way.food)} is already on your plate`); return; }
+    haptic();
+    setItems((x) => x.map((i) => (i.food.id === item.food.id ? { ...i, food: way.food, name: cookedName(i.name, way.food, way.way), unit: unitFor(way.food, i.unit, undefined), touched: true, ai: undefined } : i)));
+    setOpen(way.food.id);
+  }
+  function setScale(to: number) {
+    haptic();
+    setPlate((x) => ({ ...x, scale: to, items: scaleItems(x.items, to / (x.scale ?? 1)) }));
+  }
+  function pick(food: Food, name: string, part?: PlatePart, sameAmount?: boolean) {
     if (picker?.kind === 'swap' && picker.swap) {
       if (food.id !== picker.swap && has(food.id)) { toast(`${name} is already on your plate`); return; }
-      const next = part ? partItem(part, food) : foodItem(food, name);
+      const was = items.find((i) => i.food.id === picker.swap);
+      const next = sameAmount && was ? { food, name, grams: was.grams, unit: 'g', touched: true } : part ? partItem(part, food) : foodItem(food, name);
       haptic();
       setItems((x) => x.map((i) => (i.food.id === picker.swap ? { ...next, entryId: i.entryId } : i)));
       setPicker(null);
@@ -174,7 +215,9 @@ export default function MealBuilder() {
     }
     const part = meatPart(choice, profile, partFood, suits, way), food = partFood(part.foodId);
     if (!food || food.id === meatNow?.food.id) return;
-    setItems((x) => chooseMeat(x, partItem(part, food, profile?.sizes?.[size] ?? 1, true)));
+    const next = partItem(part, food, profile?.sizes?.[size] ?? 1, true);
+    // In an opened dish the new meat goes in at the weight of the old one.
+    setItems((x) => chooseMeat(x, meatNow && meatNow.base == null ? { food, name: next.name, grams: meatNow.grams, unit: 'g', touched: true } : next));
   }
   function remove(item: PlateItem) {
     haptic();
@@ -182,7 +225,7 @@ export default function MealBuilder() {
     setItems((x) => x.filter((i) => i.food.id !== item.food.id));
     toast(`${item.name} removed`, { action: { label: 'Undo', run: () => patch({ items: before }) } });
   }
-  function startOver() { setPlate(EMPTY); setRestored(false); setOpen(null); }
+  function startOver() { setPlate({ ...EMPTY }); setRestored(false); setOpen(null); }
 
   const future = date > today;
   const list = items.filter((i) => i.grams > 0);
@@ -202,7 +245,9 @@ export default function MealBuilder() {
     const planned = action === 'plan' || future;
     if (action !== 'save' && meal) {
       const id = crypto.randomUUID();
-      for (const i of list) addEntry({ date, meal, food: named(i), grams: i.grams, planned, plate: { id, name: plateName, dish, unit: i.unit } });
+      list.forEach((i, k) => addEntry({ date, meal, food: named(i), grams: i.grams, planned, ...(k === 0 && plate.photoId && { photoId: plate.photoId }), ...(i.ai && { note: 'Portion estimated by AI — edit to your real weight' }), plate: { id, name: plateName, dish, unit: i.unit } }));
+      // A photo kept in the diary without numbers now has its foods.
+      if (plate.photoId) for (const e of useStore.getState().entries) if (e.foodId === 'photo-only' && e.photoId === plate.photoId) removeEntry(e.id, { keepPhoto: true });
     }
     if (action === 'save' || keep) saveMeal(plateName, asSaved().map((x) => ({ ...x, plate: { id: '', name: '', unit: x.unit } }) as unknown as LogEntry), { dish });
     writeDraft(null);
@@ -213,16 +258,18 @@ export default function MealBuilder() {
   /** Changing a logged plate: the same diary entries are updated, so nothing is counted twice. */
   function saveChanges() {
     if (!list.length || tappedTwice('plate')) return;
-    const old = useStore.getState().entries.filter((e) => e.plate?.id === editId && e.date === date && e.meal === meal && !!e.planned === (params.get('plan') === '1'));
+    const old = useStore.getState().entries.filter((e) => (entryId ? e.id === entryId : e.plate?.id === editId && e.date === date && e.meal === meal && !!e.planned === (params.get('plan') === '1')));
     if (!old.length) { toast('This plate is no longer in your diary'); return; }
-    const ref = { id: editId!, name: plateName, dish };
+    // One food that's now several becomes a plate of its own, in the same meal and at the same time.
+    const ref = { id: editId ?? old[0].plate?.id ?? crypto.randomUUID(), name: plateName, dish };
     // A swapped part is a different food, so it becomes a new entry in the same place.
     const same = (e: LogEntry, i: PlateItem) => i.entryId === e.id && e.foodId === i.food.id;
     for (const e of old) if (!list.some((i) => same(e, i))) removeEntry(e.id, { keepPhoto: true });
+    let photo = list.some((i) => old.some((e) => e.photoId && same(e, i))) ? undefined : old.find((e) => e.photoId)?.photoId;
     for (const i of list) {
       const e = old.find((x) => same(x, i));
       if (e) updateEntry(e.id, { grams: i.grams, plate: { ...ref, unit: i.unit } });
-      else addEntry({ date, meal: meal!, food: named(i), grams: i.grams, planned: old[0].planned, time: old[0].time, plate: { ...ref, unit: i.unit } });
+      else { addEntry({ date, meal: old[0].meal, food: named(i), grams: i.grams, planned: old[0].planned, time: old[0].time, ...(photo && { photoId: photo }), plate: { ...ref, unit: i.unit } }); photo = undefined; }
     }
     haptic([10, 30, 10]);
     toast(`${plateName} updated`);
@@ -230,9 +277,15 @@ export default function MealBuilder() {
   }
 
   const offered = profile ? [...profile.parts, ...profile.sides].filter((p) => { const f = !has(p.foodId) && partFood(p.foodId); return f && !(meats.length && meatKind(f)); }) : [];
-  const onlyDish = !profile && items.length === 1 && items[0].food.source === 'recipe' ? items[0] : null;
+  /** Which parts have a recipe of their own to open. */
+  const opens = useMemo(() => new Set(items.filter((i) => canOpen(i.food, i.grams)).map((i) => i.food.id)), [items]);
+  // One food without an ingredient list (a packet, a food-table dish): dishes of ours like it can be changed inside.
+  const closed = items.length === 1 && !opens.size && /mixed|dish|meal|soup|pizza|burger|sandwich|fast/i.test(`${items[0].food.category} ${items[0].food.name}`) && !ingredientParts(items[0].food, 100) ? items[0] : null;
+  const like = useMemo(() => (db && closed ? searchInOrder(splitName(closed.food.name).title.split(',')[0], { limit: 30 }).filter((f) => f.source === 'recipe' && f.id !== closed.food.id && fitsDiet(f, diet) && !foodAllergens(f, avoid).length).slice(0, 3) : []), [db, closed?.food.id, diet, avoid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const original = dish && !editing && !savedId && !handed ? foodById(dish) : undefined;
+  const mine = useStore((s) => s.savedMeals);
   const weight = items.reduce((t, i) => t + i.grams, 0);
-  const gone = ready && (editing || !!savedId) && !items.length && !plate.name;
+  const gone = ready && (editing && !plate.dish || !!savedId) && !items.length && !plate.name;
 
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-36">
@@ -251,8 +304,14 @@ export default function MealBuilder() {
 
       {!items.length && !gone && (
         <section data-testid="plate-start">
-          <p className="px-1 text-[15px] text-silver">Pick a dish and its usual parts go on the plate. Then choose your meat or fish, and change, add or remove anything.</p>
+          <p className="px-1 text-[15px] text-silver">Pick any dish from any country and its usual parts go on the plate. Then change, swap, add or take out anything, down to the ingredients.</p>
           <div className="mt-3"><FoodSearch autoFocus={!editing} onPick={pick} placeholder="Search a dish or food, e.g. thali" /></div>
+          {mine.length > 0 && (
+            <div className="mt-5" data-testid="my-dishes">
+              <h2 className="px-1 text-[17px] font-bold">Saved by you</h2>
+              <div className="mt-2 flex flex-wrap gap-2">{mine.slice(0, 6).map((m) => <button key={m.id} disabled={!db} onClick={() => { haptic(); setPlate({ ...EMPTY, name: m.name, dish: m.plate?.dish, items: m.items.map((i) => { const food = restore(i.foodId, i.food); return { food, name: splitName(i.food.name).title, grams: i.grams, unit: unitFor(food, i.unit, m.plate?.dish), touched: true }; }) }); }} className="chip !h-11 max-w-full text-[14px]"><Bookmark size={14} className="shrink-0" /> <span className="truncate">{m.name}</span></button>)}</div>
+            </div>
+          )}
           <h2 className="mt-5 px-1 text-[17px] font-bold">Ready-made plates</h2>
           <ul className="mt-2 space-y-2">
             {(allPlates ? readyMade : readyMade.slice(0, 7)).map((p) => (
@@ -264,7 +323,7 @@ export default function MealBuilder() {
             ))}
           </ul>
           {!allPlates && readyMade.length > 7 && <button onClick={() => setAllPlates(true)} className="mt-1 flex h-12 w-full items-center justify-center text-[14px] font-semibold text-accent" data-testid="more-plates">Show {readyMade.length - 7} more plates</button>}
-          <p className="mt-2 px-1 text-[13px] text-silver">Thousands of other dishes open the same way: search for one above.</p>
+          <p className="mt-2 px-1 text-[13px] text-silver">Over 12,000 other dishes open the same way: search for one above.</p>
         </section>
       )}
 
@@ -284,7 +343,13 @@ export default function MealBuilder() {
               </div>
             )}
             {profile && !editing && !savedId && <p className="mt-2 text-[13px] text-silver">{profile.basis === 'recipe' ? 'Amounts from our stored recipe for this dish.' : 'Amounts are typical, not measured.'} Change them to match your plate.</p>}
-            {onlyDish && <p className="mt-2 text-[13px] text-silver" data-testid="no-breakdown">We don’t have the separate parts of this dish yet, so it counts as one food. Add anything you had with it below.</p>}
+            {closed && (
+              <div className="mt-2 text-[13px] text-silver" data-testid="no-breakdown">
+                <p>We don’t have an ingredient list for this one, so it counts as one food. You can add to it{like.length ? ', or start from a dish you can change inside:' : ' below.'}</p>
+                {like.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1.5">{like.map((f) => <button key={f.id} onClick={() => { haptic(); const p = plateFor(f.id); if (p && p.parts.length > 1) { setPlate({ ...EMPTY }); openDish(p); return; } const one = { ...foodItem(f, splitName(f.name).title), touched: true }; setPlate({ ...EMPTY, name: one.name, dish: f.id, items: splitItem([one], f.id) ?? [one] }); }} className="chip !h-auto min-h-10 py-1.5 text-left text-[13px]">{splitName(f.name).title}</button>)}</div>}
+              </div>
+            )}
+            {items.some((i) => i.ai) && <p className="mt-2 rounded-2xl bg-raised px-3.5 py-2.5 text-[13px]" data-testid="plate-ai"><b>AI estimate.</b> <span className="text-silver">AI named these foods and guessed their weights from your photo. Check each one and correct what’s wrong. The nutrition comes from the food database.</span></p>}
 
             {meats.length > 0 && (
               <div className="mt-3" data-testid="plate-meat">
@@ -306,7 +371,7 @@ export default function MealBuilder() {
                 <li key={i.food.id} className="px-1 py-3" data-testid="plate-part">
                   <div className="flex items-start gap-2">
                     <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-x-2 text-[16px] font-semibold">{i.name}<AllergyTag food={i.food} /></span>
+                      <span className="flex flex-wrap items-center gap-x-2 text-[16px] font-semibold">{i.name}<AllergyTag food={i.food} />{i.ai && <span className="rounded-full border border-dashed border-silver/60 px-2 text-[11px] font-semibold text-silver">AI estimate</span>}</span>
                       <span className="num block text-[13px] text-silver">{i.food.per100.kcal == null ? 'Calories unknown' : `${fmt((i.food.per100.kcal * i.grams) / 100)} kcal`} · {fmt((i.food.per100.protein * i.grams) / 100, 1)} g protein</span>
                     </span>
                     <button onClick={() => setPicker({ kind: 'swap', swap: i.food.id })} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-silver active:bg-raised" aria-label={`Swap ${i.name}`}><ArrowLeftRight size={17} /></button>
@@ -320,6 +385,12 @@ export default function MealBuilder() {
                     <button onClick={() => { haptic(); setAmount(i.food.id, { grams: nudge(i, 1) }); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised" aria-label={`More ${i.name}`}><Plus size={17} /></button>
                   </div>
                   {open === i.food.id && <ExactAmount item={i} onChange={(p) => setAmount(i.food.id, p)} />}
+                  {open === i.food.id && cookingWays(i.food).length > 1 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={`How was the ${i.name.toLowerCase()} cooked?`} data-testid="part-ways">
+                      {cookingWays(i.food).map((w) => <button key={w.way} role="radio" aria-checked={w.food.id === i.food.id} onClick={() => setWay(i, w)} className={cx('chip !h-10 !px-3 text-[13px]', w.food.id === i.food.id && 'chip-on')}>{w.way}</button>)}
+                    </div>
+                  )}
+                  {opens.has(i.food.id) && <button onClick={() => openPart(i.food.id)} className="mt-1 flex min-h-11 items-center gap-1.5 text-[14px] font-semibold text-accent" data-testid="open-part" aria-label={`Change what’s in ${i.name}`}><ListTree size={16} /> Change what’s in it</button>}
                 </li>
               ))}
             </ul>
@@ -330,10 +401,18 @@ export default function MealBuilder() {
                 <div className="mt-1.5 flex flex-wrap gap-1.5">{offered.map((p) => <button key={p.foodId} onClick={() => addPart(p)} className="chip !h-10 text-[14px]"><Plus size={14} /> {p.name}</button>)}</div>
               </div>
             )}
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <button onClick={() => setPicker({ kind: 'protein' })} className="btn-ghost !h-12 !px-2 text-[15px]" data-testid="add-protein"><Plus size={16} /> Add protein</button>
-              <button onClick={() => setPicker({ kind: 'side' })} className="btn-ghost !h-12 !px-2 text-[15px]" data-testid="add-side"><Plus size={16} /> Add a side</button>
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              <button onClick={() => setPicker({ kind: 'protein' })} className="btn-ghost !h-12 !gap-1 !px-1 text-[14px]" data-testid="add-protein"><Plus size={15} /> Protein</button>
+              <button onClick={() => setPicker({ kind: 'side' })} className="btn-ghost !h-12 !gap-1 !px-1 text-[14px]" data-testid="add-side"><Plus size={15} /> Side</button>
+              <button onClick={() => setPicker({ kind: 'extra' })} className="btn-ghost !h-12 !gap-1 !px-1 text-[14px]" data-testid="add-extra"><Plus size={15} /> Extra</button>
             </div>
+            {!(profile?.sizes && items.some((i) => i.base != null)) && (
+              <div className="mt-4" data-testid="plate-scale">
+                <p id="scale-label" className="text-[14px] font-semibold">How much of all this did you have?</p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="scale-label">{SCALES.map(([v, l]) => <button key={v} role="radio" aria-checked={(plate.scale ?? 1) === v} onClick={() => setScale(v)} className={cx('chip !h-10 !px-3 text-[14px]', (plate.scale ?? 1) === v && 'chip-on')}>{l}</button>)}</div>
+              </div>
+            )}
+            {original && (canOpen(original) || !!profile) && items.some((i) => i.touched || i.base == null) && <button onClick={() => { const before = plate; haptic(); if (profile && profile.parts.length > 1) { setPlate({ ...EMPTY }); openDish(profile); } else { const one = { ...foodItem(original, splitName(original.name).title), touched: true }; setPlate({ ...EMPTY, name: one.name, dish, items: [one] }); } toast('Back to the original dish', { action: { label: 'Undo', run: () => setPlate(before) } }); }} className="mt-2 flex min-h-11 items-center text-[14px] font-semibold text-silver" data-testid="plate-original">Put the original dish back</button>}
           </section>
 
           <section className="card mt-3 p-4" data-testid="plate-nutrition">
@@ -361,22 +440,24 @@ export default function MealBuilder() {
         </>
       )}
 
-      <Sheet open={!!picker} onClose={() => setPicker(null)} title={picker?.kind === 'protein' ? 'Add protein' : picker?.kind === 'swap' ? `Swap ${items.find((i) => i.food.id === picker.swap)?.name ?? ''}` : 'Add a side'}>
+      <Sheet open={!!picker} onClose={() => setPicker(null)} title={picker?.kind === 'protein' ? 'Add protein' : picker?.kind === 'swap' ? `Swap ${items.find((i) => i.food.id === picker.swap)?.name ?? ''}` : picker?.kind === 'extra' ? 'Add an ingredient' : 'Add a side'}>
         {picker && (() => {
           const swapping = items.find((i) => i.food.id === picker.swap);
           const mine = items.filter(isProtein);
           const wantProtein = picker.kind === 'protein' || (!!swapping && isProtein(swapping));
-          const ideas = (wantProtein ? PROTEINS : SIDES).flatMap((p) => { const food = foodById(p.foodId); return food && !has(p.foodId) && fitsDiet(food, diet) && !foodAllergens(food, avoid).length ? [{ p, food }] : []; });
+          const instead = swapping ? alternativesTo(swapping.food, (f) => suits(f) && !has(f.id)) : [];
+          const ideas = (picker.kind === 'extra' ? EXTRAS : wantProtein ? PROTEINS : SIDES).flatMap((p) => { const food = foodById(p.foodId); return food && !has(p.foodId) && fitsDiet(food, diet) && !foodAllergens(food, avoid).length ? [{ p, food }] : []; });
           return (
             <div className="pb-2" data-testid="plate-picker">
               {picker.kind === 'protein' && mine.length > 0 && <p className="mb-3 rounded-2xl bg-raised px-4 py-3 text-[14px]">Already on your plate: <b>{mine.map((i) => i.name).join(', ')}</b>. What you pick here is added as well. To change {mine.length === 1 ? 'it' : 'one'} instead, use <ArrowLeftRight size={13} className="inline" aria-label="Swap" /> on the plate.</p>}
-              <FoodSearch onPick={pick} placeholder={wantProtein ? 'Search, e.g. goat, turkey, prawns' : 'Search any food'}
-                empty={<ul className="card mt-3 divide-y divide-line p-1">{ideas.map(({ p, food }) => (
+              <FoodSearch onPick={pick} placeholder={picker.kind === 'extra' ? 'Search, e.g. mushrooms, cheese' : wantProtein ? 'Search, e.g. duck, turkey, prawns' : 'Search any food'}
+                empty={<>{instead.length > 0 && <div className="mt-3" data-testid="swap-similar"><p className="px-1 text-[14px] font-semibold">Something like it <span className="font-normal text-silver">(same amount, {amountText({ ...swapping!, unit: 'g' })})</span></p><div className="mt-2 flex flex-wrap gap-1.5">{instead.map((a) => <button key={a.food.id} onClick={() => pick(a.food, a.name, undefined, true)} className="chip !h-11 text-[14px]">{a.name}</button>)}</div></div>}
+                  <ul className="card mt-3 divide-y divide-line p-1">{ideas.map(({ p, food }) => (
                   <li key={p.foodId}><button onClick={() => pick(food, p.name, p)} className="flex min-h-12 w-full items-center gap-3 px-3 py-2.5 text-left">
                     <span className="min-w-0 flex-1"><span className="block font-semibold">{p.name}</span><span className="num block text-[13px] text-silver">{amountText({ food, unit: p.unit, grams: p.grams })} · {fmt(((food.per100.kcal ?? 0) * p.grams) / 100)} kcal · {fmt((food.per100.protein * p.grams) / 100)} g protein</span></span>
                     <Plus size={18} className="shrink-0 text-accent" />
                   </button></li>
-                ))}</ul>} />
+                ))}</ul></>} />
             </div>
           );
         })()}
@@ -443,7 +524,8 @@ function FoodSearch({ onPick, placeholder, empty, autoFocus }: { onPick: (f: Foo
   const { db } = useFoodDb();
   const custom = useStore((s) => s.customFoods);
   const [q, setQ] = useState('');
-  const results = useMemo(() => (db && q.trim().length > 1 ? searchInOrder(q, { limit: 15, custom }) : []), [db, q, custom]);
+  const all = useAllFoods(); // more dishes arrive just after the app opens: search again then
+  const results = useMemo(() => (db && q.trim().length > 1 ? searchInOrder(q, { limit: 15, custom }) : []), [db, all, q, custom]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <label className="relative block">

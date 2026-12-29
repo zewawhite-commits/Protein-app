@@ -11,7 +11,7 @@ import { useFoodDb, usePhotoUrl } from '@/lib/hooks';
 import { deletePhoto, getPhoto, resizeImage, savePhoto } from '@/lib/photos';
 import { recognizeFollowUp, recognizeLeftovers, recognizeMenuUrl, matchItem, matchItems, pickKey, portionConfidence, recognizeMenu, sendFeedback, PremiumRequiredError, SignInRequiredError, readLabelPhoto, recognizePhoto, recognizeText, RecognitionUnavailableError, ScanLimitError, type MatchedItem } from '@/lib/recognize-client';
 import { refreshPremium } from '@/lib/premium';
-import { searchFoods, splitName } from '@/lib/foods';
+import { searchFoods, splitName, loadAllFoods } from '@/lib/foods';
 import { todayKey } from '@/lib/dates';
 import type { Food, Per100 } from '@/lib/types';
 import { FoodSheet } from '@/components/FoodSheet';
@@ -31,7 +31,11 @@ import { EXTRA_KEYS } from '@/lib/nutrients';
 import { AllergyTag } from '@/components/Allergy';
 import { MealDateSheet, MEAL_PARAM } from '@/components/MealDateSheet';
 import { MEAL_LABELS } from '@/lib/meals';
-import { History as HistoryIcon, Bookmark, CalendarPlus, Trash2 } from 'lucide-react';
+import { handOver } from '@/lib/plateDraft';
+import { dishForWithout } from '@/lib/without';
+import { withoutParts } from '@/lib/plates';
+import { servingOf } from '@/lib/plantProtein';
+import { History as HistoryIcon, Bookmark, Layers, CalendarPlus, Trash2 } from 'lucide-react';
 import { Sheet } from '@/components/ui';
 
 const MEAL_LABEL = (m: Meal) => MEAL_LABELS[m];
@@ -64,6 +68,8 @@ export default function Snap() {
   const scanId = useRef(`s${Date.now()}`);
   // What happened to this scan (Added to Diary / Saved for later / Planned for …), kept in Scan history.
   const [scanStatus, setScanStatusState] = useState<ScanStatus | undefined>();
+  /** Read on the phone from the person's own words: their amounts, not an AI estimate. */
+  const [onPhone, setOnPhone] = useState(false);
   const mark = (st: ScanStatus, id = scanId.current) => { if (id === scanId.current) setScanStatusState(st); setScanStatus(id, st); };
 
   const [phase, setPhase] = useState<Phase>(params.get('mode') === 'describe' ? 'describe' : 'camera');
@@ -92,7 +98,7 @@ export default function Snap() {
   useEffect(() => () => {
     const id = photoRef.current;
     // Handing the photo to manual search (/add?photo=…) keeps it; that page cleans up instead.
-    if (window.location.pathname.startsWith(`${import.meta.env.BASE_URL}add`)) return;
+    if (window.location.pathname.startsWith(`${import.meta.env.BASE_URL}add`) || window.location.pathname.startsWith(`${import.meta.env.BASE_URL}meal`)) return;
     if (id && !useStore.getState().entries.some((e) => e.photoId === id)) void deletePhoto(id);
   }, []);
 
@@ -120,16 +126,21 @@ export default function Snap() {
   /** Free, on-phone reading of a description: each food matched in the database, amounts from its servings. */
   async function describeLocally(text: string) {
     setPhase('analyzing');
+    setOnPhone(true);
     await waitForDb();
     const said = parseSaid(text);
     if (!said.length) { setError('Say or type the foods, e.g. “2 eggs and a cup of rice”.'); setPhase('error'); return; }
-    const ms = matchItems(asRecognition(said), custom, useStore.getState().picks).map((m, i) => {
-      const f = m.candidates[0];
+    const ms = matchItems(asRecognition(said), custom, useStore.getState().picks).flatMap((m, i) => {
+      const f = dishForWithout(said[i].text, m.candidates[0], said[i].without);
       const stated = f && (said[i].qty != null || said[i].unit) ? gramsFor(f, said[i].qty, said[i].unit, said[i].size) : null;
       // Nothing said about the amount: their own last amount of this food, if they've logged it before.
       const usual = f && !stated && said[i].qty == null && !said[i].unit ? lastAmount(useStore.getState().entries, f) : null;
       const g = stated ?? (usual ? { grams: usual } : f ? gramsFor(f, null, null) : null);
-      return g ? { ...m, item: { ...m.item, estimatedGrams: g.grams, gramsLow: g.grams, gramsHigh: g.grams, confidence: 'high' as const } } : m;
+      const sized = (x: typeof m, grams: number) => ({ ...x, item: { ...x.item, estimatedGrams: grams, gramsLow: grams, gramsHigh: grams, confidence: 'high' as const } });
+      // "Lasagne without cheese": the ingredients that are left, each with its own amount.
+      const left = f && said[i].without ? withoutParts(f, g?.grams ?? servingOf(f).grams, said[i].without!) : null;
+      if (left) return left.map((x) => sized({ ...m, item: { ...m.item, name: x.name }, candidates: [x.food] }, x.grams));
+      return [g ? sized(m, g.grams) : m];
     });
     setIsMenu(false);
     setNote('Found on your phone from what you described. Check each food and amount — anything without an amount needs one.');
@@ -144,6 +155,7 @@ export default function Snap() {
     setRetryable(false);
     setIsMenu(false);
     setPhase('analyzing');
+    setOnPhone(false);
     try {
       await refreshPremium();
       const token = useStore.getState().premium?.token ?? premiumToken;
@@ -178,6 +190,7 @@ export default function Snap() {
   async function analyseMenuUrl(url: string) {
     setRetryable(false);
     setPhase('analyzing');
+    setOnPhone(false);
     try {
       const result = await recognizeMenuUrl(url);
       setIsMenu(true);
@@ -199,6 +212,7 @@ export default function Snap() {
     // Show progress straight away, before any saving or resizing.
     setRetryable(false);
     setPhase('analyzing');
+    setOnPhone(false);
     let small: Blob | undefined;
     let id = savedId;
     // Saving the photo on the phone is a nice-to-have (retry, diary thumbnails). If storage is
@@ -275,7 +289,8 @@ export default function Snap() {
     new Promise<void>((resolve) => {
       const tick = () => (dbRef.current ? resolve() : setTimeout(tick, 100));
       tick();
-    });
+    // The world's other dishes load just after the main list: give them a few seconds, but never hold a result back for long.
+    }).then(() => Promise.race([loadAllFoods().catch(() => {}), new Promise((r) => setTimeout(r, 6000))]));
 
   function retake() {
     if (photoId && !entries.some((e) => e.photoId === photoId)) void deletePhoto(photoId);
@@ -353,7 +368,7 @@ export default function Snap() {
         <p className="mt-1 text-[15px] text-silver">Type or say what you ate — at home or eating out. We’ll find each food; you check the amounts.</p>
         <textarea autoFocus value={described} onChange={(e) => setDescribed(e.target.value)} maxLength={500} rows={4} placeholder="e.g. 2 scrambled eggs, a slice of wholemeal toast and a latte" className="field mt-5 !h-auto resize-none py-4 text-[17px]" />
         <div className="mt-3 flex flex-wrap gap-2">
-          {['Chicken Caesar salad', 'Bowl of porridge with banana', 'Cheeseburger and fries', 'Restaurant chicken tikka masala with rice and naan'].map((x) => (
+          {['Chicken Caesar salad', 'Bowl of porridge with banana', 'Cheeseburger and fries', 'Chicken tikka masala with rice'].map((x) => (
             <button key={x} onClick={() => setDescribed(x)} className="chip !h-9">{x}</button>
           ))}
         </div>
@@ -396,6 +411,10 @@ export default function Snap() {
           haptic();
           if (servings !== 1) setMatches((ms) => ms.map((m) => ({ ...m, item: { ...m.item, estimatedGrams: Math.round(m.item.estimatedGrams * servings), gramsLow: Math.round(m.item.gramsLow * servings), gramsHigh: Math.round(m.item.gramsHigh * servings) } })));
           setFixing(true);
+        }}
+        onPlate={(rows, extras, name) => {
+          haptic();
+          nav(handOver([...rows, ...extras].map((r) => ({ ...r, ai: !onPhone })), { name, date, photoId }));
         }}
         onDone={(rows, extras) => setAsk({ title: 'Add to diary', cta: `Add ${rows.length + extras.length} food${rows.length + extras.length > 1 ? 's' : ''} to diary`, run: (m, d) => {
           dropDiaryEntry();
@@ -1201,7 +1220,8 @@ function dishName(names: string[]): string {
  * then Fix results (every food, weight and hidden extra) or Done (logs it all).
  * Numbers come from the matched database records × the AI's weight estimate.
  */
-function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFix, onDone, onFollowUp, onPlan, onSaveLater, onHistory, onRecipe, onAsk, status }: {
+function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFix, onDone, onFollowUp, onPlan, onPlate, onSaveLater, onHistory, onRecipe, onAsk, status }: {
+  onPlate: (rows: { food: Food; grams: number }[], extras: { food: Food; grams: number }[], name: string) => void;
   status?: ScanStatus;
   onPlan: (rows: { food: Food; grams: number }[], extras: { food: Food; grams: number }[]) => void;
   onSaveLater: (rows: { food: Food; grams: number }[], extras: { food: Food; grams: number }[], name: string) => void;
@@ -1318,6 +1338,7 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
         )}
         {!missing && (
           <div className="mt-4 flex flex-wrap gap-2">
+            <button onClick={() => onPlate(usable, extras, dishName(matches.map((m) => m.item.name)))} className="chip !h-10 text-[14px]" data-testid="scan-plate"><Layers size={15} /> Change what’s in it</button>
             <button onClick={onRecipe} className="chip !h-10 text-[14px]" data-testid="scan-recipe">Create recipe</button>
             <button onClick={() => onAsk(`About my scanned meal "${dishName(matches.map((m) => m.item.name))}": ${usable.map((r) => `${r.name} ~${r.grams} g`).join(', ')}. How does it fit my day, and what could I change?`)} className="chip !h-10 text-[14px]" data-testid="scan-ask">Ask Coach about it</button>
             <button onClick={() => { const txt = `${dishName(matches.map((m) => m.item.name))}: ${fmt(t.kcal)} kcal · ${fmt(t.protein)} g protein · ${fmt(t.carbs)} g carbs · ${fmt(t.fat)} g fat (estimate, Nutivili AI)`; if (navigator.share) void navigator.share({ text: txt }).catch(() => undefined); else void navigator.clipboard?.writeText(txt).then(() => toast('Nutrition copied')); }} className="chip !h-10 text-[14px]">Share nutrition</button>

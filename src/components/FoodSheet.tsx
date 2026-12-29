@@ -9,7 +9,7 @@ import { NO_MEAL, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
 import { rememberMeal } from '@/lib/meals';
 import { aiHeaders } from '@/lib/premium';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, ChevronDown, ExternalLink, Heart, ImagePlus, Minus, Plus, Trash2, Copy, ArrowLeftRight, Scale, Mic, ShoppingBasket, Layers } from 'lucide-react';
 import type { CustomFood, Food, LogEntry, Meal, Per100 } from '@/lib/types';
@@ -19,7 +19,8 @@ import { EXTRA_KEYS } from '@/lib/nutrients';
 import { GroupedNutrientList, MACRO_COLOR, PriorityGlance, usePriorityNutrients } from './Nutrients';
 import { boneInFood, counterparts, dataQuality, similarFoods, sourceInfo, splitName } from '@/lib/foods';
 import { fitsDiet } from '@/lib/goals';
-import { plateFor } from '@/lib/plates';
+import { ingredientParts, plateFor } from '@/lib/plates';
+import { handOver } from '@/lib/plateDraft';
 import { foodAllergens } from '@/lib/allergens';
 import { useAvoid } from './Allergy';
 import { deletePhoto, savePhoto } from '@/lib/photos';
@@ -150,7 +151,23 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   const n = nutrientsFor(per100, g);
   // Share of calories from carbs, fat and protein (4 / 9 / 4 kcal per gram), like a food label pie.
   const split = (() => { const c = (per100.carbs ?? 0) * 4, f = (per100.fat ?? 0) * 9, p = per100.protein * 4, t = c + f + p; return t > 0 && per100.carbs != null && per100.fat != null ? { carbs: c / t, fat: f / t, protein: p / t } : null; })();
+  const nav = useNavigate();
   const { title, detail } = splitName(food.name);
+  /** Every dish can be changed on the plate screen, before it's logged or after: its parts, its ingredients, or what goes with it. */
+  const inside = useMemo(() => {
+    if (!db || food.id === 'photo-only') return null;
+    const p = plateFor(food.id), parts = p && p.parts.length > 1 ? p.parts : null;
+    const list = parts ?? ingredientParts(food, 100);
+    const names = (list ?? []).filter((x) => x.grams >= 2 || !!parts).slice(0, 4).map((x) => x.name.replace(/ \(.*\)$/, '').toLowerCase());
+    const text = names.length ? `Add, swap or take out anything: ${names.join(', ')}${(list?.length ?? 0) > names.length ? ' and more' : ''}.` : 'Put it on a plate with other foods, each with its own amount.';
+    const title = names.length ? 'Change what’s in it' : 'Had something with it?';
+    if (entry?.plate) return { title: `Part of ${entry.plate.name}.`, text: 'Change the whole plate.', to: `/meal?edit=${entry.plate.id}&date=${entry.date}&meal=${entry.meal}${entry.planned ? '&plan=1' : ''}` };
+    if (entry) return { title, text, to: `/meal?entry=${entry.id}&date=${entry.date}${names.length ? '&open=1' : ''}` };
+    const q = `&date=${date}${meal ? `&meal=${meal}` : ''}${preset?.plan ? '&from=planner' : ''}`;
+    // Foods found online or made by the person travel as they are; the app's own open by their id.
+    if (!db.byId.has(food.id)) return { title, text, to: '/meal', hand: () => handOver([{ food, grams: g > 0 ? g : preset?.aiEstimate ?? 100, ai: !g && !!preset?.aiEstimate }], { photoId: preset?.photoId, name: title === 'Change what’s in it' ? splitName(food.name).title : '', date, meal, plan: preset?.plan }) + (names.length ? '&open=1' : '') };
+    return { title, text, to: `/meal?dish=${encodeURIComponent(food.id)}${g > 0 ? `&g=${Math.round(g * 10) / 10}` : ''}${names.length ? '&open=1' : ''}${q}` };
+  }, [db, food, entry, date, meal, g, preset]); // eslint-disable-line react-hooks/exhaustive-deps
   const alt = useMemo(() => (db ? counterparts(food, db.foods) : []), [db, food]);
   const alcohol = alcoholPer100(food.name, food.per100, food.category);
   // Measured "weighed with bone" record for meat and fish, so a bone-in weight isn't counted as all meat.
@@ -558,11 +575,9 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         )}
       </div>
 
-      {!entry && plateFor(food.id) && [...plateFor(food.id)!.parts.slice(1), ...plateFor(food.id)!.sides].length > 0 && (
-        <Link to={`/meal?dish=${food.id}&date=${date}${meal ? `&meal=${meal}` : ''}${preset?.plan ? '&from=planner' : ''}`} onClick={onClose} className="flex min-h-12 items-center gap-3 rounded-2xl bg-accent/10 px-4 py-3 text-[14px]" data-testid="open-as-plate">
-          <Layers size={18} className="shrink-0 text-accent" /><span className="min-w-0 flex-1">{plateFor(food.id)!.parts.length > 1
-            ? <><b>Change what’s in it?</b> Open it as a plate: {plateFor(food.id)!.parts.map((p) => p.name.toLowerCase()).join(', ')}.</>
-            : <><b>Had it with sides?</b> Open it as a plate and add {plateFor(food.id)!.sides.slice(0, 3).map((p) => p.name.toLowerCase()).join(', ')} or anything else.</>}</span>
+      {inside && (
+        <Link to={inside.to} onClick={(e) => { if (inside.hand) { e.preventDefault(); nav(inside.hand()); } onClose(); }} className="flex min-h-12 items-center gap-3 rounded-2xl bg-accent/10 px-4 py-3 text-[14px]" data-testid="open-as-plate">
+          <Layers size={18} className="shrink-0 text-accent" /><span className="min-w-0 flex-1"><b>{inside.title}</b> {inside.text}</span>
         </Link>
       )}
       {/* Meal */}

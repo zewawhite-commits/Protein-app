@@ -6,6 +6,8 @@
  */
 import { asRecognition, boneInQuery, detailQuery, detailQuestion, gramsFor, lastAmount, naturalServings, parseAmount, parseSaid, questionFor, soupProteinQuestion, type SaidFood } from './describe';
 import { allFoods, boneInFood, isCurated, matchIsConfident, searchFoods, splitName } from './foods';
+import { everydayName, withoutParts, type PlateItem } from './plates';
+import { dishForWithout } from './without';
 import { matchItems } from './recognize-client';
 import { isNigerian } from './tastes';
 import type { CustomFood, Food, LogEntry } from './types';
@@ -156,7 +158,9 @@ export function amountText(l: Pick<VoiceLine, 'grams' | 'serving' | 'count'>): s
 }
 
 const lineFor = (said: SaidFood, ctx: VoiceCtx): VoiceLine => {
-  const { options, unsure } = foodsFor(said, ctx);
+  const found = foodsFor(said, ctx), unsure = found.unsure;
+  const better = unsure ? undefined : dishForWithout(said.text, found.options[0], said.without);
+  const options = better && better !== found.options[0] ? [better, ...found.options.filter((f) => f.id !== better.id)].slice(0, 6) : found.options;
   const food = options[0] ?? null;
   const base: VoiceLine = { key: newKey(), said, heard: JSON.stringify(said), food, options, grams: null, serving: null, count: null, unsure, asked: {} };
   return food && !unsure && said.qty != null ? withAmount(base, gramsFor(food, said.qty, said.unit, said.size)) : base;
@@ -182,6 +186,12 @@ export function understand(text: string, ctx: VoiceCtx, before: VoiceLine[] = []
   }
   return lines;
 }
+
+/** "Chicken pasta without cheese": what's left of that dish, or null when nothing was left out (or it never had any). */
+export const partsSaid = (l: Pick<VoiceLine, 'food' | 'grams' | 'said' | 'unsure'>): PlateItem[] | null =>
+  (l.food && l.grams && !l.unsure && l.said.without?.length ? withoutParts(l.food, l.grams, l.said.without) : null);
+/** What that dish is called in the diary: "Chicken pasta, no cheese". */
+export const saidName = (l: Pick<VoiceLine, 'food' | 'said'>): string => `${l.food!.source === 'recipe' ? shortName(l.food!) : everydayName(l.food!)}, no ${l.said.without!.join(' or ')}`;
 
 /** The sentence was corrected: read it again, keeping what was already answered for foods that didn't change. */
 export function reread(text: string, ctx: VoiceCtx, old: VoiceLine[]): VoiceLine[] {

@@ -30,6 +30,8 @@ const K = {
   buckwheat_flour: 'Buckwheat flour, whole-groat', sago: 'Sago, cooked in water, no added salt', tofu_fried: 'Tofu, fried', mung_beans: 'Mung beans, cooked',
   currants: 'Currants, dried', sultanas: 'Sultanas', sev: 'Sev/ganthia, homemade', chutney: 'Chutney',
   herring_pickled: 'Herring, pickled', sweet_bean_paste: 'Bean paste, sweetened',
+  // Grilled vegetables, dips and tempura on mixed plates.
+  garlic_sauce: 'Garlic sauce', tomato_grilled: 'Tomatoes, standard, grilled, flesh and seeds only', tzatziki_dip: 'Tzatziki dip', red_pepper_cooked: 'Peppers, sweet, red, cooked, boiled, drained, without salt', veg_tempura: 'Vegetable tempura',
 };
 
 const norm = (n) => n.toLowerCase().split(' (')[0].normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
@@ -9402,6 +9404,80 @@ Unagi don | rice_short:220 eel:110 teriyaki:25 | unadon; unaju; unagi; grilled e
 X('Denmark', 'Danish', EUR, `
 Smørrebrød with roast beef | rye_bread:60 beef_sirloin:50 butter:8 pickles:15 onion:10 mayo:10 | smorrebrod; danish open sandwich; open faced sandwich | piece
 Smørrebrød with egg and shrimp | rye_bread:60 egg_boiled:50 shrimp:40 mayo:12 butter:6 | open sandwich with shrimp; smorrebrod rejer | piece
+`);
+
+// Mixed plates of the world: several foods served together, each cooked record its own part, so the plate opens food by food.
+X('Türkiye', 'Turkish', EUR, `
+Turkish mixed grill | chicken_breast:80 lamb_mince:90 lamb_chops:70 beef_sirloin:70 bulgur:150 red_pepper_cooked:40 tomato_grilled:50 hummus:40 pita:50 garlic_sauce:20 | karisik izgara; turkish kebab platter; turkish grill plate | plate
+`);
+X('Lebanon', 'Lebanese', AS, `
+Lebanese mixed grill | chicken_breast:90 lamb_mince:90 lamb_leg:70 hummus:50 lettuce:40 tomato:40 cucumber:30 pita:60 garlic_sauce:20 | mashawi; lebanese grill platter; lebanese kebab platter | plate
+`);
+X('Japan', 'Japanese', AS, `
+Japanese bento | rice_short:160 salmon:70 veg_tempura:60 egg_boiled:25 spinach:40 pickles:15 | bento box; makunouchi bento; bento with tempura | box
+`);
+X('Italy', 'Italian', EUR, `
+Seafood pasta | pasta:220 marinara:90 shrimp:50 mussels:40 clams:30 olive_oil:8 parmesan:10 garlic:3 | pasta ai frutti di mare; seafood spaghetti; italian seafood pasta | plate
+Italian mixed grill | beef_sirloin:80 pork_tenderloin:70 sausage:60 chicken_thigh:70 potato:120 lettuce:40 olive_oil:8 | grigliata mista | plate
+`);
+X('Greece', 'Greek', EUR, `
+Greek mixed grill | pork_tenderloin:80 chicken_thigh:80 lamb_chops:70 pita:60 tzatziki_dip:40 fries:100 tomato:50 | pikilia; greek meat platter; greek grill platter | plate
+`);
+X('Argentina', 'Argentine', SA, `
+Parrillada | beef_sirloin:150 chicken_thigh:80 chorizo:50 blood_sausage:30 red_pepper_cooked:50 potato:120 | argentine mixed grill; parrillada mixta | plate
+`);
+X('Brazil', 'Brazilian', SA, `
+Churrasco platter | beef_sirloin:120 sausage:50 chicken_thigh:70 rice:130 black_beans:90 tomato:40 | brazilian mixed grill; rodizio plate | plate
+`);
+X('Serbia', 'Serbian', EUR, `
+Balkan mixed grill | beef_patty:90 pork_tenderloin:80 chicken_thigh:70 sausage:50 red_pepper_cooked:40 onion:30 bread:50 | mesano meso; mixed meat platter balkan | plate
+`);
+X('India', 'Indian', AS, `
+Paneer thali | rice:150 lentils:110 paneer:60 chickpeas:80 naan:50 yogurt:50 cucumber:30 tomato:30 oil:12 curry:4 | punjabi thali; north indian thali | thali
+Chicken thali | rice:150 lentils:110 chicken_thigh:100 naan:50 yogurt:50 cucumber:30 onion:20 oil:12 curry:4 | non veg thali; meat thali | thali
+`);
+X('Iran', 'Iranian', AS, `
+Persian mixed kebab with rice | rice:250 lamb_mince:110 chicken_breast:100 tomato:70 butter:10 onion:20 | chelo kabab makhsoos; joojeh and koobideh | plate
+`);
+X('Egypt', 'Egyptian', AF, `
+Egyptian mixed grill | lamb_mince:100 chicken_thigh:80 lamb_chops:70 rice:150 tomato:40 cucumber:30 tahini:20 pita:50 | mashweyat; egyptian kofta and kebab | plate
+`);
+X('Pakistan', 'Pakistani', AS, `
+Pakistani mixed grill | chicken_leg:110 lamb_mince:90 lamb_chops:70 naan:80 yogurt:40 onion:30 cucumber:30 | pakistani bbq platter; tikka and seekh kebab platter | plate
+`);
+X('South Korea', 'Korean', AS, `
+Korean home meal | rice_short:200 fish:80 kimchi:50 spinach:40 sprouts_cooked:40 egg_fried:50 laver:3 sesame_oil:4 | hansik; bapsang; banchan meal; korean set meal | tray
+`);
+X('China', 'Chinese', AS, `
+Chinese rice plate with three dishes | rice:200 pork_shoulder:70 tofu:80 pak_choi:80 egg:50 oil:15 soy:10 | rice box; two meat one veg; chinese set meal | plate
+`);
+X('Philippines', 'Filipino', AS, `
+Boodle fight plate | rice:250 fish:80 shrimp:60 pork_shoulder:60 eggplant:50 mango:60 tomato:40 | kamayan; filipino feast | plate
+`);
+X('Indonesia', 'Indonesian', AS, `
+Nasi rames | rice:200 beef:60 egg_boiled:50 tempeh:40 green_beans:50 peanut_butter:15 chili:5 | rijsttafel; indonesian mixed rice; nasi campur plate | plate
+`);
+X('Sweden', 'Swedish', EUR, `
+Smorgasbord plate | herring_pickled:50 smoked_salmon:50 beef_patty:60 potato:120 egg_boiled:50 rye_bread:30 cucumber:30 butter:5 | smörgåsbord; swedish buffet; julbord | plate
+`);
+X('Spain', 'Spanish', EUR, `
+Seafood platter | shrimp:90 mussels:80 squid:70 fish:90 potato:120 olive_oil:10 garlic:3 | parrillada de marisco; mariscada; mixed seafood grill | plate
+`);
+X('Mexico', 'Mexican', NA, `
+Mexican grill platter | beef_sirloin:90 chicken_thigh:80 chorizo:40 corn_tortilla:75 black_beans:80 guacamole:50 salsa:40 onion:20 | parrillada mexicana; mixed fajita platter | plate
+`);
+X('Germany', 'German', EUR, `
+German grill plate | pork_tenderloin:90 sausage:80 beef_patty:80 fries:130 sauerkraut:70 | grillteller; german mixed grill | plate
+`);
+X('United Kingdom', 'British', EUR, `
+British mixed grill | beef_sirloin:100 lamb_chops:80 sausage:60 bacon:25 egg_fried:50 tomato:60 mushrooms:50 fries:130 | pub mixed grill; english mixed grill | plate
+`);
+X('United States', 'American', NA, `
+BBQ combo plate | ribs:120 chicken_leg:110 baked_beans:120 corn:80 cabbage:50 mayo:12 bread:30 | barbecue platter; bbq sampler; ribs and chicken combo | plate
+Surf and turf | beef_sirloin:170 shrimp:100 potato:170 broccoli:80 butter:12 | steak and shrimp; steak and prawns | plate
+`);
+X('Australia', 'Australian', OC, `
+Aussie barbecue plate | sausage:80 beef_sirloin:100 onion:30 bread:40 potato:100 mayo:15 lettuce:40 tomato:40 | barbie plate; sausage and steak bbq | plate
 `);
 
 console.log(`everyday dishes left to real measured records: ${preferred.length}`);

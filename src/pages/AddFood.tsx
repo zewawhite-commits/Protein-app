@@ -5,10 +5,10 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 import { AllergyTag, useAvoid } from '@/components/Allergy';
 import { foodAllergens } from '@/lib/allergens';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Camera, ChevronDown, Globe2, Heart, Layers, Loader2, Mic, ScanBarcode, ScanText, Search, Share2, X, Plus } from 'lucide-react';
+import { ArrowLeft, Bookmark, BookOpen, Camera, ChevronDown, Globe2, Heart, Layers, Loader2, Mic, ScanBarcode, ScanText, Search, Share2, X, Plus } from 'lucide-react';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { haptic, tappedTwice, toast } from '@/components/fx';
-import { useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks';
+import { useAllFoods, useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks';
 import { splitName, groupDuplicates, hasCoreNutrition, productName } from '@/lib/foods';
 import { searchExternal } from '@/lib/foodSearch';
 import { plateParts } from '@/lib/plate';
@@ -44,6 +44,7 @@ export default function AddFood() {
   const photoId = params.get('photo') ?? undefined;
   const photoUrl = usePhotoUrl(photoId);
   const { db, error } = useFoodDb();
+  const all = useAllFoods(); // more dishes arrive just after the app opens: search again then
   const lookup = useFoodLookup();
   const custom = useStore((s) => s.customFoods);
   const recentIds = useStore((s) => s.recentFoodIds);
@@ -74,7 +75,9 @@ export default function AddFood() {
   }, [photoId]);
 
   // A broad search ("rice") is laid out basic food → varieties → popular dishes → dishes from around the world.
-  const sections = useMemo(() => (db && searching ? searchSections(dq, { custom }) : null), [db, dq, searching, custom]);
+  const saved = useStore((s) => s.savedMeals);
+  const savedHits = useMemo(() => { const ws = dq.toLowerCase().split(/\s+/).filter((w) => w.length > 1); return searching && ws.length ? saved.filter((m) => ws.every((w) => m.name.toLowerCase().split(/[^\p{L}\d]+/u).some((x) => x.startsWith(w)))).slice(0, 3) : []; }, [dq, searching, saved]);
+  const sections = useMemo(() => (db && searching ? searchSections(dq, { custom }) : null), [db, all, dq, searching, custom]); // eslint-disable-line react-hooks/exhaustive-deps
   // A particular food or dish: foods you've starred or logged before come first among the matches (never a food that doesn't match the words).
   const results = useMemo(() => {
     if (!db || !searching) return [];
@@ -88,7 +91,7 @@ export default function AddFood() {
     // The exact dish stays first; your own versions of it follow.
     const exact = r[0] && r[0].name.toLowerCase() === dq.trim().toLowerCase() && !ids.has(r[0].id) ? [r[0]] : [];
     return [...exact, ...mine, ...r.filter((f) => !ids.has(f.id) && f !== exact[0])];
-  }, [db, dq, searching, sections, custom, favIds, recentIds, lookup, filters]);
+  }, [db, all, dq, searching, sections, custom, favIds, recentIds, lookup, filters]); // eslint-disable-line react-hooks/exhaustive-deps
   const browse = useMemo(() => {
     const ids = tab === 'recent' ? recentIds : tab === 'favs' ? favIds : [];
     const list =
@@ -232,6 +235,18 @@ export default function AddFood() {
             ? <>Showing {hiddenByAllergy.length} {hiddenByAllergy.length === 1 ? 'match' : 'matches'} that may contain {[...new Set(hiddenByAllergy.flatMap((f) => foodAllergens(f, avoid)))].join(', ').toLowerCase()}, on your avoid list. <button onClick={() => setShowAllergens(false)} className="font-semibold underline">Hide them</button></>
             : <><b className="text-ink">Allergy guard:</b> {hiddenByAllergy.length} {hiddenByAllergy.length === 1 ? 'match' : 'matches'} may contain {[...new Set(hiddenByAllergy.flatMap((f) => foodAllergens(f, avoid)))].join(', ').toLowerCase()}, on your avoid list, so {hiddenByAllergy.length === 1 ? 'it’s' : 'they’re'} hidden. <button onClick={() => setShowAllergens(true)} className="font-semibold text-accent" data-testid="show-allergens">Show anyway</button></>}
         </p>
+      )}
+      {savedHits.length > 0 && (
+        <div className="card mb-3 p-2" data-testid="saved-hits">
+          <p className="px-2 pb-1 pt-1.5 text-[13px] font-semibold text-silver">Saved by you</p>
+          {savedHits.map((m) => (
+            <Link key={m.id} to={`/meal?saved=${m.id}&date=${date}${params.get('meal') ? `&meal=${params.get('meal')}` : ''}${params.get('plan') === '1' ? '&from=planner' : ''}`} className="flex min-h-12 items-center gap-3 rounded-2xl px-2 py-2.5 active:bg-raised">
+              <Bookmark size={18} className="shrink-0 text-accent" />
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{m.name}</span><span className="num block truncate text-[13px] text-silver">{Math.round(m.items.reduce((t, i) => t + ((i.food.per100.kcal ?? 0) * i.grams) / 100, 0))} kcal · {m.items.length} food{m.items.length === 1 ? '' : 's'}</span></span>
+              <Plus size={18} className="shrink-0 text-accent" />
+            </Link>
+          ))}
+        </div>
       )}
       {db && sections && sortBy === 'relevance' && list.length > 0 && <SearchSections key={dq} sections={sections} allowed={list} onPick={setSelected} />}
       {db && list.length > 0 && !(tab === 'saved' && !searching) && !(sections && sortBy === 'relevance') && (

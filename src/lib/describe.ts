@@ -11,7 +11,7 @@ import type { Food } from './types';
 import type { RecognitionResult } from './recognition';
 import { OPEN, VAGUE, heardRight, keepDishes, numbers, openDishes } from './spokenText';
 
-export interface SaidFood { text: string; qty: number | null; unit: string | null; size?: Size | null; /** Set when it is an ingredient of a blended drink (smoothie). */ partOf?: string; /** Said about a dish, not as a food of its own ("the soup had palm oil"). */ inDish?: string }
+export interface SaidFood { text: string; qty: number | null; unit: string | null; size?: Size | null; /** Set when it is an ingredient of a blended drink (smoothie). */ partOf?: string; /** Left out of it ("pasta without cheese"). */ without?: string[]; /** Said about a dish, not as a food of its own ("the soup had palm oil"). */ inDish?: string }
 export type Size = 'small' | 'medium' | 'large';
 
 /** "big", "normal" → the size words our servings use. */
@@ -60,7 +60,8 @@ export function parseSaid(raw: string): SaidFood[] {
   // Skin changes the numbers of chicken; other "no …" / "without …" means it wasn't there, so it isn't added.
   t = t.replace(/\b(?:with(?: the| its)? skin|skin on)\b/g, 'skin on').replace(/\b(?:without|no)(?: the| any)? skin\b/g, 'skinless');
   t = t.replace(/\bwith (?:the )?bones?\b/g, 'bone in');
-  t = t.replace(/\b(?:without|with no|but no|and no|no) (?:any |added )?[a-z ]+?(?=\s*(?:,|;|\band\b|\bwith\b|\bor\b|$))/g, ' ');
+  const left: { what: string[]; before: string }[] = [];
+  t = t.replace(/\b(?:without|with no|but no|and no|no|minus|hold) (?:any |added |the )?([a-z ]+?)(?=\s*(?:,|;|\band\b|\bwith\b|$))/g, (_, what: string, at: number) => { left.push({ what: what.split(/\bor\b/).map((x) => x.trim()).filter(Boolean), before: t.slice(0, at) }); return ' '; });
   const clean = keepDishes(t.replace(MADE, ' ').replace(DID, ' $1').replace(FILLER, ' ').replace(/\s+/g, ' ').trim().replace(FILLER, ' ').replace(VAGUE, ` ${OPEN} `)).replace(/\s+/g, ' ').trim();
   const foods = clean
     .split(/,|;|&|\band then\b|\bthen\b|\band\b|\b(?:along |together |served |topped )?with\b|\bplus\b|\balso\b|\bfollowed by\b|\balongside\b|\bon the side\b|\bas well as\b|\n/)
@@ -85,6 +86,12 @@ export function parseSaid(raw: string): SaidFood[] {
       return { text: foodText || p, qty: Number.isFinite(qty as number) ? qty : open ? null : one, unit: u, ...(size && { size }) };
     })
     .filter((x) => x.text.length > 1 && !NOT_FOOD.test(x.text));
+  // It belongs to the last food named before it, or to the only one there is.
+  for (const l of left) {
+    const said = foods.filter((f) => l.before.includes(f.text.split(' ').pop()!));
+    const f = said[said.length - 1] ?? (foods.length === 1 ? foods[0] : undefined);
+    if (f) f.without = [...(f.without ?? []), ...l.what];
+  }
   return [...foods, ...inside];
 }
 /** What's left when a phrase had no food in it. */

@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { useFoodDb } from '@/lib/hooks';
+import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { confidentMatch, searchFoods, splitName } from '@/lib/foods';
 import { gramsFor, parseSaid } from '@/lib/describe';
 import { servingOf } from '@/lib/plantProtein';
 import { addDays, todayKey } from '@/lib/dates';
 import { MEAL_LABELS } from '@/lib/meals';
 import type { Food, Meal } from '@/lib/types';
+import { Link, useNavigate } from 'react-router-dom';
+import { withoutParts } from '@/lib/plates';
+import { handOver } from '@/lib/plateDraft';
+import { dishForWithout, withoutNote } from '@/lib/without';
 import { cx, fmt } from './ui';
 import { haptic, tappedTwice, toast } from './fx';
 
@@ -32,37 +36,45 @@ function perItem(food: Food): number {
   return one?.grams ?? servingOf(food).grams;
 }
 
-interface Row { said: string; food: Food | undefined; grams: number }
+interface Row { said: string; food: Food | undefined; grams: number; without?: string[] }
+/** "Pasta without cheese" counts as that dish's other ingredients. */
+const eaten = (r: Row) => (r.without && r.food && withoutParts(r.food, r.grams, r.without)) || [{ food: r.food!, grams: r.grams, name: splitName(r.food!.name).title, unit: 'g' }];
 
 /** The coach's "Log these?" card: foods read from what you wrote, matched to the database, amounts you can change. */
 export function CoachLogCard({ text }: { text: string }) {
+  const nav = useNavigate();
   const { db } = useFoodDb();
   const custom = useStore((s) => s.customFoods);
   const addEntry = useStore((s) => s.addEntry);
   const plan = /\btomorrow|meal plan|plan\b/i.test(text);
   const date = /\byesterday\b/i.test(text) ? addDays(todayKey(), -1) : /\btomorrow\b/i.test(text) ? addDays(todayKey(), 1) : todayKey();
   const [meal, setMeal] = useState<Meal | undefined>(() => MEAL_WORD.find(([re]) => re.test(text))?.[1]);
+  const all = useAllFoods(); // more dishes arrive just after the app opens: match again then
   const initial = useMemo<Row[]>(() => {
     if (!db) return [];
     return parseSaid(strip(text)).slice(0, 8).map((p) => {
-      const food = confidentMatch([p.text], { custom }) ?? searchFoods(p.text, { custom, limit: 1 })[0];
+      const food = dishForWithout(p.text, confidentMatch([p.text], { custom }) ?? searchFoods(p.text, { custom, limit: 1 })[0], p.without);
       const grams = food ? gramsFor(food, p.qty, p.unit, p.size)?.grams ?? (p.qty && !p.unit ? perItem(food) * p.qty : servingOf(food).grams) : 0;
-      return { said: p.text, food, grams: Math.round(grams) };
+      return { said: p.text, food, grams: Math.round(grams), without: p.without };
     });
-  }, [db, text, custom]);
+  }, [db, all, text, custom]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rows, setRows] = useState<Row[] | null>(null);
   const list = rows ?? initial;
   const [done, setDone] = useState<'plan' | 'diary' | null>(null);
   if (!db || !list.length) return null;
   const ok = list.filter((r) => r.food && r.grams > 0);
-  const kcal = ok.reduce((t, r) => t + ((r.food!.per100.kcal ?? 0) * r.grams) / 100, 0);
-  const protein = ok.reduce((t, r) => t + ((r.food!.per100.protein ?? 0) * r.grams) / 100, 0);
+  const foods = ok.flatMap(eaten);
+  const kcal = foods.reduce((t, r) => t + ((r.food.per100.kcal ?? 0) * r.grams) / 100, 0);
+  const protein = foods.reduce((t, r) => t + ((r.food.per100.protein ?? 0) * r.grams) / 100, 0);
   const log = (asPlan: boolean) => {
     if (!meal || tappedTwice('coach')) return;
     haptic(15);
     // "I ate it now" on tomorrow's food means today.
     const day = !asPlan && date > todayKey() ? todayKey() : date;
-    for (const r of ok) addEntry({ date: day, meal, food: r.food!, grams: r.grams, planned: asPlan });
+    for (const r of ok) {
+      const parts = eaten(r), plate = parts.length > 1 ? { id: crypto.randomUUID(), name: `${splitName(r.food!.name).title}, no ${r.without!.join(' or ')}`, dish: r.food!.id } : undefined;
+      for (const p of parts) addEntry({ date: day, meal, food: plate ? { ...p.food, name: p.name } : p.food, grams: p.grams, planned: asPlan, ...(plate && { plate: { ...plate, unit: p.unit } }) });
+    }
     setDone(asPlan ? 'plan' : 'diary');
     toast(asPlan ? `Planned for ${MEAL_LABELS[meal].toLowerCase()}` : `Logged to ${MEAL_LABELS[meal].toLowerCase()} · ${fmt(kcal)} kcal`);
   };
@@ -73,13 +85,14 @@ export function CoachLogCard({ text }: { text: string }) {
       <ul className="mt-2 space-y-1.5">
         {list.map((r, i) => (
           <li key={i} className="flex items-center gap-2 text-[14px]">
-            <span className="min-w-0 flex-1 truncate">{r.food ? splitName(r.food.name).title : <span className="text-warn">“{r.said}” not found</span>}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate">{r.food ? `${splitName(r.food.name).title}${eaten(r).length > 1 ? `, no ${r.without!.join(' or ')}` : ''}` : <span className="text-warn">“{r.said}” not found</span>}</span>{r.food && r.without && <span className="block text-[12px] text-silver">{withoutNote(r.food, r.grams, r.without)}</span>}</span>
             {r.food && <label className="flex items-center rounded-xl bg-raised px-2"><input inputMode="numeric" value={r.grams} onChange={(e) => setRows(list.map((x, k) => (k === i ? { ...x, grams: Number(e.target.value.replace(/\D/g, '')) || 0 } : x)))} className="num w-12 bg-transparent py-1 text-center font-bold outline-none" aria-label={`Grams of ${r.said}`} /><span className="text-[12px] text-silver">g</span></label>}
           </li>
         ))}
       </ul>
       <div className="mt-2 grid grid-cols-5 gap-1">{(['breakfast', 'brunch', 'lunch', 'dinner', 'snack'] as Meal[]).map((m) => <button key={m} onClick={() => setMeal(m)} aria-pressed={meal === m} className={cx('chip !h-8 justify-center !px-1 text-[12px]', meal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
       <p className="num mt-2 text-[13px] text-silver">{fmt(kcal)} kcal · {fmt(protein)} g protein · numbers from the food database</p>
+      {ok.length > 0 && <Link to="/meal" onClick={(e) => { e.preventDefault(); nav(handOver(foods, { date: !plan && date > todayKey() ? todayKey() : date, meal, plan })); }} className="mt-1 flex min-h-11 items-center text-[14px] font-semibold text-accent" data-testid="coach-plate">Change what’s in it</Link>}
       <div className="mt-2 grid grid-cols-2 gap-2">
         <button onClick={() => log(plan)} disabled={!ok.length || !meal} className="btn-primary !h-10 text-[14px]">{!meal ? 'Choose a meal' : plan || date > todayKey() ? 'Add to plan' : 'Log'}</button>
         <button onClick={() => log(!plan)} disabled={!ok.length || !meal} className="btn-ghost !h-10 text-[14px]">{plan || date > todayKey() ? 'I ate it now' : 'Plan instead'}</button>
@@ -103,8 +116,12 @@ export function CoachCookedCard({ text }: { text: string }) {
   const later = (meal: Meal) => {
     if (tappedTwice('coach-later')) return;
     if (db) for (const p of parseSaid(strip(ateText)).slice(0, 8)) {
-      const food = confidentMatch([p.text], { custom }) ?? searchFoods(p.text, { custom, limit: 1 })[0];
-      if (food) { const e = addEntry({ date: todayKey(), meal, food, grams: Math.round(gramsFor(food, p.qty, p.unit, p.size)?.grams ?? servingOf(food).grams), planned: true }); useStore.setState((s) => ({ entries: s.entries.map((x) => (x.id === e.id ? { ...x, cooked: true } : x)) })); }
+      const food = dishForWithout(p.text, confidentMatch([p.text], { custom }) ?? searchFoods(p.text, { custom, limit: 1 })[0], p.without);
+      if (!food) continue;
+      const r: Row = { said: p.text, food, without: p.without, grams: Math.round(gramsFor(food, p.qty, p.unit, p.size)?.grams ?? servingOf(food).grams) };
+      const parts = eaten(r), plate = parts.length > 1 ? { id: crypto.randomUUID(), name: `${splitName(food.name).title}, no ${p.without!.join(' or ')}`, dish: food.id } : undefined;
+      const ids = parts.map((x) => addEntry({ date: todayKey(), meal, food: plate ? { ...x.food, name: x.name } : x.food, grams: x.grams, planned: true, ...(plate && { plate: { ...plate, unit: x.unit } }) }).id);
+      useStore.setState((st) => ({ entries: st.entries.map((x) => (ids.includes(x.id) ? { ...x, cooked: true } : x)) }));
     }
     haptic(); setAnswer('later');
   };

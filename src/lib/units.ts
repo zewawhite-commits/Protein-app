@@ -119,7 +119,8 @@ const DISH_FIRST: [FoodGroup, RegExp][] = [
  * then the database category.
  */
 export function groupOf(food: Pick<Food, 'name' | 'category' | 'source'>): FoodGroup {
-  const name = food.name;
+  // "Seafood pasta" is a pasta dish, not a piece of seafood.
+  const name = food.name.replace(/\bseafood (?=(pasta|platter|spaghetti|linguine|paella|risotto|pizza|rice|noodle|lasagn))/i, '');
   for (const [g, re] of DISH_FIRST) if (re.test(name)) return g;
   // A cooked recipe is a mixed dish, even when its name starts with an ingredient ("Turkey chilli").
   if (food.source === 'recipe' && food.category === 'Recipe') return 'mixed';
@@ -339,10 +340,10 @@ export function suggestedUnits(name: string, category = ''): string[] {
 /** Weight and volume units per food group (the measurement table); household units come from the food itself. */
 export type WeightUnit = 'g' | 'kg' | 'ml' | 'L' | 'oz' | 'lb';
 export const WEIGHT_BY_GROUP: Record<FoodGroup, WeightUnit[]> = {
-  rice_grains: ['g', 'kg'], meat: ['g', 'oz'], poultry: ['g', 'oz'], fish: ['g', 'oz'], seafood: ['g', 'oz'], eggs: ['g'], beans: ['g'],
-  pasta: ['g', 'oz'], bread: ['g'], fruit: ['g'], vegetables: ['g'], tubers: ['g'], nuts: ['g', 'oz'], dairy: ['g', 'ml'], oils: ['g', 'ml'],
+  rice_grains: ['g', 'kg'], meat: ['g', 'kg', 'oz'], poultry: ['g', 'kg', 'oz'], fish: ['g', 'kg', 'oz'], seafood: ['g', 'kg', 'oz'], eggs: ['g', 'kg'], beans: ['g', 'kg'],
+  pasta: ['g', 'kg', 'oz'], bread: ['g', 'kg'], fruit: ['g', 'kg'], vegetables: ['g', 'kg'], tubers: ['g', 'kg'], nuts: ['g', 'oz'], dairy: ['g', 'ml'], oils: ['g', 'ml'],
   sauces: ['g', 'ml'], soups: ['g', 'ml'], salads: ['g'], cereals: ['g'], snacks: ['g'], desserts: ['g'], beverages: ['ml', 'L'],
-  protein_powder: ['g'], spreads: ['g'], mixed: ['g', 'oz'], other: ['g', 'oz'],
+  protein_powder: ['g'], spreads: ['g'], mixed: ['g', 'kg', 'oz'], other: ['g', 'kg', 'oz'],
 };
 const FRACTIONS: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 };
 /** "1½", "1 1/2", "3/4", "½", "1,5" → a number (NaN if it isn't one). */
@@ -377,6 +378,9 @@ export function unitOptions(f: Food): { key: string; label: string; grams: numbe
     seen.add(label);
     return [{ key: m.label, label, grams: m.grams, estimated: !m.verified }];
   });
+  // A tablespoon is a sixteenth of a cup, for any food with a cup of its own.
+  const cup = own.find((o) => o.label === 'cup') ?? own.find((o) => /^cup\b/.test(o.label));
+  if (cup && !own.some((o) => /^tbsp\b/.test(o.label))) own.push({ key: '1 tbsp', label: 'tbsp', grams: Math.round((cup.grams / 16) * 10) / 10, estimated: true });
   return [...weights, ...own];
 }
 

@@ -92,6 +92,13 @@ const SIZES = { small: 0.7, regular: 1, large: 1.35 };
 const typical = { basis: 'typical', sizes: SIZES, version: 'Usual plate' } as const;
 
 export const PLATES: PlateProfile[] = [
+  // The two grills open with the amounts of their own stored recipe, under the names people order them by.
+  { basis: 'recipe', dish: 'recipe:r14304', family: 'turkish-grill', name: 'Turkish mixed grill', version: 'Turkish mixed grill', meats: false,
+    parts: [x('usda:171477', 'Chicken shish', 80), x('usda:172544', 'Adana kebab (minced lamb)', 90), x('cofid:18-149', 'Lamb chops', 70), x('usda:169457', 'Grilled beef', 70), x('usda:170287', 'Bulgur', 150), x('usda:170110', 'Red peppers', 40), x('cofid:13-518', 'Grilled tomato', 50), x('usda:172454', 'Hummus', 40), x('usda:174915', 'Pita bread (wheat)', 50), x('usda:2710169', 'Garlic sauce', 20)],
+    sides: [RICE(158), FRIES, CUCUMBER, x('usda:171284', 'Yogurt', 60), x('usda:170000', 'Onions', 30)] },
+  { basis: 'recipe', dish: 'recipe:r14305', family: 'lebanese-grill', name: 'Lebanese mixed grill', version: 'Lebanese mixed grill', meats: false,
+    parts: [x('usda:171477', 'Chicken shish', 90), x('usda:172544', 'Kofta (minced lamb)', 90), x('cofid:18-131', 'Lamb pieces', 70), x('usda:172454', 'Hummus', 50), x('usda:169247', 'Lettuce', 40), x('usda:170457', 'Tomatoes', 40), x('usda:168409', 'Cucumber', 30), x('usda:174915', 'Pita bread (wheat)', 60), x('usda:2710169', 'Garlic sauce', 20)],
+    sides: [RICE(158), FRIES, CABBAGE, x('usda:170000', 'Onions', 30)] },
   { ...typical, dish: 'recipe:r299', family: 'burrito-bowl', name: 'Burrito bowl', way: 'Grilled', meats: ['chicken', 'beef', 'pork', 'fish', 'prawns', 'tofu'],
     parts: [RICE(158), BLACK_BEANS(86), meat('chicken', 'Grilled'), x('usda:2709736', 'Salsa', 64, '1 tablespoon'), x('usda:2709307', 'Guacamole', 45, '1 tablespoon')],
     sides: [CORN, x('usda:2705741', 'Grated cheese', 30), x('usda:2705614', 'Sour cream', 30, '1 tablespoon'), SALAD, TORTILLAS] },
@@ -207,4 +214,11 @@ export const PROTEINS: PlatePart[] = [
 export const SIDES: PlatePart[] = [STEW, SHITO(15), SALAD, PLANTAIN, AVOCADO, SPAGHETTI, GARI];
 
 /** More dishes offered on the start screen, from many cuisines. Their parts come from each dish's stored recipe (dishParts). */
-export const MORE_PLATES = ['r267', 'r271', 'r276', 'r281', 'r11127', 'r8697', 'r677', 'r711', 'r13851', 'r2422'].map((id) => `recipe:${id}`);
+export const MORE_PLATES = ['r14306', 'r14307', 'r14309', 'r14310', 'r14315', 'r14326', 'r14327', 'r14328', 'r14314', 'r14324', 'r267', 'r271', 'r276', 'r281', 'r11127', 'r8697', 'r677', 'r711', 'r13851', 'r2422'].map((id) => `recipe:${id}`);
+
+/** Toppings, sauces and extras people put on a dish or mix into it. */
+export const EXTRAS: PlatePart[] = [
+  x('usda:2710169', 'Garlic sauce', 15, 'g'), x('usda:172454', 'Hummus', 30, 'g'), x('usda:2705448', 'Tzatziki (yogurt)', 30, 'g'), x('usda:174524', 'Salsa', 30, 'g'), x('usda:2709733', 'Ketchup', 15, 'g'), x('usda:2710204', 'Mayonnaise (egg)', 15, 'g'), x('usda:171186', 'Hot chilli sauce', 5, 'g'),
+  x('usda:171413', 'Olive oil', 5, 'g'), x('usda:173410', 'Butter', 5, 'g'), x('usda:2705709', 'Cheddar cheese', 30, 'g'), x('usda:171247', 'Parmesan cheese', 10, 'g'), x('usda:171257', 'Sour cream', 30, 'g'),
+  x('usda:169252', 'Cooked mushrooms', 50, 'g'), x('usda:170457', 'Tomatoes', 60, 'g'), x('usda:170000', 'Onions', 20, 'g'), x('usda:171705', 'Avocado', 50, 'g'), x('usda:169094', 'Olives', 15, 'g'), x('usda:170150', 'Sesame seeds', 5, 'g'),
+];

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { useFoodDb } from '@/lib/hooks';
+import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { searchFoods, splitName } from '@/lib/foods';
 import { UNITS, applyPantry, fmtQty, frequentItems, makeItem, mergeItems, newList, sameItem, unitWord, type GroceryList, type GroceryUnit } from '@/lib/grocery';
 import { haptic, toast } from '@/components/fx';
@@ -63,7 +63,8 @@ export function ManualAdd({ list, draft, onList, onView }: {
   const quiet = useRef(false);
   const q = name.trim().toLowerCase();
   const often = useMemo(() => frequentItems(lists, 6), [lists]);
-  const results = useMemo(() => (db && q.length > 1 ? searchFoods(q, { limit: 8, custom: custom.filter((c) => !c.archived) }) : []), [db, q, custom]);
+  const all = useAllFoods(); // more dishes arrive just after the app opens: search again then
+  const results = useMemo(() => (db && q.length > 1 ? searchFoods(q, { limit: 8, custom: custom.filter((c) => !c.archived) }) : []), [db, all, q, custom]); // eslint-disable-line react-hooks/exhaustive-deps
   const suggestions = useMemo(() => {
     if (!q) return often;
     const starts = (n: string) => n.toLowerCase().startsWith(q);

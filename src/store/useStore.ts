@@ -401,7 +401,8 @@ export const useStore = create<State>()(
         };
         set((s) => ({
           entries: [...s.entries, entry],
-          recentFoodIds: [food.id, ...s.recentFoodIds.filter((id) => id !== food.id)].slice(0, 24),
+          // Oil, salt and spices inside a plate aren't foods to offer again.
+          recentFoodIds: plate && grams < 20 ? s.recentFoodIds : [food.id, ...s.recentFoodIds.filter((id) => id !== food.id)].slice(0, 24),
           remoteFoods: isRemote(food) ? { ...s.remoteFoods, [food.id]: food } : s.remoteFoods,
         }));
         return entry;

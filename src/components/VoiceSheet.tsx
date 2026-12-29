@@ -2,16 +2,19 @@ import { wantsNigerian } from '@/lib/tastes';
 import { utter } from '@/lib/voice';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Mic, Minus, Pencil, Plus, Trash2, UtensilsCrossed, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, ChevronDown, Layers, Mic, Minus, Pencil, Plus, Trash2, UtensilsCrossed, Volume2, VolumeX, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { useFoodDb } from '@/lib/hooks';
+import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { naturalServings } from '@/lib/describe';
 import { searchFoods, splitName } from '@/lib/foods';
-import { answer, amountText, bestHeard, joinHeard, listenLang, nextAsk, reread, setCount, shortName, showName, step, tidy, understand, useFood as withFood, type Ask, type Chip, type VoiceCtx, type VoiceLine } from '@/lib/voiceMeal';
+import { partsSaid, saidName, answer, amountText, bestHeard, joinHeard, listenLang, nextAsk, reread, setCount, shortName, showName, step, tidy, understand, useFood as withFood, type Ask, type Chip, type VoiceCtx, type VoiceLine } from '@/lib/voiceMeal';
 import { heardShown, mealSaid } from '@/lib/spokenText';
 import { todayKey } from '@/lib/dates';
 import { MEAL_LABELS, rememberMeal, useMealOptions } from '@/lib/meals';
 import type { Meal } from '@/lib/types';
+import { useNavigate } from 'react-router-dom';
+import { handOver } from '@/lib/plateDraft';
+import { withoutNote } from '@/lib/without';
 import { FoodVisual } from './FoodIcon';
 import { cx, fmt } from './ui';
 import { haptic, tappedTwice, toast } from './fx';
@@ -23,7 +26,7 @@ export const canUseVoice = !!SR;
 /** How long a pause means "I've finished": long enough to think of the next food. */
 const PAUSE = { meal: 2400, answer: 1600 };
 const BARS = [4, 8, 14, 22, 14, 7, 5, 9, 20, 34, 46, 34, 20, 9, 5, 7, 14, 22, 14, 8, 4];
-const totals = (lines: VoiceLine[]) => lines.reduce((a, l) => (l.food && l.grams ? { kcal: a.kcal + ((l.food.per100.kcal ?? 0) * l.grams) / 100, protein: a.protein + (l.food.per100.protein * l.grams) / 100 } : a), { kcal: 0, protein: 0 });
+const totals = (lines: VoiceLine[]) => lines.flatMap((l) => partsSaid(l) ?? (l.food && l.grams ? [{ food: l.food, grams: l.grams }] : [])).reduce((a, x) => ({ kcal: a.kcal + ((x.food.per100.kcal ?? 0) * x.grams) / 100, protein: a.protein + (x.food.per100.protein * x.grams) / 100 }), { kcal: 0, protein: 0 });
 
 /**
  * Log food with voice, on the phone (free: the phone's own speech recognition).
@@ -33,13 +36,15 @@ const totals = (lines: VoiceLine[]) => lines.reduce((a, l) => (l.food && l.grams
  */
 export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { onClose: () => void; onSearch: (text: string) => void; date?: string; meal?: Meal; /** Opened from the planner: added as a plan, not as eaten. */ plan?: boolean }) {
   const { db } = useFoodDb();
+  const all = useAllFoods();
   const custom = useStore((s) => s.customFoods);
   const picks = useStore((s) => s.picks);
   const entries = useStore((s) => s.entries);
   const country = useStore((s) => s.profile?.country);
   const addEntry = useStore((s) => s.addEntry);
+  const nav = useNavigate();
   const westAfrican = useStore((st) => wantsNigerian(st.profile?.cuisines));
-  const ctx = useMemo<VoiceCtx>(() => ({ custom, picks, entries, cache: new Map(), westAfrican }), [custom, picks, entries, db, westAfrican]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ctx = useMemo<VoiceCtx>(() => ({ custom, picks, entries, cache: new Map(), westAfrican }), [custom, picks, entries, db, all, westAfrican]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [heard, setHeard] = useState('');
   const [live, setLive] = useState('');
@@ -178,11 +183,26 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
   const ready = lines.length > 0 && !ask && lines.every((l) => l.food && !l.unsure && l.grams && l.grams > 0);
   const sum = totals(lines);
 
+  /** Everything found, on the plate screen: open a dish, add, swap or take out anything there. */
+  function toPlate() {
+    const all = now.current.lines;
+    const link = handOver(all.flatMap((l) => partsSaid(l)?.map((p) => ({ food: p.food, grams: p.grams, name: p.name })) ?? [{ food: l.food!, grams: l.grams!, name: showName(l.food!, l.said.text) }]), { date: date ?? todayKey(), meal: meal ?? undefined, plan });
+    haptic();
+    close();
+    nav(link);
+  }
   function logMeal() {
     if (!meal) { toast('Choose which meal first'); return; }
     if (tappedTwice('voice')) return;
     const all = now.current.lines;
-    const ids = all.map((l) => addEntry({ date: date ?? todayKey(), meal, food: l.food!, grams: l.grams!, note: 'Logged by voice', ...(plan ? { planned: true } : {}) }).id);
+    const base = { date: date ?? todayKey(), meal, note: 'Logged by voice', ...(plan ? { planned: true } : {}) };
+    // "Pasta without cheese" goes in as that dish's other ingredients, together as one plate.
+    const ids = all.flatMap((l) => {
+      const parts = partsSaid(l);
+      if (!parts) return [addEntry({ ...base, food: l.food!, grams: l.grams! }).id];
+      const plate = { id: crypto.randomUUID(), name: saidName(l), dish: l.food!.id };
+      return parts.map((p) => addEntry({ ...base, food: { ...p.food, name: p.name }, grams: p.grams, plate: { ...plate, unit: p.unit } }).id);
+    });
     rememberMeal(meal);
     haptic();
     toast(`${plan ? 'Planned' : 'Logged'} ${all.length} food${all.length > 1 ? 's' : ''} · ${fmt(totals(all).kcal)} kcal`, { action: { label: 'Undo', run: () => ids.forEach((id) => useStore.getState().removeEntry(id)) } });
@@ -242,6 +262,7 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
               </div>
             </div>
           )}
+          {ready && <button onClick={toPlate} className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-2xl bg-accent/10 px-4 py-3 text-left text-[14px]" data-testid="voice-plate"><Layers size={18} className="shrink-0 text-accent" /><span><b>Change what’s in it</b> Add, swap or take out any ingredient.</span></button>}
           {!lines.length && heard && !listening && <button onClick={() => { onSearch(heard); close(); }} className="mx-auto mt-3 block h-11 px-4 text-[14px] font-semibold text-accent">Look it up in food search</button>}
         </div>
 
@@ -320,7 +341,7 @@ function EditHeard({ text, onSave, onCancel }: { text: string; onSave: (t: strin
 /** One food: what it is, how much, and − / +. Tap it to change the food, the serving or the grams. */
 function FoodRow({ line: l, open, onOpen, onChange, custom }: { line: VoiceLine; open: boolean; onOpen: () => void; onChange: (to: (l: VoiceLine) => VoiceLine | null) => void; custom: ReturnType<typeof useStore.getState>['customFoods'] }) {
   const name = l.food && !l.unsure ? showName(l.food, l.said.text) : l.said.text.charAt(0).toUpperCase() + l.said.text.slice(1);
-  const kcal = l.food && l.grams ? ((l.food.per100.kcal ?? 0) * l.grams) / 100 : 0, protein = l.food && l.grams ? (l.food.per100.protein * l.grams) / 100 : 0;
+  const { kcal, protein } = totals([l]);
   return (
     <div className="py-3">
       <div className="flex items-center gap-3">
@@ -333,6 +354,7 @@ function FoodRow({ line: l, open, onOpen, onChange, custom }: { line: VoiceLine;
               <span className="num block text-[13px] font-semibold leading-snug text-accent">{fmt(kcal)} kcal · {fmt(protein, 1)} g protein</span>
             </> : <span className="block text-[13px] font-semibold text-warn">{!l.food ? 'Not found yet' : l.unsure ? 'Check which one' : 'How much?'}</span>}
             {l.includes && <span className="block text-[12px] text-silver">{l.includes.join(', ')} already counted in it</span>}
+            {l.said.without && l.food && l.grams && !l.unsure && <span className="block text-[12px] text-silver">{withoutNote(l.food, l.grams, l.said.without)}</span>}
             {l.said.partOf && <span className="block text-[12px] text-silver">In your {l.said.partOf}</span>}
           </span>
         </button>

@@ -3,7 +3,8 @@
  * builder, the diary and saved meals. Every total is the sum of the parts, using the diary's own maths.
  */
 import { EVERYDAY_MEATS, MEATS, MEAT_DISHES, PLATES, type MeatChoice, type MeatKind, type PlatePart, type PlateProfile } from '@/data/plates';
-import { dishProfile } from './dishParts';
+import { dishProfile, everydayName, ingredientParts, partFood } from './dishParts';
+import { loadedFoods } from './foods';
 import { knownTotals, sumEntries, type Totals } from './nutrition';
 import type { Food, LogEntry, PlateRef } from './types';
 import { fmtQty, groupOf, startMeasure, unitName, unitOptions } from './units';
@@ -19,12 +20,14 @@ export interface PlateItem {
   base?: number;
   /** The person set this amount: changing the plate size leaves it alone. */
   touched?: boolean;
+  /** Weighed by AI from a photo, and not checked by the person yet. */
+  ai?: boolean;
   /** The diary entry this part came from, when changing a logged plate. */
   entryId?: string;
 }
 
 export const plateFor = (dish: string | undefined | null): PlateProfile | undefined => (dish ? PLATES.find((p) => p.dish === dish) ?? dishProfile(dish) : undefined);
-export { partFood } from './dishParts';
+export { everydayName, ingredientParts, partFood } from './dishParts';
 export const versionsOf = (p: PlateProfile): PlateProfile[] => PLATES.filter((x) => x.family === p.family);
 
 const unitOf = (food: Food, unit: string) => unitOptions(food).find((o) => o.key === unit);
@@ -40,7 +43,11 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /** The next amount up or down, on the unit's own steps ("1⅓ tbsp" + → "1½ tbsp"). Never below one step. */
 export function nudge(item: Pick<PlateItem, 'food' | 'unit' | 'grams'>, dir: 1 | -1): number {
-  const per = gramsPer(item.food, item.unit), step = stepOf(item.food, item.unit);
+  const per = gramsPer(item.food, item.unit);
+  let step = stepOf(item.food, item.unit);
+  // A pinch of salt or a little oil: one gram at a time, or a tenth below that.
+  if (item.unit === 'g' || item.unit === 'ml') step = item.grams < 1 || (item.grams <= 1 && dir < 0) ? 0.1 : item.grams < 20 || (item.grams <= 20 && dir < 0) ? 1 : step;
+  if (dir < 0 && item.grams / per <= step + 0.001) return item.grams;
   const at = item.grams / per / step;
   const next = dir > 0 ? Math.floor(at + 0.05) + 1 : Math.ceil(at - 0.05) - 1;
   return round1(Math.max(1, next) * step * per);
@@ -63,6 +70,110 @@ export function foodItem(food: Food, name: string): PlateItem {
   const m = startMeasure(food);
   return { food, name, unit: unitOf(food, m.unit) ? m.unit : 'g', grams: m.grams };
 }
+
+/**
+ * Opens one part of a plate down to its own ingredients, in the same place. An ingredient that's already on the
+ * plate (tomatoes in two dishes) is added to it, so nothing is lost or listed twice. Null when it has no list.
+ */
+export function splitItem(items: PlateItem[], id: string): PlateItem[] | null {
+  const at = items.findIndex((i) => i.food.id === id);
+  const parts = at < 0 ? null : ingredientParts(items[at].food, items[at].grams);
+  if (!parts || (parts.length === 1 && parts[0].food.id === id)) return null;
+  const others = items.map((i) => ({ ...i }));
+  const fresh: PlateItem[] = [];
+  for (const p of parts) {
+    const same = others.find((i, k) => k !== at && i.food.id === p.food.id);
+    if (same) { same.grams = round1(same.grams + p.grams); same.touched = true; } else fresh.push({ ...p, ...(items[at].ai && { ai: true }) });
+  }
+  return [...others.slice(0, at), ...fresh, ...others.slice(at + 1)];
+}
+
+/** Half of it, twice as much: every food on the plate by the same amount. */
+export const scaleItems = (items: PlateItem[], by: number): PlateItem[] =>
+  items.map((i) => { const g = i.grams * by; return { ...i, grams: g < 10 ? Math.round(g * 100) / 100 : round1(g), ...(i.base != null && { base: i.base * by }) }; });
+
+const wordsOf = (t: string) => t.toLowerCase().replace(/[^a-z ]+/g, ' ').split(/\s+/).filter((w) => w.length > 2).map((w) => w.replace(/(ies)$/, 'y').replace(/([^s])s$/, '$1'));
+/** "Chicken pasta without cheese": the dish's ingredients with the ones named taken out. Null when it had none of them. */
+export function withoutParts(food: Food, grams: number, without: string[]): PlateItem[] | null {
+  const parts = ingredientParts(food, grams);
+  const gone = (p: { food: Food; name: string }) => { const have = wordsOf(`${p.name} ${p.food.name}`); return without.some((w) => { const ws = wordsOf(w); return ws.length > 0 && ws.every((x) => have.includes(x)); }); };
+  const left = parts?.filter((p) => !gone(p));
+  return parts && left && left.length && left.length < parts.length ? left : null;
+}
+
+/** The ways a food is cooked, as the food tables word them → what people call it. */
+const COOKED: [RegExp, string][] = [
+  [/^raw$/, 'Raw'], [/hard-boiled|^boiled$|cooked in skin/, 'Boiled'], [/pan-browned|pan-broiled|pan-fried|pan-seared/, 'Pan-fried'], [/^fried$|deep.?fried/, 'Fried'], [/^roasted$/, 'Roasted'], [/^broiled$|^grilled$|^barbecued$/, 'Grilled'],
+  [/^baked$|^dry heat$/, 'Baked'], [/^steamed$|^moist heat$/, 'Steamed'], [/^stewed$|^braised$|^simmered$/, 'Stewed'], [/^poached$/, 'Poached'], [/^scrambled$/, 'Scrambled'], [/^toasted$/, 'Toasted'], [/^saut[eé]ed$/, 'Sautéed'], [/^microwaved$/, 'Microwaved'],
+];
+/** Words that say how it was prepared, or nothing about which food it is. */
+const HOW = /^(cooked|drained|without salt|with salt|prepared|heated|fresh|year round average|flesh|cooked in skin|dry heat|moist heat|enriched|unenriched|unprepared)$/;
+let ways: { size: number; of: Map<string, { way: string; food: Food }[]>; key: Map<string, string> } | null = null;
+function cookedWays() {
+  const all = loadedFoods();
+  if (ways?.size === all.length) return ways;
+  ways = { size: all.length, of: new Map(), key: new Map() };
+  for (const f of all) {
+    // One table with one way of naming, so only the cooking differs between two records.
+    if (!/^usda:1[67]\d{4}$/.test(f.id) || f.per100.kcal == null) continue;
+    const bits = f.name.toLowerCase().replace(/\s*\(includes foods[^)]*\)/, '').split(/,\s*/);
+    const how = bits.flatMap((b) => { const w = COOKED.find(([r]) => r.test(b)); return w ? [w[1]] : []; });
+    if (!how.length || /\bwith salt\b|frozen|canned|microwave/.test(f.name.toLowerCase())) continue;
+    const key = bits.filter((b) => !HOW.test(b) && !COOKED.some(([r]) => r.test(b))).join(',');
+    const list = ways.of.get(key) ?? [];
+    ways.key.set(f.id, key);
+    if (!list.some((x) => x.way === how[how.length - 1])) list.push({ way: how[how.length - 1], food: f });
+    ways.of.set(key, list);
+  }
+  return ways;
+}
+/** The same food cooked other ways ("Egg: boiled, fried, scrambled"), each with its own figures. Empty when only one is known. */
+export function cookingWays(food: Food): { way: string; food: Food }[] {
+  const w = cookedWays(), key = w.key.get(food.id), list = key ? w.of.get(key)! : [];
+  // The record on the plate stands for its own way, even when another has the same words.
+  const mine = list.some((x) => x.food.id === food.id) ? list : [];
+  if (mine.length < 2) return [];
+  // Nobody eats it raw: that figure is for people who weighed it before cooking.
+  return /^(meat|poultry|fish|seafood|eggs|beans|tubers)$/.test(groupOf(food)) ? [...mine.filter((x) => x.way !== 'Raw'), ...mine.filter((x) => x.way === 'Raw').map((x) => ({ ...x, way: 'Weighed raw' }))] : mine;
+}
+/** "Fried egg" → "Egg (poached)": the food's name once it's cooked another way. */
+export function cookedName(name: string, food: Food, way: string): string {
+  const known = everydayName(food);
+  if (way !== 'Weighed raw' && /boiled|fried|roast|baked|grilled|poached|scrambled|steamed|stewed|cooked/i.test(known)) return known;
+  const plain = name.replace(/(\s*\(|, )(weighed raw|raw|boiled|fried|pan-fried|roasted|grilled|baked|steamed|stewed|poached|scrambled|toasted|saut[eé]ed)\)$/i, (_, a: string) => (a === ', ' ? ')' : '')).replace(/^(raw|cooked|boiled|fried|roasted|grilled|baked|steamed|stewed|poached|scrambled) (?=\w)/i, '');
+  const base = plain.charAt(0).toUpperCase() + plain.slice(1);
+  return base.endsWith(')') ? `${base.slice(0, -1)}, ${way.toLowerCase()})` : `${base} (${way.toLowerCase()})`;
+}
+
+let used: { size: number; list: { food: Food; name: string; n: number }[] } | null = null;
+/** Every ingredient the app's dishes are made with, most used first. */
+function kitchen() {
+  const all = loadedFoods();
+  if (used?.size === all.length) return used.list;
+  const n = new Map<string, number>();
+  for (const f of all) if (f.source === 'recipe') for (const m of (f.sourceNote ?? '').matchAll(/\[(?:USDA|FAO) ([^\]]+)\]/g)) n.set(m[1], (n.get(m[1]) ?? 0) + 1);
+  const seen = new Set<string>();
+  const list = [...n].sort((a, b) => b[1] - a[1]).flatMap(([key, count]) => {
+    const food = ['usda', 'wafct', 'cofid', 'afcd'].map((p) => partFood(`${p}:${key}`)).find(Boolean);
+    const name = food && everydayName(food);
+    if (!food || !name || seen.has(name)) return [];
+    seen.add(name);
+    return [{ food, name, n: count }];
+  });
+  used = { size: all.length, list };
+  return list;
+}
+/** What to have instead: the same kind of ingredient (another oil, cheese, fish), the most used in dishes first. */
+export function alternativesTo(food: Food, ok: (f: Food) => boolean, max = 8): { food: Food; name: string }[] {
+  const group = groupOf(food), name = everydayName(food), meat = meatKind(food);
+  const kindOf = (n: string) => KINDS.find((k) => k.test(n.replace(/\s*\(.*\)/, '')));
+  const kind = kindOf(name);
+  if (!kind && (group === 'other' || group === 'mixed')) return [];
+  const same = kitchen().filter((x) => x.food.id !== food.id && x.name !== name && ((kind && kindOf(x.name) === kind) || groupOf(x.food) === group) && ok(x.food));
+  // Cheese for cheese and milk for milk come before the rest of the dairy.
+  return same.map((x, i) => ({ x, i, close: (kind && kindOf(x.name) === kind) || (meat && meatKind(x.food) === meat) ? 0 : 1 })).sort((a, b) => a.close - b.close || a.i - b.i).slice(0, max).map(({ x }) => ({ food: x.food, name: x.name }));
+}
+const KINDS = [/cheese|paneer/i, /sauce|tomato paste|salsa|ketchup|mayonnaise|mustard/i, /milk|kefir/i, /cream|yogurt/i, /\boil\b|^butter\b|^ghee|^lard/i, /rice/i, /noodle|pasta|spaghetti/i, /bread|bun|tortilla|chapati|bagel/i, /beans|lentils|peas/i, /nuts\b/i, /potato|yam|cassava|taro|plantain/i, /sugar|honey|syrup/i];
 
 /** Change the whole plate's size: parts the person changed or added stay exactly as they set them. */
 export const resize = (items: PlateItem[], ratio: number): PlateItem[] =>
@@ -92,6 +203,9 @@ const HAS_MEAT = /\b(chicken|beef|steak|pork|ham|bacon|sausages?|lamb|goat|mutto
 export function meatChoices(items: PlateItem[], profile: PlateProfile | undefined, ok: (food: Food) => boolean, find: (id: string) => Food | undefined): MeatChoice[] {
   if (profile?.meats === false) return [];
   const now = items.map((i) => meatKind(i.food)).find(Boolean);
+  // A mixed grill has several on purpose: each is swapped or removed on its own.
+  const served = profile ? profile.parts.flatMap((p) => find(p.foodId) ?? []) : items.map((i) => i.food);
+  if (new Set(served.flatMap((f) => meatKind(f) ?? [])).size > 1) return [];
   if (!profile?.meats && !now && !items.some((i) => STAPLE.test(i.food.name) && !NOT_STAPLE.test(i.food.name))) return [];
   if (!now && items.some((i) => i.food.source === 'recipe' && HAS_MEAT.test(i.food.name))) return [];
   const kinds = [...(profile?.meats ?? EVERYDAY_MEATS)];
@@ -123,7 +237,7 @@ export function chooseMeat(items: PlateItem[], next: PlateItem | null): PlateIte
 
 /** "½ cup", "2 tbsp", "2 eggs", "300 g". */
 export function amountText(item: Pick<PlateItem, 'food' | 'unit' | 'grams'>): string {
-  if (item.unit === 'g' || item.unit === 'ml' || !unitOf(item.food, item.unit)) return `${Math.round(item.grams)} g`;
+  if (item.unit === 'g' || item.unit === 'ml' || !unitOf(item.food, item.unit)) return `${item.grams < 10 ? round1(item.grams) || '<0.1' : Math.round(item.grams)} g`;
   const q = item.grams / gramsPer(item.food, item.unit);
   let word = unitName(item.unit).toLowerCase().replace(/\btablespoons?\b/g, 'tbsp').replace(/\bteaspoons?\b/g, 'tsp').replace(/^cup\b.*$/, 'cup').replace(/^small\/regular /, '');
   if (groupOf(item.food) === 'eggs' && /^(large|medium|small)$/.test(word)) word = 'egg';

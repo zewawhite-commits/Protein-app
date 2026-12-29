@@ -1,6 +1,7 @@
 import { AllergyTextBanner } from './Allergy';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { handOver } from '@/lib/plateDraft';
 import { Bookmark, BookmarkCheck, Check, ChefHat, ChevronRight, Download, Plus, Clock, Lightbulb, Loader2, Search, Trash2, Users } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useFoodDb } from '@/lib/hooks';
@@ -145,6 +146,7 @@ export function RecipeView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
 }
 
 function RecipeCard({ recipe, savedId, onSave, onDelete }: { recipe: Recipe; savedId: string | null; onSave: () => void; onDelete: () => void }) {
+  const nav = useNavigate();
   const { db } = useFoodDb();
   const custom = useStore((s) => s.customFoods);
   const addEntry = useStore((s) => s.addEntry);
@@ -170,7 +172,8 @@ function RecipeCard({ recipe, savedId, onSave, onDelete }: { recipe: Recipe; sav
   function logServing(meal: Meal, date: string) {
     if (tappedTwice(`recipe:${recipe.title}`)) return;
     haptic();
-    for (const r of rows) if (r.food && r.it.grams / recipe.servings >= 1) addEntry({ date, meal, food: r.food, grams: Math.round(r.it.grams / recipe.servings), note: recipe.title });
+    const plate = { id: crypto.randomUUID(), name: recipe.title };
+    for (const r of rows) if (r.food && r.it.grams / recipe.servings >= 1) addEntry({ date, meal, food: r.food, grams: Math.round(r.it.grams / recipe.servings), note: recipe.title, plate });
     setLogged(true);
     setAsking(false);
     toast('1 serving logged');
@@ -212,6 +215,7 @@ function RecipeCard({ recipe, savedId, onSave, onDelete }: { recipe: Recipe; sav
         <button onClick={() => setAsking(true)} disabled={logged || !rows.some((r) => r.food)} className="btn-primary mt-4 w-full">
           {logged ? <><Check size={18} /> Logged</> : 'Log 1 serving'}
         </button>
+        {rows.some((r) => r.food) && <button onClick={() => nav(handOver(rows.flatMap((r) => (r.food && r.it.grams > 0 ? [{ food: r.food, grams: Math.round((r.it.grams / recipe.servings) * 10) / 10 }] : [])), { name: recipe.title, date: todayKey() }))} className="mt-1 flex h-12 w-full items-center justify-center gap-1.5 text-[14px] font-semibold text-accent" data-testid="recipe-plate">Change it for my serving</button>}
         </div>
       </div>
 
