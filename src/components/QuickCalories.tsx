@@ -4,7 +4,7 @@ import { todayKey } from '@/lib/dates';
 import { useMealOptions } from '@/lib/meals';
 import type { Food, Meal } from '@/lib/types';
 import { Sheet, cx } from './ui';
-import { haptic, toast } from './fx';
+import { haptic, tappedTwice, toast } from './fx';
 
 /** Units for a manual entry: grams per unit where it is a weight or volume; null = no fixed weight. */
 const UNITS = { g: 1, kg: 1000, oz: 28.35, ml: 1, piece: null, serving: null, cup: null, tbsp: null, tsp: null, plate: null } as const satisfies Record<string, number | null>;
@@ -47,6 +47,7 @@ export function QuickCalories({ open, onClose, date = todayKey() }: { open: bool
       portions: [], source: 'custom', sourceNote: per100Basis ? 'Entered by you, per 100 g' : 'Entered by you',
     } as unknown as Food;
     if (!meal) { toast('Choose which meal first'); return; }
+    if (tappedTwice('manual')) return;
     addEntry({ date, meal, food, grams: Math.round(grams * 10) / 10, note: num(v.protein) == null ? 'Protein not entered' : undefined });
     haptic(15); toast(`Added ${Math.round(eaten(kcal)!)} kcal to ${meals.find((m) => m.value === meal)?.label ?? 'your diary'}`);
     setName(''); setV({ kcal: '', protein: '', carbs: '', fat: '' }); setQty(''); setBasis('total'); onClose();

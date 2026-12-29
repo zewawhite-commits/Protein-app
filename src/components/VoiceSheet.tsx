@@ -12,7 +12,7 @@ import { MEAL_LABELS, rememberMeal, useMealOptions } from '@/lib/meals';
 import type { CustomFood, Food, Meal } from '@/lib/types';
 import { FoodVisual } from './FoodIcon';
 import { cx, fmt } from './ui';
-import { haptic, toast } from './fx';
+import { haptic, tappedTwice, toast } from './fx';
 
 export type Recognizer = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; abort?: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error?: string }) => void) | null };
 export const SR = typeof window !== 'undefined' ? ((window as unknown as Record<string, unknown>).SpeechRecognition ?? (window as unknown as Record<string, unknown>).webkitSpeechRecognition) as (new () => Recognizer) | undefined : undefined;
@@ -262,6 +262,7 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal }: { onClose
   function addAll() {
     const d = date ?? todayKey();
     if (!meal) { toast('Choose which meal first'); return; }
+    if (tappedTwice('voice')) return;
     const ids = lines.map((l) => addEntry({ date: d, meal, food: l.food!, grams: l.grams!, note: 'Logged by voice' }).id);
     rememberMeal(meal);
     haptic();

@@ -9,7 +9,7 @@ import { addDays, todayKey } from '@/lib/dates';
 import { MEAL_LABELS } from '@/lib/meals';
 import type { Food, Meal } from '@/lib/types';
 import { cx, fmt } from './ui';
-import { haptic, toast } from './fx';
+import { haptic, tappedTwice, toast } from './fx';
 
 /** "I ate two eggs and toast", "log 200 g rice for lunch", "add chicken to tomorrow's dinner". */
 const ATE = /\b(i|we)\s+(just\s+|also\s+)?(ate|had|have had|drank|finished|eaten)\b|^\s*(log|add|track|record)\b|\bfor (breakfast|lunch|dinner)\b.*\b(i|we) (had|ate)\b/i;
@@ -58,7 +58,7 @@ export function CoachLogCard({ text }: { text: string }) {
   const kcal = ok.reduce((t, r) => t + ((r.food!.per100.kcal ?? 0) * r.grams) / 100, 0);
   const protein = ok.reduce((t, r) => t + ((r.food!.per100.protein ?? 0) * r.grams) / 100, 0);
   const log = (asPlan: boolean) => {
-    if (!meal) return;
+    if (!meal || tappedTwice('coach')) return;
     haptic(15);
     for (const r of ok) addEntry({ date, meal, food: r.food!, grams: r.grams, planned: asPlan || date > todayKey() });
     setDone(true);
@@ -99,6 +99,7 @@ export function CoachCookedCard({ text }: { text: string }) {
   if (answer === 'ate') return <CoachLogCard text={ateText} />;
   if (answer === 'later') return <p className="flex items-center gap-1.5 text-[13px] font-semibold text-good"><Check size={15} /> Saved as cooked in your plan. Not counted until you eat it.</p>;
   const later = (meal: Meal) => {
+    if (tappedTwice('coach-later')) return;
     if (db) for (const p of parseSaid(strip(ateText)).slice(0, 8)) {
       const food = confidentMatch([p.text], { custom }) ?? searchFoods(p.text, { custom, limit: 1 })[0];
       if (food) { const e = addEntry({ date: todayKey(), meal, food, grams: Math.round(gramsFor(food, p.qty, p.unit, p.size)?.grams ?? servingOf(food).grams), planned: true }); useStore.setState((s) => ({ entries: s.entries.map((x) => (x.id === e.id ? { ...x, cooked: true } : x)) })); }

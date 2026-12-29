@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Lock, Plus, Repeat, ShoppingBasket, Trash2, TriangleAlert } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
@@ -15,7 +15,7 @@ import { useFoodLookup } from '@/lib/hooks';
 import { mealLabel, useMealOptions } from '@/lib/meals';
 import { entryAsFood } from './Today';
 import { planStatus, plannedVsActual } from '@/lib/mealPlan';
-import { haptic, toast } from '@/components/fx';
+import { haptic, tappedTwice, toast } from '@/components/fx';
 import { useAllergens } from '@/components/Allergy';
 import { WeekGrocery } from '@/components/grocery/WeekGrocery';
 
@@ -29,7 +29,16 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
   const nav = useNavigate();
   const plus = useHasTier('plus');
   const today = todayKey();
-  const [day, setDay] = useState(today);
+  // Coming back from adding food: the same day and meal as before (?day=, ?slot=).
+  const [params] = useSearchParams();
+  const dayParam = params.get('day'), slot = params.get('slot');
+  const [day, setDay] = useState(dayParam && /^\d{4}-\d{2}-\d{2}$/.test(dayParam) ? dayParam : today);
+  useEffect(() => {
+    if (!slot) return;
+    // After the page's own scroll to the top.
+    const t = setTimeout(() => document.getElementById(`plan-${slot}`)?.scrollIntoView({ block: 'center' }), 120);
+    return () => clearTimeout(t);
+  }, [slot]);
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
   const entries = useStore((s) => s.entries);
   const profile = useStore((s) => s.profile);
@@ -67,11 +76,13 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
   }
 
   const copy = (from: string, to: string) => {
+    if (tappedTwice(`copy:${from}:${to}`)) return;
     const src = planned.filter((e) => e.date === from && e.planned && !e.skipped);
     for (const e of src) addEntry({ date: to, meal: e.meal, food: e.food as never, grams: e.grams, planned: true });
     toast(`Copied ${src.length} item${src.length === 1 ? '' : 's'} to ${fromKey(to).toLocaleDateString(undefined, { weekday: 'long' })}`);
   };
   const repeat = (e: LogEntry) => {
+    if (tappedTwice(`repeat:${e.id}`)) return;
     let n = 0;
     for (let i = 1; i <= 6; i++) { const d = addDays(e.date, i); if (week.includes(d)) { addEntry({ date: d, meal: e.meal, food: e.food as never, grams: e.grams, planned: true }); n++; } }
     toast(n ? `Repeated on the next ${n} day${n === 1 ? '' : 's'} this week` : 'Nothing left this week to repeat on');
@@ -119,10 +130,10 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
         const items = dayPlan.filter((e) => e.meal === s.meal);
         const open = items.filter((e) => e.planned && !e.skipped);
         return (
-          <section key={s.meal} className="mt-4">
+          <section key={s.meal} id={`plan-${s.meal}`} className="mt-4">
             <div className="flex items-center justify-between px-1">
               <p className="text-[17px] font-bold">{s.label}</p>
-              <Link to={`/add?date=${day}&meal=${s.meal}&plan=1`} className="chip !h-9 !px-3 text-[13px]"><Plus size={14} /> Add food</Link>
+              <Link to={`/add?date=${day}&meal=${s.meal}&plan=1&from=planner`} className="chip !h-9 !px-3 text-[13px]"><Plus size={14} /> Add food</Link>
             </div>
             {open.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5 px-1">

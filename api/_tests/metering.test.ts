@@ -50,3 +50,36 @@ describe('fair use decisions', () => {
     expect(await m.isDuplicate('u1', 'same photo')).toBe(true);
   });
 });
+
+describe('metered AI client', () => {
+  afterEach(() => { vi.resetModules(); vi.doUnmock('../_lib/accounts.js'); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+  it('streams a reply piece by piece in one request, and records its cost', async () => {
+    const saved: Record<string, unknown>[] = [];
+    vi.doMock('../_lib/accounts.js', () => ({ admin: () => ({ from: () => ({ insert: async (r: Record<string, unknown>) => { saved.push(r); return {}; } }) }) }));
+    vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
+    const events = [
+      { type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: 'test-model', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } },
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Hello ' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'there' } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 5 } },
+      { type: 'message_stop' },
+    ];
+    const fetchMock = vi.fn(async () => new Response(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { aiClient } = await import('../_lib/metering.js');
+    for (const messages of ['messages', 'beta'] as const) {
+      const c = aiClient('coach', { userId: 'u1', tier: 'plus' });
+      const api = (messages === 'beta' ? c.beta.messages : c.messages) as typeof c.messages;
+      const pieces: string[] = [];
+      const s = api.stream({ model: 'test-model', max_tokens: 50, messages: [{ role: 'user', content: 'hi' }] });
+      s.on('text', (t: string) => { pieces.push(t); });
+      await s.finalMessage();
+      expect(pieces).toEqual(['Hello ', 'there']);
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(saved).toHaveLength(2));
+    expect(saved[0]).toMatchObject({ user_id: 'u1', feature: 'coach', input_tokens: 10, output_tokens: 5 });
+  });
+});

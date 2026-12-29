@@ -9,7 +9,7 @@ import { splitName } from '@/lib/foods';
 import type { LogEntry, Meal, SavedMeal } from '@/lib/types';
 import { FoodVisual } from './FoodIcon';
 import { Segmented, Sheet, cx, fmt } from './ui';
-import { haptic, toast } from './fx';
+import { haptic, tappedTwice, toast } from './fx';
 
 
 const sum = (items: { food: LogEntry['food']; grams: number }[]) =>
@@ -67,6 +67,7 @@ export function SavedMealsList({ date, meal: preMeal }: { date: string; meal?: M
   function logAll(m: SavedMeal) {
     haptic([10, 30, 10]);
     if (!meal) { toast('Choose which meal first'); return; }
+    if (tappedTwice(`saved:${m.id}`)) return;
     const added = m.items.map((i, k) => addEntry({ date, meal, grams: gramsOf(m, k), food: { id: i.foodId, name: i.food.name, state: i.food.state, per100: i.food.per100, source: i.food.source, fdcId: i.food.fdcId, ref: i.food.ref, sourceNote: i.food.sourceNote, category: '', portions: [] } }));
     toast(`${m.name} logged to ${meal}`, { action: { label: 'Undo', run: () => added.forEach((e) => removeEntry(e.id)) } });
   }

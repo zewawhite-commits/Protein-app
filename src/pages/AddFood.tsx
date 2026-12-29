@@ -7,7 +7,7 @@ import { foodAllergens } from '@/lib/allergens';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, Camera, Globe2, Heart, Layers, Loader2, Mic, ScanBarcode, ScanText, Search, Share2, X, Plus } from 'lucide-react';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
-import { haptic, toast } from '@/components/fx';
+import { haptic, tappedTwice, toast } from '@/components/fx';
 import { useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks';
 import { searchFoods, splitName, groupDuplicates, hasCoreNutrition, productName } from '@/lib/foods';
 import { searchExternal } from '@/lib/foodSearch';
@@ -65,6 +65,9 @@ export default function AddFood() {
   const [added, setAdded] = useState<{ count: number; meal?: Meal }>({ count: 0 });
   const searching = !!dq.trim();
 
+  // Start at the top, not where the screen before was scrolled to.
+  useEffect(() => { window.scrollTo(0, 0); }, []);
+
   // A photo handed over from the camera is discarded if nothing gets logged with it.
   useEffect(() => () => {
     if (photoId && !useStore.getState().entries.some((e) => e.photoId === photoId)) void deletePhoto(photoId);
@@ -107,7 +110,9 @@ export default function AddFood() {
   const list = applySort(searching && !showAllergens && hiddenByAllergy.length ? afterDiet.filter((f) => !hitsAvoid(f)) : afterDiet, searching ? sortBy : 'relevance');
   const groups = useMemo(() => (searching ? groupDuplicates(list) : list.map((food) => ({ food, others: [] as Food[], conflict: false }))), [list, searching]);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
-  const back = () => nav(date === todayKey() ? '/' : `/?date=${date}`);
+  // Opened from the Week Plan: go back to the same day and meal there.
+  const fromPlanner = params.get('from') === 'planner';
+  const back = () => nav(fromPlanner ? `/coach?${new URLSearchParams({ view: 'plan', sub: 'week', day: date, slot: params.get('meal') ?? '' })}` : date === todayKey() ? '/' : `/?date=${date}`, fromPlanner ? { replace: true } : undefined);
   const snapUrl = `/snap${date !== todayKey() ? `?date=${date}` : ''}`;
 
   return (
@@ -127,7 +132,7 @@ export default function AddFood() {
           <span className="absolute bottom-3 left-3 rounded-full bg-black/55 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">Photo attached · pick the food</span>
         </div>
       ) : (
-        <h1 className="text-[32px] font-extrabold leading-[1.1] tracking-tight">What did you eat?</h1>
+        <h1 className="text-[32px] font-extrabold leading-[1.1] tracking-tight">{fromPlanner ? `Plan ${relativeDay(date)}${params.get('meal') ? `, ${mealLabel(params.get('meal') as Meal).toLowerCase()}` : ''}` : 'What did you eat?'}</h1>
       )}
 
       <div className="sticky top-0 z-20 -mx-5 mt-4 bg-bg/90 px-5 pb-3 pt-2 backdrop-blur-xl">
@@ -466,6 +471,7 @@ function Usuals({ date, onDone }: { date: string; onDone: () => void }) {
   }, [entries, date]);
   if (!usual.length) return null;
   const log = (u: (typeof usual)[number]) => {
+    if (tappedTwice(`usual:${u.e.foodId}`)) return;
     haptic();
     // Logged to the meal they usually have it at (shown on the row), not one guessed from the clock.
     const added = addEntry({ date, meal: u.e.meal, food: { ...u.e.food, id: u.e.foodId, category: '', portions: [] } as Food, grams: u.grams });

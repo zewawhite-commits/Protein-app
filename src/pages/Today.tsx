@@ -19,7 +19,7 @@ import { MovementCard } from '@/components/Movement';
 import { FastingCard } from '@/components/Fasting';
 import type { HomeNutrient } from '@/lib/types';
 import { Pill, Ring, Sheet, cx, fmt } from '@/components/ui';
-import { BrandName, CountUp, haptic, toast } from '@/components/fx';
+import { BrandName, CountUp, haptic, tappedTwice, toast } from '@/components/fx';
 import { EXTRA_KEYS, NUTRIENTS } from '@/lib/nutrients';
 import { ironTarget } from '@/lib/iron';
 import { loggingStreak } from '@/lib/streak';
@@ -526,6 +526,7 @@ function CopyYesterday() {
   return (
     <button
       onClick={() => {
+        if (tappedTwice('yesterday')) return;
         haptic([10, 30, 10]);
         list.forEach((e) => addEntry({ date: todayKey(), meal: e.meal, food: { ...e.food, id: e.foodId, category: '', portions: [] } as Food, grams: e.grams }));
         toast(`Copied ${list.length} food${list.length > 1 ? 's' : ''} from yesterday — edit anything that changed`);

@@ -17,7 +17,7 @@ import { PlanBadge } from './PlanBadge';
 import { FoodVisual } from './FoodIcon';
 import { RecipeLibrary } from './RecipeLibrary';
 import { cx, fmt } from './ui';
-import { haptic, toast } from './fx';
+import { haptic, tappedTwice, toast } from './fx';
 
 /** AI recipes (Plus): AI writes the dish, the database supplies every number. */
 export function RecipeView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
@@ -168,6 +168,7 @@ function RecipeCard({ recipe, savedId, onSave, onDelete }: { recipe: Recipe; sav
 
   // Which meal is always the person's choice — never guessed from the time.
   function logServing(meal: Meal, date: string) {
+    if (tappedTwice(`recipe:${recipe.title}`)) return;
     haptic();
     for (const r of rows) if (r.food && r.it.grams / recipe.servings >= 1) addEntry({ date, meal, food: r.food, grams: Math.round(r.it.grams / recipe.servings), note: recipe.title });
     setLogged(true);

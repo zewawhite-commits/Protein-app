@@ -59,11 +59,16 @@ export function aiClient(feature: AiFeature, who: Caller | null): Anthropic {
   if (!who) return client;
   const wrap = (msgs: { create: (...a: never[]) => unknown; stream?: (...a: never[]) => unknown }) => {
     const create = msgs.create.bind(msgs) as (body: { model: string; stream?: boolean }, opts?: unknown) => Promise<unknown>;
-    (msgs as { create: unknown }).create = async (body: { model: string; stream?: boolean }, opts?: unknown) => {
-      const r = await create(body, opts);
-      // The model that actually answered (a refusal fallback can answer on another model).
-      if (!body.stream) await record(feature, who, (r as { model?: string }).model ?? body.model, (r as { usage?: Usage }).usage);
-      return r;
+    (msgs as { create: unknown }).create = (body: { model: string; stream?: boolean }, opts?: unknown) => {
+      // Streamed: hand back the library's own promise. Its stream helper needs .withResponse(), and
+      // `stream` below records the usage.
+      if (body.stream) return create(body, opts);
+      return (async () => {
+        const r = await create(body, opts);
+        // The model that actually answered (a refusal fallback can answer on another model).
+        await record(feature, who, (r as { model?: string }).model ?? body.model, (r as { usage?: Usage }).usage);
+        return r;
+      })();
     };
     if (msgs.stream) {
       const stream = msgs.stream.bind(msgs) as (body: { model: string }, opts?: unknown) => { finalMessage: () => Promise<{ usage?: Usage }> };

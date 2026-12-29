@@ -11,7 +11,7 @@ import { useFoodDb } from '@/lib/hooks';
 import { searchFoods, splitName } from '@/lib/foods';
 import type { Food, RecipeDef } from '@/lib/types';
 import { cx, fmt } from '@/components/ui';
-import { haptic, toast } from '@/components/fx';
+import { haptic, tappedTwice, toast } from '@/components/fx';
 import { RecipeImport, type ImportResult } from '@/components/RecipeImport';
 import { standardRecipe } from '@/lib/recipe';
 import { CreateFood } from '@/components/CreateFood';
@@ -192,6 +192,7 @@ export default function RecipeBuilder() {
   function save() {
     if (!toRecipes && !toFoods && !toDiary) { toast('Choose at least one option'); return; }
     if (recipeHits.length && !saveAnyway) { setSaveAnyway(true); haptic([10, 40, 10]); toast(`Contains ${recipeHits.join(', ').toLowerCase()}, on your avoid list. Swap it, or tap again to save anyway.`, { ms: 5000 }); return; }
+    if (tappedTwice('recipe-save')) return;
     const portions = [{ label: `1 ${unitName.trim() || 'serving'}`, grams: Math.round(servingGrams) }];
     let logFood: Food | undefined;
     const done: string[] = [];

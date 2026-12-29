@@ -19,7 +19,7 @@ import { SignInButtons } from '@/components/SignIn';
 import { accountsEnabled, useSession } from '@/lib/account';
 import { FoodVisual } from '@/components/FoodIcon';
 import { Segmented, StateBadge, cx, fmt } from '@/components/ui';
-import { haptic, toast } from '@/components/fx';
+import { haptic, tappedTwice, toast } from '@/components/fx';
 import { labelHighlights, labelPer100 } from '@/lib/label';
 import { COOKING_METHODS, type CookingMethod } from '@/lib/recognition';
 import { suggestPortions, type PortionRow } from '@/lib/portion';
@@ -56,8 +56,8 @@ export default function Snap() {
   const [meal, setMeal] = useState<Meal | undefined>(MEAL_PARAM(params.get('meal')));
   const [ask, setAsk] = useState<null | { title: string; cta: string; future?: boolean; run: (m: Meal, d: string) => void }>(null);
   /** Run a logging step with the chosen meal and day, asking first if no meal has been chosen yet. */
-  const withMeal = (run: (m: Meal, d: string) => void) => {
-    if (meal) return run(meal, date);
+  const withMeal = (run: (m: Meal, d: string) => void, key = 'all') => {
+    if (meal) return tappedTwice(`scan:${key}`) ? undefined : run(meal, date);
     setAsk({ title: 'Add to diary', cta: 'Add to diary', run: (m, d) => { setMeal(m); run(m, d); } });
   };
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -320,7 +320,7 @@ export default function Snap() {
 
   const sheets = (
     <>
-      <MealDateSheet open={!!ask} onClose={() => setAsk(null)} title={ask?.title ?? ''} cta={ask?.cta ?? ''} meal={meal} date={ask?.future ? undefined : date} future={ask?.future} onConfirm={(m, d) => { const a = ask; setAsk(null); a?.run(m, d); }}>{ask?.future && <p className="mb-3 text-[14px] text-silver">Choose when you intend to eat it. It shows in the Diary under Planned and isn’t counted until you eat it.</p>}</MealDateSheet>
+      <MealDateSheet open={!!ask} onClose={() => setAsk(null)} title={ask?.title ?? ''} cta={ask?.cta ?? ''} meal={meal} date={ask?.future ? undefined : date} future={ask?.future} onConfirm={(m, d) => { const a = ask; if (tappedTwice('scan-ask')) return; setAsk(null); a?.run(m, d); }}>{ask?.future && <p className="mb-3 text-[14px] text-silver">Choose when you intend to eat it. It shows in the Diary under Planned and isn’t counted until you eat it.</p>}</MealDateSheet>
       <ScanHistorySheet open={historyOpen} onClose={() => setHistoryOpen(false)}
         onAdd={(r) => { setHistoryOpen(false); setAsk({ title: `Add ${r.dish}`, cta: 'Add to diary', run: (m, d) => { r.items.forEach((x) => addEntry({ date: d, meal: m, food: x.food, grams: x.grams, note: 'From a previous scan — portion estimated' })); mark({ kind: 'logged', date: d, at: Date.now() }, r.id); toast(`Added to ${MEAL_LABEL(m)} · ${relativeDay(d)}`); setAsk(null); } }); }}
         onPlan={(r) => { setHistoryOpen(false); setAsk({ title: `Plan ${r.dish}`, cta: 'Add to Week Plan', future: true, run: (m, d) => { r.items.forEach((x) => addEntry({ date: d, meal: m, food: x.food, grams: x.grams, planned: true, note: 'Planned from a previous scan' })); mark({ kind: 'planned', date: d, at: Date.now() }, r.id); toast(`Planned for ${MEAL_LABEL(m)} · ${relativeDay(d)} — shows in the Diary under Planned`); setAsk(null); } }); }}
@@ -481,7 +481,7 @@ export default function Snap() {
           {!isMenu && <PlateSummary
             matches={matches}
             logged={logged}
-            onAddExtra={(food, grams) => withMeal((m, d) => { addEntry({ date: d, meal: m, food, grams, note: 'Cooking fat added to a scanned meal' }); toast(`Added ${grams} g ${splitName(food.name).title.toLowerCase()}`); })}
+            onAddExtra={(food, grams) => withMeal((m, d) => { addEntry({ date: d, meal: m, food, grams, note: 'Cooking fat added to a scanned meal' }); toast(`Added ${grams} g ${splitName(food.name).title.toLowerCase()}`); }, food.id)}
             date={date}
             onLogAll={(rows: PlateRow[], hiddenRows) => withMeal((ml, d) => {
               dropDiaryEntry();
@@ -514,7 +514,7 @@ export default function Snap() {
                     rows.forEach((r, k) => addEntry({ date: d, meal: ml, food: r.food, grams: r.grams, photoId: k === 0 ? photoId : undefined, note: `Part of ${m.item.name}` }));
                     setLogged((s) => new Set(s).add(i));
                     toast(`Added ${rows.length} ingredient${rows.length > 1 ? 's' : ''} from ${m.item.name}`);
-                  });
+                  }, `item${i}`);
                 }}
                 manualUrl={manualUrl(m.item.searchQueries[0] ?? m.item.name)}
               />

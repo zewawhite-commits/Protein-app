@@ -24,6 +24,15 @@ export function haptic(pattern: number | number[] = 10) {
   }
 }
 
+const lastTap = new Map<string, number>();
+/** True when the same action ran a moment ago: a double tap, so logging food happens once. `key` says what is being logged. */
+export function tappedTwice(key: string, ms = 800): boolean {
+  const now = Date.now();
+  if (now - (lastTap.get(key) ?? -Infinity) < ms) return true;
+  lastTap.set(key, now);
+  return false;
+}
+
 const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Animates from the previous value to the new one. */

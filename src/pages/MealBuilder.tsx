@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, Minus, Plus, Search, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
@@ -9,11 +9,19 @@ import { addDays, fromKey, todayKey } from '@/lib/dates';
 import { MEAL_LABELS } from '@/lib/meals';
 import type { Food, LogEntry, Meal } from '@/lib/types';
 import { cx, fmt } from '@/components/ui';
-import { haptic, toast } from '@/components/fx';
+import { haptic, tappedTwice, toast } from '@/components/fx';
 
 type Item = { food: Food; grams: number };
 const MEALS: Meal[] = ['breakfast', 'brunch', 'lunch', 'dinner', 'snack'];
 const n = (v: number | null | undefined) => v ?? 0;
+
+/** The plate being built, kept while the app is open so leaving the screen doesn't lose it. */
+const DRAFT = 'nutivili-plate';
+interface Draft { items: Item[]; name: string; cooked: string }
+function readDraft(): Draft | null {
+  try { const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null') as Draft | null; return d && Array.isArray(d.items) && d.items.length ? d : null; } catch { return null; }
+}
+const writeDraft = (d: Draft | null) => { try { if (d) sessionStorage.setItem(DRAFT, JSON.stringify(d)); else sessionStorage.removeItem(DRAFT); } catch { /* storage blocked: still works on this screen */ } };
 
 /**
  * Build a meal, step by step: 1) add the foods on your plate, 2) check the amounts and totals,
@@ -29,12 +37,15 @@ export default function MealBuilder() {
   const saveMeal = useStore((s) => s.saveMeal);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [q, setQ] = useState('');
-  const [items, setItems] = useState<Item[]>([]);
-  const [name, setName] = useState('');
+  const [draft] = useState(readDraft);
+  const [restored, setRestored] = useState(!!draft);
+  const [items, setItems] = useState<Item[]>(draft?.items ?? []);
+  const [name, setName] = useState(draft?.name ?? '');
   const [meal, setMeal] = useState<Meal | undefined>(() => (params.get('meal') as Meal) || undefined);
   const [date, setDate] = useState(params.get('date') ?? todayKey());
   const [keep, setKeep] = useState(true);
-  const [cooked, setCooked] = useState('');
+  const [cooked, setCooked] = useState(draft?.cooked ?? '');
+  useEffect(() => writeDraft(items.length ? { items, name, cooked } : null), [items, name, cooked]);
   const results = useMemo(() => (db && q.trim().length > 1 ? searchFoods(q, { limit: 12, custom }) : []), [db, q, custom]);
   const total = items.reduce((t, i) => ({ kcal: t.kcal + (n(i.food.per100.kcal) * i.grams) / 100, protein: t.protein + (n(i.food.per100.protein) * i.grams) / 100, carbs: t.carbs + (n(i.food.per100.carbs) * i.grams) / 100, fat: t.fat + (n(i.food.per100.fat) * i.grams) / 100 }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
   const add = (f: Food) => { haptic(); setItems((x) => [...x, { food: f, grams: servingOf(f).grams }]); setQ(''); toast(`${splitName(f.name).title} added`); };
@@ -46,8 +57,10 @@ export default function MealBuilder() {
     const list = items.filter((i) => i.grams > 0);
     if (!list.length) return;
     if (action !== 'save' && !meal) { toast('Choose which meal first'); return; }
+    if (tappedTwice('plate')) return;
     if (action !== 'save' && meal) for (const i of list) addEntry({ date, meal, food: i.food, grams: i.grams, planned: action === 'plan' || future });
     if (action === 'save' || keep) saveMeal(name.trim() || defaultName(list), list.map((i) => ({ foodId: i.food.id, food: i.food, grams: i.grams }) as unknown as LogEntry));
+    writeDraft(null);
     haptic([10, 30, 10]);
     toast(action === 'save' ? 'Saved to Saved meals' : action === 'plan' || future ? `Planned for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}${keep ? ' and saved' : ''}` : `Added to ${meal ? MEAL_LABELS[meal] : 'your diary'}${keep ? ' and saved to Saved meals' : ''}`);
     nav(action === 'save' ? '/add?tab=saved' : date === today ? '/' : `/?date=${date}`, { replace: true });
@@ -65,6 +78,11 @@ export default function MealBuilder() {
         ))}
       </ol>
 
+      {restored && items.length > 0 && (
+        <p className="mb-3 flex items-center justify-between gap-3 px-1 text-[14px] text-silver" data-testid="plate-restored">Your unfinished plate is still here.
+          <button onClick={() => { setItems([]); setName(''); setCooked(''); setStep(1); setRestored(false); }} className="min-h-11 shrink-0 font-semibold text-accent">Start over</button>
+        </p>
+      )}
       {step === 1 && (
         <section data-testid="meal-step-1">
           <label className="relative block">

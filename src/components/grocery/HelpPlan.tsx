@@ -12,7 +12,7 @@ import { AVOID_CHOICES, allergensInAll } from '@/lib/allergens';
 import { applyPantry, everyday, fmtQty, grouped, mergeItems, newList, recipeNeeds, toBuy, type GroceryItem, type GroceryList, type GroceryUnit, type ListMeal, type PantryItem } from '@/lib/grocery';
 import { FoodVisual } from '@/components/FoodIcon';
 import { Sheet, cx } from '@/components/ui';
-import { haptic, toast } from '@/components/fx';
+import { haptic, tappedTwice, toast } from '@/components/fx';
 import type { Diet, Food, Meal } from '@/lib/types';
 
 type Goal = 'everyday' | 'protein' | 'weight' | 'family' | 'describe' | 'specific';
@@ -193,7 +193,7 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
     save(l); haptic([10, 30, 10]); setSaved(l); setStep('saved');
   };
   const planMeals = () => {
-    if (!saved?.meals) return;
+    if (!saved?.meals || tappedTwice(`plan:${saved.id}`)) return;
     for (const m of saved.meals) addEntry({ date: m.day!, meal: (m.meal ?? 'dinner') as Meal, food: m.food, grams: Math.round(m.servingGrams), planned: true });
     setPlanned(true); haptic([10, 30, 10]);
     toast(`${saved.meals.length} meal${saved.meals.length === 1 ? '' : 's'} added to your Meal Planner`);

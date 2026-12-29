@@ -27,13 +27,14 @@ import { NUTRIENTS } from '@/lib/nutrients';
 import { mealLabel, useMealOptions } from '@/lib/meals';
 import { STATUS_LABEL, copyPlan, dayStatus, eatenOf, groupKey, isPhotoOnly, type DayStatus } from '@/lib/diary';
 import { entryAsFood } from './Today';
-import { haptic, toast } from '@/components/fx';
+import { haptic, tappedTwice, toast } from '@/components/fx';
 
 type View = 'day' | 'calendar' | 'days' | 'photos';
 const VIEWS: View[] = ['day', 'calendar', 'days', 'photos'];
 
 /** Copy entries to a day and meal (a future day makes them planned), with Undo. */
 function copyTo(list: LogEntry[], date: string, meal?: Meal) {
+  if (tappedTwice(`copy:${date}:${list[0]?.id}`)) return;
   const { addEntry, removeEntry } = useStore.getState();
   const made = copyPlan(list, date, todayKey(), meal).map((x) => addEntry({ ...x, food: { ...x.food, id: x.foodId } as never }));
   toast(`Copied ${made.length} item${made.length === 1 ? '' : 's'} to ${relativeDay(date)}${made.some((m) => m.planned) ? ' (planned)' : ''}`, { action: { label: 'Undo', run: () => made.forEach((x) => removeEntry(x.id)) } });

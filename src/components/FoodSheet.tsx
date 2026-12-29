@@ -32,7 +32,7 @@ import { ironRich, isHaem } from '@/lib/iron';
 import { fromKey, relativeDay, todayKey } from '@/lib/dates';
 import { Ring, Segmented, Sheet, StateBadge, cx, fmt } from './ui';
 import { FoodVisual } from './FoodIcon';
-import { CountUp, haptic, toast } from './fx';
+import { CountUp, haptic, tappedTwice, toast } from './fx';
 
 
 interface Props {
@@ -231,6 +231,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   /** Add without counting it yet ("I'll have this later"). */
   function planForLater() {
     if (g <= 0) { inputRef.current?.focus(); return; }
+    if (tappedTwice(`food:${food.id}`)) return;
     savedRef.current = true;
     const m = meal ?? NO_MEAL;
     addEntry({ date, meal: m, food: adjPer100 ? { ...food, name: `${food.name} (my amounts)`, per100: adjPer100 } : food, grams: round1(g), photoId, planned: true });
@@ -246,6 +247,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
     const meal = chosenMeal ?? NO_MEAL;
     if (!entry && isFuture && avoidHits.length && !planAnyway) { setPlanAnyway(true); haptic([10, 40, 10]); toast(`Contains ${avoidHits.join(', ').toLowerCase()} — not added to your plan. Tap again only if you’re sure.`, { ms: 5000 }); return; }
     if (!entry && isFuture) { planForLater(); return; }
+    if (tappedTwice(`food:${food.id}`)) return;
     savedRef.current = true;
     const crossesGoal = day.goal > 0 && before + (entry ? nutrientsFor(entry.food.per100, entry.grams).protein : 0) < day.goal && after >= day.goal;
     if (entry) {
@@ -686,7 +688,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         )}
         {entry && (
           <button
-            onClick={() => { haptic(); addEntry({ date: todayKey(), meal: entry.meal, food, grams: round1(g > 0 ? g : entry.grams) }); toast(`Logged again to ${MEALS.find((m) => m.value === entry.meal)?.label ?? 'the same meal'} today`); onClose(); }}
+            onClick={() => { if (tappedTwice(`again:${entry.id}`)) return; haptic(); addEntry({ date: todayKey(), meal: entry.meal, food, grams: round1(g > 0 ? g : entry.grams) }); toast(`Logged again to ${MEALS.find((m) => m.value === entry.meal)?.label ?? 'the same meal'} today`); onClose(); }}
             className="btn-ghost !px-4 text-sm"
           >
             <Copy size={18} /> Log again

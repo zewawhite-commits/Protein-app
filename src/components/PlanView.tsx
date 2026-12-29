@@ -23,7 +23,7 @@ import { FoodVisual } from './FoodIcon';
 import { FoodSheet } from './FoodSheet';
 import { MacroBar } from './Nutrients';
 import { Sheet, cx, fmt } from './ui';
-import { haptic, toast } from './fx';
+import { haptic, tappedTwice, toast } from './fx';
 
 /**
  * Change a plan with AI (Plus): `only` = replace that one meal; otherwise `ask` says what to change.
@@ -262,6 +262,7 @@ function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey()
     haptic();
   }
   function addMeal(i: number, how: 'plan' | 'log') {
+    if (tappedTwice(`planmeal:${i}`)) return;
     const m = matched[i];
     const rows = m.rows.filter((r) => r.food);
     for (const r of rows) addEntry({ date: how === 'log' && date > todayKey() ? todayKey() : date, meal: m.meal, food: r.food!, grams: r.it.grams, planned: how === 'plan' });
