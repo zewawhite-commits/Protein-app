@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useSession } from '@/lib/account';
 import { blockedList, getPrivacy, restrict, restrictedList, savePrivacy, unblock, DEFAULT_PRIVACY, type DmFrom, type Privacy } from '@/lib/dm';
@@ -62,7 +63,7 @@ export default function PrivacySettings() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-4">
-        <button onClick={() => nav(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <button onClick={() => goBack(nav, '/profile')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
         <h1 className="flex-1 text-[24px] font-extrabold tracking-tight">Privacy &amp; security</h1>
       </header>
       {session === null ? <div className="card p-5"><p className="mb-3 font-semibold">Sign in to manage your privacy</p><SignInButtons /></div> : !p ? <p className="flex justify-center text-silver"><Loader2 className="animate-spin" /></p> : (

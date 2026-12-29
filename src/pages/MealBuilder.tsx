@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft, ArrowLeftRight, Check, ChevronDown, Layers, Minus, Plus, Search, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useFoodDb } from '@/lib/hooks';
@@ -214,7 +215,7 @@ export default function MealBuilder() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-36">
       <header className="pt-safe flex items-center gap-3 pb-3">
-        <button onClick={() => nav(-1)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <button onClick={() => goBack(nav)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
         <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">{editing ? 'Change your plate' : 'Build your plate'}</h1>
       </header>
 

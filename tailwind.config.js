@@ -15,6 +15,7 @@ export default {
         primary: v('primary'),
         'on-primary': v('on-primary'),
         accent: v('accent'),
+        good: v('good'),
         danger: v('danger'),
         warn: v('warn'),
       },

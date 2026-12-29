@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft, Check } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
@@ -20,7 +21,7 @@ export default function Streak() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe pb-4">
-        <button onClick={() => (history.length > 1 ? nav(-1) : nav('/'))} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <button onClick={() => goBack(nav)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
       </header>
       <section className="card p-6" data-testid="streak-card">
         <div className="flex items-center justify-between">

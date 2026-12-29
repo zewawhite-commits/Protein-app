@@ -43,7 +43,7 @@ function spokenAmount(how: string): string {
  * Say the meal → each food is found → if an amount is missing it asks out loud ("How many
  * chicken wings?") and listens for the answer → check the list → add it all.
  */
-export function VoiceSheet({ onClose, onSearch, date, meal: preMeal }: { onClose: () => void; onSearch: (text: string) => void; date?: string; meal?: Meal }) {
+export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { onClose: () => void; onSearch: (text: string) => void; date?: string; meal?: Meal; /** Opened from the planner: added as a plan, not as eaten. */ plan?: boolean }) {
   const { db } = useFoodDb();
   const dbRef = useRef(db);
   dbRef.current = db;
@@ -263,10 +263,10 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal }: { onClose
     const d = date ?? todayKey();
     if (!meal) { toast('Choose which meal first'); return; }
     if (tappedTwice('voice')) return;
-    const ids = lines.map((l) => addEntry({ date: d, meal, food: l.food!, grams: l.grams!, note: 'Logged by voice' }).id);
+    const ids = lines.map((l) => addEntry({ date: d, meal, food: l.food!, grams: l.grams!, note: 'Logged by voice', ...(plan ? { planned: true } : {}) }).id);
     rememberMeal(meal);
     haptic();
-    toast(`Added ${lines.length} food${lines.length > 1 ? 's' : ''} · ${fmt(kcal)} kcal`, { action: { label: 'Undo', run: () => ids.forEach((id) => useStore.getState().removeEntry(id)) } });
+    toast(`${plan ? 'Planned' : 'Added'} ${lines.length} food${lines.length > 1 ? 's' : ''} · ${fmt(kcal)} kcal`, { action: { label: 'Undo', run: () => ids.forEach((id) => useStore.getState().removeEntry(id)) } });
     close();
   }
 

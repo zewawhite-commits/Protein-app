@@ -51,9 +51,9 @@ function moveTo(list: LogEntry[], date: string, meal: Meal) {
   toast(`Moved ${list.length} item${list.length === 1 ? '' : 's'} to ${mealLabel(meal)}, ${relativeDay(date)}`, { action: { label: 'Undo', run: () => before.forEach((b) => updateEntry(b.id, { date: b.date, meal: b.meal, planned: b.planned })) } });
 }
 
-/** Delete entries after asking, with Undo (photos are kept so Undo brings them back). */
+/** Delete entries, with Undo instead of asking first (photos are kept so Undo brings them back). */
 function removeAll(list: LogEntry[], what: string) {
-  if (!list.length || !confirm(`Delete ${what}? ${list.length} item${list.length === 1 ? '' : 's'} will be removed.`)) return false;
+  if (!list.length) return false;
   const { removeEntry } = useStore.getState();
   for (const e of list) removeEntry(e.id, { keepPhoto: true });
   const ids = new Set(list.map((e) => e.id));
@@ -490,8 +490,8 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
 
 function StatusPill({ status }: { status: DayStatus }) {
   return (
-    <span className={cx('inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold', status === 'complete' ? 'bg-accent/15 text-accent' : 'bg-raised text-silver')} data-testid="day-status">
-      <span className={cx('h-2 w-2 rounded-full', status === 'complete' ? 'bg-accent' : status === 'partial' ? 'border-2 border-ink' : status === 'planned' ? 'bg-[#F472B6]' : 'border border-dim')} aria-hidden />
+    <span className={cx('inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold', status === 'complete' ? 'bg-good/15 text-good' : 'bg-raised text-silver')} data-testid="day-status">
+      <span className={cx('h-2 w-2 rounded-full', status === 'complete' ? 'bg-good' : status === 'partial' ? 'border-2 border-ink' : status === 'planned' ? 'bg-[#F472B6]' : 'border border-dim')} aria-hidden />
       {STATUS_LABEL[status]}
     </span>
   );

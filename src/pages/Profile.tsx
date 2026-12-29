@@ -5,6 +5,7 @@ import { AutoBackups, ShareReportRow } from '@/components/DataTools';
 import { SignInButtons } from '@/components/SignIn';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { useEffect } from 'react';
 import { Beef, Bell, Type, Settings, CalendarHeart, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
 import { useStore, exportData } from '@/store/useStore';
@@ -119,7 +120,7 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
     <div className="animate-fade-up">
       {isSettings ? (
         <header className="pt-safe flex items-center gap-3 pb-2">
-          <button onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/profile'))} className="-ml-2 grid h-11 w-11 place-items-center rounded-full transition active:bg-raised" aria-label="Back"><ArrowLeft size={22} /></button>
+          <button onClick={() => goBack(navigate, '/profile')} className="-ml-2 grid h-11 w-11 place-items-center rounded-full transition active:bg-raised" aria-label="Back"><ArrowLeft size={22} /></button>
           <h1 className="text-[28px] font-extrabold tracking-tight">{secTitle ?? 'Settings'}</h1>
         </header>
       ) : (

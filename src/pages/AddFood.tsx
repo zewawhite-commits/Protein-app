@@ -122,7 +122,7 @@ export default function AddFood() {
 
   return (
     <div className="animate-fade-up">
-      {voice && <VoiceSheet date={date} onClose={() => setVoice(false)} onSearch={(t) => setQ(t)} />}
+      {voice && <VoiceSheet date={date} meal={(params.get('meal') as Meal | null) ?? undefined} plan={params.get('plan') === '1'} onClose={() => setVoice(false)} onSearch={(t) => setQ(t)} />}
       <QuickCalories open={quickAdd} onClose={() => setQuickAdd(false)} date={date} />
       <header className="pt-safe flex items-center justify-between pb-5">
         <button onClick={back} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back">
@@ -204,7 +204,7 @@ export default function AddFood() {
 
       {/* (The same picks are listed below with + buttons; the extra card row only repeated them.) */}
 
-      {!searching && tab === 'saved' && <SavedMealsList date={date} />}
+      {!searching && tab === 'saved' && <SavedMealsList date={date} meal={(params.get('meal') as Meal | null) ?? undefined} plan={params.get('plan') === '1'} />}
       {!searching && (tab === 'custom' || tab === 'myfoods') && browse.length > 1 && (
         <div className="mb-3 mt-1 flex gap-2" role="radiogroup" aria-label="Sort">
           {([['recent', 'Newest'], ['az', 'A–Z'], ['used', 'Most used']] as [Sort, string][]).map(([v, l]) => <button key={v} role="radio" aria-checked={sort === v} onClick={() => setSort(v)} className={cx('chip !h-9', sort === v && 'chip-on')}>{l}</button>)}
@@ -290,7 +290,7 @@ export default function AddFood() {
         </div>
       )}
       <Sheet open={choosingRecipe} onClose={() => setChoosingRecipe(false)} title="Choose recipe">
-        {choosingRecipe && <div className="-mt-4"><CookBook logTo={{ date, meal: (params.get('meal') as Meal | null) ?? undefined }} /></div>}
+        {choosingRecipe && <div className="-mt-4"><CookBook logTo={{ date, meal: (params.get('meal') as Meal | null) ?? undefined, plan: params.get('plan') === '1' }} /></div>}
       </Sheet>
       <FoodSheet food={selected} date={date} preset={photoId || params.get('meal') || params.get('plan') ? { ...(photoId ? { photoId } : {}), ...(params.get('meal') ? { meal: params.get('meal') as Meal } : {}), ...(params.get('plan') === '1' ? { plan: true } : {}) } : undefined} onClose={() => setSelected(null)} onSaved={(m) => { setAdded((a) => ({ count: a.count + 1, meal: m ?? a.meal })); setQ(''); }} onSwitchFood={setSelected} />
     </div>

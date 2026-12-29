@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft, ChevronDown, Loader2, Send } from 'lucide-react';
 import { SUPPORT_EMAIL } from './Legal';
 import { sendMessage } from '@/lib/feedback';
@@ -27,7 +28,7 @@ export default function Help() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center pb-4">
-        <button onClick={() => (history.length > 1 ? nav(-1) : nav('/'))} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <button onClick={() => goBack(nav)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
       </header>
       <h1 className="text-[30px] font-extrabold leading-tight tracking-tight">Help</h1>
       <p className="mt-1 text-[15px] text-silver">Quick answers, and a way to reach us.</p>

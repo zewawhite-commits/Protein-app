@@ -19,6 +19,7 @@
   --on-primary: 255 255 255;
   --accent: 14 142 98;      /* emerald */
   --glow: 190 240 120;      /* lime highlight on evergreen */
+  --good: 14 142 98;        /* green: goals reached, eaten, complete (beside pink) */
   --danger: 214 64 54;
   --warn: 204 124 30;
   --carbs: 232 148 36;      /* amber */
@@ -40,6 +41,7 @@
   --on-primary: 12 28 20;
   --accent: 70 208 150;
   --glow: 190 240 120;
+  --good: 70 208 150;
   --danger: 255 110 100;
   --warn: 236 176 90;
   --carbs: 246 172 76;

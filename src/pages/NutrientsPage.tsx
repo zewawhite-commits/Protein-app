@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { EXTRA_KEYS, NUTRIENTS } from '@/lib/nutrients';
@@ -43,7 +44,7 @@ export default function NutrientsPage() {
   return (
     <div className="animate-fade-up pb-nav">
       <header className="pt-safe flex items-center gap-3 pb-2">
-        <button onClick={() => (window.history.length > 1 ? nav(-1) : nav('/profile'))} className="-ml-2 grid h-11 w-11 place-items-center rounded-full" aria-label="Back"><ArrowLeft size={22} /></button>
+        <button onClick={() => goBack(nav, '/profile')} className="-ml-2 grid h-11 w-11 place-items-center rounded-full" aria-label="Back"><ArrowLeft size={22} /></button>
         <h1 className="text-[28px] font-extrabold tracking-tight">Nutrients I track</h1>
       </header>
       <p className="text-[15px] text-silver">Pick what matters to you and put it in order. Your first four show on Home. Your nutrients also show first on every food and are marked in the Diary’s “All nutrients”.</p>

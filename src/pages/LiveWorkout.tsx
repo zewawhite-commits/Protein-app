@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, ChevronLeft, ChevronRight, Dumbbell, History, Pause, Play, Plus, RefreshCw, Search, SkipForward, SlidersHorizontal, Timer, Trash2, Trophy, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { CATEGORY_NAMES, LIBRARY, findExercise } from '@/data/exerciseLibrary';
@@ -94,7 +95,7 @@ function Start() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-4">
-        <button onClick={() => nav(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <button onClick={() => goBack(nav, '/train')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
         <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Workout</h1>
         <Link to="/train" className="chip !h-10"><BookOpen size={15} /> Workouts & exercises</Link>
       </header>

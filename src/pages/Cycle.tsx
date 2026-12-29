@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft, Check, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { addDays, todayKey, weekOf } from '@/lib/dates';
@@ -61,7 +62,7 @@ export default function Cycle() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-28">
       <header className="pt-safe flex items-center gap-3 pb-2">
-        <button onClick={() => nav(-1)} className="-ml-2 grid h-11 w-11 place-items-center rounded-full active:bg-raised" aria-label="Back"><ArrowLeft size={22} /></button>
+        <button onClick={() => goBack(nav, '/profile')} className="-ml-2 grid h-11 w-11 place-items-center rounded-full active:bg-raised" aria-label="Back"><ArrowLeft size={22} /></button>
         <h1 className="text-[28px] font-extrabold tracking-tight">Period tracker</h1>
       </header>
       {!on ? (

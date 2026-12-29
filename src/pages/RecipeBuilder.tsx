@@ -4,6 +4,7 @@ import { IngredientAmount } from '@/components/IngredientAmount';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft, Lock, Plus, Search, Trash2, Share2, TriangleAlert } from 'lucide-react';
 import { useHasTier } from '@/lib/perks';
 import { useStore } from '@/store/useStore';
@@ -225,7 +226,7 @@ export default function RecipeBuilder() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-4">
-        <button onClick={() => navigate(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <button onClick={() => goBack(navigate, '/recipes')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
         <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">{existing ? 'Edit recipe' : base ? 'Make it your way' : params.get('plate') ? 'Build your plate' : 'Create a recipe'}</h1>
         {existing && <button onClick={() => setShare(true)} className="chip !h-10"><Share2 size={15} /> Share</button>}
       </header>
@@ -380,7 +381,7 @@ export default function RecipeBuilder() {
       </section>
       {base && <p className="mt-2 text-center text-xs text-dim">The original {base} stays as it is; this saves as your own meal.</p>}
       {existing && (
-        <button onClick={() => { if (confirm('Delete this recipe? Meals you already logged with it stay in your history.')) { archive(existing.id, true); toast('Recipe deleted'); navigate('/add?tab=custom', { replace: true }); } }} className="mt-3 w-full text-sm font-semibold text-danger">Delete recipe</button>
+        <button onClick={() => { archive(existing.id, true); toast('Recipe deleted. Meals you logged with it stay.', { action: { label: 'Undo', run: () => archive(existing.id, false) } }); navigate('/add?tab=custom', { replace: true }); }} className="mt-3 w-full text-sm font-semibold text-danger">Delete recipe</button>
       )}
     </div>
   );

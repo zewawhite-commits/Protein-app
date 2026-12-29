@@ -3,6 +3,7 @@ import { makeItem } from '@/lib/grocery';
 import { useAddToGrocery } from '@/components/grocery/AddToGrocery';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft, CalendarPlus, Copy, Heart, Pencil, Plus, ShoppingBasket, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { DishPhoto } from '@/components/FoodIcon';
@@ -53,7 +54,7 @@ export default function MyItem() {
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up pb-28">
       <div className="relative">
         <DishPhoto name={item.name} category={item.category} className="aspect-[16/10] w-full" width={800} fallback={<div className="pt-safe h-16" />} />
-        <button onClick={() => nav(-1)} className="pt-safe absolute left-4 top-3 grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <button onClick={() => goBack(nav, '/add?tab=myfoods')} className="pt-safe absolute left-4 top-3 grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
         <button onClick={() => { haptic(); toggleFav(item.id); }} className="absolute right-4 top-3 grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label={fav ? 'Remove from favourites' : 'Add to favourites'}><Heart size={20} className={fav ? 'fill-accent text-accent' : ''} /></button>
       </div>
       <div className="px-5">
@@ -101,7 +102,7 @@ export default function MyItem() {
           {r ? <Link to={`/recipe?id=${encodeURIComponent(item.id)}`} className="btn-ghost !h-11 text-[14px]"><Pencil size={15} /> Edit</Link>
             : <button onClick={() => setEditing(true)} className="btn-ghost !h-11 text-[14px]"><Pencil size={15} /> Edit</button>}
           <button onClick={duplicate} className="btn-ghost !h-11 text-[14px]"><Copy size={15} /> Duplicate</button>
-          <button onClick={() => { if (confirm(`Delete ${item.name}? Days you already logged keep their numbers.`)) { archive(item.id, true); toast('Deleted'); nav(r ? '/recipes?tab=mine' : '/add?tab=myfoods', { replace: true }); } }} className="btn-ghost !h-11 text-[14px] !text-warn"><Trash2 size={15} /> Delete</button>
+          <button onClick={() => { archive(item.id, true); toast(`${item.name} deleted. Days you logged it keep their numbers.`, { action: { label: 'Undo', run: () => archive(item.id, false) } }); nav(r ? '/recipes?tab=mine' : '/add?tab=myfoods', { replace: true }); }} className="btn-ghost !h-11 text-[14px] !text-warn"><Trash2 size={15} /> Delete</button>
         </div>
       </div>
 

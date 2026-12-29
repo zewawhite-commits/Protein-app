@@ -2,6 +2,7 @@ import { SignInButtons } from '@/components/SignIn';
 import { TrialCard } from '@/components/FreePro';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft, Camera, Check, Loader2, Lock, MessageCircle, NotebookPen } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { accountsEnabled, useSession } from '@/lib/account';
@@ -92,7 +93,7 @@ export default function Premium() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-12">
       <header className="pt-safe pb-4">
-        <button onClick={() => nav(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back">
+        <button onClick={() => goBack(nav, '/profile')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back">
           <ArrowLeft size={20} strokeWidth={2.2} />
         </button>
       </header>

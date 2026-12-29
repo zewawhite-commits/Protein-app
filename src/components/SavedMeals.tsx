@@ -2,6 +2,7 @@ import { MEAL_LABELS, MEAL_ORDER, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
 import { useMemo, useState } from 'react';
 import { Bookmark, Pencil, Plus, Trash2 } from 'lucide-react';
+import { todayKey } from '@/lib/dates';
 import { useStore } from '@/store/useStore';
 import { Link } from 'react-router-dom';
 import { nutrientsFor } from '@/lib/nutrition';
@@ -51,7 +52,7 @@ export function SaveMealButton({ entries }: { entries: LogEntry[] }) {
 }
 
 /** Saved meals list for the food page: log a whole saved meal in one tap. */
-export function SavedMealsList({ date, meal: preMeal }: { date: string; meal?: Meal }) {
+export function SavedMealsList({ date, meal: preMeal, plan }: { date: string; meal?: Meal; /** Opened from the planner: added as a plan. */ plan?: boolean }) {
   const saved = useStore((s) => s.savedMeals);
   const addEntry = useStore((s) => s.addEntry);
   const removeEntry = useStore((s) => s.removeEntry);
@@ -69,8 +70,8 @@ export function SavedMealsList({ date, meal: preMeal }: { date: string; meal?: M
     if (!meal) { toast('Choose which meal first'); return; }
     if (tappedTwice(`saved:${m.id}`)) return;
     const id = crypto.randomUUID();
-    const added = m.items.map((i, k) => addEntry({ date, meal, ...(m.plate && { plate: { id, name: m.name, dish: m.plate.dish, unit: i.unit } }), grams: gramsOf(m, k), food: { id: i.foodId, name: i.food.name, state: i.food.state, per100: i.food.per100, source: i.food.source, fdcId: i.food.fdcId, ref: i.food.ref, sourceNote: i.food.sourceNote, category: '', portions: [] } }));
-    toast(`${m.name} logged to ${meal}`, { action: { label: 'Undo', run: () => added.forEach((e) => removeEntry(e.id)) } });
+    const added = m.items.map((i, k) => addEntry({ date, meal, ...(plan ? { planned: true } : {}), ...(m.plate && { plate: { id, name: m.name, dish: m.plate.dish, unit: i.unit } }), grams: gramsOf(m, k), food: { id: i.foodId, name: i.food.name, state: i.food.state, per100: i.food.per100, source: i.food.source, fdcId: i.food.fdcId, ref: i.food.ref, sourceNote: i.food.sourceNote, category: '', portions: [] } }));
+    toast(`${m.name} ${plan || date > todayKey() ? 'planned for' : 'logged to'} ${meal}`, { action: { label: 'Undo', run: () => added.forEach((e) => removeEntry(e.id)) } });
   }
 
   if (!saved.length) {

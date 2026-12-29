@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Copy, Layers, Lock, Plus, Repeat, ShoppingBasket, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
@@ -63,7 +64,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
   if (!plus) {
     return (
       <div className={embedded ? '' : 'mx-auto max-w-lg animate-fade-up px-5 pb-16'}>
-        {!embedded && <Header onBack={() => nav(-1)} />}
+        {!embedded && <Header onBack={() => goBack(nav, '/coach?view=plan&sub=week')} />}
         <div className="card p-6 text-center">
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-primary/12 text-primary"><Lock size={24} /></span>
           <p className="mt-3 text-[19px] font-bold">Plan your whole week with Plus</p>
@@ -94,7 +95,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
     <div className={embedded ? '' : 'mx-auto max-w-lg animate-fade-up px-5 pb-16'}>
       {embedded
         ? <div className="mb-3 flex items-center justify-between"><p className="text-[17px] font-bold">This week’s planned meals</p><button onClick={() => nav(`/grocery?from=planner&week=${week[0]}`)} className="chip !h-10" data-testid="planner-grocery"><ShoppingBasket size={15} /> Grocery list</button></div>
-        : <Header onBack={() => nav(-1)} onShop={() => nav(`/grocery?from=planner&week=${week[0]}`)} />}
+        : <Header onBack={() => goBack(nav, '/coach?view=plan&sub=week')} onShop={() => nav(`/grocery?from=planner&week=${week[0]}`)} />}
       <div className="flex items-center justify-between">
         <button onClick={() => setDay(addDays(day, -7))} className="grid h-10 w-10 place-items-center rounded-full bg-surface" aria-label="Previous week"><ChevronLeft size={18} /></button>
         <p className="font-semibold">{fromKey(week[0]).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – {fromKey(week[6]).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</p>
@@ -136,8 +137,8 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
             <p className="px-1 text-[17px] font-bold">{s.label}</p>
             <div className="mt-1.5 flex flex-wrap gap-1.5 px-1" data-testid={`plan-add-${s.meal}`}>
               <Link to={`/add?date=${day}&meal=${s.meal}&plan=1&from=planner`} className="chip !h-10 !px-3 text-[13px]"><Plus size={14} /> Add food</Link>
-              <Link to={`/add?date=${day}&meal=${s.meal}&plan=1&from=planner&recipe=1`} className="chip !h-10 !px-3 text-[13px]"><BookOpen size={14} /> Recipe</Link>
-              <Link to={`/meal?date=${day}&meal=${s.meal}&from=planner`} className="chip !h-10 !px-3 text-[13px]"><Layers size={14} /> Build a plate</Link>
+              <Link to={`/add?date=${day}&meal=${s.meal}&plan=1&from=planner&recipe=1`} className="chip !h-10 !px-3 text-[13px]"><BookOpen size={14} /> Choose recipe</Link>
+              <Link to={`/meal?date=${day}&meal=${s.meal}&from=planner`} className="chip !h-10 !px-3 text-[13px]"><Layers size={14} /> Build your plate</Link>
             </div>
             {open.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5 px-1">

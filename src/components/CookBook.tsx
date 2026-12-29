@@ -32,7 +32,7 @@ export interface CookRecipe extends CookCard {
 const MEALS: [string, string][] = [['', 'All'], ['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snacks'], ['starter', 'Starters'], ['dessert', 'Desserts'], ['drink', 'Drinks']];
 const COLLECTIONS: [string, string][] = [['high_protein', 'High protein'], ['quick', 'Quick (20 min)'], ['low_calorie', 'Under 400 kcal'], ['vegetarian', 'Vegetarian']];
 /** Where a logged serving goes: the day and meal the person came from (Diary → Add food → Choose recipe). */
-export interface LogTo { date: string; meal?: Meal }
+export interface LogTo { date: string; meal?: Meal; /** Opened from the planner: the recipe is planned, not logged. */ plan?: boolean }
 
 const api = (path: string) => fetch(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
 
@@ -205,7 +205,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
     api(`/api/recipes?id=${encodeURIComponent(card.id)}`).then((d: { recipe: CookRecipe }) => { if (live) { setR(d.recipe); setServings(d.recipe.servings ?? 1); } }).catch(() => live && setErr(true));
     return () => { live = false; };
   }, [card, locked]);
-  if (!card) return <FoodSheet food={log?.food ?? null} date={logTo?.date ?? todayKey()} preset={log ? { grams: log.food.portions?.[0]?.grams, meal: logTo?.meal, plan: log.plan } : undefined} onClose={() => setLog(null)} />;
+  if (!card) return <FoodSheet food={log?.food ?? null} date={logTo?.date ?? todayKey()} preset={log ? { grams: log.food.portions?.[0]?.grams, meal: logTo?.meal, plan: log.plan || logTo?.plan } : undefined} onClose={() => setLog(null)} />;
   const isSaved = saved.some((c) => c.id === card.id);
   const base = r?.servings ?? 1;
   const k = servings / base;
@@ -261,8 +261,8 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
             </section>
           )}
           <div className="mt-4 grid grid-cols-3 gap-2">
-            <button disabled={!food} onClick={() => { haptic(); setLog({ food: food!, plan: false }); onClose(); }} className="btn-primary !h-12 !px-2 text-[14px]">Add to diary</button>
-            <button disabled={!food} onClick={() => { haptic(); setLog({ food: food!, plan: true }); onClose(); }} className="btn-ghost !h-12 !px-2 text-[14px]"><CalendarPlus size={16} /> Plan</button>
+            <button disabled={!food} onClick={() => { haptic(); setLog({ food: food!, plan: false }); onClose(); }} className="btn-primary !h-12 !px-2 text-[14px]">{logTo?.plan ? 'Add to plan' : 'Add to diary'}</button>
+            <button hidden={logTo?.plan} disabled={!food} onClick={() => { haptic(); setLog({ food: food!, plan: true }); onClose(); }} className="btn-ghost !h-12 !px-2 text-[14px]"><CalendarPlus size={16} /> Plan</button>
             <button onClick={() => { haptic(); toggleSavedCook(card); }} className="btn-ghost !h-12 !px-2 text-[14px]" aria-pressed={isSaved} aria-label={isSaved ? 'Saved' : 'Save recipe'}><Heart size={16} className={isSaved ? 'text-[#e11d48]' : ''} fill={isSaved ? 'currentColor' : 'none'} /> {isSaved ? 'Saved' : 'Save'}</button>
           </div>
           {r.steps.length > 0 && <button onClick={() => { haptic(); setCooking(true); }} className="btn-ghost mt-2 w-full !h-12 text-[15px]" data-testid="start-cooking"><ChefHat size={17} /> Cooking mode</button>}

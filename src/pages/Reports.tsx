@@ -1,6 +1,7 @@
 import { waterGoal } from '@/components/Water';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Download, MessageCircle } from 'lucide-react';
 import { reportAdvice } from '@/lib/reportAdvice';
 import { MEAL_ORDER as MEALS, mealLabel } from '@/lib/meals';
@@ -173,7 +174,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
   return (
     <div className={embedded ? 'print:max-w-none' : 'mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16 print:max-w-none'}>
       <header className={embedded ? 'flex flex-wrap items-center justify-end gap-2 pb-3 print:hidden' : 'pt-safe flex flex-wrap items-center gap-2 pb-4 print:hidden'}>
-        {!embedded && <button onClick={() => nav(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>}
+        {!embedded && <button onClick={() => goBack(nav, '/insights')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>}
         {!embedded && <h1 className="min-w-[60%] flex-1 text-[26px] font-extrabold tracking-tight">Reports</h1>}
         <button onClick={() => void copyForAi()} className="chip !h-10" data-testid="report-copy-ai" aria-label="Copy a text summary for an AI assistant"><Copy size={15} /> Copy for AI</button>
         <button onClick={() => void savePdf()} className="chip !h-10" data-testid="report-pdf"><Download size={15} /> PDF</button>

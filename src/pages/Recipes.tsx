@@ -7,6 +7,7 @@ import { CookBook, CookRow, CookSheet, recentlyViewed, useSavedCook, type CookCa
 import { useHasTier } from '@/lib/perks';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft, BookOpen, CalendarPlus, ChefHat, Download, Heart, Plus, Search, ShoppingBasket } from 'lucide-react';
 import { useAllFoods } from '@/lib/hooks';
 import { useStore } from '@/store/useStore';
@@ -49,7 +50,7 @@ export default function Recipes() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-24">
       <header className="pt-safe flex items-center gap-3 pb-3">
-        <button onClick={() => (history.length > 1 ? nav(-1) : nav('/'))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <button onClick={() => goBack(nav)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
         <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Recipes</h1>
       </header>
       <div className="grid grid-cols-3 gap-2" data-testid="recipe-tools">

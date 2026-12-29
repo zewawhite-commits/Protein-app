@@ -8,6 +8,8 @@ const rice = { id: 'u:rice', name: 'Rice, white, cooked', category: 'Grains', pe
 const base = { profile: { name: 'A', bodyWeightKg: 70, goalMode: 'fixed', gramsPerKg: 1.6, goalGrams: 120, createdAt: 1, termsAcceptedAt: 1, age: 30, sex: 'female', heightCm: 168, activity: 'light' }, settings: { theme: 'light', bodyUnit: 'kg' }, entries: [], customFoods: [], goalHistory: {}, recentFoodIds: [], favoriteFoodIds: [], remoteFoods: {}, savedMeals: [{ id: 'sm1', name: 'Egg and rice', items: [{ foodId: 'u:egg', food: egg, grams: 100 }, { foodId: 'u:rice', food: rice, grams: 200 }], createdAt: 1 }], savedPlans: [], weights: [], exercises: [], progressPhotos: [], water: {}, workoutLogs: [] };
 const seed = (p, extra = {}) => p.evaluate((st) => localStorage.setItem('protein-app', JSON.stringify({ state: st, version: 2 })), { ...base, ...extra });
 const state = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('protein-app')).state);
+// '/' is the public website until this tab has opened the app.
+const inApp = (p) => p.addInitScript(() => { try { sessionStorage.setItem('nutivili-in-app', '1'); } catch { /* blocked */ } });
 const go = async (p, path, ms = 2500) => { await p.goto(U + path); await p.waitForTimeout(ms); };
 const PLAN = { title: 'High protein day', tips: [], meals: [
   { meal: 'breakfast', title: 'Eggs and toast', items: [{ name: 'Boiled egg', localName: '', searchQueries: ['boiled egg'], grams: 100 }, { name: 'Wholemeal bread', localName: '', searchQueries: ['wholemeal bread'], grams: 60 }] },
@@ -18,7 +20,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   const b = await chromium.launch();
   if (!process.env.SKIP) for (const [label, dev] of [['phone', devices['iPhone 14']], ['desktop', { viewport: { width: 1366, height: 860 } }]]) {
     const ctx = await b.newContext(dev); const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-    await p.goto(U + '/'); await seed(p);
+    await inApp(p); await p.goto(U + '/'); await seed(p);
     const bad = [];
     for (const r of ['/', '/food', '/add', '/add?tab=saved', '/add?tab=custom', '/recipes', '/recipes?tab=ai', '/recipes?tab=mine', '/coach', '/coach?view=plan', '/coach?view=workout', '/insights', '/streak', '/history', '/planner', '/train', '/reports', '/meal', '/recipe', '/barcode', '/snap', '/profile', '/settings', '/goals', '/premium', '/plants', '/feed', '/help', '/privacy', '/terms']) {
       await go(p, r, 1800);
@@ -35,14 +37,14 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   await p.route('**/api/recipe', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(IMPORT) }));
   await p.route('**/api/v2/product/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 1, product: { code: '5000112637922', product_name: 'Test Protein Yogurt', brands: 'TestBrand', serving_size: '150 g', serving_quantity: 150, nutriments: { 'energy-kcal_100g': 70, proteins_100g: 10, carbohydrates_100g: 4, fat_100g: 1.5, fiber_100g: 0 } } }) }));
   await p.route('**/api/chat**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ reply: 'Great job.', foods: [] }) }));
-  await p.goto(U + '/'); await seed(p);
+  await inApp(p); await p.goto(U + '/'); await seed(p);
 
   // Bottom nav
   await go(p, '/');
   const nav = (await p.locator('nav').last().innerText()).replace(/\s+/g, ' ');
   check('bottom nav: Home Feed Coach + Progress Profile', /Home.*Feed.*Coach.*Progress.*Profile/s.test(nav) && (await p.getByRole('button', { name: 'Log food' }).count()) > 0, nav);
   const home = await p.locator('body').innerText();
-  check('home quick actions: Scan food, Recipes, Saved meals, Reports, Exercises', ['Scan food', 'Recipes', 'Saved meals', 'Reports', 'Exercises'].every((w) => home.includes(w)), home.slice(0, 500));
+  check('home quick actions: Scan food, Recipes, Food, Diary, Exercises', ['Scan food', 'Recipes', 'Food', 'Diary', 'Exercises'].every((w) => home.includes(w)), home.slice(0, 500));
   await p.getByRole('button', { name: 'Log food' }).click(); await p.waitForTimeout(700);
   const menu = await p.locator('body').innerText();
   check('+ menu has the six actions and Reports', ['Search food', 'Build your plate', 'Create a recipe', 'Add to meal plan', 'Saved meals', 'Log workout', 'Reports'].every((w) => menu.includes(w)) && !['Scan barcode', 'Log by voice', 'Log manually', 'Steps', 'Log water'].some((w) => menu.includes(w)), menu.slice(0, 600));

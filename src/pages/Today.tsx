@@ -4,16 +4,14 @@ import { SwipeAway } from '@/components/Swipe';
 import { Logo } from '@/components/Logo';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, ChevronRight, Copy, Droplet, Drumstick, Flame, Gem, GlassWater, Leaf, Plus, Search as SearchIcon, Wheat } from 'lucide-react';
+import { Check, Copy, Droplet, Drumstick, Flame, Gem, GlassWater, Leaf, Plus, Search as SearchIcon, Wheat } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { useDay, useFoodLookup } from '@/lib/hooks';
 import { freshPlates } from '@/lib/plates';
 import { addDays, fromKey, relativeDay, todayKey, weekOf } from '@/lib/dates';
 import { missingAll, sumEntries, type Totals } from '@/lib/nutrition';
 import { adjustTargets } from '@/lib/dayTargets';
-import { NutrientSources } from '@/components/NutrientSources';
 import { dailyTargets, type Targets } from '@/lib/energy';
-import { DV_NOTE, MacroBar, NutrientList } from '@/components/Nutrients';
 import type { Food, LogEntry } from '@/lib/types';
 import { SleepCard } from '@/components/Sleep';
 import { MovementCard } from '@/components/Movement';
@@ -128,7 +126,7 @@ export default function Today() {
       <div>
       {photoDiary ? <PhotoDiary entries={entries} date={date} /> : (
         <>
-          <HeroCard totals={totals} goal={goal} targets={targets} entries={entries} burned={burned} addBurned={addBurned} />
+          <HeroCard totals={totals} goal={goal} targets={targets} burned={burned} addBurned={addBurned} />
           <MacroCards totals={totals} goal={goal} targets={targets} simple={simple} date={date} />
           <div className="mt-2 flex justify-end px-1"><Link to="/settings?edit=1" className="hit text-sm font-semibold text-accent">Edit targets</Link></div>
         </>
@@ -192,8 +190,7 @@ function Gauge({ pct, over, hasGoal }: { pct: number; over: boolean; hasGoal: bo
   );
 }
 
-function HeroCard({ totals, goal, targets, entries, burned = 0, addBurned }: { totals: Totals; goal: number; targets: Targets | null; entries: LogEntry[]; burned?: number; addBurned?: boolean }) {
-  const [allNutrients, setAllNutrients] = useState(false);
+function HeroCard({ totals, goal, targets, burned = 0, addBurned }: { totals: Totals; goal: number; targets: Targets | null; burned?: number; addBurned?: boolean }) {
   // Show what's left (default) or what's been eaten; remembered.
   const view = useStore((s) => s.settings.dashView) ?? 'left';
   const updateSettings = useStore((s) => s.updateSettings);
@@ -240,24 +237,7 @@ function HeroCard({ totals, goal, targets, entries, burned = 0, addBurned }: { t
             ))}
           </div>
         ) : <span />}
-        <button onClick={() => setAllNutrients(true)} className="flex h-7 items-center gap-0.5 rounded-full bg-white/20 px-2.5 text-[12.5px] font-semibold text-white">All nutrients <ChevronRight size={14} /></button>
       </div>
-
-      <Sheet open={allNutrients} onClose={() => setAllNutrients(false)} title="All nutrients">
-        <p className="text-[12px] font-bold uppercase tracking-wide text-silver">Calories</p>
-        <p className="num mt-1 text-[22px] font-extrabold" data-testid="sheet-kcal">{fmt(totals.kcal)}{totals.incomplete.kcal && '*'}<span className="text-[14px] font-medium text-silver">{targets ? ` / ${fmt(targets.kcal)} kcal` : ' kcal'}</span></p>
-        <p className="mb-2 mt-4 text-[12px] font-bold uppercase tracking-wide text-silver">Macros</p>
-        <div className="space-y-3">
-          <MacroBar label="Protein" value={totals.protein} target={goal} color="protein" />
-          <MacroBar label="Carbs" value={totals.carbs} target={targets?.carbs} color="carbs" incomplete={totals.incomplete.carbs} />
-          <MacroBar label="Fat" value={totals.fat} target={targets?.fat} color="fat" incomplete={totals.incomplete.fat} />
-          <MacroBar label="Fibre" value={totals.fiber} target={targets?.fiber} color="fiber" incomplete={totals.incomplete.fiber} />
-        </div>
-        <div className="mt-4"><NutrientList values={totals} incomplete={totals.incomplete} /></div>
-        <div className="mt-5"><NutrientSources entries={entries} /></div>
-        {Object.values(totals.incomplete).some(Boolean) && <p className="mt-3 text-[12px] leading-snug text-silver">* Some foods you logged have no value for this nutrient in their source data, so the total may be lower than what you really ate.</p>}
-        <p className="mt-3 text-[12px] leading-snug text-dim">{DV_NOTE}</p>
-      </Sheet>
     </section>
   );
 }
@@ -451,7 +431,7 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
       </div>
       </div>
       ))}
-      {!simple && <Link to={`/history?date=${date}&focus=nutrients`} className="mt-3 block text-center text-[14px] font-semibold text-accent" data-testid="view-all-nutrients">View all nutrients ›</Link>}
+      <Link to={`/history?date=${date}&focus=nutrients`} className="mt-3 block text-center text-[14px] font-semibold text-accent" data-testid="view-all-nutrients">View all nutrients ›</Link>
       {!simple && (
         <>
           <Sheet open={picking} onClose={() => { setPicking(false); setSearch(''); }} title="Nutrients on Home">

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft, ChevronRight, Loader2, Search } from 'lucide-react';
 import { useAllFoods, useDay } from '@/lib/hooks';
 import { closeGap, regionFor, stapleProteins } from '@/lib/plantCoach';
@@ -41,7 +42,7 @@ export default function Plants() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-3">
-        <button onClick={() => (history.length > 1 ? nav(-1) : nav('/'))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <button onClick={() => goBack(nav)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
         <h1 className="text-[24px] font-extrabold tracking-tight">Plant-based</h1>
       </header>
       <Segmented<Tab> full value={tab} onChange={setTab} options={[{ value: 'coach', label: 'Coach' }, { value: 'protein', label: 'Protein' }, { value: 'dishes', label: 'Dishes' }, { value: 'guide', label: 'Guide' }]} />

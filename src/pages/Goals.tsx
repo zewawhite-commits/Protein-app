@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft, Check, Pause, Play, Target, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { GOAL_INFO, GOAL_KINDS, GOAL_LIMITS, goalProgress, type GoalKind, type GoalSetting } from '@/lib/myGoals';
@@ -26,7 +27,7 @@ export default function Goals() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-28">
       <header className="pt-safe flex items-center gap-3 pb-2">
-        <button onClick={() => nav(-1)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <button onClick={() => goBack(nav, '/profile')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
         <h1 className="text-[28px] font-extrabold tracking-tight">My goals</h1>
       </header>
       <p className="mb-4 px-1 text-sm text-silver">Choose what you want to work on. You can have several, or none. Weight is only one way to measure progress.</p>

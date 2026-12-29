@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FoodPhoto } from '@/data/foodPhotos';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft } from 'lucide-react';
 import { APP_NAME } from '@/components/fx';
 import { USD_PRICES } from '@/lib/prices';
@@ -23,7 +24,7 @@ function Page({ title, children }: { title: string; children: React.ReactNode })
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center pb-4">
-        <button onClick={() => (history.length > 1 ? navigate(-1) : navigate('/'))} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <button onClick={() => goBack(navigate)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
       </header>
       <h1 className="text-[32px] font-extrabold leading-tight tracking-tight">{title}</h1>
       <p className="mt-1 text-sm text-silver">Last updated {UPDATED}</p>

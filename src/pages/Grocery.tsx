@@ -1,6 +1,7 @@
 import { MealPrepSheet } from '@/components/MealPrep';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { Apple, Archive, ArrowLeft, CalendarDays, CalendarPlus, Carrot, Check, ChevronDown, ChevronRight, Copy, CupSoda, Cookie, Drumstick, Eraser, Fish, Home as HomeIcon, Lightbulb, ListChecks, Milk, Minus, MoreHorizontal, Package, Pencil, Plus, RefreshCw, RotateCcw, Search, Share2, ShoppingBasket, SlidersHorizontal, Trash2, UtensilsCrossed, Wheat, type LucideIcon } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { splitName } from '@/lib/foods';
@@ -52,7 +53,7 @@ export default function Grocery() {
     setParams(ex ? { list: ex.id } : { plan: '1', week: w[0] }, { replace: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (params.get('help') === '1') return <HelpPlan onBack={() => nav(-1)} onView={(id) => setParams({ list: id })} />;
+  if (params.get('help') === '1') return <HelpPlan onBack={() => goBack(nav, '/grocery')} onView={(id) => setParams({ list: id })} />;
   if (params.get('ai') === '1') {
     return <AiList list={open} draft={open ? undefined : draft}
       onSkip={() => setParams(open ? { list: open.id, add: '1' } : { add: '1', ...draftQuery(draft.name, draft) })} onDone={(id) => setParams({ list: id }, { replace: true })} />;

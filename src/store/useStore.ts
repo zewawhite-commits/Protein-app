@@ -375,7 +375,8 @@ export const useStore = create<State>()(
 
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch, updatedAt: Date.now() } })),
 
-      addEntry: ({ date, meal, food, grams, photoId, note, planned, time, plate }) => {
+      // A day still to come can't have been eaten yet: food put there is a plan unless the caller says otherwise.
+      addEntry: ({ date, meal, food, grams, photoId, note, planned = date > todayKey(), time, plate }) => {
         const entry: LogEntry = {
           id: crypto.randomUUID(),
           date,

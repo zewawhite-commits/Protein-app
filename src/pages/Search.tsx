@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { ArrowLeft, BookOpen, Camera, ChefHat, ChevronRight, Clock, Heart, Loader2, MessageCircle, Mic, Plus, Scale, Search as SearchIcon, ShoppingBasket, SlidersHorizontal, Utensils, X } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { useAllFoods, useFoodDb } from '@/lib/hooks';
@@ -203,7 +204,7 @@ export default function SearchPage() {
     <div className="mx-auto max-w-lg animate-fade-up px-5 pb-32" data-testid="universal-search">
       <header className="pt-safe sticky top-0 z-20 -mx-5 bg-bg/95 px-5 pb-2 pt-3 backdrop-blur">
         <div className="flex items-center gap-2">
-          <button onClick={() => nav(-1)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" aria-label="Back"><ArrowLeft size={20} /></button>
+          <button onClick={() => goBack(nav)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" aria-label="Back"><ArrowLeft size={20} /></button>
           <form className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full bg-surface pl-4 pr-1.5" style={{ boxShadow: 'var(--shadow)' }} onSubmit={(e) => { e.preventDefault(); remember(); (document.activeElement as HTMLElement | null)?.blur(); }}>
             <SearchIcon size={18} className="shrink-0 text-silver" />
             <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={dbMode ? 'Search the food database' : 'Search foods, recipes and the app…'} enterKeyHint="search" className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-dim" aria-label="Search Nutivili" data-testid="search-input" />

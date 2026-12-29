@@ -829,7 +829,7 @@ function LibraryActions({ food, onEdit, onClose }: { food: Food; onEdit: () => v
         {isRecipe ? <Link to={`/recipe?id=${encodeURIComponent(own.id)}`} onClick={onClose} className="chip !h-8 !px-3 text-[13px]">Edit recipe</Link>
           : <button onClick={onEdit} className="chip !h-8 !px-3 text-[13px]">Edit</button>}
         <button onClick={duplicate} className="chip !h-8 !px-3 text-[13px]"><Copy size={13} /> Duplicate</button>
-        <button onClick={() => { if (confirm(`Delete ${own.name}? Days you already logged keep their numbers.`)) { archive(own.id, true); toast('Deleted'); onClose(); } }} className="chip !h-8 !px-3 text-[13px] !text-warn"><Trash2 size={13} /> Delete</button>
+        <button onClick={() => { archive(own.id, true); toast(`${own.name} deleted. Days you logged it keep their numbers.`, { action: { label: 'Undo', run: () => archive(own.id, false) } }); onClose(); }} className="chip !h-8 !px-3 text-[13px] !text-warn"><Trash2 size={13} /> Delete</button>
       </div>
     </div>
   );

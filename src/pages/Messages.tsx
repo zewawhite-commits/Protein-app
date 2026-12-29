@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { goBack } from '@/lib/back';
 import { Archive, ArrowLeft, ArrowUp, BellOff, ChefHat, Copy, Download, FileText, Flag, Loader2, PenSquare, MoreHorizontal, Paperclip, Pencil, Reply, Search, ShieldOff, Trash2, UserMinus, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useSession } from '@/lib/account';
@@ -45,7 +46,7 @@ export default function Messages() {
     return () => clearTimeout(t);
   }, [q]);
 
-  if (session === null) return <Shell back={() => nav(-1)}><div className="card p-5"><p className="mb-3 font-semibold">Sign in to send messages</p><SignInButtons /></div></Shell>;
+  if (session === null) return <Shell back={() => goBack(nav, '/feed')}><div className="card p-5"><p className="mb-3 font-semibold">Sign in to send messages</p><SignInButtons /></div></Shell>;
   if (open) {
     const c = list?.find((x) => x.with === open);
     const profile = c?.profile ?? (partner?.user_id === open ? partner : undefined);
@@ -59,7 +60,7 @@ export default function Messages() {
   const nameOf = (id: string) => list?.find((c) => c.with === id)?.profile.display_name ?? 'Chat';
 
   return (
-    <Shell back={() => nav(-1)} right={<button onClick={() => { haptic(); setComposing(true); }} className="flex h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-on-primary" data-testid="new-message"><PenSquare size={16} /> New message</button>}>
+    <Shell back={() => goBack(nav, '/feed')} right={<button onClick={() => { haptic(); setComposing(true); }} className="flex h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-on-primary" data-testid="new-message"><PenSquare size={16} /> New message</button>}>
       <Sheet open={composing} onClose={() => setComposing(false)} title="New message">
         <p className="mb-3 text-sm text-silver">Type their @username. People you don’t follow get your message as a request.</p>
           <div className="flex gap-2">
