@@ -11,6 +11,8 @@ export interface Plate {
   items: PlateItem[]; name: string; cooked: string; dish?: string; size: PlateSize;
   /** How much of the whole plate was eaten (½, 1, 2…). */
   scale?: number;
+  /** The ingredients are an estimate, taken from this dish of ours (see estimateParts). */
+  like?: string;
   /** The photo these foods were read from. */
   photoId?: string;
 }

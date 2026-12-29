@@ -48,9 +48,16 @@ export function neonQuery(conn: string, f: typeof fetch = fetch): Query | null {
   };
 }
 
-/** Same clean-up the importer used for search_name: lower case, accents removed, single spaces. */
-export const searchKey = (q: string) => q.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
-  .replace(/&/g, ' and ').replace(/'/g, '').replace(/[^a-z0-9%.]+/g, ' ')
+/** Letters of the world's other alphabets (Greek to Korean), without the punctuation between them. */
+const OTHER_ALPHABETS = '\\u0370-\\u1dff\\u3005-\\u3007\\u3021-\\u3029\\u3031-\\u3035\\u3040-\\u30fa\\u30fc-\\u9fff\\ua000-\\ua71f\\ua800-\\ud7ff\\uf900-\\ufaff';
+const NOT_SEARCHED = new RegExp(`[^a-z0-9%.${OTHER_ALPHABETS}]+`, 'g');
+
+/**
+ * Same clean-up the importer (pipeline/common.py, normalize) used for search_name: lower case, accents
+ * removed, single spaces. Names in other alphabets ("寿司", "молоко") are kept, so they can be found.
+ */
+export const searchKey = (q: string) => q.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase()
+  .replace(/&/g, ' and ').replace(/'/g, '').replace(NOT_SEARCHED, ' ')
   .replace(/(?<![0-9])\.|\.(?![0-9])/g, ' ').replace(/\s+/g, ' ').trim();
 
 const num = (v: string | null | undefined): number | null => {
@@ -58,13 +65,18 @@ const num = (v: string | null | undefined): number | null => {
   const x = Number(v);
   return Number.isFinite(x) && x >= 0 ? Math.round(x * 100) / 100 : null;
 };
+/** Some names were stored with web codes in them: "Baker&#39;s" → "Baker's". */
+const CODES: Record<string, string> = { quot: '"', amp: '&', lt: '<', gt: '>', nbsp: ' ' };
+const plain = (s: string) => s.replace(/&(quot|amp|lt|gt|apos|nbsp|#0*39|#x27);/gi, (_, c: string) => CODES[c.toLowerCase()] ?? "'").trim();
 const titleCase = (s: string) => (s === s.toUpperCase() ? s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : s);
 
 export function rowToFood(r: Record<string, string | null>): ExtFood | null {
   const source = SOURCE[r.source ?? ''];
   if (!source || !r.name || !r.source_id) return null;
-  const name = titleCase(r.name.trim());
-  const brand = r.brand ? titleCase(r.brand.trim()) : '';
+  const brand = r.brand ? titleCase(plain(r.brand)) : '';
+  // A record with only a number for a name is a barcode nobody named: the brand says more.
+  const named = plain(r.name);
+  const name = /\p{L}/u.test(named) ? titleCase(named) : brand ? `${brand} product` : 'Product without a name';
   const form = r.food_form ?? '';
   const kind: Kind = form === 'restaurant' ? 'restaurant' : form === 'packaged' || source === 'off' || source === 'usda-branded' ? 'branded' : form === 'mixed_dish' || form === 'regional_dish' || source === 'usda-fndds' ? 'meal' : 'generic';
   const serving = num(r.serving_size_g);
@@ -97,6 +109,11 @@ const CONTAINS_POOL = 600;
  * A common word ("milk") matches tens of thousands of products, and reading them all to sort them takes
  * seconds. So only a pool is ranked: every official match, the first names starting with the search, and
  * a capped number of other matches. Searches with fewer matches than the caps still rank all of them.
+ *
+ * The same product is often stored many times (one record per pack size, shop or person who added it), and
+ * nobody can tell twenty "Cheddar cheese" rows apart. Each name and brand shows once: the official record,
+ * else the one with the most typical calories. The others stay stored, because each has its own barcode.
+ * Records with only a number for a name can't be recognised in a list, so only a barcode scan finds them.
  */
 async function matches(key: string, offset: number, limit: number, run: Query): Promise<Record<string, string | null>[]> {
   const words = key.split(' ').filter((w) => w.length > 1).slice(0, 5);
@@ -107,10 +124,18 @@ async function matches(key: string, offset: number, limit: number, run: Query): 
   return run(
     `WITH hits AS (
        (SELECT id FROM foods WHERE ${where} AND ${OFFICIAL})
-       UNION (SELECT id FROM foods WHERE search_name LIKE $${n + 1} AND ${ONLY} ORDER BY search_name USING ~<~, id LIMIT ${PREFIX_POOL})
+       UNION (SELECT id FROM (SELECT DISTINCT ON (search_name, round(kcal_100g)) id FROM foods WHERE search_name LIKE $${n + 1} AND ${ONLY}
+              ORDER BY search_name USING ~<~, round(kcal_100g), id LIMIT ${PREFIX_POOL}) starts)
        UNION (SELECT id FROM foods WHERE ${where} AND ${ONLY} ORDER BY id LIMIT ${CONTAINS_POOL})
+     ), pool AS (
+       SELECT foods.* FROM foods JOIN hits USING (id) WHERE search_name ~ '[^0-9 .%]'
+     ), usual AS (
+       SELECT search_name, percentile_disc(0.5) WITHIN GROUP (ORDER BY kcal_100g) AS kcal FROM pool GROUP BY search_name
+     ), ranked AS (
+       SELECT pool.*, row_number() OVER (PARTITION BY search_name ORDER BY is_verified DESC, abs(kcal_100g - usual.kcal), id) AS copy
+       FROM pool JOIN usual USING (search_name)
      )
-     SELECT ${COLS} FROM foods JOIN hits USING (id)
+     SELECT ${COLS} FROM ranked WHERE copy = 1
      ORDER BY (search_name LIKE $${n + 1}) DESC, is_verified DESC, length(search_name), id
      LIMIT $${n + 2} OFFSET $${n + 3}`,
     [...params, `${key}%`, limit, offset],

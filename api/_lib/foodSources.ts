@@ -189,7 +189,7 @@ export async function offByBarcode(code: string, f: typeof fetch = fetch): Promi
 }
 
 // ---------- merging ----------
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /**
  * One entry per real food: the same barcode from two sources, or the same name + brand with the
  * same energy (within 5 kcal), is one product. Raw, fried, grilled… stay separate (they're in the name).

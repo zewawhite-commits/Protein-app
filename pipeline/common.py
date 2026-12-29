@@ -15,14 +15,18 @@ MEALS = ('breakfast', 'lunch', 'dinner', 'starter', 'snack', 'dessert', 'drink',
 FORMS = ('raw_ingredient', 'single_cooked', 'regional_dish', 'mixed_dish', 'restaurant', 'packaged', 'drink')
 
 
+# Letters of the world's other alphabets (Greek to Korean). Keep in step with searchKey in api/_lib/foodDb.ts.
+OTHER_ALPHABETS = '\u0370-\u1dff\u3005-\u3007\u3021-\u3029\u3031-\u3035\u3040-\u30fa\u30fc-\u9fff\ua000-\ua71f\ua800-\ud7ff\uf900-\ufaff'
+
+
 def normalize(text: str | None) -> str:
     """Lower-case, accents removed, '&' as 'and', punctuation as spaces. Used for search_name and queries."""
     if not text:
         return ''
-    t = unicodedata.normalize('NFKD', str(text))
-    t = ''.join(c for c in t if not unicodedata.combining(c)).lower()
+    t = re.sub('[\u0300-\u036f]', '', unicodedata.normalize('NFKD', str(text)))
+    t = unicodedata.normalize('NFC', t).lower()
     t = t.replace('&', ' and ').replace("'", '')
-    t = re.sub(r'[^a-z0-9%.]+', ' ', t)
+    t = re.sub(f'[^a-z0-9%.{OTHER_ALPHABETS}]+', ' ', t)
     t = re.sub(r'(?<![0-9])\.|\.(?![0-9])', ' ', t)  # keep decimal points, drop full stops
     return re.sub(r'\s+', ' ', t).strip()
 

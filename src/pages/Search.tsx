@@ -281,7 +281,7 @@ export default function SearchPage() {
               {(['foods', 'recipes', 'ingredients', 'mine'] as const).filter((t) => t !== tab && counts![t] > 0).map((t, i) => <span key={t}>{i ? ' · ' : 'See '}<button onClick={() => setTab(t)} className="font-semibold text-accent">{TABS.find(([x]) => x === t)![1]} ({counts![t]})</button></span>)}
             </p>
           )}
-          {(tab === 'all' || tab === 'foods') && (parsed.query || q).trim().length >= 3 && (
+          {(tab === 'all' || tab === 'foods') && (
             <div data-testid="search-online"><WorldProducts query={(parsed.query || q).trim()} onPick={(f) => openFood(f)} localCount={results.foods.length} localMatch={closeMatch((parsed.query || q).trim(), results.foods.slice(0, 12).map((f) => f.name))} /></div>
           )}
           {total === 0 && !parsed.action && <NoMatch q={text} />}

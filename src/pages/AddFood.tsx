@@ -319,11 +319,15 @@ function Way({ to, onClick, icon: Icon, label, testId }: { to?: string; onClick?
  * ingredients from USDA FoodData Central and Open Food Facts (through /api/foods: cached, paged,
  * de-duplicated). Runs automatically when local results are thin; "Load more" fetches the next page.
  */
+/** Written in letters other than ours: Japanese, Arabic, Russian… One or two of them can be a whole word. */
+const otherAlphabet = (q: string) => /[\u0370-\u1dff\u3005-\ud7ff\uf900-\ufaff]/.test(q);
+const tooShort = (q: string) => q.trim().length < (otherAlphabet(q) ? 2 : 3);
 /** True when some local food's name contains every word typed (so the dish is really in the app, not just a near-spelling). */
 export function closeMatch(query: string, names: string[]): boolean {
   const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ');
   const words = norm(query).split(/\s+/).filter((w) => w.length > 2 && !['and', 'with', 'the'].includes(w));
-  if (!words.length) return true;
+  // A name in another alphabet (寿司, молоко) is only in the online database.
+  if (!words.length) return !otherAlphabet(query);
   return names.some((n) => { const t = norm(n); return words.every((w) => t.includes(w.replace(/s$/, ''))); });
 }
 
@@ -339,7 +343,7 @@ export function WorldProducts({ query, onPick, localCount, localMatch }: { query
 
   useEffect(() => setRequested(false), [query]);
   useEffect(() => {
-    if (!active || query.trim().length < 3) return;
+    if (!active || tooShort(query)) return;
     const ctrl = new AbortController();
     const t = setTimeout(() => {
       setState({ q: query, foods: [], page: 1, hasMore: false, loading: true });
@@ -363,7 +367,7 @@ export function WorldProducts({ query, onPick, localCount, localMatch }: { query
     }
   }
 
-  if (query.trim().length < 3) return null;
+  if (tooShort(query)) return null;
   if (!online)
     return <p className="mt-4 rounded-2xl bg-raised px-4 py-3 text-sm text-silver" data-testid="offline-note"><Globe2 size={14} className="mr-1.5 inline" />You’re offline. Connect to the internet to search millions more dishes, products and restaurant foods online.</p>;
   if (!active)

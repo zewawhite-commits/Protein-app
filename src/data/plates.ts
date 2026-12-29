@@ -211,7 +211,7 @@ export const PROTEINS: PlatePart[] = [
   { foodId: 'usda:173759', name: 'Black-eyed beans', grams: 85, unit: 'g' },
 ];
 /** Shown first under "Add a side or food". */
-export const SIDES: PlatePart[] = [STEW, SHITO(15), SALAD, PLANTAIN, AVOCADO, SPAGHETTI, GARI];
+export const SIDES: PlatePart[] = [SALAD, RICE(158), FRIES, CABBAGE, MASH, AVOCADO, SPAGHETTI, PLANTAIN];
 
 /** More dishes offered on the start screen, from many cuisines. Their parts come from each dish's stored recipe (dishParts). */
 export const MORE_PLATES = ['r14306', 'r14307', 'r14309', 'r14310', 'r14315', 'r14326', 'r14327', 'r14328', 'r14314', 'r14324', 'r267', 'r271', 'r276', 'r281', 'r11127', 'r8697', 'r677', 'r711', 'r13851', 'r2422'].map((id) => `recipe:${id}`);

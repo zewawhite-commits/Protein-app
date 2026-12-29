@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { doubtful, impossible, saneServings } from './foodCheck';
+import { doubtful, impossible, mended, saneServings } from './foodCheck';
 import { startMeasure } from './units';
 import type { Food } from './types';
 const f = (kcal: number | null, protein: number, carbs: number | null, fat: number | null, fiber: number | null = null) => ({ per100: { kcal, protein, carbs, fat, fiber } });
@@ -16,6 +16,15 @@ describe('food numbers', () => {
     expect(doubtful(f(20, 20, 60, 10))).toBe(true);
     expect(doubtful(f(240, 0, 100, 0))).toBe(false); // sweetener
     expect(doubtful(f(130, 2.7, 28, 0.3))).toBe(false);
+  });
+  it('works out calories recorded as 0, but not for sweeteners', () => {
+    const note = (x: object) => (x as { checkNote?: string }).checkNote;
+    expect(mended(f(0, 3.5, 5, 0.1)).per100.kcal).toBe(35); // skimmed milk
+    expect(mended(f(0, 25, 1, 33)).per100.kcal).toBe(401);
+    const sweet = mended(f(0, 0, 99, 0));
+    expect(sweet.per100.kcal).toBe(0);
+    expect(note(sweet)).toMatch(/sweeteners/);
+    expect(note(mended(f(0, 0, 0, 0)))).toBeUndefined(); // water
   });
   it('drops servings nobody could mean', () => {
     expect(saneServings({ portions: [{ label: 'a', grams: 0.1 }, { label: 'b', grams: 30 }, { label: 'c', grams: 9000 }] }).map((p) => p.label)).toEqual(['b']);

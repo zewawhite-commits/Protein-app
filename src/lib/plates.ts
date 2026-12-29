@@ -88,6 +88,54 @@ export function splitItem(items: PlateItem[], id: string): PlateItem[] | null {
   return [...others.slice(0, at), ...fresh, ...others.slice(at + 1)];
 }
 
+const FILLER = new Set(['and', 'with', 'the', 'style', 'ready', 'meal', 'frozen', 'classic', 'homemade', 'traditional', 'nfs']);
+const nameWords = (t: string) => [...new Set(wordsOf(t.normalize('NFD').replace(/[\u0300-\u036f]/g, '')).map((w) => w.replace(/^lasagna$/, 'lasagne')))].filter((w) => !FILLER.has(w));
+/** Words that say what's in it: the other dish must have it too. */
+const INSIDE = /^(chicken|beef|pork|lamb|turkey|duck|fish|salmon|tuna|prawn|shrimp|tofu|cheese|bean|mushroom|spinach|egg|bacon)$/;
+const MEATLESS = /^(vegetable|veggie|vegan|vegetarian|veg|meatless)$/;
+/** A jar, packet mix or snack named after a dish isn't the dish, and neither is a plate with more on it. */
+const NOT_THE_DISH = /\b(sauces?|seasoning|spices?|mix|paste|kit|starter|blend|marinade|flavou?r(ed)?|crisps|chips|dip|soup|salad|baby|instant|noodles?|sandwich|wrap|pizza|pie|ravioli|rice|arroz|riz|pilau|pilaf|basmati|naan|crowns)\b/gi;
+/**
+ * The same dish by name: every word of the dish's name is in the food's ("Beef lasagne, Shop" is a beef lasagne) and
+ * they are most of it. A dish of one place or kind ("Beef stew, Angolan") only stands in for a food that says so too.
+ */
+export function sameDish(food: Pick<Food, 'name'>, dish: Pick<Food, 'name' | 'sourceNote'>): boolean {
+  const have = nameWords(food.name), own = nameWords(dish.name.split('(')[0]), said = nameWords(food.name.split(/,|\(/)[0]);
+  if (!own.length || !own.every((w) => have.includes(w)) || said.filter((w) => !own.includes(w)).length > own.length) return false;
+  const inDish = dish.name.toLowerCase(), made = `${inDish} ${dish.sourceNote ?? ''}`.toLowerCase();
+  if (have.some((w) => !own.includes(w) && (MEATLESS.test(w) || (INSIDE.test(w) && !made.includes(w))))) return false;
+  return !(food.name.match(NOT_THE_DISH) ?? []).some((w) => !inDish.includes(w.toLowerCase().replace(/s$/, '')));
+}
+/** Searches to try for dishes like this one: its name, then the name without its last words (often a shop or a size). */
+export function dishSearches(name: string): string[] {
+  const words = name.split(/,|\(/)[0].trim().split(/\s+/);
+  return [...new Set([words, words.slice(0, 3), words.slice(0, 2), words.slice(1), words.slice(-1)].filter((w) => w.length).map((w) => w.join(' ')))];
+}
+
+/**
+ * What's probably in a dish that has no ingredient list (a packet, an online food, a food-table dish): the
+ * ingredients of the most similar dish of ours, sized so the calories match this food's own record. Always an
+ * estimate, and shown as one. Null when none of the dishes is close enough to stand in for it.
+ */
+export function estimateParts(food: Food, grams: number, similar: Food[]): { from: Food; items: PlateItem[] } | null {
+  const want = food.per100;
+  if (want.kcal == null || want.kcal < 20 || want.fat == null || want.carbs == null) return null;
+  let best: { from: Food; off: number; by: number } | null = null;
+  for (const s of similar) {
+    if (!s.per100.kcal || s.per100.fat == null || s.per100.carbs == null || (ingredientParts(s, 100)?.length ?? 0) < 2) continue;
+    const by = want.kcal / s.per100.kcal;
+    if (by < 0.6 || by > 1.6) continue;
+    // How far apart the two are in where their calories come from, once they weigh the same in calories.
+    const off = (4 * Math.abs(s.per100.protein * by - want.protein) + 4 * Math.abs(s.per100.carbs * by - want.carbs) + 9 * Math.abs(s.per100.fat * by - want.fat)) / want.kcal;
+    // A dish with twice the meat isn't a fair stand-in, even when the rest fits.
+    const meaty = Math.abs(s.per100.protein * by - want.protein);
+    if (off <= 0.5 && (meaty <= 3 || meaty <= want.protein * 0.5) && (!best || off < best.off)) best = { from: s, off, by };
+  }
+  if (!best) return null;
+  const { from, by } = best;
+  return { from, items: ingredientParts(from, grams * by)!.map((p) => ({ ...p, touched: true })) };
+}
+
 /** Half of it, twice as much: every food on the plate by the same amount. */
 export const scaleItems = (items: PlateItem[], by: number): PlateItem[] =>
   items.map((i) => { const g = i.grams * by; return { ...i, grams: g < 10 ? Math.round(g * 100) / 100 : round1(g), ...(i.base != null && { base: i.base * by }) }; });

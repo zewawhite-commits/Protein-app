@@ -13,8 +13,9 @@ import { fitsDiet } from '@/lib/goals';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
 import { MEAL_LABELS, isMeal, mealLabel, useMealOptions } from '@/lib/meals';
 import { EXTRA_KEYS } from '@/lib/nutrients';
-import { addOnce, alternativesTo, amountText, chooseMeat, cookedName, cookingWays, everydayName, foodItem, ingredientParts, meatChoices, meatKind, meatPart, nudge, partFood, partItem, plateFor, plateTotals, resize, scaleItems, splitItem, unitFor, versionsOf, type PlateItem, type PlateSize } from '@/lib/plates';
+import { addOnce, alternativesTo, amountText, chooseMeat, cookedName, cookingWays, dishSearches, estimateParts, everydayName, foodItem, ingredientParts, meatChoices, meatKind, meatPart, nudge, partFood, partItem, plateFor, plateTotals, resize, sameDish, scaleItems, splitItem, unitFor, versionsOf, type PlateItem, type PlateSize } from '@/lib/plates';
 import { EMPTY, canOpen, readDraft, writeDraft, type Plate } from '@/lib/plateDraft';
+import { usualSides } from '@/lib/sides';
 import { EXTRAS, MORE_PLATES, PLATES, PROTEINS, SIDES, type MeatChoice, type PlatePart, type PlateProfile } from '@/data/plates';
 import type { Food, LogEntry, Meal } from '@/lib/types';
 import { AllergyTag, useAvoid } from '@/components/Allergy';
@@ -277,12 +278,20 @@ export default function MealBuilder() {
     leave();
   }
 
-  const offered = profile ? [...profile.parts, ...profile.sides].filter((p) => { const f = !has(p.foodId) && partFood(p.foodId); return f && !(meats.length && meatKind(f)); }) : [];
+  // The dish this plate started from, or the one food on it.
+  const base = (dish ? foodById(dish) : undefined) ?? (items.length === 1 ? items[0].food : undefined);
+  const fitting = (p: PlatePart) => { const f = !has(p.foodId) && partFood(p.foodId); return !!f && fitsDiet(f, diet) && !foodAllergens(f, avoid).length; };
+  const ownSides = profile ? [...profile.parts, ...profile.sides].filter((p) => { const f = !has(p.foodId) && partFood(p.foodId); return f && !(meats.length && meatKind(f)); }) : [];
+  // The dish's own sides, then what people often have with this kind of dish.
+  const offered = [...ownSides, ...(db ? usualSides(base) : []).filter((p) => fitting(p) && !ownSides.some((o) => o.name === p.name || o.foodId === p.foodId) && !items.some((i) => i.name === p.name))].slice(0, Math.max(6, ownSides.length));
   /** Which parts have a recipe of their own to open. */
   const opens = useMemo(() => new Set(items.filter((i) => canOpen(i.food, i.grams)).map((i) => i.food.id)), [items]);
   // One food without an ingredient list (a packet, a food-table dish): dishes of ours like it can be changed inside.
   const closed = items.length === 1 && !opens.size && /mixed|dish|meal|soup|pizza|burger|sandwich|fast/i.test(`${items[0].food.category} ${items[0].food.name}`) && !ingredientParts(items[0].food, 100) ? items[0] : null;
-  const like = useMemo(() => (db && closed ? searchInOrder(splitName(closed.food.name).title.split(',')[0], { limit: 30 }).filter((f) => f.source === 'recipe' && f.id !== closed.food.id && fitsDiet(f, diet) && !foodAllergens(f, avoid).length).slice(0, 3) : []), [db, closed?.food.id, diet, avoid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const similar = useMemo(() => (db && closed ? [...new Set(dishSearches(splitName(closed.food.name).title).flatMap((q) => searchInOrder(q, { limit: 30 })))].filter((f) => f.source === 'recipe' && f.id !== closed.food.id) : []), [db, closed?.food.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const like = similar.filter((f) => fitsDiet(f, diet) && !foodAllergens(f, avoid).length).slice(0, 3);
+  // Only dishes that share the food's name can stand in for it: a guess has to be about the same dish.
+  const guess = closed ? estimateParts(closed.food, closed.grams, similar.filter((f) => sameDish(closed.food, f))) : null;
   const original = dish && !editing && !savedId && !handed ? foodById(dish) : undefined;
   const mine = useStore((s) => s.savedMeals);
   const weight = items.reduce((t, i) => t + i.grams, 0);
@@ -346,10 +355,17 @@ export default function MealBuilder() {
             {profile && !editing && !savedId && <p className="mt-2 text-[13px] text-silver">{profile.basis === 'recipe' ? 'Amounts from our stored recipe for this dish.' : 'Amounts are typical, not measured.'} Change them to match your plate.</p>}
             {closed && (
               <div className="mt-2 text-[13px] text-silver" data-testid="no-breakdown">
-                <p>We don’t have an ingredient list for this one, so it counts as one food. You can add to it{like.length ? ', or start from a dish you can change inside:' : ' below.'}</p>
+                <p>We don’t have an ingredient list for this one, so it counts as one food.{guess ? '' : like.length ? ' You can add to it, or start from a dish you can change inside:' : ' You can add to it below.'}</p>
+                {guess && (
+                  <>
+                    <button onClick={() => { const before = plate; haptic(); setOpen(null); patch({ items: guess.items.map((i) => ({ ...i })), name: plate.name || closed.name, like: splitName(guess.from.name).title }); toast('Estimated. Check each amount.', { action: { label: 'Undo', run: () => setPlate(before) } }); }} className="mt-1 flex min-h-11 items-center gap-1.5 text-[14px] font-semibold text-accent" data-testid="estimate-parts"><ListTree size={16} /> Estimate what’s in it</button>
+                    {like.length > 0 && <p>Or start from a dish you can change inside:</p>}
+                  </>
+                )}
                 {like.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1.5">{like.map((f) => <button key={f.id} onClick={() => { haptic(); const p = plateFor(f.id); if (p && p.parts.length > 1) { setPlate({ ...EMPTY }); openDish(p); return; } const one = { ...foodItem(f, splitName(f.name).title), touched: true }; setPlate({ ...EMPTY, name: one.name, dish: f.id, items: splitItem([one], f.id) ?? [one] }); }} className="chip !h-auto min-h-10 py-1.5 text-left text-[13px]">{splitName(f.name).title}</button>)}</div>}
               </div>
             )}
+            {plate.like && <p className="mt-2 rounded-2xl bg-raised px-3.5 py-2.5 text-[13px]" data-testid="plate-estimate"><b>Estimate.</b> <span className="text-silver">These ingredients come from our recipe for {plate.like}, sized to the same calories. Yours may be different, so check each amount.</span></p>}
             {items.some((i) => i.ai) && <p className="mt-2 rounded-2xl bg-raised px-3.5 py-2.5 text-[13px]" data-testid="plate-ai"><b>AI estimate.</b> <span className="text-silver">AI named these foods and guessed their weights from your photo. Check each one and correct what’s wrong. The nutrition comes from the food database.</span></p>}
 
             {meats.length > 0 && (
@@ -398,7 +414,7 @@ export default function MealBuilder() {
 
             {offered.length > 0 && (
               <div className="mt-2" data-testid="usual-sides">
-                <p className="text-[13px] font-semibold text-silver">Also usual with it</p>
+                <p className="text-[13px] font-semibold text-silver">Often eaten with it</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">{offered.map((p) => <button key={p.foodId} onClick={() => addPart(p)} className="chip !h-10 text-[14px]"><Plus size={14} /> {p.name}</button>)}</div>
               </div>
             )}
@@ -447,7 +463,7 @@ export default function MealBuilder() {
           const mine = items.filter(isProtein);
           const wantProtein = picker.kind === 'protein' || (!!swapping && isProtein(swapping));
           const instead = swapping ? alternativesTo(swapping.food, (f) => suits(f) && !has(f.id)) : [];
-          const ideas = (picker.kind === 'extra' ? EXTRAS : wantProtein ? PROTEINS : SIDES).flatMap((p) => { const food = foodById(p.foodId); return food && !has(p.foodId) && fitsDiet(food, diet) && !foodAllergens(food, avoid).length ? [{ p, food }] : []; });
+          const ideas = (picker.kind === 'extra' ? EXTRAS : wantProtein ? PROTEINS : [...usualSides(base, 9), ...SIDES].filter((p, k, a) => a.findIndex((o) => o.foodId === p.foodId) === k)).flatMap((p) => { const food = foodById(p.foodId); return food && !has(p.foodId) && fitsDiet(food, diet) && !foodAllergens(food, avoid).length ? [{ p, food }] : []; });
           return (
             <div className="pb-2" data-testid="plate-picker">
               {picker.kind === 'protein' && mine.length > 0 && <p className="mb-3 rounded-2xl bg-raised px-4 py-3 text-[14px]">Already on your plate: <b>{mine.map((i) => i.name).join(', ')}</b>. What you pick here is added as well. To change {mine.length === 1 ? 'it' : 'one'} instead, use <ArrowLeftRight size={13} className="inline" aria-label="Swap" /> on the plate.</p>}

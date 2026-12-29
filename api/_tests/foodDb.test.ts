@@ -11,6 +11,10 @@ describe('food database search', () => {
 
   it('cleans the search the same way the importer cleaned names', () => {
     expect(searchKey("  Crème Brûlée & Ben's 2.5% ")).toBe('creme brulee and bens 2.5%');
+    expect(searchKey('Молоко 3.2% «Домик»')).toBe('молоко 3.2% домик');
+    const names = ['寿司', 'ラーメン', '김치찌개', 'حليب', 'דבש', 'दूध'];
+    expect(names.map(searchKey)).toEqual(names);
+    expect(searchKey('Γάλα')).toBe('γαλα');
   });
 
   it('sends a parameterised query and maps rows to foods', async () => {
@@ -34,12 +38,22 @@ describe('food database search', () => {
     expect(sent.query).not.toContain('greek');
     // Only a capped pool is ranked, so a common word doesn't read tens of thousands of rows.
     expect(sent.query).toContain('LIMIT 300)');
+    // Copies of one product show once.
+    expect(sent.query).toContain('WHERE copy = 1');
     expect(sent.query).toContain('LIMIT 600)');
     expect((calls[0].init.headers as Record<string, string>)['Neon-Connection-String']).toBe(CONN);
     expect(r!.foods.map((x) => x.id)).toEqual(['usda:2000123', 'usda:171477']);
     expect(r!.foods[0]).toMatchObject({ name: 'Greek Yogurt, Plain, Fage', kind: 'branded', source: 'usda-branded', portions: [{ label: '1 serving', grams: 170 }] });
     expect(r!.foods[0].per100).toMatchObject({ kcal: 97, protein: 9, carbs: 3.9, fat: 5, fiber: null });
     expect(r!.foods[1]).toMatchObject({ kind: 'generic', source: 'usda-sr', fdcId: 171477 });
+  });
+
+  it('shows readable names', () => {
+    const row = (name: string, brand: string | null) => rowToFood({ source: 'off', source_id: '1', name, brand, protein_100g: '1' })!.name;
+    expect(row('Baker&#39;s &quot;best&quot; loaf', null)).toBe('Baker\'s "best" loaf');
+    expect(row('5201627260364', 'Fage')).toBe('Fage product');
+    expect(row('5201627260364', null)).toBe('Product without a name');
+    expect(row('寿司', null)).toBe('寿司');
   });
 
   it('gives up quietly without a database', async () => {
