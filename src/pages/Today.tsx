@@ -15,6 +15,7 @@ import { dailyTargets, type Targets } from '@/lib/energy';
 import type { Food, LogEntry } from '@/lib/types';
 import { SleepCard } from '@/components/Sleep';
 import { MovementCard } from '@/components/Movement';
+import { DEFAULT_HOME } from '@/components/Nutrients';
 import { FastingCard } from '@/components/Fasting';
 import type { HomeNutrient } from '@/lib/types';
 import { Pill, Ring, Sheet, cx, fmt } from '@/components/ui';
@@ -332,7 +333,6 @@ export const useStreak = () => useGoalStats().streak;
 
 /** Home shows calories and four nutrients: these to start with, or any four the person picks. */
 const HOME_MAX = 4;
-const DEFAULT_HOME: HomeNutrient[] = ['protein', 'carbs', 'iron', 'fiber'];
 /** Nutrients the user asked for that no food table we use reports yet (shown honestly, never guessed). */
 const NOT_IN_DATA = 'Soluble and insoluble fibre, chromium, molybdenum, fluoride, chloride, choline and caffeine aren’t in our food tables yet, so they can’t be tracked without guessing.';
 

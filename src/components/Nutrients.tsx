@@ -121,11 +121,14 @@ export function PriorityGlance({ values, priority }: { values: Partial<Record<Ex
   );
 }
 
+/** The four nutrients on Home until the person picks their own. */
+export const DEFAULT_HOME: HomeNutrient[] = ['protein', 'carbs', 'iron', 'fiber'];
+
 /** The person's own nutrient priorities (Profile → Nutrients I track), most important first. */
 export function usePriorityNutrients(): HomeNutrient[] {
   const pri = useStore((s) => s.settings.priorityNutrients);
   const home = useStore((s) => s.settings.homeNutrients);
-  return pri?.length ? pri : home?.length ? home : ['protein', 'carbs', 'fat', 'fiber'];
+  return pri?.length ? pri : home?.length ? home : DEFAULT_HOME;
 }
 
 /**
