@@ -54,14 +54,14 @@ export interface Portion {
 /**
  * Where a record's nutrient values come from. Values are always copied from the source,
  * never estimated: usda-sr / usda-fndds (USDA FoodData Central), fao-wafct (FAO/INFOODS
- * West African table), off (Open Food Facts product label data), custom (entered with a cited source).
+ * West African table), ng-fct (Nigeria Food Composition Table), off (Open Food Facts product label data), custom (entered with a cited source).
  */
 /**
  * usda-branded / usda-foundation come live from FoodData Central through /api/foods (manufacturer label
  * data and lab analyses). Nutrient values are never AI-generated: AI only ever estimates a portion
  * weight from a photo, and that is marked on the logged entry.
  */
-export type FoodSource = 'usda-sr' | 'usda-fndds' | 'usda-branded' | 'usda-foundation' | 'fao-wafct' | 'uk-cofid' | 'au-afcd' | 'recipe' | 'off' | 'custom';
+export type FoodSource = 'usda-sr' | 'usda-fndds' | 'usda-branded' | 'usda-foundation' | 'fao-wafct' | 'ng-fct' | 'uk-cofid' | 'au-afcd' | 'recipe' | 'off' | 'custom';
 
 export interface Food {
   /** "usda:<fdcId>" or "custom:<uuid>" */

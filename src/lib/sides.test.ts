@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { SIDES } from '@/data/plates';
-import { allFoods, loadAllFoods } from './foods';
+import { PLATES, SIDES } from '@/data/plates';
+import { allFoods, loadAllFoods, searchFoods } from './foods';
 import { dishSearches, estimateParts, partFood, plateTotals, sameDish } from './plates';
 import { mealTypeOf } from './recipeIndex';
 import { SIDE_FOODS, usualSides } from './sides';
@@ -67,5 +67,21 @@ describe('what is probably in a food without an ingredient list', () => {
     expect(estimateParts(packet({ kcal: 600, fat: 60, carbs: 5, protein: 5 }), 300, [pasta()])).toBeNull();
     expect(estimateParts(packet({ kcal: null }), 300, [pasta()])).toBeNull();
     expect(estimateParts(packet({}), 300, [])).toBeNull();
+  });
+});
+
+describe('cow skin (wele)', () => {
+  it('has the official figures, which add up, and leaves the rest unknown', () => {
+    const f = partFood('ngfct:08_01_02')!;
+    expect(f.per100).toMatchObject({ protein: 46.9, kcal: 224.65, fat: 1.09, carbs: 6.8 });
+    expect(4 * 46.9 + 9 * 1.09 + 4 * 6.8 + 2 * 0.02).toBeCloseTo(224.65, 2);
+    expect(f.per100.iron).toBeNull();
+    expect(f.source).toBe('ng-fct');
+  });
+  it.each(['wele', 'ponmo', 'kpomo', 'cow skin'])('is found as %s', (q) => { expect(searchFoods(q, { limit: 5 })[0]?.id).toBe('ngfct:08_01_02'); });
+  it('can be added to waakye, but is not there until someone taps it', () => {
+    const w = PLATES.find((p) => p.dish === 'recipe:r013')!;
+    expect(w.sides.some((x) => x.foodId === 'ngfct:08_01_02')).toBe(true);
+    expect(w.parts.some((x) => x.foodId === 'ngfct:08_01_02')).toBe(false);
   });
 });

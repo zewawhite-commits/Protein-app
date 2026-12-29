@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Pencil, Repeat, Trash2, TriangleAlert } from 'lucide-react';
-import { fromKey, todayKey } from '@/lib/dates';
+import { Check, MoveRight, Pencil, Repeat, Trash2, TriangleAlert } from 'lucide-react';
+import { todayKey } from '@/lib/dates';
 import { sumEntries } from '@/lib/nutrition';
 import { splitName } from '@/lib/foods';
 import { freshPlates } from '@/lib/plates';
@@ -8,6 +9,7 @@ import type { LogEntry, PlateRef } from '@/lib/types';
 import { useStore } from '@/store/useStore';
 import { useAllergens } from './Allergy';
 import { confirmAllPlanned, skipAllPlanned } from './PlanCheck';
+import { MovePlanSheet } from './MovePlan';
 import { removePlate } from './PlateRow';
 import { tappedTwice, toast } from './fx';
 import { fmt } from './ui';
@@ -21,7 +23,8 @@ export function PlanAllergy({ food }: { food: { name: string; sourceNote?: strin
 
 /** A planned plate in the week plan: one meal, confirmed, moved, repeated or removed as a whole. */
 export function PlannedPlate({ plate, entries, week }: { plate: PlateRef; entries: LogEntry[]; week: string[] }) {
-  const { addEntry, updateEntry } = useStore.getState();
+  const { addEntry } = useStore.getState();
+  const [moving, setMoving] = useState(false);
   const { date, meal } = entries[0];
   const t = sumEntries(entries.map((e) => ({ ...e, planned: false })));
   const repeat = () => {
@@ -49,10 +52,9 @@ export function PlannedPlate({ plate, entries, week }: { plate: PlateRef; entrie
         {date <= todayKey() && <button onClick={() => skipAllPlanned(entries)} className="chip !h-9 !px-3 text-[13px]">Skipped</button>}
         <Link to={`/meal?edit=${plate.id}&date=${date}&meal=${meal}&plan=1&from=planner`} className="chip !h-9 !px-3 text-[13px]"><Pencil size={13} /> Change</Link>
         <button onClick={repeat} className="chip !h-9 !px-3 text-[13px]"><Repeat size={13} /> Repeat this week</button>
-        <select value={date} onChange={(ev) => { for (const e of entries) updateEntry(e.id, { date: ev.target.value }); toast('Moved'); }} className="chip !h-9 !px-2 text-[13px]" aria-label="Move to another day">
-          {[...new Set([date, ...week])].map((d) => <option key={d} value={d}>{d === date ? 'Move to…' : fromKey(d).toLocaleDateString(undefined, { weekday: 'long' })}</option>)}
-        </select>
+        <button onClick={() => setMoving(true)} className="chip !h-9 !px-3 text-[13px]" data-testid="plan-move"><MoveRight size={13} /> Move or copy</button>
       </div>
+      <MovePlanSheet list={moving ? entries : null} onClose={() => setMoving(false)} />
     </li>
   );
 }

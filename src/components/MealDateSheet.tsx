@@ -11,9 +11,11 @@ export const MEAL_PARAM = (v: string | null): Meal | undefined => (isMeal(v) ? v
  * Where a food goes: which meal and which day. Nothing is picked for the person from the
  * time of day; they choose (a meal passed in from the page they came from is kept).
  */
-export function MealDateSheet({ open, onClose, title, cta, date: date0, meal: meal0, future, anyDay, onConfirm, children }: {
+export function MealDateSheet({ open, onClose, title, cta, date: date0, meal: meal0, future, anyDay, days: choices, onConfirm, children }: {
   open: boolean; onClose: () => void; title: string; cta: string;
   date?: string; meal?: Meal; future?: boolean; anyDay?: boolean;
+  /** Days to offer as buttons (the week planner passes its week). */
+  days?: { k: string; l: string }[];
   onConfirm: (meal: Meal, date: string) => void; children?: ReactNode;
 }) {
   const today = todayKey();
@@ -21,7 +23,7 @@ export function MealDateSheet({ open, onClose, title, cta, date: date0, meal: me
   const [date, setDate] = useState(date0 ?? today);
   useEffect(() => { if (open) { setMeal(meal0); setDate(date0 ?? (future ? addDays(today, 1) : today)); } }, [open, meal0, date0, future, today]);
   const meals = useMealOptions(meal);
-  const days = anyDay
+  const days = choices ? choices : anyDay
     ? [{ k: addDays(today, -1), l: 'Yesterday' }, { k: today, l: 'Today' }, { k: addDays(today, 1), l: 'Tomorrow' }]
     : future
     ? [{ k: today, l: 'Today' }, { k: addDays(today, 1), l: 'Tomorrow' }, { k: addDays(today, 2), l: formatDay(addDays(today, 2), { weekday: 'short' }) }]

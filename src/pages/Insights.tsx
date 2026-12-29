@@ -37,7 +37,13 @@ const METRICS: { value: Metric; label: string; unit: string }[] = [
 
 export default function Insights() {
   const [fastParams, setFastParams] = useSearchParams();
-  const showFasting = useStore((st) => (st.fasts?.length ?? 0) > 0) || fastParams.get('fast') === '1';
+  const openFast = fastParams.get('fast') === '1';
+  useEffect(() => {
+    if (!openFast) return;
+    // After the page's own scroll to the top.
+    const t = setTimeout(() => document.getElementById('fasting')?.scrollIntoView({ block: 'center' }), 200);
+    return () => clearTimeout(t);
+  }, [openFast]);
   const [range, setRange] = useState<Range>('7');
   const [metric, setMetric] = useState<Metric>('kcal');
   const unit = METRICS.find((m) => m.value === metric)!.unit;
@@ -217,7 +223,7 @@ export default function Insights() {
       <div className="mt-4 space-y-4">
         <Fold title="Steps and workouts" testId="fold-activity"><MovementWeek end={todayKey()} /><ActivitySummary /></Fold>
         <Fold title="Measurements and photos" testId="fold-body"><Measurements /><ProgressPhotos /><BeyondTheScale /></Fold>
-        {showFasting && <div id="fasting"><FastingCard /></div>}
+        <div id="fasting"><FastingCard /></div>
       </div>
 
       {/* Plus extras: one quiet line instead of a teaser card in every section. */}

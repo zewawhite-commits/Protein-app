@@ -118,6 +118,7 @@ describe('plate profiles', () => {
         "Waakye = Waakye",
         "Gari = Cassava, grated, from fermented white cassava, toasted without oil (white gari)",
         "Shito = Shito",
+        "Cow skin (wele) = Cow skin, boiled, no salt",
         "Tomato stew = Nigerian stew",
         "Fish (tilapia) = Fish, tilapia, cooked, dry heat",
         "Rice pilaf = Rice pilaf",

@@ -64,7 +64,7 @@ export default function Today() {
   const lookup = useFoodLookup();
   const [editing, setEditing] = useState<LogEntry | null>(null);
   const [checking, setChecking] = useState<LogEntry | null>(null);
-  // Fasting shows on Home only while a fast is running (start one from the + menu or Progress).
+  // Fasting shows on Home only while a fast is running (start one from the + menu, search or Progress).
   const fastRunning = useStore((s) => (s.fasts ?? []).some((f) => !f.end));
   const { streak } = useGoalStats(date);
   void streak;

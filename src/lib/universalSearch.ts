@@ -77,6 +77,7 @@ export const APP_PLACES: { label: string; to: string; words: string }[] = [
   { label: 'Nutrients I track', to: '/nutrients', words: 'nutrients vitamins minerals iron calcium fibre fiber sodium cholesterol' },
   { label: 'Goals and focus', to: '/goals', words: 'goals goal focus targets target protein calories' },
   { label: 'Iron support', to: '/goals', words: 'iron anaemia anemia' },
+  { label: 'Fasting timer', to: '/insights?fast=1', words: 'fasting fast intermittent timer' },
   { label: 'Period tracker', to: '/wellness/cycle', words: 'period cycle menstrual' },
   { label: 'Feed', to: '/feed', words: 'feed friends community posts groups' },
   { label: 'Messages', to: '/messages', words: 'messages chat inbox dm' },

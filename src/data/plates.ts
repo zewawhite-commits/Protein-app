@@ -61,6 +61,8 @@ const meat = (kind: MeatKind, way: string, grams?: number): PlatePart => { const
 
 const WAAKYE = (grams: number): PlatePart => ({ foodId: 'recipe:r013', name: 'Waakye', grams, unit: '1 cooking spoon' });
 const SPAGHETTI: PlatePart = { foodId: 'usda:169737', name: 'Spaghetti', grams: 62, unit: '1 cup spaghetti not packed' };
+/** Boiled cow skin, as sold with waakye. */
+const WELE: PlatePart = { foodId: 'ngfct:08_01_02', name: 'Cow skin (wele)', grams: 30, unit: 'g' };
 const GARI: PlatePart = { foodId: 'wafct:02_039', name: 'Gari', grams: 20, unit: '1 tbsp' };
 const SHITO = (grams: number): PlatePart => ({ foodId: 'recipe:r041', name: 'Shito', grams, unit: '1 tbsp' });
 const STEW: PlatePart = { foodId: 'recipe:r030', name: 'Tomato stew', grams: 75, unit: '1 cooking spoon' };
@@ -109,14 +111,14 @@ export const PLATES: PlateProfile[] = [
     dish: 'recipe:r013', family: 'waakye', name: 'Waakye plate', version: 'With spaghetti, gari and shito', basis: 'typical',
     sizes: { small: 200 / 300, regular: 1, large: 400 / 300 },
     parts: [WAAKYE(300), SPAGHETTI, GARI, SHITO(15)],
-    sides: [EGG, STEW, SALAD, AVOCADO, PLANTAIN],
+    sides: [EGG, WELE, STEW, SALAD, AVOCADO, PLANTAIN],
   },
   {
     // The stored recipe for "Waakye with egg and fish": 350 g waakye, 1 egg, 100 g fish, 20 g shito.
     dish: 'recipe:r284', family: 'waakye', name: 'Waakye with egg and fish', version: 'With egg and fish', basis: 'recipe',
     sizes: { small: 300 / 450, regular: 1, large: 600 / 450 },
     parts: [WAAKYE(350), EGG, { foodId: 'usda:175177', name: 'Fish (tilapia)', grams: 100, unit: 'g' }, SHITO(20)],
-    sides: [SPAGHETTI, GARI, STEW, SALAD, AVOCADO, PLANTAIN],
+    sides: [SPAGHETTI, GARI, WELE, STEW, SALAD, AVOCADO, PLANTAIN],
   },
   { ...typical, dish: 'recipe:r291', family: 'shawarma', name: 'Shawarma rice plate', way: 'Grilled', meats: ['chicken', 'beef', 'lamb', 'fish', 'tofu'],
     parts: [x('usda:2709077', 'Rice pilaf', 206, '1 cup'), meat('chicken', 'Grilled', 120), HUMMUS, SALAD, x('usda:2710097', 'Pickles', 40, '1 spear'), x('usda:2710169', 'Garlic sauce', 16, '1 tablespoon')],

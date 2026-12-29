@@ -8,7 +8,7 @@ import { isAlcoholic } from './alcohol';
  */
 import type { CustomFood, Food, FoodSource, PrepState } from './types';
 
-type SourceCode = 's' | 'f' | 'w' | 'u' | 'a' | 'r';
+type SourceCode = 's' | 'f' | 'w' | 'n' | 'u' | 'a' | 'r';
 interface SourceInfo { name: string; release: string; citation: string }
 
 interface FoodsFile {
@@ -33,8 +33,8 @@ export interface FoodDb {
   categories: string[];
 }
 
-const SOURCE_OF: Record<SourceCode, FoodSource> = { s: 'usda-sr', f: 'usda-fndds', w: 'fao-wafct', u: 'uk-cofid', a: 'au-afcd', r: 'recipe' };
-const ID_PREFIX: Record<SourceCode, string> = { s: 'usda', f: 'usda', w: 'wafct', u: 'cofid', a: 'afcd', r: 'recipe' };
+const SOURCE_OF: Record<SourceCode, FoodSource> = { s: 'usda-sr', f: 'usda-fndds', w: 'fao-wafct', n: 'ng-fct', u: 'uk-cofid', a: 'au-afcd', r: 'recipe' };
+const ID_PREFIX: Record<SourceCode, string> = { s: 'usda', f: 'usda', w: 'wafct', n: 'ngfct', u: 'cofid', a: 'afcd', r: 'recipe' };
 
 /** Human-readable source line and link for a record. */
 /** How trustworthy a food's numbers are, in plain words, plus how many nutrients the source doesn't list. */
@@ -57,6 +57,7 @@ export function sourceInfo(food: Pick<Food, 'source' | 'fdcId' | 'ref' | 'source
     case 'usda-fndds': return { label: `USDA FNDDS · FDC ${food.fdcId}`, url: fdcUrl(food.fdcId!) };
     case 'usda-branded': return { label: `USDA Branded Foods (label data) · FDC ${food.fdcId}`, url: fdcUrl(food.fdcId!) };
     case 'usda-foundation': return { label: `USDA Foundation Foods · FDC ${food.fdcId}`, url: fdcUrl(food.fdcId!) };
+    case 'ng-fct': return { label: `Nigeria Food Composition Table 2017 · ${food.ref}`, url: 'http://nigeriafooddata.ui.edu.ng/' };
     case 'fao-wafct': return { label: `FAO/INFOODS West Africa 2019 · ${food.ref}`, url: 'https://www.fao.org/infoods/infoods/tables-and-databases/faoinfoods-databases/en/' };
     case 'uk-cofid': return { label: `UK CoFID 2021 (McCance & Widdowson) · ${food.ref}`, url: 'https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid' };
     case 'au-afcd': return { label: `Australian Food Composition Database · ${food.ref}`, url: 'https://www.foodstandards.gov.au/science-data/food-nutrient-databases/afcd' };
@@ -76,7 +77,7 @@ export function productName(food: Pick<Food, 'name' | 'brand'>): string {
 }
 
 export const SOURCE_SHORT: Record<FoodSource, string> = {
-  'usda-sr': 'US', 'usda-fndds': 'US', 'usda-branded': 'Product', 'usda-foundation': 'US', 'fao-wafct': 'West Africa', 'uk-cofid': 'UK', 'au-afcd': 'Australia', recipe: 'Standard recipe', off: 'Product', custom: 'Mine',
+  'usda-sr': 'US', 'usda-fndds': 'US', 'usda-branded': 'Product', 'usda-foundation': 'US', 'fao-wafct': 'West Africa', 'ng-fct': 'West Africa', 'uk-cofid': 'UK', 'au-afcd': 'Australia', recipe: 'Standard recipe', off: 'Product', custom: 'Mine',
 };
 
 interface Indexed {
@@ -209,7 +210,7 @@ export interface SearchOptions {
 /** Word-prefix search; every query word must match the start of some word in the name. */
 /** Local dish names → the name the food tables use (when the dish is already there under another name). */
 const PHRASES: [RegExp, string][] = [
-  [/\bbiltong\b/, 'beef jerky'], [/\bboerewors\b/, 'sausage pork and beef'], [/\bnyama choma\b/, 'goat roasted'],
+  [/\b(wele|ponmo|kpomo)\b/, 'cow skin'], [/\bbiltong\b/, 'beef jerky'], [/\bboerewors\b/, 'sausage pork and beef'], [/\bnyama choma\b/, 'goat roasted'],
   [/\blechon\b/, 'pork roasted'], [/\blumpia\b/, 'spring roll'], [/\bdim sum\b/, 'dumpling'], [/\bfried noodles\b/, 'chow mein'],
   [/\b(dodo|alloco|maduros|platanos)\b/, 'plantain cooked with oil'], [/\bofada rice\b/, 'rice brown'],
   [/\bchips\b(?! and)/, 'french fries'], [/\bcrisps\b/, 'potato chips'], [/\baubergine\b/, 'eggplant'], [/\bcoriander\b/, 'cilantro'],
@@ -219,7 +220,7 @@ const PHRASES: [RegExp, string][] = [
 ];
 
 /** One-word everyday names that mean a specific food. */
-const EXACT: Record<string, string> = { jollof: 'jollof rice', dodo: 'plantain cooked with oil', 'garden egg': 'eggplant fruit raw', 'garden eggs': 'eggplant fruit raw', toast: 'bread white toasted', steak: 'beef steak lean', mash: 'potato mashed', chips: 'french fries', eggs: 'egg whole cooked', rice: 'rice white cooked', pasta: 'pasta cooked', chicken: 'chicken breast', 'pepper soup': 'goat pepper soup', 'boiled rice': 'rice white cooked', 'white rice': 'rice white cooked', 'plain rice': 'rice white cooked', 'ofada rice': 'rice brown cooked', 'ofada': 'rice brown cooked', 'plantain': 'plantain cooked', 'boiled plantain': 'plantain boiled', 'fried plantain': 'plantain cooked with oil' };
+const EXACT: Record<string, string> = { wele: 'cow skin boiled', ponmo: 'cow skin boiled', kpomo: 'cow skin boiled', pomo: 'cow skin boiled', 'cow hide': 'cow skin boiled', jollof: 'jollof rice', dodo: 'plantain cooked with oil', 'garden egg': 'eggplant fruit raw', 'garden eggs': 'eggplant fruit raw', toast: 'bread white toasted', steak: 'beef steak lean', mash: 'potato mashed', chips: 'french fries', eggs: 'egg whole cooked', rice: 'rice white cooked', pasta: 'pasta cooked', chicken: 'chicken breast', 'pepper soup': 'goat pepper soup', 'boiled rice': 'rice white cooked', 'white rice': 'rice white cooked', 'plain rice': 'rice white cooked', 'ofada rice': 'rice brown cooked', 'ofada': 'rice brown cooked', 'plantain': 'plantain cooked', 'boiled plantain': 'plantain boiled', 'fried plantain': 'plantain cooked with oil' };
 
 /**
  * How it was cooked changes the numbers, so these phrases go straight to the matching record

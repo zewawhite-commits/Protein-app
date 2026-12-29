@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { BookOpen, Check, ChevronLeft, ChevronRight, Copy, Layers, Lock, Plus, Repeat, ShoppingBasket, Trash2 } from 'lucide-react';
+import { BookOpen, Check, ChevronLeft, ChevronRight, Copy, Layers, Lock, MoveRight, Plus, Repeat, ShoppingBasket, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
 import { addDays, fromKey, todayKey, weekOf } from '@/lib/dates';
@@ -10,6 +10,7 @@ import { dailyGoal } from '@/lib/nutrition';
 import { dailyTargets } from '@/lib/energy';
 import { splitName } from '@/lib/foods';
 import { freshPlates, planBlocks } from '@/lib/plates';
+import { MovePlanSheet } from '@/components/MovePlan';
 import { PlanAllergy, PlannedPlate } from '@/components/PlannedPlate';
 import type { LogEntry } from '@/lib/types';
 import { Sheet, cx, fmt } from '@/components/ui';
@@ -45,13 +46,13 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
   const entries = useStore((s) => s.entries);
   const profile = useStore((s) => s.profile);
-  const update = useStore((s) => s.updateEntry);
   const remove = useStore((s) => s.removeEntry);
   const addEntry = useStore((s) => s.addEntry);
   const week = weekOf(day);
   const planned = useMemo(() => entries.filter((e) => (e.planned || e.planGrams != null) && week.includes(e.date)), [entries, week]);
   const dayPlan = planned.filter((e) => e.date === day);
   const pva = plannedVsActual(entries, day);
+  const [moving, setMoving] = useState<LogEntry[] | null>(null);
   const [checking, setChecking] = useState<LogEntry | null>(null);
   const goal = profile ? dailyGoal(profile) : null;
   const targets = profile && goal ? dailyTargets(profile, goal) : null;
@@ -162,9 +163,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
                       {st !== 'eaten' && <button onClick={() => setChecking(e)} className="chip chip-on !h-8 !px-3 text-[13px]"><Check size={14} /> {st === 'skipped' ? 'Actually, I had it' : 'Did you make it?'}</button>}
                       <button onClick={() => repeat(e)} className="chip !h-8 !px-3 text-[13px]"><Repeat size={13} /> Repeat this week</button>
-                      <select value={e.date} onChange={(ev) => { update(e.id, { date: ev.target.value }); toast('Moved'); }} className="chip !h-8 !px-2 text-[13px]" aria-label="Move to another day">
-                        {week.map((d) => <option key={d} value={d}>{d === e.date ? 'Move to…' : fromKey(d).toLocaleDateString(undefined, { weekday: 'long' })}</option>)}
-                      </select>
+                      <button onClick={() => setMoving([e])} className="chip !h-8 !px-3 text-[13px]" data-testid="plan-move"><MoveRight size={13} /> Move or copy</button>
                     </div>
                   </li>
                 ); })}
@@ -181,6 +180,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
           {week.filter((d) => d !== copyFrom).map((d) => <button key={d} onClick={() => { copy(copyFrom!, d); setCopyFrom(null); }} className="btn-ghost w-full">{fromKey(d).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}</button>)}
         </div>
       </Sheet>
+      <MovePlanSheet list={moving} onClose={() => setMoving(null)} />
       <PlanCheckSheet entry={checking} onClose={() => setChecking(null)} />
       <FoodSheet food={editing ? entryAsFood(editing, lookup) : null} entry={editing ?? undefined} date={editing?.date ?? day} preset={{ plan: true }} onClose={() => setEditing(null)} />
     </div>

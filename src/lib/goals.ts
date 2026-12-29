@@ -46,6 +46,23 @@ const ANIMAL = /\b(eggs?|milk|cheeses?|yogh?urts?|whey|casein|cream|butter|honey
 /** Plant foods whose names contain an animal word ("peanut butter", "soy milk", "eggplant" is fine already). */
 const PLANT_ALIKE = /\b(vegetarian|vegan|veggie|plant-based|meat-free) (sausages?( rolls?)?|burgers?|mince|nuggets|bacon|hot dogs?)\b|\b(peanut|almond|cashew|nut|seed|shea|cocoa|apple|soy|soya|sunflower|groundnut|sesame)\s+butter\b|\b(coconut|soy|soya|almond|oat|rice|cashew|hemp|pea)\s+(milk|cream|yogh?urt|cheese)\b|\byogh?urt, (coconut|soy|almond)( milk)?\b|\bcheese substitute\b|\bvegan mayonnaise\b|\bmeatless\b|\bveggie\b|\bvegan\b|\bcream of tartar\b|\b(coconut|grated) meat\b|\bplant-based\b|\b(non-?dairy|dairy-free)\b/gi;
 
+/**
+ * Food-table names don't always say "meat" ("Bison, ground", "Whopper", "Bass, sea, raw"), but their food group does.
+ * Used for foods without an ingredient list, unless the name says it's a plant version.
+ */
+const MEAT_GROUP = /^(beef|pork|bacon|ham|chicken|turkey|poultry|lamb|liver|meat|sausages|frankfurter|cold cuts|deli and cured meat|burgers|reptiles)\b/i;
+const FISH_GROUP = /^(fish|finfish|shellfish|seafood)\b/i;
+const DAIRY_GROUP = /^(milk|flavored milk|cheese|cottage|cream|dairy|eggs and|egg\/|yogurt|ice cream|macaroni and cheese|butter and animal)\b/i;
+const PLANT_VERSION = /\b(meatless|meat-free|vegetarian|vegan|veggie|vegetable (burger|sausage|kebab|patty)|veget(able|arian) bake|nut roast|soya?|tofu|quorn|plant-based|non-?dairy|seaweed|nori)\b/i;
+const PLANT_FAT = /\b(margarine|cocoa powder|sorbet|lollies|soya?|almond|coconut|oat|rice|hemp|plant-based|non-?dairy|fat spread|low fat spread|reduced fat spread|baking fat)\b/i;
+/** Baked goods and desserts are normally made with egg, milk or butter, so without an ingredient list they aren't called vegan. */
+const EGG_MILK_NAME = /\b(tiramisu|brownies?|cookies?|(?<!potato )pancakes?|waffles?|croissants?|(?<!english )muffins?(?!, english)|puddings?|doughnuts?|eclairs?|trifle|mousse|fudge|milk chocolate|caramels?|danish pastry|brioche|crepes?|scones?|souffle|french toast|cupcakes?|macaroons?|toffee|nougat|sundae|shakes?|sponge|biscuits?, (sweet|cookies|melting)|(?<!(rice|corn|bean|oat|potato|popcorn|fish) )cakes?)\b/i;
+const EGG_MILK_GROUP = /^(cakes and pies|doughnuts|pancakes|pudding|cookies)\b/i;
+const EGG_MILK_EXCEPT = /\b(syrup|cabbage|flour|shortening|margarine|cereals|popcorn|cowpea|bean|glutinous|snacks, (rice|corn)|rice cakes?|soy-based|cracker|savoury)\b/i;
+/** Names that mean meat or fish on their own. */
+const MEAT_NAME = /\b(?<!(cauliflower|tofu|mushroom|seitan|sauce,) )steaks?\b(?! (fries|fry|cut|sauce))|\b(?<!\b(rolls,|relish,|in) )hamburgers?\b(?! (bun|rol|or hot ?dog))|\b(cheeseburgers?|whopper|big mac|quarter pounder|meatballs?|meatloaf|poultry(?! seasoning)|chitterlings?|sweetbreads?|bison|ostrich|emu|kangaroo|wallaby|crocodile|camel(?!,? milk|’s)|buffalo, (riverine|swamp)|frankfurt|spam|gelatins|chick-n-strips|cow skin|animal fat|drippings?|(?<!vegetable )suet(?!, vegetable)|brawn|black pudding)\b/i;
+const FISH_NAME = /\b(eels?|caviar|abalone|codfish|ceviche|bouillabaisse|sharks?|sprats?|snapper|whiting|mullet|barramundi|halibut|silver perch|fillet|sushi roll, california|sushi, NFS)\b/i;
+
 const AVOID_RULES: Record<string, RegExp> = {
   Peanuts: /\bpeanut/i,
   'Tree nuts': /\b(almond|cashew|walnut|pecan|hazelnut|pistachio|macadamia|brazil nut|nuts?)\b/i,
@@ -56,8 +73,8 @@ const AVOID_RULES: Record<string, RegExp> = {
   Gluten: /\b(wheat|bread|pasta|spaghetti|macaroni|barley|rye|flour|couscous|noodles?|biscuits?|cake|pizza|chapati|naan|roti|pita)\b/i,
   Soy: /\b(soy|soya|tofu|edamame|miso|tempeh)\b/i,
   Sesame: /\b(sesame|tahini)\b/i,
-  Pork: /\b(pork|ham|bacon|sausages?|lard|gammon)\b/i,
-  Beef: /\bbeef\b/i,
+  Pork: /\b(pork|ham|bacon|sausages?|lard|gammon|prosciutto|pancetta|pepperoni|salami|mortadella|chitterlings?|scrapple|spam|hog maws)\b/i,
+  Beef: /\b(beef|cow skin|oxtails?|veal|hamburgers?|cheeseburgers?)\b/i,
   Alcohol: /\b(beer|wine|alcohol|spirits|vodka|whisky|rum|cider|lager)\b/i,
 };
 const PREF_AVOIDS: Record<string, string[]> = { Halal: ['Pork', 'Alcohol'], Kosher: ['Pork', 'Shellfish'], 'Gluten-free': ['Gluten'], 'Dairy-free': ['Dairy'] };
@@ -80,7 +97,7 @@ export function fitsPrefs(food: Pick<Food, 'name' | 'per100'>, p: { diet?: Diet;
  * (so egusi soup made with beef isn't called vegetarian). Used to tailor suggestions and the
  * Vegetarian / Vegan filter; it never hides anything from a plain search.
  */
-export function fitsDiet(food: Pick<Food, 'name'> & { source?: string; sourceNote?: string; recipe?: { ingredients: { name: string }[] } }, diet: Diet | undefined): boolean {
+export function fitsDiet(food: Pick<Food, 'name'> & { category?: string; source?: string; sourceNote?: string; recipe?: { ingredients: { name: string }[] } }, diet: Diet | undefined): boolean {
   if (!diet || diet === 'all' || diet === 'flexitarian') return true;
   if (diet === 'plant-based') return fitsDiet(food, 'vegan');
   if (diet === 'lacto-vegetarian' || diet === 'ovo-vegetarian') {
@@ -98,11 +115,16 @@ export function fitsDiet(food: Pick<Food, 'name'> & { source?: string; sourceNot
   if (/\b(vegan|plant-based|meatless)\b/i.test(food.name) && !ingredients) return true;
   // A vegan or vegetarian recipe is judged by what's in it: "Vegan tigelle with prosciutto" is named after the dish it copies.
   const text = `${ingredients && /^(vegan|vegetarian)\b/i.test(food.name) ? '' : food.name}; ${ingredients}`.replace(PLANT_ALIKE, ' ');
-  if (MEAT.test(text)) return false;
+  const named = ingredients || PLANT_VERSION.test(food.name) ? '' : food.name.replace(PLANT_ALIKE, ' ');
+  const group = named ? food.category ?? '' : '';
+  const fishy = FISH.test(text) || FISH_NAME.test(named) || FISH_GROUP.test(group);
+  // "Salmon steaks" are fish.
+  if (MEAT.test(text) || MEAT_GROUP.test(group) || MEAT_NAME.test(fishy ? named.replace(/\bsteaks?\b/gi, ' ') : named)) return false;
   if (diet === 'pescatarian') return true;
-  if (FISH.test(text)) return false;
+  if (fishy) return false;
   if (diet === 'vegetarian') return true;
-  return !ANIMAL.test(text);
+  return !ANIMAL.test(text) && !/\bcheeseburger/i.test(named) && !(DAIRY_GROUP.test(group) && !PLANT_FAT.test(named))
+    && !((EGG_MILK_NAME.test(named) || EGG_MILK_GROUP.test(group)) && !EGG_MILK_EXCEPT.test(named));
 }
 
 const EGG = /\b(eggs?|meringues?|mayo|mayonnaise|custard|omelett?es?|frittata|quiche)\b/i;
