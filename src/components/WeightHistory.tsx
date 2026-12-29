@@ -33,7 +33,6 @@ export function WeightHistory() {
   return (
     <section className="card p-5">
       <h2 className="text-lg font-bold">Weight history</h2>
-      <p className="mt-1 text-sm text-silver">Day-to-day changes are mostly water. Watch the trend, not single days.</p>
       <ul className="mt-3 divide-y divide-line">
         {shown.map((w, i) => {
           const prev = rows[i + 1];

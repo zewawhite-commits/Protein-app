@@ -177,8 +177,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
         {!embedded && <button onClick={() => goBack(nav, '/insights')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>}
         {!embedded && <h1 className="min-w-[60%] flex-1 text-[26px] font-extrabold tracking-tight">Reports</h1>}
         <button onClick={() => void copyForAi()} className="chip !h-10" data-testid="report-copy-ai" aria-label="Copy a text summary for an AI assistant"><Copy size={15} /> Copy for AI</button>
-        <button onClick={() => void savePdf()} className="chip !h-10" data-testid="report-pdf"><Download size={15} /> PDF</button>
-        <button onClick={() => void saveAllPdf()} className="chip !h-10" data-testid="report-all"><Download size={15} /> All</button>
+        <button onClick={() => void saveAllPdf()} className="chip !h-10" data-testid="report-all"><Download size={15} /> All months (PDF)</button>
       </header>
       <div className="print:hidden"><Segmented full value={period} onChange={(p) => { setPeriod(p); setOffset(0); }} options={[{ value: 'day', label: 'Daily' }, { value: 'week', label: 'Weekly' }, { value: 'month', label: 'Monthly' }, { value: 'year', label: 'Yearly' }, { value: 'custom', label: 'Custom' }]} /></div>
 

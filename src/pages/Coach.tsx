@@ -11,7 +11,7 @@ import { useAddToGrocery } from '@/components/grocery/AddToGrocery';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowUp, Bookmark, ChevronRight, FolderOpen, History, ImagePlus, MessageCircle, Mic, RotateCcw, Trash2, Volume2, VolumeX, X } from 'lucide-react';
-import { CoachExplore, CoachHelp, CoachMore, CoachSnapshot, MyCreations, saveRecommendation } from '@/components/CoachHome';
+import { CoachHelp, CoachMore, CoachSnapshot, MyCreations, saveRecommendation } from '@/components/CoachHome';
 import { ActivitySummary } from '@/components/Movement';
 import { SR, type Recognizer } from '@/components/VoiceSheet';
 import { useFreePro } from '@/lib/perks';
@@ -85,8 +85,6 @@ const save = (m: Msg[]) => {
 };
 
 const STARTERS = [
-  'What should I eat for dinner?',
-  'How am I doing today?',
   'High-protein breakfast ideas',
   'Healthy snacks under 200 kcal',
   'How can I eat more fibre?',
@@ -398,7 +396,6 @@ function Chat() {
             <CoachSnapshot />
             <CoachHelp onAsk={ask} />
             <CoachMore onAsk={ask} onStart={(q) => { setText(q); document.querySelector<HTMLTextAreaElement>('[data-testid="coach-input"]')?.focus(); }} />
-            <CoachExplore />
             <div className="card p-4">
               <p className="text-[13px] font-semibold text-silver">Quick questions</p>
               <div className="mt-2 flex flex-wrap gap-2">

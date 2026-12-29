@@ -31,7 +31,7 @@ function amountLine(food: Food, remaining: number): string {
  * "What to eat next": by default high-protein foods from the database that fit the diet;
  * "Chat ideas" opens the coach for meal ideas.
  */
-export function Suggestions({ remaining, kcalLeft }: { remaining: number; kcalLeft?: number }) {
+export function Suggestions({ remaining }: { remaining: number }) {
   const { db } = useFoodDb();
   const avoid = useAvoid();
   const profile = useStore((s) => s.profile);
@@ -63,7 +63,7 @@ export function Suggestions({ remaining, kcalLeft }: { remaining: number; kcalLe
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-semibold">What to eat next</p>
-          <p className="num text-[14px] text-silver">{fmt(remaining)} g protein{kcalLeft != null ? ` · ${kcalLeft >= 0 ? `${fmt(kcalLeft)} kcal left` : `${fmt(-kcalLeft)} kcal over`}` : ''} to go</p>
+          <p className="text-[14px] text-silver">High-protein foods that fit your diet</p>
         </div>
         <div className="flex shrink-0 gap-1.5">
           <Link to={`/coach?ask=${encodeURIComponent('What should I eat next?')}`} onClick={() => haptic()} className="chip !h-9 !bg-accent/10 !text-accent"><MessageCircle size={14} /> Chat ideas</Link>

@@ -162,7 +162,7 @@ export default function Today() {
       </div>
 
       <ExerciseList date={date} />
-      {isToday && !quietAi && <SwipeAway id={`suggestions-${date}`} className="mt-2"><Suggestions remaining={Math.max(0, goal - totals.protein)} kcalLeft={targets ? targets.kcal - totals.kcal : undefined} /></SwipeAway>}
+      {isToday && !quietAi && <SwipeAway id={`suggestions-${date}`} className="mt-2"><Suggestions remaining={Math.max(0, goal - totals.protein)} /></SwipeAway>}
       {/* Water and sleep together: water first. */}
       <div className="card mt-4 overflow-hidden" data-testid="water-sleep"><WaterCard date={date} bare /><SleepCard date={date} bare /></div>
       <MovementCard date={date} />

@@ -5,6 +5,7 @@
  */
 import { EXTRA_KEYS, NUTRIENTS, type ExtraKey } from './nutrients';
 import type { Food, LogEntry, Profile } from './types';
+import { startMeasure } from './units';
 
 const DAY = 864e5;
 const keyOf = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -13,31 +14,47 @@ const back = (today: string, n: number) => keyOf(new Date(`${today}T12:00:00`).g
 type GapKey = ExtraKey | 'fiber';
 export interface Gap { key: GapKey; label: string; unit: string; avg: number; dv: number; pct: number }
 
-/** Nutrients that average under 70% of the daily value over the last week's logged days (needs 3+ days). */
-export function nutrientGaps(entries: LogEntry[], today: string, days = 7): { gaps: Gap[]; loggedDays: number } {
+/** At least this share of what was eaten (by weight) must list a nutrient before we say anything about it. */
+const KNOWN_ENOUGH = 0.6;
+
+/**
+ * Nutrients that average under 70% of the daily value over the last week's logged days (needs 3+ days).
+ * One that most of the logged foods don't list is `unknown`, never "0%": no figure isn't the same as none eaten.
+ */
+export function nutrientGaps(entries: LogEntry[], today: string, days = 7): { gaps: Gap[]; loggedDays: number; unknown: number; checked: number } {
   const from = back(today, days - 1);
   const eaten = entries.filter((e) => !e.planned && e.date >= from && e.date <= today);
   const dates = new Set(eaten.map((e) => e.date));
-  if (dates.size < 3) return { gaps: [], loggedDays: dates.size };
+  if (dates.size < 3) return { gaps: [], loggedDays: dates.size, unknown: 0, checked: 0 };
   const keys: GapKey[] = ['fiber', ...EXTRA_KEYS.filter((k) => NUTRIENTS[k].dv && !NUTRIENTS[k].limit)];
   const gaps: Gap[] = [];
+  const grams = eaten.reduce((a, e) => a + e.grams, 0) || 1;
+  let unknown = 0;
   for (const k of keys) {
-    const total = eaten.reduce((a, e) => a + (((k === 'fiber' ? e.food.per100.fiber : e.food.per100[k]) ?? 0) * e.grams) / 100, 0);
+    const val = (e: LogEntry) => (k === 'fiber' ? e.food.per100.fiber : e.food.per100[k]);
+    if (eaten.reduce((a, e) => a + (val(e) != null ? e.grams : 0), 0) / grams < KNOWN_ENOUGH) { unknown++; continue; }
+    const total = eaten.reduce((a, e) => a + ((val(e) ?? 0) * e.grams) / 100, 0);
     const avg = total / dates.size;
     const dv = k === 'fiber' ? 28 : NUTRIENTS[k].dv!;
     const pct = Math.round((avg / dv) * 100);
     if (pct < 70) gaps.push({ key: k, label: k === 'fiber' ? 'Fibre' : NUTRIENTS[k].label, unit: k === 'fiber' ? 'g' : NUTRIENTS[k].unit, avg, dv, pct });
   }
-  return { gaps: gaps.sort((a, b) => a.pct - b.pct).slice(0, 3), loggedDays: dates.size };
+  return { gaps: gaps.sort((a, b) => a.pct - b.pct).slice(0, 3), loggedDays: dates.size, unknown, checked: keys.length - unknown };
 }
 
-/** Everyday foods richest in a nutrient per 100 g (the caller filters diet and allergies). */
+/** Everyday foods that give the most of a nutrient in the amount people eat, so a teaspoon of spice never leads (the caller filters diet and allergies). */
 export function foodsRichIn(key: GapKey, pool: Food[], n = 3): Food[] {
-  const v = (f: Food) => (key === 'fiber' ? f.per100.fiber : f.per100[key]) ?? 0;
+  const per100 = (f: Food) => (key === 'fiber' ? f.per100.fiber : f.per100[key]) ?? 0;
+  const worth = new Map(pool.filter((f) => per100(f) > 0).map((f) => [f, (per100(f) * Math.min(250, startMeasure(f).grams)) / 100]));
+  const v = (f: Food) => worth.get(f) ?? 0;
+  const useful = 0.1 * (key === 'fiber' ? 28 : NUTRIENTS[key].dv ?? Infinity);
+  const plainFood = (f: Food) => f.source !== 'recipe' && v(f) >= useful;
   const seen = new Set<string>();
   return pool
-    .filter((f) => v(f) > 0 && !/supplement|fortified cereal|powder|dry mix|isolate/i.test(f.name))
-    .sort((a, b) => v(b) - v(a))
+    .filter((f) => v(f) > 0 && !/supplement|fortified cereal|powder|dry mix|isolate|spice|seasoning|masala$|herbes/i.test(f.name))
+    // Plain everyday foods with a useful amount come before dishes; very salty foods aren't suggested.
+    .filter((f) => ((f.per100.sodium ?? 0) * Math.min(250, startMeasure(f).grams)) / 100 < 600)
+    .sort((a, b) => Number(plainFood(b)) - Number(plainFood(a)) || v(b) - v(a))
     .filter((f) => { const b = f.name.split(',')[0].toLowerCase(); if (seen.has(b)) return false; seen.add(b); return true; })
     .slice(0, n);
 }

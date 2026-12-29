@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, ArchiveRestore, BarChart3, Refrigerator, Repeat, Wallet, CalendarDays, ChefHat, Copy, Dumbbell, FolderOpen, Footprints, GraduationCap, HelpCircle, MoreHorizontal, Pencil, RefreshCw, Search, Shuffle, Sparkles, Trash2, Utensils, UtensilsCrossed, Wand2, X } from 'lucide-react';
+import { Archive, ArchiveRestore, BarChart3, Refrigerator, Repeat, Wallet, CalendarDays, ChefHat, Copy, Dumbbell, FolderOpen, Footprints, GraduationCap, MoreHorizontal, Pencil, RefreshCw, Search, Shuffle, Sparkles, Trash2, Utensils, UtensilsCrossed, Wand2, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useDay } from '@/lib/hooks';
 import { todayKey } from '@/lib/dates';
@@ -65,7 +65,7 @@ export function CoachHelp({ onAsk }: { onAsk: (q: string) => void }) {
     if (id === 'meal') { setWhat('meal'); document.getElementById('coach-personalise')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (id === 'workout') { nav('/coach?view=workouts'); return; }
     if (id === 'day') return onAsk('Plan the rest of my day: what should I eat for my next meals so I hit my targets?');
-    if (id === 'progress') return onAsk('Review my progress over the last few weeks — what’s going well and what should I change?');
+    if (id === 'progress') return onAsk('Review my progress over the last few weeks: what’s going well, why have my weight and intake moved, and what should I change?');
     onAsk('What can I eat right now that fits what I have left today?');
   }
 
@@ -119,7 +119,6 @@ const MORE: { title: string; note: string; icon: typeof Utensils; ask: string }[
   { title: 'Recipe remixer', note: 'Make a recipe fit your goal', icon: ChefHat, ask: 'Remix this recipe to fit my goal: ' },
   { title: 'Weekly review', note: 'What went well this week', icon: CalendarDays, ask: 'Give me my weekly review: what went well, what to change next week.' },
   { title: 'Workout adjuster', note: 'Change training for today', icon: Dumbbell, ask: 'Adjust my workout today because ' },
-  { title: 'Explain my progress', note: 'Why the numbers moved', icon: HelpCircle, ask: 'Explain my progress — why has my weight and intake changed?' },
   { title: 'Food learning', note: 'Learn about a food or nutrient', icon: GraduationCap, ask: 'Teach me about ' },
   { title: 'What’s missing?', note: 'Nutrients you’re low on, and foods for them', icon: Search, ask: 'What’s missing from what I’ve eaten lately? Which nutrients am I low on, and which foods would fix it?' },
   { title: 'Budget meal ideas', note: 'Cheap meals that still fit your goal', icon: Wallet, ask: 'Give me budget meal ideas that fit my goal. My budget is ' },
@@ -141,26 +140,6 @@ export function CoachMore({ onAsk, onStart }: { onAsk: (q: string) => void; onSt
         ))}
       </div>
     </section>
-  );
-}
-
-/** Personalised Meal Plans / Personalised Workouts with "Explore" links. */
-export function CoachExplore() {
-  const nav = useNavigate();
-  const cards = [
-    { title: 'Personalised Meal Plans', note: 'Week Plan, AI plans and your grocery list', icon: CalendarDays, to: '/coach?view=plan&sub=week', id: 'explore-plans' },
-    { title: 'Personalised Workouts', note: 'A training plan made for you', icon: Dumbbell, to: '/coach?view=workouts', id: 'explore-workouts' },
-  ];
-  return (
-    <div className="grid grid-cols-2 gap-2.5">
-      {cards.map((c) => (
-        <button key={c.id} onClick={() => { haptic(); nav(c.to); }} className="card p-3.5 text-left" data-testid={c.id}>
-          <c.icon size={18} className="text-accent" />
-          <p className="mt-2 text-[14.5px] font-semibold leading-snug">{c.title}</p>
-          <p className="mt-2 text-[13px] font-semibold text-accent">Explore →</p>
-        </button>
-      ))}
-    </div>
   );
 }
 

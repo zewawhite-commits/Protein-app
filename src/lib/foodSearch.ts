@@ -12,7 +12,7 @@
 import { foodById } from './foods';
 import { productByBarcode, searchProducts } from './openFoodFacts';
 import { isAlcoholic } from './alcohol';
-import { impossible, saneServings } from './foodCheck';
+import { impossible, mended, saneServings } from './foodCheck';
 import type { Food, FoodSource, PrepState } from './types';
 
 interface ExtFood {
@@ -24,7 +24,7 @@ export interface ExternalPage { foods: Food[]; page: number; hasMore: boolean; u
 
 export const KIND_LABEL: Record<ExtFood['kind'], string> = { generic: 'Ingredient', branded: 'Product', restaurant: 'Restaurant', meal: 'Meal' };
 
-const toFood = (x: ExtFood): Food => ({
+const toFood = (x: ExtFood): Food => mended<Food>({
   id: x.id, ...(x.fdcId && { fdcId: x.fdcId }), ...((x.ref ?? x.barcode) && { ref: x.ref ?? x.barcode }), name: x.name,
   category: x.kind === 'restaurant' ? 'Restaurant food' : x.category, state: x.state, per100: x.per100, portions: saneServings(x), source: x.source,
   ...(x.sourceNote && { sourceNote: x.sourceNote }),
@@ -33,7 +33,7 @@ const toFood = (x: ExtFood): Food => ({
 });
 
 // ---------- small on-phone cache ----------
-const LS_KEY = 'nutivili-ext-search-4';
+const LS_KEY = 'nutivili-ext-search-5';
 const TTL = 3 * 24 * 3600 * 1000;
 const MAX = 40;
 const mem = new Map<string, { at: number; page: ExternalPage }>();
@@ -81,7 +81,7 @@ export async function searchExternal(query: string, page = 1, signal?: AbortSign
   }
   if (!out) {
     // Server not reachable: ask Open Food Facts directly (first page only, products only).
-    const foods = page === 1 ? await searchProducts(q, signal) : [];
+    const foods = page === 1 ? (await searchProducts(q, signal)).map((f) => mended(f)) : [];
     out = { foods: foods.filter(notLocal), page, hasMore: false, unavailable: ['USDA'], via: 'direct' };
   }
   // A page with a source missing isn't kept, so the next search can get the full results.
@@ -96,7 +96,8 @@ export async function lookupBarcode(code: string): Promise<Food | null> {
     const d = (await viaServer(`/api/foods?barcode=${c}`)) as { food: ExtFood | null } | null;
     if (d) return d.food ? toFood(d.food) : null;
   } catch { /* fall back below */ }
-  return productByBarcode(c);
+  const direct = await productByBarcode(c);
+  return direct && mended(direct);
 }
 
 /** Plain-words source line used under external results (and its licence, for attribution). */

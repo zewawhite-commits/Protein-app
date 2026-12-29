@@ -319,7 +319,7 @@ export default function RecipeBuilder() {
           </div>
         </div>
         <div>
-          <label className="label" htmlFor="rb-serv">How many {unitName.trim() || 'servings'}?</label>
+          <label className="label" htmlFor="rb-serv">How many {/(s|x|ch|sh)$/.test(unitName.trim()) ? `${unitName.trim()}${/(ss|x|ch|sh)$/.test(unitName.trim()) ? 'es' : ''}` : `${unitName.trim() || 'serving'}s`}?</label>
           <input id="rb-serv" inputMode="numeric" className="field" value={servings} onChange={(e) => setServings(e.target.value.replace(/\D/g, '').slice(0, 2))} />
         </div>
       </div>

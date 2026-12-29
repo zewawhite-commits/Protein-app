@@ -48,7 +48,7 @@ export function WeeklyReport() {
         {r.topProtein.length > 0 && <li>Most protein from: {r.topProtein.map((f) => splitName(f.name).title.toLowerCase()).join(', ')}.</li>}
         {r.gaps.length > 0 && <li>Often short of: {r.gaps.map((g) => `${g.label.toLowerCase()} (${g.pct}% of daily value)`).join(', ')}.</li>}
       </ul>
-      <p className="mt-3 text-xs text-dim">Averages use only the days you logged food. General wellness information, not medical advice.</p>
+      <p className="mt-3 text-xs text-dim">Averages use only the days you logged food.</p>
     </section>
   );
 }

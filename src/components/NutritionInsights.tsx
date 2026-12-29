@@ -19,14 +19,16 @@ export function NutrientGaps() {
   const diet = useStore((s) => s.profile?.diet ?? 'all');
   const avoid = useAvoid();
   const { db } = useFoodDb();
-  const { gaps, loggedDays } = useMemo(() => nutrientGaps(entries, todayKey()), [entries]);
+  const { gaps, loggedDays, unknown, checked } = useMemo(() => nutrientGaps(entries, todayKey()), [entries]);
   const pool = useMemo(() => (db ? [...db.quickPicks, ...db.foods.filter((f) => f.source === 'recipe')].filter((f) => fitsDiet(f, diet) && !foodAllergens(f, avoid).length) : []), [db, diet, avoid]);
   if (loggedDays < 3) return null;
   return (
     <section className="card mt-4 p-5" aria-label="Nutrient gaps">
       <p className="text-[17px] font-bold">Nutrients to watch</p>
       {gaps.length === 0 ? (
-        <p className="mt-1 text-[14px] text-silver">Over your last {loggedDays} logged days you averaged at least 70% of the daily value for fibre, vitamins and minerals. Nice balance.</p>
+        <p className="mt-1 text-[14px] text-silver">{checked < 5
+          ? 'Most of the foods you logged don’t list vitamins and minerals, so we can’t tell yet.'
+          : `Over your last ${loggedDays} logged days you averaged at least 70% of the daily value for ${unknown ? 'every nutrient we have enough figures for' : 'fibre, vitamins and minerals'}. Nice balance.`}</p>
       ) : (
         <>
           <p className="mt-1 text-[14px] text-silver">Average over your last {loggedDays} logged days, compared with the daily value.</p>
@@ -49,7 +51,7 @@ export function NutrientGaps() {
           </ul>
         </>
       )}
-      <p className="mt-3 text-[12px] leading-relaxed text-dim">Some foods don’t list every nutrient, so real intake can be higher. General information, not medical advice — if you think you’re deficient, talk to a doctor before taking supplements.</p>
+      <p className="mt-3 text-[12px] leading-relaxed text-dim">{unknown > 0 && checked >= 5 ? `Left out: ${unknown} nutrient${unknown === 1 ? '' : 's'} most of your foods don’t list. ` : ''}Some foods don’t list every nutrient, so real intake can be higher. General information, not medical advice — if you think you’re deficient, talk to a doctor before taking supplements.</p>
     </section>
   );
 }

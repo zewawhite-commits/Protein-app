@@ -316,7 +316,8 @@ function PersonalDetails({ profile, unit, dailyKcal, onEdit }: { profile: import
     ['Age', profile.age ? `${profile.age}` : 'Add'],
     ['Height', profile.heightCm ? (unit === 'lb' ? `${Math.floor(profile.heightCm / 2.54 / 12)} ft ${Math.round((profile.heightCm / 2.54) % 12)} in` : `${profile.heightCm} cm`) : 'Add'],
     ['Weight', w(profile.bodyWeightKg)],
-    ['Daily calories', dailyKcal ? `${fmt(dailyKcal)} kcal` : 'Add height and age'],
+    // Shown under Daily targets already; here only while it can't be worked out yet.
+    ...(dailyKcal ? [] : [['Daily calories', 'Add height and age'] as [string, string]]),
   ];
   return (
     <Group title="Personal details">

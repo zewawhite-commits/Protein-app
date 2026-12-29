@@ -259,16 +259,15 @@ export function BeyondTheScale() {
   const profile = useStore((s) => s.profile);
   const stats = useMemo(() => {
     const today = todayKey();
-    const from30 = addDays(today, -30), from7 = addDays(today, -7);
+    const from30 = addDays(today, -30);
     const month = entries.filter((e) => e.date > from30);
     const days = new Set(month.map((e) => e.date));
     const protein = new Map<string, number>();
     for (const e of month) if (!e.planned) protein.set(e.date, (protein.get(e.date) ?? 0) + (e.food.per100.protein * e.grams) / 100);
     const goal = profile ? (Object.values(goalHistory).pop() ?? profile.goalGrams ?? 0) : 0;
     const proteinDays = goal > 0 ? [...protein.values()].filter((v) => v >= goal).length : 0;
-    const week = exercises.filter((x) => x.date > from7);
     const mon = exercises.filter((x) => x.date > from30);
-    return { daysLogged: days.size, proteinDays, workoutsWeek: week.length, minutesMonth: mon.reduce((s, x) => s + x.minutes, 0), workoutsMonth: mon.length };
+    return { daysLogged: days.size, proteinDays, minutesMonth: mon.reduce((s, x) => s + x.minutes, 0), workoutsMonth: mon.length };
   }, [entries, exercises, goalHistory, profile]);
   const unit = useStore((s) => s.settings.bodyUnit);
   // Heaviest weight logged per named exercise, and how much that is above the first time.
@@ -284,7 +283,7 @@ export function BeyondTheScale() {
     return [...by.values()].map((b) => ({ ...b, up: b.kg - b.first })).slice(-5);
   }, [exercises]);
   const tiles: [string, string, string][] = [
-    [String(stats.workoutsWeek), 'workouts', 'this week'],
+    [String(stats.workoutsMonth), 'workouts', 'last 30 days'],
     [String(stats.minutesMonth), 'minutes trained', 'last 30 days'],
     [String(stats.daysLogged), 'days logged', 'last 30 days'],
     [String(stats.proteinDays), 'protein-goal days', 'last 30 days'],

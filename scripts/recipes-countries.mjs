@@ -8889,7 +8889,7 @@ Rapska torta | almonds:35 sugar:25 egg:15 flour:15 butter:8 | rab cake | slice
 X('Iraq', 'Iraqi', AS, `
 Iraqi kebab | lamb_mince:150 onion:20 parsley:5 | kebab iraqi | serving (2)
 `);
-X('Turkey', 'Turkish', AS, `
+X('Türkiye', 'Turkish', AS, `
 Kapuska | cabbage_cooked:200 beef_mince:50 tomato_paste:10 onion:20 rice:15 oil:10 | turkish cabbage stew | bowl
 `);
 X('Tunisia', 'Tunisian', AF, `
@@ -9040,6 +9040,368 @@ Kringle | puff_pastry:50 walnuts:10 sugar:10 icing_sugar:8 | danish kringle | sl
 `);
 X('Canada', 'Canadian', NA, `
 Touton | flour:60 water:25 oil:10 molasses:15 | newfoundland fried dough | piece
+`);
+
+// ---- Gaps found by checking 700 regional names against the app (December 2026) ----
+Object.assign(K, {
+  gari: 'Flour, gari (cassava flour)', barley_flour: 'Barley flour or meal', snail: 'Snail, cooked', tiger_nut: 'Tiger nut, tuber, raw',
+  baobab_leaves: 'Baobab, leaves, fresh, boiled* (without salt), drained', moringa: 'Moringa (drumstick), leaves, fresh, boiled* (without salt), drained',
+  bambara: 'Bambara groundnut, soaked, boiled in different water* (without salt), drained', african_breadfruit: 'Seeds, breadfruit seeds, boiled',
+  cassava_leaves: 'Cassava, leaves, fresh, boiled* (without salt), drained', jute: 'Jute mallow (bush-okra), leaves, fresh, boiled* (without salt), drained',
+  amaranth_leaves: 'Amaranth leaves, cooked, boiled, drained, without salt', sorrel_leaves: 'Hibiscus cannabinus, leaves, fresh, boiled* (without salt), drained',
+  millet_flour: 'Pearl millet, flour (bran removed)', sorghum_flour: 'Sorghum flour, whole-grain', fish_dried: 'Fish, whole, dried',
+  camel: 'Camel meat, stewed* (as part of a recipe)', flaxseed: 'Seeds, flaxseed', eel: 'Fish, eel, mixed species, cooked, dry heat',
+  corned_beef: 'Beef, cured, corned beef, canned', sweet_potato_leaves: 'Sweet potato leaves, cooked, steamed, without salt',
+});
+X('Ghana', 'Ghanaian', AF, `
+Mpotompoto | yam:200 palm_oil:12 tomato:40 onion:20 fish_dried:10 water:120 | mpoto mpoto; yam pottage; ghanaian yam porridge | bowl
+Gari soakings | gari:60 water:200 milk:40 sugar:15 peanuts:20 | soakings; soaked gari with milk | bowl
+Gari foto | gari:80 egg:50 tomato:60 onion:25 palm_oil:15 water:60 | gari jollof; gari pinnon | plate
+Yoo ke gari | gari:50 cowpeas:180 palm_oil:20 plantain_fried:80 water:30 | gobe; gob3; red red with gari; beans and gari; yo ke gari | plate
+Abolo | rice_flour:40 cornmeal:20 sugar:10 water:80 | ablo; ewe steamed corn and rice cake | serving (2)
+Yakeyake | cassava_cooked:200 | yake yake; steamed cassava | portion
+Chinchinga | beef_sirloin:120 peanuts:12 onion:15 oil:8 chili_powder:2 | ghana kebab; khebab; ghanaian suya | skewer
+Angwa mo | rice:220 oil:15 onion:20 egg_fried:50 | angwamo; oiled rice; omo ngwa; braised rice | plate
+Ebunuebunu | cocoyam_leaves:120 snail:80 fish:50 onion:20 water:150 | ebunu ebunu; green soup with snails | bowl
+Tom brown | cornmeal:25 peanuts:10 cowpeas:15 sugar:10 water:220 | roasted corn porridge; tombrown; weanimix | bowl
+Ayigbe biscuit | tapioca:30 coconut_meat:15 sugar:5 | cassava starch biscuit; agbozume biscuit | serving (3)
+Tubaani | bambara:120 cowpeas:60 oil:8 chili:2 onion:10 | tubani; steamed bean cake; tubaani with pepper oil | serving (3)
+Fante fante | fish:160 palm_oil:20 tomato:80 onion:30 chili:4 water:100 | fantefante; fresh fish palm oil stew | bowl
+Kaklo | ripe_plantain:120 cornmeal:20 onion:15 oil:12 chili:2 | krakro; kaakro; plantain balls | serving (4)
+Ofam | ripe_plantain:120 flour:15 palm_oil:12 onion:10 ginger:2 | baked plantain loaf; ofam cake | slice
+Agbeli kaklo | cassava_cooked:120 coconut_meat:20 onion:10 oil:12 | cassava balls with coconut | serving (4)
+Domedo | pork_shoulder:150 onion:20 oil:8 chili:3 ginger:3 | ghanaian grilled pork; domedor | portion
+Garden egg stew | eggplant:180 palm_oil:20 tomato:60 onion:25 egg_boiled:50 fish:40 | ntroba froe; garden eggs stew; nyaadowa | portion
+Corned beef stew (Ghanaian) | corned_beef:90 tomato:100 onion:30 oil:15 chili:3 | ghana corned beef stew; corned beef gravy | portion
+Ice kenkey | cornmeal:50 water:200 milk:40 sugar:20 | iced kenkey; mashed kenkey with milk; kenkey smoothie | cup
+Tilapia light soup | fish:160 tomato:80 onion:30 chili:4 ginger:3 water:200 | fish light soup; nkrakra | bowl
+Poloo | flour:35 coconut_meat:25 sugar:15 oil:8 | coconut chips ghana; polo snack | serving (4)
+Rock buns | flour:50 butter:15 sugar:15 egg:10 milk:10 | rock cakes; ghana rock buns | bun
+Chibom | egg_fried:100 onion:20 tomato:30 bread:80 | egg and bread; ghana street omelette with bread | plate
+Kontomire and boiled plantain | cocoyam_leaves:150 plantain:220 palm_oil:20 egg_boiled:50 onion:20 | palava sauce with plantain; kontomire ampesi | plate
+Fried yam with shito | yam:200 oil:20 dried_shrimp:5 fish_dried:5 chili:3 | yam chips and shito; yele kakro and pepper | plate
+Fried yam and turkey tail | yam:180 turkey:100 oil:22 chili:3 | yam and chofi; chofi | plate
+Atadwe milk | tiger_nut:50 water:200 sugar:10 | tiger nut milk; tigernut drink; atadwe | glass
+`);
+X('Nigeria', 'Nigerian', AF, `
+Adalu | cowpeas:150 corn:80 palm_oil:12 onion:20 dried_shrimp:3 | beans and corn; beans and corn porridge | plate
+Native rice | rice:220 palm_oil:18 fish_dried:12 dried_shrimp:4 onion:25 spinach:20 | palm oil rice; iwuk edesi; local rice with palm oil; concoction rice | plate
+Miyan yakuwa | sorrel_leaves:120 beef:50 peanuts:15 palm_oil:12 onion:15 water:120 | sorrel leaf soup; yakuwa soup | bowl
+Miyan karkashi | jute:120 beef:50 palm_oil:8 onion:15 water:140 | karkashi soup; draw soup hausa | bowl
+Sinasir | rice_flour:60 water:70 sugar:4 oil:8 | senasir; hausa rice pancake | serving (2)
+Balangu | beef_sirloin:150 onion:15 oil:6 chili_powder:2 | balango; hausa grilled meat | portion
+Tsire | beef_sirloin:120 peanuts:15 oil:6 chili_powder:3 | tsire suya; skewered suya | portion
+Zogale | moringa:120 peanuts:20 oil:8 onion:20 tomato:30 | kwadon zogale; moringa salad; dambun zogale | portion
+Brabisko | millet:220 baobab_leaves:80 beef:50 tomato:30 oil:8 | biski; kanuri millet couscous | plate
+Miyan wake | cowpeas:150 palm_oil:12 onion:20 beef:40 water:120 | beans soup hausa | bowl
+Achicha | cocoyam:180 cowpeas:60 palm_oil:20 onion:20 | achicha ede; dried cocoyam pottage | plate
+Ojojo | yam:150 onion:20 oil:15 chili:3 | water yam fritters; ojojo isu ewura | serving (4)
+Kokoro | cornmeal:35 oil:8 sugar:3 | corn sticks; nigerian corn snack | handful
+Aadun | cornmeal:35 palm_oil:12 chili:1 | adun; corn and palm oil snack | piece
+Donkwa | peanuts:25 cornmeal:20 sugar:8 ginger:1 | tanfiri; dankwa; peanut corn balls | serving (3)
+Alkaki | flour:45 butter:8 honey:15 oil:8 | hausa wheat doughnut | serving (2)
+Yamarita | yam:170 egg:25 flour:10 oil:15 | egg coated fried yam; yam fries in egg | plate
+Afia efere | goat:130 yam:40 ginger:2 onion:15 chili:2 water:220 | white soup efik; afia efere ebot | bowl
+Marugbo | spinach:80 fish:70 palm_oil:12 dried_shrimp:3 yam:30 water:120 | ilaje black soup; ondo marugbo | bowl
+Efo elegusi | spinach:130 melon_seed:25 palm_oil:20 beef:60 onion:15 tomato:30 | spinach and egusi; egusi with spinach | bowl
+Gari and groundnut | gari:60 water:200 sugar:12 peanuts:30 | soaked garri; garri and groundnut; garri soaking; cassava flakes with water | bowl
+Pap and akara | cornmeal:30 water:220 sugar:10 cowpeas:100 oil:15 onion:15 | ogi and akara; akamu and akara; koko and akara | plate
+Pap and moi moi | cornmeal:30 water:220 sugar:10 cowpeas:120 oil:12 onion:15 egg_boiled:20 | ogi and moin moin; akamu and moi moi | plate
+Stick meat | beef_sirloin:70 onion:15 green_pepper:15 oil:5 | nigerian beef kebab; party stick meat | serving (2)
+Turkey stew (Nigerian) | turkey:120 tomato:100 red_pepper:40 onion:30 oil:20 | nigerian turkey stew; peppered turkey stew | portion
+Buka stew | beef:90 tripe:40 palm_oil:25 tomato:80 red_pepper:40 onion:30 | obe ata; amala joint stew; designer red stew | portion
+Garden egg sauce | eggplant:160 palm_oil:18 onion:25 tomato:30 fish_dried:10 chili:3 | garden egg stew nigeria; ose anyara | portion
+Peppered snail | snail:120 red_pepper:40 onion:20 oil:10 chili:3 | spicy snail; congo meat; igbin | portion
+Yam and garden egg sauce | yam:220 eggplant:120 palm_oil:18 onion:20 fish_dried:8 | yam with garden egg; ji na anyara | plate
+Lafun and ewedu | cassava_cooked:220 jute:100 beef:50 palm_oil:8 | lafun with ewedu; white amala | plate
+Moringa egusi soup | moringa:80 melon_seed:30 palm_oil:20 beef:60 onion:15 water:80 | egusi with moringa | bowl
+Tuwo masara and miyan kubewa | cornmeal:70 water:210 okra:120 beef:50 palm_oil:10 | tuwo masara with okra soup | plate
+Bread and beans | bread:100 cowpeas:180 palm_oil:12 onion:15 | bread and ewa agoyin; agege bread and beans | plate
+Fried plantain and beans | plantain_fried:120 cowpeas:180 palm_oil:12 onion:20 | dodo and beans; beans and plantain; ewa and dodo | plate
+Indomie and egg | egg_noodles:220 egg_fried:50 oil:8 onion:15 carrots:15 | noodles and egg; indomie with fried egg | plate
+`);
+X("Côte d'Ivoire", 'Ivorian', AF, `
+Biokosseu | jute:120 beef:50 dried_shrimp:4 palm_oil:12 onion:15 water:120 | sauce kplala | bowl
+Sauce feuilles and rice | sweet_potato_leaves:140 rice:200 beef:60 palm_oil:18 onion:20 | sauce feuille riz; leaf sauce with rice | plate
+Akpessi | plantain:200 eggplant:80 fish:80 palm_oil:12 onion:20 | akpessi banane | plate
+`);
+X('Senegal', 'Senegalese', AF, `
+Thiebou guinar | rice:220 chicken_thigh:110 onion:40 carrots:40 cabbage_cooked:40 oil:16 | thieb ganar; chicken thieboudienne; rice with chicken senegal; ceebu ganaar | plate
+Mbakhal | rice:200 peanut_butter:25 fish_dried:12 onion:20 oil:8 | mbaxal; mbaxalu saloum; peanut rice | bowl
+Sombi | rice_short:120 coconut_milk:80 milk:60 sugar:15 | coconut rice pudding senegal | bowl
+Firire | fish:180 oil:15 onion:40 lemon:10 | firir; fried fish with onion sauce senegal | plate
+Pain au thon (Senegal) | baguette:100 tuna:60 onion:25 tomato:25 mayo:10 | dakar tuna sandwich | sandwich
+Laax (Senegal) | millet:120 yogurt:120 peanut_butter:15 sugar:12 | laakh with peanut; lakhou bissap | bowl
+`);
+X('The Gambia', 'Gambian', AF, `
+Ebbeh | cassava_cooked:180 fish:60 shrimp:30 palm_oil:12 lime:5 water:120 | ebeh; cassava and seafood porridge | bowl
+Nyambeh nyebbe | cassava_cooked:160 cowpeas:120 palm_oil:15 onion:20 | nyambeh nyebeh; cassava with beans | plate
+Chewi kati | peanut_butter:30 jute:80 fish:50 rice:180 | leaf and groundnut sauce with rice | plate
+`);
+X('Sierra Leone', 'Sierra Leonean', AF, `
+Crain crain | jute:150 beef:60 fish:40 palm_oil:20 onion:15 water:60 | krain krain; crain crain stew; crain-crain | bowl
+Binch akara | cowpeas:120 rice_flour:15 oil:15 onion:10 | bean akara sierra leone | serving (4)
+Sierra Leone cassava leaf with rice | cassava_leaves:150 rice:200 beef:50 fish:40 palm_oil:22 peanut_butter:12 | cassava leaves and rice; plassas and rice | plate
+Granat soup | peanut_butter:35 chicken_thigh:100 tomato:50 onion:25 water:130 | groundnut stew sierra leone; granat stew | bowl
+Fufu and bitters | cassava_cooked:220 spinach:100 beef:50 fish:30 palm_oil:15 | fufu and soup sierra leone; fufu and sawa sawa | plate
+`);
+X('Liberia', 'Liberian', AF, `
+Gbegba | okra:130 fish:60 palm_oil:12 rice:200 onion:15 | slippery okra soup with rice | plate
+GB and soup | cassava_cooked:220 beef:60 fish:40 tomato:40 chili:4 water:200 | geebee; gb liberia; fufu and pepper soup liberia | bowl
+Liberian potato greens with rice | sweet_potato_leaves:150 rice:200 chicken_thigh:60 oil:18 onion:20 | potato greens and rice | plate
+`);
+X('Guinea', 'Guinean', AF, `
+Konsho | fonio:60 peanut_butter:25 okra:40 water:160 | fonio with groundnut sauce | plate
+Riz feuille de patate | rice:220 sweet_potato_leaves:120 beef:50 palm_oil:18 onion:15 | rice with sweet potato leaves guinea; bourakhè | plate
+Riz soupe (Guinea) | rice:220 beef:90 tomato:50 carrots:30 onion:20 water:150 | riz soupou | plate
+`);
+X('Mali', 'Malian', AF, `
+Fakohoy | jute:120 beef:80 dates:10 palm_oil:15 onion:20 rice:180 | fakoye; fakou hoye; timbuktu jute stew | plate
+Widjila | flour:70 beef:80 tomato:60 onion:20 oil:10 water:80 | widjila bread stew; timbuktu steamed bread | plate
+Taguella | semolina:80 water:60 goat:70 tomato:40 onion:20 | tagella; tuareg sand bread with sauce | plate
+Labadja | rice:200 beef:80 butter:12 onion:20 | alabadja; malian rice with meat and butter | plate
+`);
+X('Niger', 'Nigerien', AF, `
+Djerma stew | peanut_butter:35 chicken_thigh:110 tomato:60 carrots:30 onion:25 water:90 | djerma stewed chicken; djerma chicken | bowl
+Kopto | moringa:130 peanuts:25 onion:25 oil:6 | kopto salad; moringa with peanuts niger | portion
+Fura da nono | millet_flour:40 yogurt:150 sugar:10 ginger:1 water:40 | fura and yogurt; fula drink | bowl
+`);
+X('Mauritania', 'Mauritanian', AF, `
+Maru we-llham | rice:220 lamb:90 onion:20 carrots:30 oil:10 | maru wa llham; rice and meat mauritania | plate
+Chubbagin | rice:220 fish:120 tomato:50 carrots:30 cabbage_cooked:30 oil:14 | chubbagin lelle et raabie; mauritanian fish rice | plate
+Zrig | milk:150 water:60 sugar:15 | zrik; sweet milk drink mauritania | glass
+`);
+X('Guinea-Bissau', 'Bissau-Guinean', AF, `
+Caldo branco (Guinea-Bissau) | fish:140 yam:60 onion:25 lemon:8 chili:2 water:180 | white fish broth bissau | bowl
+Cafriela de frango | chicken_thigh:150 onion:50 lemon:15 butter:8 chili:3 | cafriela; bissau grilled lemon chicken | portion
+Pitche patche | rice:120 fish:60 shrimp:30 onion:20 palm_oil:8 water:150 | pitche-patche; soupy rice bissau | bowl
+Abala (Guinea-Bissau) | cornmeal:60 banana:40 sugar:6 water:60 | steamed corn and banana parcel | piece
+`);
+X('Chad', 'Chadian', AF, `
+La bouille | millet_flour:25 peanut_butter:12 sugar:12 milk:40 water:180 | bouille au riz; chadian peanut porridge | bowl
+Boule and molokhia | millet_flour:70 water:180 jute:100 beef:50 oil:8 | aiysh with moulah; boule tchadienne | plate
+Moulah charmout | beef:70 okra:80 tomato:40 onion:20 oil:10 water:80 | charmout sauce; dried meat okra sauce | bowl
+Chadian grilled fish with rice | fish:150 rice:200 onion:20 lemon:8 oil:10 | poisson braisé tchad | plate
+`);
+X('Central African Republic', 'Central African', AF, `
+Yabanda | cocoyam_leaves:130 beef:60 peanut_butter:20 onion:15 water:80 | cocoyam leaf stew central africa | bowl
+`);
+X('Cameroon', 'Cameroonian', AF, `
+Kondre | green_plantain:220 goat:110 tomato:50 onion:25 palm_oil:12 water:80 | kondré; plantain and goat stew; condre | plate
+Njama njama and fufu corn | kale:140 cornmeal:70 water:210 oil:12 onion:20 | njama njama; huckleberry leaves with fufu corn; khati khati side | plate
+Water fufu and eru | cassava_cooked:220 spinach:140 palm_oil:25 beef:50 dried_shrimp:5 | water fufu; eru and water fufu | plate
+Kwem | cassava_leaves:160 peanut_butter:25 coconut_milk:30 | kpwem; cassava leaves without salt cameroon | portion
+Domba (Cameroon) | fish:150 peanut_butter:20 onion:20 chili:3 | fish in leaves cameroon; ndomba | portion
+Nkui | cornmeal:70 water:260 okra:60 beef:40 | nkwi; gluey sauce with corn fufu | plate
+Accra banana | banana:90 cassava_cooked:60 oil:12 | banana accra; akara banana | serving (4)
+Ekwang | cocoyam:180 cocoyam_leaves:40 palm_oil:22 fish_dried:10 dried_shrimp:4 | ekpang; ekpang nkukwo; ekwang cameroon | plate
+`);
+X('Republic of the Congo', 'Congolese', AF, `
+Fufu and pondu | cassava_cooked:220 cassava_leaves:140 palm_oil:20 fish:40 onion:15 | foufou and saka saka; fufu with cassava leaves | plate
+Trois pièces | cassava_leaves:90 spinach:70 fish:60 palm_oil:15 | trois pieces congo; three leaf dish | plate
+`);
+X('Angola', 'Angolan', AF, `
+Muzongue | fish:120 sweet_potato:80 cassava_cooked:60 palm_oil:10 tomato:40 onion:20 water:180 | caldo de peixe angola; angolan fish broth | bowl
+Feijão de óleo de palma | kidney:180 palm_oil:18 onion:20 | feijao de oleo de palma; palm oil beans angola | bowl
+Farofa angolana | gari:45 palm_oil:12 onion:20 | farofa de dendem; toasted cassava flour angola | portion
+Kikuanga | cassava_cooked:200 | quicuanga; cassava stick; bobolo; miondo | portion
+`);
+X('Equatorial Guinea', 'Equatoguinean', AF, `
+Akwadu | banana:120 coconut_meat:15 honey:10 butter:8 orange:20 | baked bananas with coconut | portion
+`);
+X('Rwanda', 'Rwandan', AF, `
+Umutsima | cornmeal:60 cassava_cooked:120 water:120 | umutsima w'ibigori; cassava and corn paste | portion
+Igikoma | sorghum_flour:25 millet_flour:10 sugar:10 water:220 | igikoma porridge; rwandan porridge | cup
+Imvange | kidney:80 potato:80 cassava_cooked:60 plantain:60 spinach:50 palm_oil:12 | melange rwanda; rwandan buffet plate | plate
+`);
+X('Uganda', 'Ugandan', AF, `
+Muchomo | goat:140 onion:15 lemon:5 oil:5 | muchomo goat; ugandan roast meat | portion
+Gonja | ripe_plantain:160 | roasted sweet plantain; gonja plantain | piece
+Matooke and groundnut sauce | green_plantain:230 peanut_butter:35 tomato:30 onion:15 water:60 | matoke and gnut sauce; matooke with binyebwa | plate
+Chapati and beans (kikomando) | flour:70 oil:12 kidney:150 tomato:30 onion:15 | kikomando; chapati beans uganda | plate
+`);
+X('Tanzania', 'Tanzanian', AF, `
+Ugali na samaki | cornmeal:90 water:230 fish:150 tomato:40 onion:20 oil:12 | ugali with fish; ugali samaki | plate
+Ugali na maharage | cornmeal:90 water:230 kidney:150 coconut_milk:30 onion:20 | ugali and beans; ugali maharage | plate
+Makande | corn:140 kidney:120 coconut_milk:30 onion:20 tomato:30 | tanzanian githeri; corn and beans stew | bowl
+Kisamvu | cassava_leaves:170 coconut_milk:50 peanut_butter:15 onion:15 | kisamvu cha nazi; cassava leaves in coconut | portion
+Mkate wa sinia | rice_flour:50 coconut_milk:40 sugar:15 egg:10 cardamom:1 | swahili rice bread; mkate wa sinia | slice
+Katunkuma | eggplant:140 tomato:50 onion:20 oil:12 | bitter eggplant stew; ngogwe | portion
+Wali na maharage | rice:220 kidney:140 coconut_milk:35 onion:15 | wali maharage; rice and beans swahili | plate
+Maharage ya nazi | kidney:190 coconut_milk:60 onion:20 tomato:20 oil:6 | maharagwe; beans in coconut milk; maharagwe ya nazi | bowl
+`);
+X('Kenya', 'Kenyan', AF, `
+Muthokoi | hominy:150 kidney:80 onion:20 tomato:30 oil:8 | hulled maize and beans; kamba muthokoi | bowl
+Nduma | cocoyam:200 | ngwaci; boiled arrowroot kenya; boiled taro kenya | portion
+Ugali and sukuma wiki | cornmeal:90 water:230 kale:140 tomato:40 onion:25 oil:12 | ugali sukuma; ugali with greens | plate
+Ugali and beef stew | cornmeal:90 water:230 beef:110 tomato:50 onion:25 oil:10 | ugali nyama; ugali beef | plate
+Kaimati | flour:45 sugar:18 oil:12 yogurt:10 | kaimati dumplings; swahili sweet dumplings | serving (5)
+Mursik | milk:230 | fermented milk kenya; maziwa lala; mala milk | glass
+`);
+X('Somalia', 'Somali', AF, `
+Cambuulo | mung:180 butter:12 sugar:8 | cambuulo iyo bun; somali adzuki beans; ambuulo | bowl
+Bur saalid | flour:45 egg:10 sugar:6 oil:10 | somali fried bread | serving (3)
+Bariis iyo hilib | rice:230 goat:110 onion:25 raisins:10 oil:12 | somali rice and meat; bariis with hilib ari | plate
+Baasto iyo suugo | pasta:220 beef_mince:80 tomato:80 onion:20 oil:10 | somali pasta; suugo suqaar; baasto | plate
+Hilib geel | camel:150 onion:25 oil:8 rice:180 | camel meat with rice; somali camel | plate
+`);
+X('Djibouti', 'Djiboutian', AF, `
+Garoobey | oats:35 milk:200 sugar:8 cumin:1 | garoobey porridge; oat porridge djibouti | bowl
+`);
+X('Eritrea', 'Eritrean', AF, `
+Shahan ful | fava:200 tomato:40 onion:20 olive_oil:10 yogurt:30 chili:3 | shihan ful; ful eritrean; ful with yogurt and bread | bowl
+Kinche | bulgur:200 butter:12 | qinche; cracked wheat ethiopia | bowl
+`);
+X('Ethiopia', 'Ethiopian', AF, `
+Bozena shiro | chickpea_flour:40 beef:50 onion:25 butter:10 water:150 | shiro with meat; bozena shuro | bowl
+Beso | barley_flour:50 honey:15 butter:8 water:25 | besso; roasted barley balls | serving (3)
+Telba | flaxseed:15 honey:12 water:220 | flaxseed drink ethiopia | glass
+Beyaynetu | amaranth_leaves:60 lentils:70 split_peas:70 cabbage_cooked:60 oil:15 teff:120 | yetsom beyaynetu; ethiopian fasting platter; veggie combo ethiopian | plate
+`);
+X('South Sudan', 'South Sudanese', AF, `
+Kombo | cassava_leaves:150 peanut_butter:30 onion:15 oil:6 | gwada; cassava leaves with peanut south sudan | portion
+Walwal | sorghum_flour:70 water:190 yogurt:80 | wal wal; sorghum balls in milk | bowl
+Combo and asida | sorghum_flour:70 water:190 amaranth_leaves:120 peanut_butter:25 | asida with greens south sudan | plate
+`);
+X('Sudan', 'Sudanese', AF, `
+Agashe | beef_sirloin:130 peanuts:18 oil:6 chili_powder:3 | agashe skewers; sudanese suya | portion
+Mullah robe | yogurt:120 beef_mince:40 onion:25 okra:20 oil:8 | mulah rob; yogurt stew sudan | bowl
+Salata aswad | eggplant:170 peanut_butter:25 tomato:30 lemon:8 oil:8 | salatet aswad; sudanese eggplant salad | portion
+`);
+X('Eswatini', 'Swazi', AF, `
+Umfino | spinach:140 cornmeal:50 water:130 butter:6 | imfino; wild greens and maize | plate
+Emahewu | cornmeal:25 sugar:10 water:220 | mahewu; amahewu; maheu; fermented maize drink | glass
+Sidvudvu | pumpkin:180 cornmeal:40 sugar:8 water:80 | pumpkin porridge eswatini; isijingi | bowl
+Swazi beef and pap | cornmeal:80 water:220 beef:120 onion:20 tomato:30 | liphalishi with beef | plate
+`);
+X('Lesotho', 'Basotho', AF, `
+Nyekoe | sorghum:60 cowpeas:140 water:80 butter:6 | sorghum and beans lesotho; nyekoe beans | bowl
+Lipabi | cornmeal:45 sugar:10 | ground roasted maize; lipabi snack | handful
+Papa and eggs | cornmeal:80 water:220 egg_fried:100 tomato:30 onion:15 | pap and eggs; papa le mahe | plate
+`);
+X('Botswana', 'Batswana', AF, `
+Madila | yogurt:200 | sour milk botswana; amasi; soured milk; mabisi; hodzeko | cup
+Mosutlhane | sorghum:70 cowpeas:80 beef:40 water:120 | hulled sorghum with meat; samp botswana | plate
+Bogobe and seswaa | sorghum_flour:70 water:210 beef:120 | sorghum pap with pounded beef | plate
+`);
+X('Namibia', 'Namibian', AF, `
+Ombidi | spinach:150 onion:20 oil:10 tomato:25 | evanda; wild spinach namibia; ombidi spinach | portion
+Oshikundu | millet_flour:25 sorghum_flour:8 sugar:6 water:220 | ontaku; fermented millet drink | glass
+Oshifima and kapana | millet_flour:75 water:200 beef_sirloin:120 tomato:40 onion:20 | mahangu pap with grilled beef | plate
+Eedingu | beef:90 carrots:40 green_beans:40 onion:20 water:80 | dried meat stew namibia | bowl
+`);
+X('Zambia', 'Zambian', AF, `
+Delele | okra:150 tomato:40 onion:20 water:60 | okra zambia; thendo; delele okra | portion
+Nshima and kapenta | cornmeal:90 water:230 fish_dried:35 tomato:50 onion:25 oil:12 | nshima with dried fish; kapenta and nshima | plate
+Nshima and beans | cornmeal:90 water:230 kidney:150 tomato:40 onion:20 oil:10 | nshima na nyemba | plate
+Nshima and chicken | cornmeal:90 water:230 chicken_stewed:130 tomato:40 onion:20 | nshima na nkuku | plate
+Chibwantu | cornmeal:25 sugar:8 water:220 | chibwantu drink; munkoyo drink | glass
+`);
+X('Malawi', 'Malawian', AF, `
+Futali | sweet_potato:180 peanuts:25 | futari; mashed sweet potato and peanuts; mbatata futali | portion
+Nsima and chambo | cornmeal:90 water:230 fish:150 tomato:40 onion:20 oil:10 | nsima with chambo; nsima ndi chambo | plate
+Nsima and beans | cornmeal:90 water:230 kidney:150 tomato:40 onion:20 oil:8 | nsima ndi nyemba | plate
+Mpunga wa nyama | rice:220 beef:100 tomato:40 onion:20 oil:10 | rice and beef malawi | plate
+`);
+X('Zimbabwe', 'Zimbabwean', AF, `
+Mutakura | hominy:80 cowpeas:80 peanuts:25 bambara:50 | mutakura mix; samp beans and nuts zimbabwe | bowl
+Derere | okra:150 tomato:30 onion:15 water:60 | derere okra; slimy okra zimbabwe | portion
+Sadza and matemba | cornmeal:90 water:230 fish_dried:35 tomato:50 onion:25 oil:12 | matemba; sadza with dried kapenta | plate
+Sadza, beef and greens | cornmeal:90 water:230 beef:100 kale:80 tomato:40 onion:20 oil:10 | sadza nenyama; sadza ne nyama nemuriwo | plate
+Nyimo | bambara:200 | boiled bambara nuts; round nuts; nyimo beans | bowl
+`);
+X('Mozambique', 'Mozambican', AF, `
+Matapa with rice | cassava_leaves:140 peanut_butter:25 coconut_milk:50 shrimp:50 rice:190 | matapa and rice; matapa com arroz | plate
+Xima and caril | cornmeal:90 water:230 chicken_stewed:110 peanut_butter:20 coconut_milk:30 | xima with peanut curry | plate
+`);
+X('Madagascar', 'Malagasy', AF, `
+Kabaro | kidney:150 coconut_milk:50 onion:20 ginger:3 rice:180 | cape peas in coconut; kabaro au coco | plate
+Vary amin'anana with kitoza | rice:180 spinach:80 beef:60 water:180 ginger:2 | vary amin'anana kitoza; malagasy rice porridge with dried beef | bowl
+Varanga | beef:130 butter:8 rice:200 | shredded roast beef malagasy; varanga beef | plate
+`);
+X('Seychelles', 'Seychellois', AF, `
+Kat-kat banane | green_plantain:200 coconut_milk:80 fish:70 onion:15 | kat kat banane; bananas in coconut milk seychelles | bowl
+Seychelles octopus curry with rice | octopus:120 coconut_milk:80 rice:200 onion:20 curry:4 | kari zourit; octopus curry seychelles | plate
+`);
+X('Comoros', 'Comorian', AF, `
+Pilaou (Comoros) | rice:220 beef:100 onion:25 oil:12 cardamom:1 | pilaou; comorian pilau | plate
+Roti ya houma pampa | salt_cod:80 bread:80 onion:20 tomato:30 oil:8 | cod and bread comoros; houma pampa | plate
+Madaba | cassava_leaves:160 coconut_milk:70 onion:15 | cassava leaves comoros | portion
+`);
+X('South Africa', 'South African', AF, `
+Umphokoqo | cornmeal:80 water:140 yogurt:200 | crumbly pap with amasi; umvubo; phutu and maas; amasi and pap | bowl
+Dombolo | flour:75 sugar:5 water:45 | idombolo; ujeqe; steam bread; jeqe; dumplings south africa | piece
+Isidudu | cornmeal:35 sugar:10 water:230 | soft pap; mealie meal porridge; soft porridge | bowl
+Pampoenkoekies | pumpkin:100 flour:25 egg:15 sugar:10 oil:10 cinnamon:1 | pumpkin fritters south africa; pampoen koekies | serving (3)
+Pap and wors | cornmeal:90 water:230 sausage:110 tomato:50 onion:25 | pap en wors; boerewors and pap | plate
+Mogodu and dombolo | tripe:160 onion:20 flour:70 water:40 | mala mogodu; mogodu with steamed bread; tripe and dumplings | plate
+Samp and beans | hominy:170 kidney:120 butter:8 onion:15 | umngqusho; samp beans | bowl
+`);
+X('Tunisia', 'Tunisian', AF, `
+Slata mechouia | red_pepper:90 tomato:80 onion:20 garlic:4 olive_oil:12 egg_boiled:25 tuna:20 | salade mechouia; grilled pepper salad tunisia; mechouia salad | portion
+Mosli | lamb:120 potato:140 green_pepper:40 olive_oil:15 onion:20 | koucha; tunisian roast lamb and potatoes | plate
+Marqa hloua | lamb:110 prunes:30 raisins:15 sugar:8 olive_oil:8 onion:20 | sweet lamb stew tunisia; marqa | bowl
+Tunisian brik with tuna and egg | phyllo:25 tuna:30 egg:50 oil:15 parsley:3 | brik a l'oeuf; brik au thon | piece
+`);
+X('Algeria', 'Algerian', AF, `
+Tamina | semolina:45 honey:25 butter:20 | taminat; toasted semolina with honey | portion
+`);
+X('Libya', 'Libyan', AF, `
+Bazin | barley_flour:70 water:120 lamb:90 tomato:60 potato:60 egg_boiled:25 olive_oil:12 | bazeen; barley dough with lamb | plate
+Mubakbaka | pasta:200 lamb:80 tomato:80 onion:20 chickpeas:30 olive_oil:12 water:80 | mbakbaka; imbakbaka; libyan pasta stew | bowl
+Osban | rice:90 lamb:60 liver:30 parsley:10 spinach:20 olive_oil:10 | usban; libyan stuffed sausage; osbana | portion
+Couscous bosla | couscous:220 onion:80 chickpeas:50 lamb:80 butter:10 tomato:30 | couscous with onions libya; kusksi bil-bosla | plate
+Magrood | semolina:35 dates:30 butter:10 honey:10 | makroud libya; date semolina cookies; maqrud | serving (2)
+`);
+X('Morocco', 'Moroccan', AF, `
+Khobz | flour:75 water:45 olive_oil:3 | moroccan bread; khobz bread; round flatbread morocco | piece
+Sardines chermoula | sardine:130 coriander:8 garlic:3 lemon:8 olive_oil:8 | sardines with chermoula; stuffed sardines morocco | portion
+Kaab el ghazal | almonds:25 flour:20 sugar:12 butter:6 | gazelle horns; cornes de gazelle; kaab ghzal | serving (2)
+`);
+X('Egypt', 'Egyptian', AF, `
+Torly | zucchini:60 potato:80 carrots:40 green_beans:40 tomato:60 beef:60 onion:20 oil:10 | turli; egyptian vegetable casserole | portion
+Konafa with cream | phyllo:50 cream:35 sugar:25 butter:15 | kunafa; konafa bil ishta; knafeh with cream; konafa | slice
+Colocasia stew | taro:160 beef:60 coriander:8 garlic:4 spinach:40 water:120 | kolkas; qolqas; egyptian taro stew | bowl
+Kishk (Egyptian) | yogurt:140 flour:15 chicken_meat:40 onion:20 oil:8 | kishk; savoury yogurt pudding egypt | portion
+`);
+X('Haiti', 'Haitian', NA, `
+Diri djon djon | rice:220 mushrooms:30 peas:30 oil:12 onion:15 | diri ak djon djon; black rice haiti; black mushroom rice | plate
+Diri kole ak pwa | rice:200 kidney:80 oil:12 onion:15 coconut_milk:15 | diri kole; haitian rice and beans; diri ak pwa | plate
+`);
+X('Saint Lucia', 'Saint Lucian', NA, `
+Green fig and saltfish | banana:180 salt_cod:90 onion:25 green_pepper:20 oil:10 | green banana and saltfish; fig and saltfish; fig banane | plate
+`);
+X('Barbados', 'Barbadian', NA, `
+Fish cutter | roll:70 fish:90 lettuce:15 tomato:20 oil:8 | bajan fish cutter; salt bread and fish; cutters | sandwich
+`);
+X('Kyrgyzstan', 'Kyrgyz', AS, `
+Kesme | egg_noodles:150 beef:60 potato:40 carrots:20 onion:20 water:180 | kesme soup; hand cut noodle soup kyrgyz | bowl
+Paloo | rice:200 lamb:80 carrots:60 onion:20 oil:15 | osh; kyrgyz plov; paloo rice | plate
+Besh barmak with onion sauce | egg_noodles:180 lamb:130 onion:40 water:80 | besh barmak; beshbarmak; five fingers | plate
+`);
+X('Tajikistan', 'Tajik', AS, `
+Oshi burida | egg_noodles:140 chickpeas:40 yogurt:50 beef_mince:40 onion:20 water:160 | oshi buridah; tajik noodle soup | bowl
+Fatir | flour:70 butter:20 water:30 | fatir bread; flaky tajik flatbread | piece
+`);
+X('Afghanistan', 'Afghan', AS, `
+Borani banjan | eggplant:180 tomato:60 yogurt:60 oil:18 garlic:4 onion:15 | borani banjan; afghan eggplant with yogurt | portion
+`);
+X('Iraq', 'Iraqi', AS, `
+Pacha | lamb:150 bread:60 chickpeas:40 water:200 | pache; iraqi sheep stew; kalle pache | bowl
+`);
+X('Maldives', 'Maldivian', AS, `
+Huni roshi | flour:60 coconut_meat:25 oil:6 water:25 | coconut roti maldives; maldivian coconut flatbread | piece
+Mas huni and roshi | tuna:70 coconut_meat:30 onion:25 lime:5 flour:55 oil:5 | mas huni with roshi; maldivian breakfast | plate
+`);
+X('Samoa', 'Samoan', OC, `
+Fa'alifu fa'i | banana:200 coconut_milk:80 onion:15 | faalifu fai; fa'alifu; green bananas in coconut cream | portion
+`);
+X('Japan', 'Japanese', AS, `
+Unagi don | rice_short:220 eel:110 teriyaki:25 | unadon; unaju; unagi; grilled eel on rice; eel bowl | bowl
+`);
+X('Denmark', 'Danish', EUR, `
+Smørrebrød with roast beef | rye_bread:60 beef_sirloin:50 butter:8 pickles:15 onion:10 mayo:10 | smorrebrod; danish open sandwich; open faced sandwich | piece
+Smørrebrød with egg and shrimp | rye_bread:60 egg_boiled:50 shrimp:40 mayo:12 butter:6 | open sandwich with shrimp; smorrebrod rejer | piece
 `);
 
 console.log(`everyday dishes left to real measured records: ${preferred.length}`);

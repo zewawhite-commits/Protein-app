@@ -9,6 +9,7 @@
  * Where nothing reliable exists we don't invent a size: people weigh it in grams instead.
  */
 import type { Food } from './types';
+import { typicalServing } from './typicalServing';
 
 export interface Measure { label: string; grams: number; verified: boolean; volume?: boolean }
 
@@ -271,8 +272,11 @@ export function measuresFor(food: Food): Measure[] {
     if (allowed.includes('tsp') && !out.some((m) => kindOf(m.label) === 'tsp')) push({ label: '1 tsp', grams: Math.round((cup.grams / 48) * 10) / 10, verified: cup.verified });
     if (allowed.includes('cup') && !out.some((m) => /half cup|0\.5 cup|1\/2 cup/i.test(m.label))) push({ label: '½ cup', grams: Math.round((cup.grams / 2) * 10) / 10, verified: cup.verified });
   }
+  // A shop product with no serving on its record: the usual serving printed on products of its kind.
+  const usual = packaged(food) && !own.length ? typicalServing(food) : null;
+  if (usual) push({ label: tidyLabel(usual.label), grams: usual.grams, verified: false });
   // The group's reference sizes, only for kinds the record doesn't already have.
-  for (const [label, grams] of referenceFor(group, food.name)) {
+  for (const [label, grams] of usual ? [] : referenceFor(group, food.name)) {
     const k = kindOf(label);
     const same = (x: string) => x === k || (k === 'egg' && x === 'piece');
     if (k !== 'piece' && out.some((m) => same(kindOf(m.label)))) continue;

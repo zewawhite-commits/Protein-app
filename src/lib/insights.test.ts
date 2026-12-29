@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { eatingPatterns, nutrientGaps } from './insights';
+import { describe, expect, it, vi } from 'vitest';
+import { eatingPatterns, foodsRichIn, nutrientGaps } from './insights';
 import { targetWarnings } from './energy';
 
 const e = (date: string, meal: string, protein: number, kcal: number, grams = 100, extra: Record<string, number> = {}) =>
@@ -7,7 +7,8 @@ const e = (date: string, meal: string, protein: number, kcal: number, grams = 10
 
 describe('nutrition insights', () => {
   const days = ['2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15'];
-  const log = days.flatMap((d) => [e(d, 'breakfast', 3, 250), e(d, 'dinner', 30, 600, 300)]);
+  const some = { potassium: 50, calcium: 20, iron: 0.4 };
+  const log = days.flatMap((d) => [e(d, 'breakfast', 3, 250, 100, some), e(d, 'dinner', 30, 600, 300, some)]);
 
   it('finds nutrients under 70% of the daily value, needing 3+ logged days', () => {
     const { gaps, loggedDays } = nutrientGaps(log, '2026-11-15');
@@ -17,6 +18,20 @@ describe('nutrition insights', () => {
     expect(gaps.every((g) => g.pct < 70)).toBe(true);
     expect(nutrientGaps(log.slice(0, 4), '2026-11-15').gaps).toEqual([]);
   });
+
+  it('never calls a nutrient low when most foods simply don’t list it', () => {
+    const r = nutrientGaps(days.flatMap((d) => [e(d, 'breakfast', 3, 250, 100, { potassium: 50 }), e(d, 'dinner', 30, 600, 300)]), '2026-11-15');
+    expect(r.gaps.map((g) => g.key)).toEqual(['fiber']);
+    expect(r.unknown).toBeGreaterThan(10);
+  });
+
+  it('suggests foods by the amount people eat, not spices by the 100 g', async () => {
+    const { readFileSync } = await import('node:fs');
+    vi.stubGlobal('fetch', async (u: string) => ({ ok: true, json: async () => JSON.parse(readFileSync(`public${String(u).replace(/^.*(\/data\/)/, '$1').split('?')[0]}`, 'utf8')) }));
+    const db = await (await import('./foods')).loadFoodDb();
+    const pool = [...db.quickPicks, ...db.foods.filter((f) => f.source === 'recipe')];
+    for (const k of ['potassium', 'calcium', 'iron'] as const) for (const f of foodsRichIn(k, pool)) expect(f.name, k).not.toMatch(/spice|season|herb|oregano|basil|thyme|cumin|masala$/i);
+  }, 20000);
 
   it('describes patterns only when the data shows them', () => {
     const p = eatingPatterns(log, '2026-11-16', 120);

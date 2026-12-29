@@ -14,6 +14,20 @@ export function impossible({ per100: p }: Pick<Food, 'per100'>): boolean {
   return macros.reduce<number>((t, v) => t + (v ?? 0), 0) > 110;
 }
 
+/**
+ * Calories above pure fat, on a record whose protein, carbs and fat are fine (nearly always an oil whose
+ * label rounded a small serving up: 130 kcal for 14 g). The calories are worked out from the record's own
+ * protein, carbs and fat instead, and the food says so. Anything else is returned as it is.
+ */
+export function mended<T extends Pick<Food, 'per100' | 'checkNote'>>(f: T): T {
+  const { kcal, protein: p, carbs: c, fat: a } = f.per100;
+  if (kcal == null || kcal <= 905 || p == null || c == null || a == null || Math.min(p, c, a) < 0 || p + c + a > 106) return f;
+  return {
+    ...f, per100: { ...f.per100, kcal: Math.min(900, Math.round(4 * p + 4 * c + 9 * a)) },
+    checkNote: f.checkNote ?? `The label says ${Math.round(kcal)} kcal per 100 g, more than any food can have. We use the calories from its protein, carbs and fat instead.`,
+  };
+}
+
 /** Possible, but the calories don't fit the protein, carbs and fat (often kJ typed as kcal). Worth checking the pack. */
 export function doubtful({ per100: p }: Pick<Food, 'per100'>): boolean {
   if (p.kcal == null || p.carbs == null || p.fat == null || p.protein == null) return false;
