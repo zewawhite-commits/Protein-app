@@ -28,7 +28,7 @@ export interface PlateProfile {
   family: string;
   basis: 'typical' | 'recipe';
   /** Plate sizes, from the dish record's own small / medium / large plate weights. */
-  sizes: { small: number; regular: number; large: number };
+  sizes?: { small: number; regular: number; large: number };
   parts: PlatePart[];
   /** Usual sides that aren't on the plate by default: one tap adds them. */
   sides: PlatePart[];

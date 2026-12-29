@@ -111,6 +111,9 @@ export const allFoods = (): Food[] => (loadedById ? [...loadedById.values()] : [
 export const foodById = (id: string): Food | undefined => loadedById?.get(id) ?? (redirectIds?.get(id) ? loadedById?.get(redirectIds.get(id)!) : undefined);
 
 let morePromise: Promise<void> | null = null;
+/** What's loaded right now (the second food file arrives a moment after the first). */
+export const loadedFoods = (): Food[] => (loadedById ? (loadedList.length === loadedById.size ? loadedList : (loadedList = [...loadedById.values()])) : []);
+let loadedList: Food[] = [];
 /** Every curated food, including the extra dish versions in foods-more.json (waits for both files). */
 export async function loadAllFoods(): Promise<Food[]> {
   await loadFoodDb();

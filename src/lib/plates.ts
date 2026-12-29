@@ -3,6 +3,7 @@
  * builder, the diary and saved meals. Every total is the sum of the parts, using the diary's own maths.
  */
 import { PLATES, type PlatePart, type PlateProfile } from '@/data/plates';
+import { dishProfile } from './dishParts';
 import { knownTotals, sumEntries, type Totals } from './nutrition';
 import type { Food, LogEntry, PlateRef } from './types';
 import { fmtQty, groupOf, startMeasure, unitName, unitOptions } from './units';
@@ -22,7 +23,8 @@ export interface PlateItem {
   entryId?: string;
 }
 
-export const plateFor = (dish: string | undefined | null): PlateProfile | undefined => (dish ? PLATES.find((p) => p.dish === dish) : undefined);
+export const plateFor = (dish: string | undefined | null): PlateProfile | undefined => (dish ? PLATES.find((p) => p.dish === dish) ?? dishProfile(dish) : undefined);
+export { partFood } from './dishParts';
 export const versionsOf = (p: PlateProfile): PlateProfile[] => PLATES.filter((x) => x.family === p.family);
 
 const unitOf = (food: Food, unit: string) => unitOptions(food).find((o) => o.key === unit);

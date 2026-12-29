@@ -10,7 +10,7 @@ import { fitsDiet } from '@/lib/goals';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
 import { MEAL_LABELS, isMeal, mealLabel, useMealOptions } from '@/lib/meals';
 import { EXTRA_KEYS } from '@/lib/nutrients';
-import { addOnce, amountText, foodItem, nudge, partItem, plateFor, plateTotals, resize, unitFor, versionsOf, type PlateItem, type PlateSize } from '@/lib/plates';
+import { addOnce, amountText, foodItem, nudge, partFood, partItem, plateFor, plateTotals, resize, unitFor, versionsOf, type PlateItem, type PlateSize } from '@/lib/plates';
 import { PLATES, PROTEINS, SIDES, type PlatePart, type PlateProfile } from '@/data/plates';
 import type { Food, LogEntry, Meal } from '@/lib/types';
 import { AllergyTag, useAvoid } from '@/components/Allergy';
@@ -80,11 +80,11 @@ export default function MealBuilder() {
   function partsOf(p: PlateProfile, s: PlateSize): { items: PlateItem[]; left: string[] } {
     const left: string[] = [];
     const list = p.parts.flatMap((x) => {
-      const food = foodById(x.foodId);
+      const food = partFood(x.foodId);
       if (!food) return [];
       const main = x.foodId === p.parts[0].foodId;
       if (!main && (foodAllergens(food, avoid).length || !fitsDiet(food, diet))) { left.push(x.name); return []; }
-      return [partItem(x, food, p.sizes[s], true)];
+      return [partItem(x, food, p.sizes?.[s] ?? 1, true)];
     });
     return { items: list, left };
   }
@@ -131,11 +131,11 @@ export default function MealBuilder() {
     setPicker(null);
   }
   const addPart = (p: PlatePart) => {
-    const food = foodById(p.foodId);
+    const food = partFood(p.foodId);
     if (!food) return;
     // A usual part put back returns at this plate's size, once.
     const inProfile = profile?.parts.find((x) => x.foodId === p.foodId);
-    add(partItem(inProfile ?? p, food, inProfile ? profile!.sizes[size] : 1, !!inProfile));
+    add(partItem(inProfile ?? p, food, inProfile ? profile!.sizes?.[size] ?? 1 : 1, !!inProfile));
   };
   function pick(food: Food, name: string, part?: PlatePart) {
     if (picker?.kind === 'swap' && picker.swap) {
@@ -250,9 +250,9 @@ export default function MealBuilder() {
                 {versionsOf(profile).map((v) => <button key={v.dish} role="radio" aria-checked={v.dish === dish} onClick={() => { if (v.dish !== dish) { haptic(); openDish(v); } }} className={cx('chip !h-auto min-h-10 !px-3 py-1.5 text-left text-[13px]', v.dish === dish && 'chip-on')}>{v.version}</button>)}
               </div>
             )}
-            {profile && items.some((i) => i.base != null) && (
+            {profile?.sizes && items.some((i) => i.base != null) && (
               <div className="mt-3" data-testid="plate-size">
-                <Segmented full value={size} onChange={(s: PlateSize) => { haptic(); setPlate((x) => ({ ...x, size: s, items: resize(x.items, profile.sizes[s]) })); }} options={[{ value: 'small', label: 'Small' }, { value: 'regular', label: 'Regular' }, { value: 'large', label: 'Large' }]} />
+                <Segmented full value={size} onChange={(s: PlateSize) => { haptic(); setPlate((x) => ({ ...x, size: s, items: resize(x.items, profile.sizes![s]) })); }} options={[{ value: 'small', label: 'Small' }, { value: 'regular', label: 'Regular' }, { value: 'large', label: 'Large' }]} />
               </div>
             )}
             {profile && !editing && !savedId && <p className="mt-2 text-[13px] text-silver">{profile.basis === 'recipe' ? 'Amounts from our stored recipe for this dish.' : 'Amounts are typical, not measured.'} Change them to match your plate.</p>}

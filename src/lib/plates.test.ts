@@ -82,11 +82,11 @@ describe('plate maths', () => {
     const items = build();
     items[3] = { ...items[3], grams: 45, touched: true };
     const egg = partItem(PROTEINS[0], foodById(PROTEINS[0].foodId)!);
-    const large = resize([...items, egg], waakye.sizes.large);
+    const large = resize([...items, egg], waakye.sizes!.large);
     expect(large.map((i) => i.grams)[0]).toBe(400);
     expect(large[3].grams).toBe(45);
     expect(large[4].grams).toBe(50);
-    expect(resize(large, waakye.sizes.regular).map((i) => i.grams)).toEqual([...items, egg].map((i) => i.grams));
+    expect(resize(large, waakye.sizes!.regular).map((i) => i.grams)).toEqual([...items, egg].map((i) => i.grams));
   });
   it('adding the same food again never doubles it', () => {
     const items = build();
