@@ -18,7 +18,7 @@ import { GroceryShell, outline } from '@/components/grocery/Shell';
 import { Amount } from '@/components/grocery/Amount';
 import { costWith, estimate, useShopPrices } from '@/lib/shopPrices';
 import type { ShopPrice } from '@/lib/priceTags';
-import { PRICED_COUNTRIES, inCountry, money, moneySign, perText, pricesFor } from '@/lib/shopCountry';
+import { PRICED_COUNTRIES, inCountry, money, moneySign, perText, pricesFor, type ShopCountry } from '@/lib/shopCountry';
 import { Sheet, cx } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import type { CustomFood, Meal } from '@/lib/types';
@@ -215,7 +215,10 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
   const [closed, setClosed] = useState<string[]>([]);
   const [by, setBy] = useState<'section' | 'meal' | 'az'>('section');
   const country = pricesFor(useStore((s) => s.settings.shopCountry), useStore((s) => s.profile?.country));
-  const shop = useShopPrices(list.items, country);
+  const priceOk = !!useStore((s) => s.settings.priceNoteAt);
+  // Shop prices are estimates: they show once the person has confirmed they understand that.
+  const found = useShopPrices(list.items, country);
+  const shop = useMemo(() => (priceOk ? found : new Map<string, ShopPrice>()), [priceOk, found]);
   const cost = country ? costWith(list.items, country.cur, shop) : null;
   const [name, setName] = useState(list.name);
   const [detail, setDetail] = useState<string | null>(null);
@@ -314,10 +317,11 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
 
       {!!cost && cost.mine + cost.shop > 0 && (
         <div className="card mt-3 flex items-baseline justify-between gap-3 px-4 py-3" data-testid="list-cost">
-          <span className="min-w-0"><span className="block text-[15px] font-semibold">Estimated total</span><span className="block text-[13px] text-silver">{[cost.mine && `${cost.mine} price${cost.mine === 1 ? '' : 's'} you added`, cost.shop && `${cost.shop} average shop price${cost.shop === 1 ? '' : 's'}`, cost.of > cost.mine + cost.shop && `${cost.of - cost.mine - cost.shop} without a price`].filter(Boolean).join(' · ')}</span>{cost.shop > 0 && <span className="block text-[12px] text-dim">Averages for {inCountry(country!)}. Tap a food to see where its price comes from. Your shop may differ.</span>}</span>
+          <span className="min-w-0"><span className="block text-[15px] font-semibold">Estimated total</span><span className="block text-[13px] text-silver">{[cost.mine && `${cost.mine} price${cost.mine === 1 ? '' : 's'} you added`, cost.shop && `${cost.shop} average shop price${cost.shop === 1 ? '' : 's'}`, cost.of > cost.mine + cost.shop && `${cost.of - cost.mine - cost.shop} without a price`].filter(Boolean).join(' · ')}</span>{cost.shop > 0 && <span className="mt-1 block text-[13px] text-silver" data-testid="price-estimate-note"><b>Prices are estimates</b>, from averages in {inCountry(country!)}. Your shop may charge more or less. Tap a food to see where its price comes from.</span>}</span>
           <b className="num shrink-0 text-[18px]">{cost.shop ? '≈ ' : ''}{money(cost.total, country!.cur)}</b>
         </div>
       )}
+      {country && !priceOk && found.size > 0 && <PriceNotice country={country} />}
       {n > 0 && left === 0 && list.status === 'active' && (
         <div className="mt-3 flex items-center gap-3 rounded-2xl bg-accent/12 px-4 py-3" data-testid="all-bought">
           <Check size={20} className="shrink-0 text-accent" /><p className="min-w-0 flex-1 text-[15px] font-semibold">You’ve got everything on this list.</p>
@@ -620,6 +624,18 @@ function PantrySheet({ open, onClose }: { open: boolean; onClose: () => void }) 
   );
 }
 
+/** Shown before any shop price: they're estimates, and the person confirms they know that. */
+function PriceNotice({ country }: { country: ShopCountry }) {
+  const updateSettings = useStore((s) => s.updateSettings);
+  return (
+    <section className="card mt-3 p-4" data-testid="price-notice" aria-labelledby="price-notice-title">
+      <h2 id="price-notice-title" className="text-[16px] font-bold">Prices are estimates</h2>
+      <p className="mt-1 text-[14px] text-silver">We can show about what these foods cost, using average prices in {inCountry(country)}. They aren’t live prices or offers from a shop. What you pay may be more or less, so check the price in your shop.</p>
+      <button onClick={() => { haptic(); updateSettings({ priceNoteAt: Date.now() }); }} className="btn-primary mt-3 w-full" data-testid="price-notice-ok">I understand, show prices</button>
+    </section>
+  );
+}
+
 const monthOf = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 /** One item: rename it, change amount, unit and shelf, see where it's from, mark it, or remove it. */
 function ItemSheet({ list, id, shop, onClose, onPatch, onRemove }: { list: GroceryList; id: string | null; shop: Map<string, ShopPrice>; onClose: () => void; onPatch: (id: string, p: Partial<GroceryItem>) => void; onRemove: (id: string) => void }) {
@@ -629,6 +645,7 @@ function ItemSheet({ list, id, shop, onClose, onPatch, onRemove }: { list: Groce
   const [note, setNote] = useState('');
   const chosen = useStore((s) => s.settings.shopCountry), home = useStore((s) => s.profile?.country);
   const updateSettings = useStore((s) => s.updateSettings);
+  const priceOk = !!useStore((s) => s.settings.priceNoteAt);
   const country = pricesFor(chosen, home);
   useEffect(() => { if (x) { setNm(x.name); setNote(x.note ?? ''); } }, [x?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const ev = x ? everyday(x) : null, sp = x ? shop.get(x.id) : undefined;
@@ -658,8 +675,8 @@ function ItemSheet({ list, id, shop, onClose, onPatch, onRemove }: { list: Groce
             <select value={country.code} onChange={(e) => updateSettings({ shopCountry: e.target.value })} className="field !h-11 !w-32 shrink-0 !px-2 !py-0 text-[13px]" aria-label="Country you shop in" data-testid="shop-country">{PRICED_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
           </label>}
           {country && (sp && sp.cur === country.cur
-            ? <p className="mt-2 rounded-xl bg-raised px-3 py-2 text-[13px] text-silver" data-testid="shop-price">{sp.official ? <>Average price in {inCountry(country)}: about <b>{perText(sp)}</b> ({sp.basis}). {sp.official}, {monthOf(sp.to)}. A price you type is used instead.</> : <>Recent shop price: about <b>{perText(sp)}</b>, most between {money(sp.low, sp.cur)} and {money(sp.high, sp.cur)}. From {sp.count} prices shoppers in {inCountry(country)} recorded ({monthOf(sp.from)} to {monthOf(sp.to)}, <a className="underline" href="https://prices.openfoodfacts.org" target="_blank" rel="noreferrer">Open Prices</a>). A price you type is used instead.</>}</p>
-            : !x.price && <p className="mt-2 px-1 text-[13px] text-silver" data-testid="no-shop-price">No reliable shop price for this in {inCountry(country)} yet, so we don’t guess one.</p>)}
+            ? <p className="mt-2 rounded-xl bg-raised px-3 py-2 text-[13px] text-silver" data-testid="shop-price">{sp.official ? <><b>Estimate.</b> Average price in {inCountry(country)}: about <b>{perText(sp)}</b> ({sp.basis}). {sp.official}, {monthOf(sp.to)}. Your shop may charge more or less. A price you type is used instead.</> : <><b>Estimate.</b> Recent shop price: about <b>{perText(sp)}</b>, most between {money(sp.low, sp.cur)} and {money(sp.high, sp.cur)}. From {sp.count} prices shoppers in {inCountry(country)} recorded ({monthOf(sp.from)} to {monthOf(sp.to)}, <a className="underline" href="https://prices.openfoodfacts.org" target="_blank" rel="noreferrer">Open Prices</a>). Your shop may charge more or less. A price you type is used instead.</>}</p>
+            : !x.price && priceOk && <p className="mt-2 px-1 text-[13px] text-silver" data-testid="no-shop-price">No reliable shop price for this in {inCountry(country)} yet, so we don’t guess one.</p>)}
           {x.price && country && x.price.cur !== country.cur && <p className="mt-1 px-1 text-[13px] text-silver">You saved {money(x.price.amount, x.price.cur)} for this before. It isn’t converted.</p>}
           <label className="mt-4 block text-[13px] font-semibold text-silver">What’s it for?
             <input value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== (x.note ?? '') && onPatch(x.id, { note: note.trim() || undefined })} maxLength={60} placeholder="e.g. Sunday dinner" className="field mt-1 !h-11" data-testid="item-note" />

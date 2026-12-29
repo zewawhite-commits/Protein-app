@@ -12,8 +12,8 @@ import { fitsDiet } from '@/lib/goals';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
 import { MEAL_LABELS, isMeal, mealLabel, useMealOptions } from '@/lib/meals';
 import { EXTRA_KEYS } from '@/lib/nutrients';
-import { addOnce, amountText, foodItem, nudge, partFood, partItem, plateFor, plateTotals, resize, unitFor, versionsOf, type PlateItem, type PlateSize } from '@/lib/plates';
-import { MORE_PLATES, PLATES, PROTEINS, SIDES, type PlatePart, type PlateProfile } from '@/data/plates';
+import { addOnce, amountText, chooseMeat, foodItem, meatChoices, meatKind, meatPart, nudge, partFood, partItem, plateFor, plateTotals, resize, unitFor, versionsOf, type PlateItem, type PlateSize } from '@/lib/plates';
+import { MORE_PLATES, PLATES, PROTEINS, SIDES, type MeatChoice, type PlatePart, type PlateProfile } from '@/data/plates';
 import type { Food, LogEntry, Meal } from '@/lib/types';
 import { AllergyTag, useAvoid } from '@/components/Allergy';
 import { IngredientAmount } from '@/components/IngredientAmount';
@@ -77,7 +77,7 @@ export default function MealBuilder() {
   const profile = plateFor(dish);
   const [allPlates, setAllPlates] = useState(false);
   const cuisines = useStore((s) => s.profile?.cuisines);
-  const readyMade = useMemo(() => [...PLATES, ...(db ? MORE_PLATES.flatMap((id) => plateFor(id) ?? []) : [])].filter((p) => mayOffer(p.name, cuisines)), [db, cuisines]);
+  const readyMade = useMemo(() => [...PLATES, ...(db ? MORE_PLATES.flatMap((id) => plateFor(id) ?? []) : [])].filter((p) => versionsOf(p)[0]?.dish === p.dish || !versionsOf(p).length).filter((p) => { const first = partFood(p.parts[0].foodId); return mayOffer(p.name, cuisines) && (!first || (p.meats !== false && !!meatKind(first)) || (fitsDiet(first, diet) && !foodAllergens(first, avoid).length)); }).filter((p) => { const d = foodById(p.dish); return PLATES.includes(p) || !d || (fitsDiet(d, diet) && !foodAllergens(d, avoid).length); }), [db, cuisines, diet, avoid]);
   const editing = !!editId;
   const patch = (p: Partial<Plate>) => setPlate((x) => ({ ...x, ...p }));
   const setItems = (f: (x: PlateItem[]) => PlateItem[]) => setPlate((x) => ({ ...x, items: f(x.items) }));
@@ -88,7 +88,7 @@ export default function MealBuilder() {
     const list = p.parts.flatMap((x) => {
       const food = partFood(x.foodId);
       if (!food) return [];
-      const main = x.foodId === p.parts[0].foodId;
+      const main = x.foodId === p.parts[0].foodId && (p.meats === false || !meatKind(food));
       if (!main && (foodAllergens(food, avoid).length || !fitsDiet(food, diet))) { left.push(x.name); return []; }
       return [partItem(x, food, p.sizes?.[s] ?? 1, true)];
     });
@@ -98,6 +98,7 @@ export default function MealBuilder() {
     const made = partsOf(p, 'regular');
     setPlate((x) => ({ items: addOnce(made.items, x.dish ? x.items.filter((i) => i.base == null) : x.items), name: !x.name || PLATES.some((q) => q.name === x.name) ? p.name : x.name, cooked: '', dish: p.dish, size: 'regular' }));
     setOpen(null);
+    window.scrollTo(0, 0);
     if (made.left.length) toast(`${made.left.join(' and ')} left out to fit your food preferences. You can still add ${made.left.length === 1 ? 'it' : 'them'}.`, { ms: 6000 });
   }
 
@@ -156,6 +157,25 @@ export default function MealBuilder() {
     if (p) { haptic(); setPicker(null); openDish(p); return; }
     if (part) addPart(part); else add(foodItem(food, name));
   }
+  const suits = (food: Food) => fitsDiet(food, diet) && !foodAllergens(food, avoid).length;
+  const meats = useMemo(() => (db ? meatChoices(items, profile, suits, partFood) : []), [db, items, profile, diet, avoid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const meatNow = items.find((i) => meatKind(i.food));
+  const kindNow = meatNow && meatKind(meatNow.food);
+  const waysNow = meats.find((m) => m.kind === kindNow)?.ways ?? [];
+  /** Chicken, beef, fish…: takes the place of the meat on the plate. Everything else stays as it is. */
+  function setMeat(choice: MeatChoice | null, way?: string) {
+    haptic();
+    const before = items;
+    if (!choice) {
+      if (!meatNow) return;
+      setItems((x) => chooseMeat(x, null));
+      toast(`${meatNow.name} removed`, { action: { label: 'Undo', run: () => patch({ items: before }) } });
+      return;
+    }
+    const part = meatPart(choice, profile, partFood, suits, way), food = partFood(part.foodId);
+    if (!food || food.id === meatNow?.food.id) return;
+    setItems((x) => chooseMeat(x, partItem(part, food, profile?.sizes?.[size] ?? 1, true)));
+  }
   function remove(item: PlateItem) {
     haptic();
     const before = items;
@@ -209,7 +229,7 @@ export default function MealBuilder() {
     leave();
   }
 
-  const offered = profile ? [...profile.parts, ...profile.sides].filter((p) => !has(p.foodId)) : [];
+  const offered = profile ? [...profile.parts, ...profile.sides].filter((p) => { const f = !has(p.foodId) && partFood(p.foodId); return f && !(meats.length && meatKind(f)); }) : [];
   const onlyDish = !profile && items.length === 1 && items[0].food.source === 'recipe' ? items[0] : null;
   const weight = items.reduce((t, i) => t + i.grams, 0);
   const gone = ready && (editing || !!savedId) && !items.length && !plate.name;
@@ -231,8 +251,8 @@ export default function MealBuilder() {
 
       {!items.length && !gone && (
         <section data-testid="plate-start">
-          <p className="px-1 text-[15px] text-silver">Pick a dish and we’ll put its usual parts on the plate, or add your foods one by one.</p>
-          <div className="mt-3"><FoodSearch autoFocus={!editing} onPick={pick} placeholder="Search a dish or food, e.g. waakye" /></div>
+          <p className="px-1 text-[15px] text-silver">Pick a dish and its usual parts go on the plate. Then choose your meat or fish, and change, add or remove anything.</p>
+          <div className="mt-3"><FoodSearch autoFocus={!editing} onPick={pick} placeholder="Search a dish or food, e.g. thali" /></div>
           <h2 className="mt-5 px-1 text-[17px] font-bold">Ready-made plates</h2>
           <ul className="mt-2 space-y-2">
             {(allPlates ? readyMade : readyMade.slice(0, 7)).map((p) => (
@@ -265,6 +285,21 @@ export default function MealBuilder() {
             )}
             {profile && !editing && !savedId && <p className="mt-2 text-[13px] text-silver">{profile.basis === 'recipe' ? 'Amounts from our stored recipe for this dish.' : 'Amounts are typical, not measured.'} Change them to match your plate.</p>}
             {onlyDish && <p className="mt-2 text-[13px] text-silver" data-testid="no-breakdown">We don’t have the separate parts of this dish yet, so it counts as one food. Add anything you had with it below.</p>}
+
+            {meats.length > 0 && (
+              <div className="mt-3" data-testid="plate-meat">
+                <p id="meat-label" className="text-[14px] font-semibold">{meats.some((m) => m.kind !== 'tofu' && m.kind !== 'beans') ? 'Which meat or fish?' : 'Which protein?'}</p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="meat-label">
+                  {meats.map((m) => <button key={m.kind} role="radio" aria-checked={m.kind === kindNow} onClick={() => { if (m.kind !== kindNow) setMeat(m); }} className={cx('chip !h-11 !px-3.5 text-[14px]', m.kind === kindNow && 'chip-on')}>{m.label}</button>)}
+                  <button role="radio" aria-checked={!meatNow} onClick={() => setMeat(null)} className={cx('chip !h-11 !px-3.5 text-[14px]', !meatNow && 'chip-on')}>None</button>
+                </div>
+                {waysNow.length > 1 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="How was it cooked?" data-testid="plate-way">
+                    {waysNow.map((w) => <button key={w.way} role="radio" aria-checked={w.part.foodId === meatNow?.food.id} onClick={() => setMeat(meats.find((m) => m.kind === kindNow)!, w.way)} className={cx('min-h-11 rounded-full px-3 text-[14px]', w.part.foodId === meatNow?.food.id ? 'bg-raised font-bold text-ink' : 'text-silver')}>{w.way}</button>)}
+                  </div>
+                )}
+              </div>
+            )}
 
             <ul className="-mx-1 mt-3 divide-y divide-line" aria-label="On your plate">
               {items.map((i) => (

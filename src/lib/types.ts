@@ -254,6 +254,8 @@ export interface Settings {
   groceryStaples?: string[];
   /** Country the person shops in (ISO code), for the currency of prices they add to grocery lists. */
   shopCountry?: string;
+  /** When the person confirmed they understand that shop prices are estimates. Until then none are shown. */
+  priceNoteAt?: number;
   /** When a setting was last changed here (so syncing keeps the latest choice, e.g. the colour). */
   updatedAt?: number;
   /** Personal goals that are switched on (see lib/myGoals). */

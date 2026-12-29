@@ -32,31 +32,163 @@ export interface PlateProfile {
   parts: PlatePart[];
   /** Usual sides that aren't on the plate by default: one tap adds them. */
   sides: PlatePart[];
+  /** Meats and fish offered with it, most usual first (left out: the everyday list; false: the dish has its own). */
+  meats?: MeatKind[] | false;
+  /** How its meat is usually cooked, tried first when another meat is chosen. */
+  way?: string;
 }
+
+export type MeatKind = 'chicken' | 'beef' | 'fish' | 'goat' | 'lamb' | 'prawns' | 'pork' | 'tofu' | 'beans';
+export interface MeatChoice { kind: MeatKind; label: string; ways: { way: string; part: PlatePart }[] }
+const w = (way: string, foodId: string, name: string, grams: number, unit = 'g') => ({ way, part: { foodId, name, grams, unit } });
+/** "Which meat or fish?" on any plate: one normal piece of each, cooked the usual ways. */
+export const MEATS: MeatChoice[] = [
+  { kind: 'chicken', label: 'Chicken', ways: [w('Grilled', 'usda:2706039', 'Grilled chicken thigh', 80, '1 medium thigh'), w('Fried', 'usda:2706018', 'Fried chicken drumstick', 85, '1 medium drumstick'), w('Stewed', 'usda:2706037', 'Stewed chicken thigh', 90, '1 medium thigh'), w('Roast', 'usda:2706029', 'Roast chicken thigh', 80, '1 medium thigh')] },
+  { kind: 'beef', label: 'Beef', ways: [w('Grilled', 'usda:171228', 'Grilled beef steak', 85), w('Stewed', 'usda:171203', 'Stewed beef', 85), w('Roast', 'usda:2705847', 'Roast beef', 90, '1 thick slice'), w('Minced', 'usda:2705854', 'Minced beef', 85)] },
+  { kind: 'fish', label: 'Fish', ways: [w('Grilled', 'usda:2706320', 'Grilled tilapia', 90, '1 small/regular fillet'), w('Fried', 'usda:2706322', 'Fried tilapia', 90, '1 small/regular fillet'), w('Steamed', 'usda:2706323', 'Steamed tilapia', 90, '1 small/regular fillet'), w('Salmon', 'usda:2706287', 'Grilled salmon', 140, '1 small/regular fillet')] },
+  { kind: 'goat', label: 'Goat', ways: [w('Grilled', 'wafct:07_048', 'Grilled goat', 85), w('Stewed', 'wafct:07_112', 'Stewed goat', 85)] },
+  { kind: 'lamb', label: 'Lamb', ways: [w('Grilled', 'usda:2705906', 'Lamb chop', 90, '1 chop, any size'), w('Stewed', 'cofid:18-187', 'Stewed lamb', 85), w('Roast', 'cofid:18-480', 'Roast lamb', 85)] },
+  { kind: 'prawns', label: 'Prawns', ways: [w('Grilled', 'usda:2706362', 'Grilled prawns (shrimp)', 80, '1 prawn'), w('Fried', 'usda:2706364', 'Fried prawns (shrimp)', 80, '1 prawn')] },
+  { kind: 'pork', label: 'Pork', ways: [w('Grilled', 'usda:2705867', 'Pork chop', 120), w('Roast', 'usda:2705882', 'Roast pork', 90, '1 thick slice'), w('Pulled', 'usda:2705864', 'Pulled pork (carnitas)', 85)] },
+  { kind: 'tofu', label: 'Tofu', ways: [w('Plain', 'usda:172448', 'Tofu', 91), w('Fried', 'usda:172451', 'Fried tofu', 91)] },
+  { kind: 'beans', label: 'Beans', ways: [w('Boiled', 'usda:173759', 'Black-eyed beans', 85)] },
+];
+/** Offered on any savoury plate. Pork only where the dish is usually served with it. */
+export const EVERYDAY_MEATS: MeatKind[] = ['chicken', 'beef', 'fish', 'goat', 'lamb', 'prawns', 'tofu'];
+/** Cooked dishes that are a plate's meat, so choosing another meat takes their place. */
+export const MEAT_DISHES: Record<string, MeatKind> = { 'recipe:r095': 'beef', 'recipe:r054': 'chicken', 'recipe:r259': 'beef' };
+const meat = (kind: MeatKind, way: string, grams?: number): PlatePart => { const x = MEATS.find((m) => m.kind === kind)!.ways.find((y) => y.way === way)!.part; return grams ? { ...x, grams } : x; };
 
 const WAAKYE = (grams: number): PlatePart => ({ foodId: 'recipe:r013', name: 'Waakye', grams, unit: '1 cooking spoon' });
 const SPAGHETTI: PlatePart = { foodId: 'usda:169737', name: 'Spaghetti', grams: 62, unit: '1 cup spaghetti not packed' };
 const GARI: PlatePart = { foodId: 'wafct:02_039', name: 'Gari', grams: 20, unit: '1 tbsp' };
 const SHITO = (grams: number): PlatePart => ({ foodId: 'recipe:r041', name: 'Shito', grams, unit: '1 tbsp' });
 const STEW: PlatePart = { foodId: 'recipe:r030', name: 'Tomato stew', grams: 75, unit: '1 cooking spoon' };
-const SALAD: PlatePart = { foodId: 'usda:2709822', name: 'Salad', grams: 45, unit: '1 cup' };
+const SALAD: PlatePart = { foodId: 'usda:2709822', name: 'Salad', grams: 73, unit: '1 cup' };
 const AVOCADO: PlatePart = { foodId: 'usda:2709223', name: 'Avocado', grams: 75, unit: '1 fruit' };
+const EGG: PlatePart = { foodId: 'usda:173424', name: 'Boiled egg', grams: 50, unit: '1 large' };
 const PLANTAIN: PlatePart = { foodId: 'usda:2709559', name: 'Fried plantain', grams: 75, unit: 'g' };
 
+const x = (foodId: string, name: string, grams: number, unit = 'g'): PlatePart => ({ foodId, name, grams, unit });
+const RICE = (grams: number): PlatePart => x('usda:2708408', 'Rice', grams, '1 cup cooked');
+const BLACK_BEANS = (grams: number) => x('usda:173735', 'Black beans', grams, '1 cup');
+const FRIED_EGG = x('usda:173423', 'Fried egg', 46, '1 large');
+const FRIES = x('usda:2709456', 'Fries', 111, '1 medium portion');
+const COLESLAW = x('usda:2709815', 'Coleslaw', 100, '1 side plate');
+const TOMATO = x('cofid:13-518', 'Grilled tomato', 80);
+const CUCUMBER = x('usda:2709784', 'Cucumber', 40, '1 piece/slice');
+const GRAVY = x('usda:2707149', 'Gravy', 60, '1 tbsp');
+const CABBAGE = x('usda:2709891', 'Cabbage', 77.5, '1 cup');
+const PICKLED = x('usda:2710101', 'Pickled vegetables', 40, '1 cup');
+const TORTILLAS = x('usda:2707823', 'Corn tortillas', 56, '1 medium');
+const CORN = x('usda:2709910', 'Sweetcorn', 82.5, '1 cup');
+const PITA = x('usda:2707616', 'Pita bread (wheat)', 57, '1 medium pita');
+const HUMMUS = x('usda:2707402', 'Hummus', 60, '1 tablespoon');
+const TZATZIKI = x('cofid:12-547', 'Tzatziki', 45, '1 tbsp');
+const MASH = x('recipe:r2532', 'Mashed potatoes', 200, '1 portion');
+const KACHUMBARI = x('recipe:r1015', 'Kachumbari (tomato and onion salad)', 77, '1 serving');
+const VEG = x('cofid:15-364', 'Stir-fried vegetables', 80, '1 portion');
+const SIZES = { small: 0.7, regular: 1, large: 1.35 };
+const typical = { basis: 'typical', sizes: SIZES, version: 'Usual plate' } as const;
+
 export const PLATES: PlateProfile[] = [
+  { ...typical, dish: 'recipe:r299', family: 'burrito-bowl', name: 'Burrito bowl', way: 'Grilled', meats: ['chicken', 'beef', 'pork', 'fish', 'prawns', 'tofu'],
+    parts: [RICE(158), BLACK_BEANS(86), meat('chicken', 'Grilled'), x('usda:2709736', 'Salsa', 64, '1 tablespoon'), x('usda:2709307', 'Guacamole', 45, '1 tablespoon')],
+    sides: [CORN, x('usda:2705741', 'Grated cheese', 30), x('usda:2705614', 'Sour cream', 30, '1 tablespoon'), SALAD, TORTILLAS] },
+  { ...typical, dish: 'recipe:r295', family: 'rice-and-peas', name: 'Caribbean rice and peas plate', way: 'Stewed', meats: ['chicken', 'goat', 'beef', 'fish', 'prawns', 'pork', 'tofu'],
+    parts: [x('recipe:r014', 'Rice and peas', 300, '1 cup'), meat('chicken', 'Stewed'), CABBAGE, PLANTAIN],
+    sides: [COLESLAW, x('usda:2708811', 'Macaroni and cheese', 115, '1 cup'), SALAD, GRAVY] },
   {
     dish: 'recipe:r013', family: 'waakye', name: 'Waakye plate', version: 'With spaghetti, gari and shito', basis: 'typical',
     sizes: { small: 200 / 300, regular: 1, large: 400 / 300 },
     parts: [WAAKYE(300), SPAGHETTI, GARI, SHITO(15)],
-    sides: [STEW, SALAD, AVOCADO, PLANTAIN],
+    sides: [EGG, STEW, SALAD, AVOCADO, PLANTAIN],
   },
   {
     // The stored recipe for "Waakye with egg and fish": 350 g waakye, 1 egg, 100 g fish, 20 g shito.
     dish: 'recipe:r284', family: 'waakye', name: 'Waakye with egg and fish', version: 'With egg and fish', basis: 'recipe',
     sizes: { small: 300 / 450, regular: 1, large: 600 / 450 },
-    parts: [WAAKYE(350), { foodId: 'usda:173424', name: 'Boiled egg', grams: 50, unit: '1 large' }, { foodId: 'usda:175177', name: 'Fish (tilapia)', grams: 100, unit: 'g' }, SHITO(20)],
+    parts: [WAAKYE(350), EGG, { foodId: 'usda:175177', name: 'Fish (tilapia)', grams: 100, unit: 'g' }, SHITO(20)],
     sides: [SPAGHETTI, GARI, STEW, SALAD, AVOCADO, PLANTAIN],
   },
+  { ...typical, dish: 'recipe:r291', family: 'shawarma', name: 'Shawarma rice plate', way: 'Grilled', meats: ['chicken', 'beef', 'lamb', 'fish', 'tofu'],
+    parts: [x('usda:2709077', 'Rice pilaf', 206, '1 cup'), meat('chicken', 'Grilled', 120), HUMMUS, SALAD, x('usda:2710097', 'Pickles', 40, '1 spear'), x('usda:2710169', 'Garlic sauce', 16, '1 tablespoon')],
+    sides: [PITA, FRIES, x('usda:2709131', 'Tabbouleh (bulgur wheat)', 100, '1 side plate'), x('recipe:r063', 'Fattoush', 100, '1 side plate'), x('usda:2707587', 'Tahini (sesame)', 15, '1 tablespoon')] },
+  { ...typical, dish: 'recipe:r330', family: 'thali', name: 'Indian thali', way: 'Stewed', meats: ['chicken', 'lamb', 'goat', 'fish', 'prawns', 'tofu'],
+    parts: [RICE(158), x('recipe:r027', 'Dal', 150, '1 cup'), x('recipe:r219', 'Aloo gobi', 120), x('usda:171844', 'Chapati (wheat)', 68, '1 piece'), x('cofid:17-832', 'Raita (yogurt)', 60)],
+    sides: [x('recipe:r326', 'Palak paneer', 125, '1 medium bowl'), x('recipe:r067', 'Chana masala', 150, '1 bowl'), x('usda:2707613', 'Naan (wheat)', 88, '1 piece (1/4 of 10" dia)'), x('cofid:11-998', 'Papadum', 15), x('usda:2709309', 'Chutney', 16, '1 tablespoon')] },
+  { ...typical, dish: 'recipe:r113', family: 'sunday-roast', name: 'Sunday roast', way: 'Roast', meats: ['beef', 'chicken', 'lamb', 'pork', 'tofu'],
+    parts: [meat('beef', 'Roast'), x('recipe:r2531', 'Roast potatoes', 200, '1 portion'), x('usda:2709664', 'Carrots', 80), x('usda:2709645', 'Broccoli', 80), x('cofid:11-1146', 'Yorkshire pudding (wheat, egg, milk)', 50, '1 piece'), GRAVY],
+    sides: [x('usda:170420', 'Peas', 75, '1 serving spoon'), CABBAGE, MASH] },
+  { ...typical, dish: 'recipe:r640', family: 'japanese-set', name: 'Japanese set meal', way: 'Grilled', meats: ['chicken', 'fish', 'beef', 'pork', 'prawns', 'tofu'],
+    parts: [RICE(158), { ...x('usda:2706042', 'Chicken thigh, grilled with sauce', 100, '1 medium thigh') }, x('recipe:r092', 'Miso soup', 250, '1 bowl'), VEG],
+    sides: [x('recipe:r1299', 'Tamagoyaki (rolled omelette)', 56.5, '1 serving'), PICKLED, CUCUMBER] },
+  { ...typical, dish: 'recipe:r8791', family: 'korean', name: 'Korean plate with bulgogi', way: 'Grilled', meats: ['beef', 'chicken', 'pork', 'fish', 'prawns', 'tofu'],
+    parts: [RICE(158), x('recipe:r095', 'Bulgogi', 150, '1 serving'), x('usda:2710077', 'Kimchi', 75, '1 cup'), x('usda:2709871', 'Bean sprouts', 57.5, '1 cup')],
+    sides: [x('usda:2709618', 'Spinach', 80), FRIED_EGG, PICKLED, CUCUMBER] },
+  { ...typical, dish: 'recipe:r1563', family: 'casado', name: 'Costa Rican casado', way: 'Grilled', meats: ['chicken', 'beef', 'fish', 'pork', 'tofu'],
+    parts: [RICE(158), BLACK_BEANS(86), meat('chicken', 'Grilled'), PLANTAIN, SALAD],
+    sides: [FRIED_EGG, TORTILLAS, AVOCADO, x('recipe:r130', 'Gallo pinto', 180, '1 cup')] },
+  { ...typical, dish: 'recipe:r771', family: 'gyros', name: 'Greek gyros plate', way: 'Grilled', meats: ['chicken', 'pork', 'lamb', 'beef', 'fish', 'prawns', 'tofu'],
+    parts: [meat('chicken', 'Grilled', 120), PITA, FRIES, TZATZIKI, SALAD],
+    sides: [x('usda:2705714', 'Feta', 38, '1 wedge (1.33 oz)'), x('usda:2710090', 'Olives', 25, '1 olive'), x('usda:2709077', 'Rice pilaf', 206, '1 cup')] },
+  { ...typical, dish: 'recipe:r1030', family: 'couscous', name: 'Moroccan couscous plate', way: 'Stewed', meats: ['lamb', 'chicken', 'beef', 'goat', 'fish', 'tofu'],
+    parts: [x('usda:169700', 'Couscous (wheat)', 200, '1 small plate'), meat('lamb', 'Stewed'), x('recipe:r1028', 'Vegetable tagine', 176, '1 serving')],
+    sides: [x('usda:2707414', 'Chickpeas', 75, '1 serving spoon'), SALAD, x('usda:2710090', 'Olives', 25, '1 olive')] },
+  { ...typical, dish: 'recipe:r12599', family: 'injera', name: 'Ethiopian injera platter', way: 'Stewed', meats: ['chicken', 'beef', 'lamb', 'goat', 'fish', 'tofu'],
+    parts: [x('usda:2707796', 'Injera (can contain wheat)', 127, '1 injera (12" dia)'), x('recipe:r054', 'Doro wat (chicken and egg)', 150, '1 serving'), x('recipe:r216', 'Misir wat', 100), x('recipe:r1017', 'Gomen (greens)', 97.5, '1 serving')],
+    sides: [EGG, SALAD, KACHUMBARI] },
+  { ...typical, dish: 'recipe:r8119', family: 'ugali', name: 'Ugali and sukuma wiki plate', way: 'Stewed',
+    parts: [x('recipe:r018', 'Ugali', 250, '1 serving'), x('recipe:r019', 'Sukuma wiki (greens)', 150, '1 serving'), meat('beef', 'Stewed')],
+    sides: [KACHUMBARI, AVOCADO, EGG, CABBAGE] },
+  { ...typical, dish: 'recipe:r260', family: 'cuban', name: 'Cuban plate', way: 'Stewed', meats: ['beef', 'chicken', 'pork', 'fish', 'prawns', 'tofu'],
+    parts: [x('recipe:r260', 'Moros y cristianos (rice and beans)', 200), x('recipe:r259', 'Ropa vieja (beef)', 150), PLANTAIN, SALAD],
+    sides: [x('cofid:13-210', 'Boiled cassava (yuca)', 100, '1 chunk'), AVOCADO, FRIED_EGG] },
+  { ...typical, dish: 'recipe:r11106', family: 'feijoada', name: 'Feijoada plate', meats: false,
+    parts: [x('recipe:r105', 'Feijoada (black beans and pork)', 300, '1 bowl'), RICE(158), x('usda:2709582', 'Collard greens', 67.5, '1 cup'), x('recipe:r13961', 'Farofa (toasted cassava flour)', 38.5, '1 portion'), x('usda:2709171', 'Orange', 77, '1 fruit')],
+    sides: [SALAD, FRIED_EGG] },
+  { ...typical, dish: 'recipe:r021', family: 'full-english', name: 'Full English breakfast', meats: false,
+    parts: [x('usda:174578', 'Pork sausage', 46, '1 link'), x('usda:167914', 'Bacon', 25, '1 rasher'), FRIED_EGG, x('usda:2707390', 'Baked beans', 130, '1 cup'), x('usda:2707599', 'White toast (wheat)', 50, '1 medium or regular slice'), TOMATO, x('cofid:13-546', 'Fried mushrooms', 80, '1 portion')],
+    sides: [x('cofid:19-114', 'Black pudding', 40), FRIES] },
+  { ...typical, dish: 'recipe:r899', family: 'southern', name: 'Southern US dinner plate', way: 'Fried', meats: ['chicken', 'fish', 'pork', 'beef', 'prawns', 'tofu'],
+    parts: [meat('chicken', 'Fried'), x('usda:2708811', 'Macaroni and cheese', 115, '1 cup'), x('usda:2709582', 'Collard greens', 67.5, '1 cup'), x('recipe:r1853', 'Cornbread', 81.5, '1 slice')],
+    sides: [COLESLAW, MASH, GRAVY, x('usda:2707390', 'Baked beans', 130, '1 cup'), x('recipe:r2536', 'Corn on the cob', 160, '1 cob'), FRIES] },
+  { ...typical, dish: 'recipe:r2010', family: 'braai', name: 'South African braai plate', way: 'Grilled', meats: ['beef', 'lamb', 'chicken', 'fish', 'pork', 'tofu'],
+    parts: [meat('beef', 'Grilled', 150), x('recipe:r018', 'Pap (maize)', 250, '1 serving'), x('recipe:r047', 'Chakalaka', 150, '1 serving')],
+    sides: [COLESLAW, SALAD, x('recipe:r2536', 'Corn on the cob', 160, '1 cob')] },
+  { ...typical, dish: 'recipe:r8826', family: 'thai', name: 'Thai sticky rice plate', way: 'Grilled', meats: ['chicken', 'pork', 'beef', 'fish', 'prawns', 'tofu'],
+    parts: [x('usda:2708422', 'Sticky rice', 174, '1 cup cooked'), meat('chicken', 'Grilled', 120), x('recipe:r082', 'Som tam (papaya salad)', 100, '1 plate')],
+    sides: [CUCUMBER, VEG, x('usda:2707546', 'Peanut sauce', 32, '1 tablespoon'), FRIED_EGG] },
+  { ...typical, dish: 'recipe:r2418', family: 'stir-fry', name: 'Chinese rice and stir-fry plate', way: 'Grilled', meats: ['beef', 'chicken', 'pork', 'prawns', 'fish', 'tofu'],
+    parts: [RICE(237), meat('beef', 'Grilled'), { ...VEG, grams: 160 }],
+    sides: [FRIED_EGG, x('usda:2709871', 'Bean sprouts', 57.5, '1 cup'), PICKLED] },
+  { ...typical, dish: 'recipe:r13780', family: 'silog', name: 'Filipino silog', way: 'Grilled', meats: ['beef', 'pork', 'chicken', 'fish', 'tofu'],
+    parts: [x('usda:2708404', 'Rice cooked in oil', 163, '1 cup cooked'), FRIED_EGG, meat('beef', 'Grilled')],
+    sides: [TOMATO, CUCUMBER, PICKLED] },
+  { ...typical, dish: 'recipe:r245', family: 'chelo', name: 'Persian kebab and rice', way: 'Grilled', meats: ['lamb', 'beef', 'chicken', 'fish', 'tofu'],
+    parts: [RICE(237), meat('lamb', 'Grilled'), TOMATO],
+    sides: [x('cofid:17-832', 'Raita (yogurt)', 60), SALAD, x('usda:2707613', 'Naan (wheat)', 88, '1 piece (1/4 of 10" dia)')] },
+  { ...typical, dish: 'recipe:r854', family: 'german', name: 'German sausage and potatoes', meats: false,
+    parts: [x('usda:173877', 'Kielbasa sausage', 100), x('usda:2709541', 'German potato salad', 175, '1 cup'), x('usda:2709982', 'Sauerkraut', 70, '1 cup')],
+    sides: [MASH, CABBAGE, GRAVY] },
+  { ...typical, dish: 'recipe:r1904', family: 'hawaiian', name: 'Hawaiian plate lunch', way: 'Grilled', meats: ['chicken', 'pork', 'beef', 'fish', 'prawns', 'tofu'],
+    parts: [RICE(237), { ...x('usda:2706042', 'Chicken thigh, grilled with sauce', 100, '1 medium thigh') }, x('usda:2708932', 'Macaroni salad (wheat, egg)', 100, '1 side plate')],
+    sides: [CABBAGE, SALAD, FRIED_EGG] },
+  { ...typical, dish: 'recipe:r12573', family: 'falafel', name: 'Falafel plate', way: 'Grilled', meats: ['chicken', 'lamb', 'beef', 'fish', 'tofu'],
+    parts: [x('usda:2707408', 'Falafel', 85, '1 patty'), HUMMUS, SALAD, PITA],
+    sides: [x('usda:2709131', 'Tabbouleh (bulgur wheat)', 100, '1 side plate'), x('usda:2710097', 'Pickles', 40, '1 spear'), x('usda:2707587', 'Tahini (sesame)', 15, '1 tablespoon'), FRIES] },
+  { ...typical, dish: 'recipe:r283', family: 'banku', name: 'Banku and tilapia', way: 'Grilled', meats: ['fish', 'chicken', 'beef', 'goat', 'prawns', 'tofu'],
+    parts: [x('recipe:r038', 'Banku', 250, '1 ball'), meat('fish', 'Grilled', 135), SHITO(15), SALAD],
+    sides: [x('recipe:r8060', 'Okro stew', 132.5, '1 bowl'), EGG, STEW] },
+  { ...typical, dish: 'recipe:r1154', family: 'kenkey', name: 'Kenkey and fish', way: 'Fried', meats: ['fish', 'chicken', 'beef', 'goat', 'prawns', 'tofu'],
+    parts: [x('wafct:01_099', 'Kenkey', 250), meat('fish', 'Fried'), SHITO(15), SALAD],
+    sides: [EGG, STEW, AVOCADO] },
+  { ...typical, dish: 'recipe:r324', family: 'red-red', name: 'Red red with plantain', way: 'Fried', meats: ['fish', 'chicken', 'beef', 'goat', 'prawns', 'tofu'],
+    parts: [x('recipe:r040', 'Red red (bean stew)', 300, '1 cooking spoon'), { ...PLANTAIN, grams: 100 }],
+    sides: [GARI, EGG, AVOCADO] },
+  { ...typical, dish: 'recipe:r124', family: 'jollof', name: 'Ghanaian jollof plate', way: 'Grilled',
+    parts: [x('recipe:r124', 'Jollof rice', 300, '1 cooking spoon'), meat('chicken', 'Grilled'), SALAD],
+    sides: [PLANTAIN, COLESLAW, SHITO(15), EGG] },
 ];
 
 /** Shown first under "Add protein"; anything else is a search away. Amounts are one normal piece. */
@@ -75,4 +207,4 @@ export const PROTEINS: PlatePart[] = [
 export const SIDES: PlatePart[] = [STEW, SHITO(15), SALAD, PLANTAIN, AVOCADO, SPAGHETTI, GARI];
 
 /** More dishes offered on the start screen, from many cuisines. Their parts come from each dish's stored recipe (dishParts). */
-export const MORE_PLATES = ['r267', 'r271', 'r276', 'r281', 'r283', 'r324', 'r295', 'r11127', 'r330', 'r8697', 'r677', 'r711', 'r13851', 'r299', 'r2422'].map((id) => `recipe:${id}`);
+export const MORE_PLATES = ['r267', 'r271', 'r276', 'r281', 'r11127', 'r8697', 'r677', 'r711', 'r13851', 'r2422'].map((id) => `recipe:${id}`);

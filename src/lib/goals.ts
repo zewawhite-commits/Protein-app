@@ -40,7 +40,7 @@ export function suggestionReason(goal: FitnessGoal, activity: ActivityLevel, gPe
   return 'Within the 1.4–2.0 g/kg range recommended for people who exercise regularly.';
 }
 
-const MEAT = /\b(chicken|beef|pork|lamb|turkey|veal|ham|bacon|sausages?|duck|goat|mutton|venison|rabbit|liver|tripe|(?<!beans, )kidneys?(?! beans?)|gizzards?|oxtails?|suya|meats?|lard|gelatin|gelatine|pepperoni|salami|chorizo|frankfurters?|hot dogs?|bologna|pastrami|jerky|game|quail|goose|pigeon|snail|stock, (beef|chicken)|broth, (beef|chicken)|bone broth)\b/i;
+const MEAT = /\b(chicken|beef|pork|lamb|turkey|veal|ham|bacon|sausages?|duck|goat|mutton|venison|rabbit|liver|tripe|(?<!beans, )kidneys?(?! beans?)|gizzards?|oxtails?|suya|meats?|lard|gelatin|gelatine|pepperoni|salami|chorizo|frankfurters?|hot dogs?|bologna|pastrami|jerky|game|quail|goose|pigeon|snail|stock, (beef|chicken)|broth, (beef|chicken)|bone broth|kielbasas?|\w*wursts?|braunschweigers?|wieners?|mortadella|prosciutto|pancetta|andouille|boerewors|biltong|(?<!(falafel|tofu|halloumi|seitan) )gyros?|doner)\b/i;
 const FISH = /\b(fish|salmon|tuna|shrimps?|prawns?|crustaceans|mollusks|cod|sardines?|catfish|tilapia|mackerel|anchov(y|ies)|crabs?|lobsters?|oysters?|mussels?|clams?|scallops?|squid|octopus|crayfish|periwinkles?|herring|trout|haddock|hake|croaker|stockfish|seafood|calamari|worcestershire|caesar dressing|dashi|bonito)\b/i;
 const ANIMAL = /\b(eggs?|milk|cheeses?|yogh?urts?|whey|casein|cream|butter|honey|ghee|mayonnaise|paneer|custard|kefir|buttermilk|lactose|pesto|mayo|mayonnaise|meringues?|lassi|tzatziki|labneh|ricotta|mozzarella|feta|parmesan)\b/i;
 /** Plant foods whose names contain an animal word ("peanut butter", "soy milk", "eggplant" is fine already). */
@@ -96,7 +96,8 @@ export function fitsDiet(food: Pick<Food, 'name'> & { source?: string; sourceNot
   const ingredients = food.recipe ? food.recipe.ingredients.map((i) => i.name).join('; ') : /standard recipe|^Your recipe/i.test(food.sourceNote ?? '') ? (food.sourceNote ?? '').replace(/\([^)]*(version of|served with) [^)]*\)/, '') : ''; // "(vegan version of Goat pepper soup)" names the original dish, not an ingredient
   // Named as vegan / plant-based by its maker or recipe: trust that.
   if (/\b(vegan|plant-based|meatless)\b/i.test(food.name) && !ingredients) return true;
-  const text = `${food.name}; ${ingredients}`.replace(PLANT_ALIKE, ' ');
+  // A vegan or vegetarian recipe is judged by what's in it: "Vegan tigelle with prosciutto" is named after the dish it copies.
+  const text = `${ingredients && /^(vegan|vegetarian)\b/i.test(food.name) ? '' : food.name}; ${ingredients}`.replace(PLANT_ALIKE, ' ');
   if (MEAT.test(text)) return false;
   if (diet === 'pescatarian') return true;
   if (FISH.test(text)) return false;
