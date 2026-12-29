@@ -69,7 +69,7 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
   const page = Math.max(1, Math.min(50, Number(params.get('page')) || 1));
   const size = Math.max(5, Math.min(50, Number(params.get('size')) || 20));
   const want = new Set((params.get('sources') ?? 'usda,off').split(','));
-  const key = `q2:${q.toLowerCase()}|${page}|${size}|${[...want].sort().join(',')}`;
+  const key = `q3:${q.toLowerCase()}|${page}|${size}|${[...want].sort().join(',')}`;
   const hit = await cached(db, key).catch(() => null);
   if (hit) return reply(hit);
 
@@ -88,12 +88,15 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
   const live = interleave(u?.foods ?? [], o?.foods ?? []);
   const liveById = new Map(live.map((x) => [x.id, x]));
   let foods = dedupe([...(m?.foods ?? []).map((x) => liveById.get(x.id) ?? x), ...live]);
-  const failed = [!u && want.has('usda') && 'USDA', !o && want.has('off') && 'Open Food Facts'].filter(Boolean) as string[];
+  // Our database didn't answer (too slow or down): log it and don't save this page as complete.
+  const dbFailed = mine.status === 'rejected';
+  if (dbFailed) console.error('[foods] our food database did not answer:', String((mine.reason as Error)?.message ?? mine.reason).slice(0, 120));
+  const failed = [dbFailed && 'Nutivili food database', !u && want.has('usda') && 'USDA', !o && want.has('off') && 'Open Food Facts'].filter(Boolean) as string[];
   if (!u && !o && !m?.foods.length) foods = await fromStore(db, q, page, size).catch(() => []);
   const total = (u?.total ?? 0) + (o?.total ?? 0);
   // Why a source failed (status only, never the key) and whether a USDA key is configured: lets the owner check setup.
   const why = (x: PromiseSettledResult<unknown>) => (x.status === 'rejected' ? String((x.reason as Error)?.message ?? x.reason).slice(0, 60) : undefined);
-  const diagnostics = failed.length ? { usdaKey: usdaKeyCheck(), usda: why(usda), openFoodFacts: why(off) } : undefined;
+  const diagnostics = failed.length ? { usdaKey: usdaKeyCheck(), database: why(mine), usda: why(usda), openFoodFacts: why(off) } : undefined;
   const body = { foods, page, size, hasMore: !!m?.hasMore || page * half < Math.max(u?.total ?? 0, o?.total ?? 0), total, unavailable: failed, ...(diagnostics && { diagnostics }), attribution: ATTRIBUTION };
   // Don't keep a page cached for long if a source was down: try it again soon.
   if (!failed.length) await remember(db, key, body, foods).catch(() => undefined);

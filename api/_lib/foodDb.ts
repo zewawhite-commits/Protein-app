@@ -13,7 +13,8 @@ import type { ExtFood, ExtSource, Kind } from './foodSources.js';
 const SOURCE: Record<string, ExtSource> = {
   off: 'off', usda_sr: 'usda-sr', usda_foundation: 'usda-foundation', usda_fndds: 'usda-fndds', usda_branded: 'usda-branded',
 };
-const TIMEOUT_MS = 2500;
+// The database sleeps when idle; waking it and reading cold data can take a few seconds.
+const TIMEOUT_MS = 5000;
 
 /** Neon's HTTPS SQL endpoint for a connection string: the first label of the host becomes "api". */
 export function sqlEndpoint(conn: string): string | null {
@@ -83,10 +84,18 @@ const COLS = 'name, brand, barcode, category, food_form::text AS food_form, kcal
 // Recipes and the regional tables are already in the app itself; this adds everything else.
 const ONLY = `(source IN ('off', 'usda_sr', 'usda_foundation', 'usda_fndds', 'usda_branded'))`;
 
+const OFFICIAL = `(source IN ('usda_sr', 'usda_foundation', 'usda_fndds'))`;
+/** How many "starts with" and "contains" matches are ranked. Fixed, so every page ranks the same set. */
+const PREFIX_POOL = 300;
+const CONTAINS_POOL = 600;
+
 /**
- * Every word must appear in the name (uses the trigram index). Names that start with the search,
- * official tables and shorter (more generic) names come first. If nothing matches, a typo-tolerant
- * similarity search runs instead.
+ * Every word must appear in the name. Names that start with the search, official tables and shorter
+ * (more generic) names come first. If nothing matches, a typo-tolerant similarity search runs instead.
+ *
+ * A common word ("milk") matches tens of thousands of products, and reading them all to sort them takes
+ * seconds. So only a pool is ranked: every official match, the first names starting with the search, and
+ * a capped number of other matches. Searches with fewer matches than the caps still rank all of them.
  */
 export async function searchFoodDb(q: string, page: number, size: number, run: Query | null): Promise<{ foods: ExtFood[]; hasMore: boolean } | null> {
   if (!run) return null;
@@ -97,7 +106,12 @@ export async function searchFoodDb(q: string, page: number, size: number, run: Q
   const params: unknown[] = words.map((w) => `%${w}%`);
   const n = params.length;
   let rows = await run(
-    `SELECT ${COLS} FROM foods WHERE ${where} AND ${ONLY}
+    `WITH hits AS (
+       (SELECT id FROM foods WHERE ${where} AND ${OFFICIAL})
+       UNION (SELECT id FROM foods WHERE search_name LIKE $${n + 1} AND ${ONLY} ORDER BY search_name USING ~<~, id LIMIT ${PREFIX_POOL})
+       UNION (SELECT id FROM foods WHERE ${where} AND ${ONLY} ORDER BY id LIMIT ${CONTAINS_POOL})
+     )
+     SELECT ${COLS} FROM foods JOIN hits USING (id)
      ORDER BY (search_name LIKE $${n + 1}) DESC, is_verified DESC, length(search_name), id
      LIMIT $${n + 2} OFFSET $${n + 3}`,
     [...params, `${key}%`, size + 1, (page - 1) * size],

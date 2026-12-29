@@ -121,3 +121,25 @@ describe('USDA key setup', () => {
     expect(usdaKeyCheck()).toMatch(/missing/);
   });
 });
+
+describe('when our own food database does not answer', () => {
+  it('still shows the live results, reports it, and only caches the page briefly', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgresql://u:p@ep-test-123.us-east-2.aws.neon.tech/db');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const f = (async (url: string | URL) => {
+        const u = String(url);
+        if (u.includes('neon.tech')) throw new Error('This operation was aborted');
+        if (u.includes('api.nal.usda.gov')) return new Response(JSON.stringify({ foods: [usdaBranded], totalHits: 1 }), { status: 200 });
+        return new Response(JSON.stringify({ products: [offProduct], count: 1, hits: [offProduct] }), { status: 200 });
+      }) as unknown as typeof fetch;
+      const res = await foodsHandler(new Request('https://x.test/api/foods?q=yogurt'), f);
+      const d = await res.json();
+      expect(d.foods.length).toBeGreaterThan(0);
+      expect(d.unavailable).toEqual(['Nutivili food database']);
+      expect(res.headers.get('cache-control')).toBe('public, s-maxage=300');
+      expect(log).toHaveBeenCalledOnce();
+      expect(JSON.stringify(log.mock.calls)).not.toContain('postgresql');
+    } finally { log.mockRestore(); vi.unstubAllEnvs(); }
+  });
+});

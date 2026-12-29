@@ -32,6 +32,9 @@ describe('food database search', () => {
     const sent = JSON.parse(String(calls[0].init.body));
     expect(sent.params.slice(0, 3)).toEqual(['%greek%', '%yogurt%', 'greek yogurt%']);
     expect(sent.query).not.toContain('greek');
+    // Only a capped pool is ranked, so a common word doesn't read tens of thousands of rows.
+    expect(sent.query).toContain('LIMIT 300)');
+    expect(sent.query).toContain('LIMIT 600)');
     expect((calls[0].init.headers as Record<string, string>)['Neon-Connection-String']).toBe(CONN);
     expect(r!.foods.map((x) => x.id)).toEqual(['usda:2000123', 'usda:171477']);
     expect(r!.foods[0]).toMatchObject({ name: 'Greek Yogurt, Plain, Fage', kind: 'branded', source: 'usda-branded', portions: [{ label: '1 serving', grams: 170 }] });

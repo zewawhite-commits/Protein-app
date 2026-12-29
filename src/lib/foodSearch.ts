@@ -32,7 +32,7 @@ const toFood = (x: ExtFood): Food => ({
 });
 
 // ---------- small on-phone cache ----------
-const LS_KEY = 'nutivili-ext-search';
+const LS_KEY = 'nutivili-ext-search-2';
 const TTL = 3 * 24 * 3600 * 1000;
 const MAX = 40;
 const mem = new Map<string, { at: number; page: ExternalPage }>();
@@ -83,7 +83,8 @@ export async function searchExternal(query: string, page = 1, signal?: AbortSign
     const foods = page === 1 ? await searchProducts(q, signal) : [];
     out = { foods: foods.filter(notLocal), page, hasMore: false, unavailable: ['USDA'], via: 'direct' };
   }
-  if (out.foods.length) putCached(key, out);
+  // A page with a source missing isn't kept, so the next search can get the full results.
+  if (out.foods.length && !out.unavailable.length) putCached(key, out);
   return out;
 }
 
