@@ -10,8 +10,7 @@ import { haptic, toast } from './fx';
 const mealName = (m: string) => m.charAt(0).toUpperCase() + m.slice(1);
 
 /** Diary button + sheet: food deleted in the last 30 days, each one restorable to its day and meal. */
-export function RecentlyDeleted() {
-  const [open, setOpen] = useState(false);
+export function RecentlyDeleted({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [tick, setTick] = useState(0);
   const entries = useStore((s) => s.entries);
   const list = useMemo(() => {
@@ -30,18 +29,17 @@ export function RecentlyDeleted() {
 
   return (
     <>
-      <button onClick={() => { haptic(); setOpen(true); }} aria-label="Recently deleted" title="Recently deleted" className="grid h-8 w-8 place-items-center rounded-full bg-raised" data-testid="recently-deleted"><ArchiveRestore size={15} /></button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Recently deleted">
+      <Sheet open={open} onClose={onClose} title="Recently deleted">
         <p className="text-sm text-silver">Food you deleted in the last 30 days. Restore puts it back on the same day and meal.</p>
         {list.length === 0 ? (
-          <div className="mt-4 rounded-[22px] bg-surface px-5 py-8 text-center" style={{ boxShadow: 'var(--shadow)' }}>
+          <div className="mt-4 rounded-3xl bg-surface px-5 py-8 text-center" style={{ boxShadow: 'var(--shadow)' }}>
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-accent/10 text-accent"><ArchiveRestore size={22} /></span>
             <p className="mt-3 text-[15px] font-semibold">Nothing deleted recently</p>
             <p className="mt-1 text-sm text-silver">If you remove food by mistake, you’ll find it here.</p>
           </div>
         ) : (
           <>
-            <ul className="mt-4 divide-y divide-line overflow-hidden rounded-[22px] bg-surface" style={{ boxShadow: 'var(--shadow)' }} data-testid="trash-list">
+            <ul className="mt-4 divide-y divide-line overflow-hidden rounded-3xl bg-surface" style={{ boxShadow: 'var(--shadow)' }} data-testid="trash-list">
               {list.map((t, i) => (
                 <li key={t.entry.id} className="flex items-center gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">

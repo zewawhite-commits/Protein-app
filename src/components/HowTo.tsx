@@ -23,7 +23,7 @@ export function HowToPanel({ h, compact = false }: { h: HowTo; compact?: boolean
       <H>Starting position</H>
       <p className="mt-1">{h.start}</p>
       <H>Step by step</H>
-      <ol className="mt-1.5 space-y-2">{h.steps.map((s, i) => <li key={i} className="flex gap-2.5"><span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface text-[12px] font-bold">{i + 1}</span><span>{s}</span></li>)}</ol>
+      <ol className="mt-1.5 space-y-2">{h.steps.map((s, i) => <li key={i} className="flex gap-2.5"><span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface text-[13px] font-bold">{i + 1}</span><span>{s}</span></li>)}</ol>
       <H>Breathing</H>
       <p className="mt-1">{h.breathing}</p>
       <H>How many</H>

@@ -24,7 +24,6 @@ import { EXTRA_KEYS, NUTRIENTS } from '@/lib/nutrients';
 import { ironTarget } from '@/lib/iron';
 import { loggingStreak } from '@/lib/streak';
 import { PlanCheckSheet, PlanDueCard } from '@/components/PlanCheck';
-import { GroceryShortcut } from '@/components/GroceryShortcut';
 import { Suggestions } from '@/components/Suggestions';
 import { QuickActions } from '@/components/QuickActions';
 import { FoodSheet } from '@/components/FoodSheet';
@@ -101,7 +100,7 @@ export default function Today() {
       </header>
 
       {(goal > 400 || (profileWeight ?? 0) > 300) && (
-        <Link to="/profile?edit=1" className="mb-4 flex items-center gap-3 rounded-[22px] bg-danger/10 p-4 text-danger">
+        <Link to="/profile?edit=1" className="mb-4 flex items-center gap-3 rounded-3xl bg-danger/10 p-4 text-danger">
           <span className="flex-1 text-sm font-medium">Your daily target ({fmt(goal)} g) looks too high — your body weight may be mistyped. Tap to fix it.</span>
           <span className="rounded-full bg-danger px-3 py-1.5 text-xs font-semibold text-white">Fix</span>
         </Link>
@@ -113,13 +112,13 @@ export default function Today() {
       </div>
       <WeekStrip date={date} onSelect={setDate} />
       {!isToday && (
-        <div className="mt-4 flex items-center gap-3 rounded-[22px] bg-accent/10 px-4 py-3">
+        <div className="mt-4 flex items-center gap-3 rounded-3xl bg-accent/10 px-4 py-3">
           <span className="min-w-0 flex-1 text-[15px] font-semibold text-accent">{date > today ? 'Planning' : 'Viewing'} {fromKey(date).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
           <Link to={`/add?date=${date}`} className="shrink-0 rounded-full bg-accent px-3.5 py-1.5 text-sm font-bold text-white">{date > today ? '+ Plan food' : '+ Add food'}</Link>
           <button onClick={() => setDate(today)} className="shrink-0 text-sm font-semibold text-accent">Today</button>
         </div>
       )}
-      {date <= today && <div className="mt-4"><QuickActions dateQuery={isToday ? "" : `?date=${date}`} /></div>}
+      {date <= today && <div className="mb-4 mt-4"><QuickActions dateQuery={isToday ? "" : `?date=${date}`} /></div>}
       {isToday && <SwipeAway id="restored"><Restored /></SwipeAway>}
       {isToday && <SwipeAway id={`welcome-${date}`}><WelcomeBack /></SwipeAway>}
 
@@ -143,15 +142,14 @@ export default function Today() {
           </div>
         )}
         {isToday && <SwipeAway id={`plan-due-${date}`} className="mb-3"><PlanDueCard /></SwipeAway>}
-        {isToday && <SwipeAway id={`grocery-${date}`}><GroceryShortcut /></SwipeAway>}
         {entries.length === 0 && (
           <>
           <SwipeAway id={`empty-${date}`} close>
             <Link to={`/add${!isToday ? `?date=${date}` : ''}`} draggable={false} className="card flex items-center gap-4 p-4 pr-11 transition active:scale-[.99]" data-testid="empty-card">
-              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-primary text-on-primary"><Plus size={24} strokeWidth={2.6} /></span>
+              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary text-on-primary"><Plus size={24} strokeWidth={2.6} /></span>
               <span>
                 <span className="block font-semibold">You haven’t logged anything yet</span>
-                <span className="block text-sm font-medium text-silver">Tap + to scan, search or describe a meal. Swipe to hide.</span>
+                <span className="block text-sm font-medium text-silver">Say it, search for it or scan it.</span>
               </span>
             </Link>
           </SwipeAway>
@@ -205,12 +203,12 @@ function HeroCard({ totals, goal, targets, burned = 0, addBurned }: { totals: To
   // Nutivili AI's signature: an evergreen "fuel gauge" for the day.
   const pct = Math.max(0, Math.min(1, kcalPct));
   return (
-    <section className="mt-3 overflow-hidden rounded-[24px] px-4 pb-3 pt-3 text-white" data-testid="hero" style={{ background: 'linear-gradient(140deg, rgb(var(--hero-a)) 0%, rgb(var(--hero-b)) 60%, rgb(var(--hero-c)) 100%)', boxShadow: '0 14px 30px -14px rgb(var(--hero-b) / 0.55)' }}>
+    <section className="mt-3 overflow-hidden rounded-3xl px-4 pb-3 pt-3 text-white" data-testid="hero" style={{ background: 'linear-gradient(140deg, rgb(var(--hero-a)) 0%, rgb(var(--hero-b)) 60%, rgb(var(--hero-c)) 100%)', boxShadow: '0 14px 30px -14px rgb(var(--hero-b) / 0.55)' }}>
       <div className="relative mx-auto w-[150px]">
         <Gauge pct={pct} over={over} hasGoal={!!targets} />
         <div className="absolute inset-x-0 bottom-0 text-center">
-          <CountUp value={showLeft ? Math.abs(Math.round(kcalLeft)) : Math.round(totals.kcal)} className={cx('num font-extrabold leading-none', Math.abs(kcalLeft) >= 10000 ? 'text-[24px]' : 'text-[28px]')} />
-          <p className="text-[11.5px] font-semibold opacity-90">{showLeft ? (over ? `${unitWord} over` : `${unitWord} left`) : `${unitWord} eaten`}</p>
+          <CountUp value={showLeft ? Math.abs(Math.round(kcalLeft)) : Math.round(totals.kcal)} className={cx('num font-extrabold leading-none', Math.abs(kcalLeft) >= 10000 ? 'text-[22px]' : 'text-[28px]')} />
+          <p className="text-[11px] font-semibold opacity-90">{showLeft ? (over ? `${unitWord} over` : `${unitWord} left`) : `${unitWord} eaten`}</p>
         </div>
       </div>
       {targets ? (
@@ -225,7 +223,7 @@ function HeroCard({ totals, goal, targets, burned = 0, addBurned }: { totals: To
         <Link to="/profile?edit=1" className="mt-3 block text-center text-sm font-semibold underline">Add height & age for a calorie goal</Link>
       )}
       {totals.incomplete.kcal && (
-        <p className="mt-2 text-center text-[12px] leading-snug opacity-90">* Some food you logged has no calorie value in its source data, so this total may be low. Tap the food to check or add values.</p>
+        <p className="mt-2 text-center text-[13px] leading-snug opacity-90">* Some food you logged has no calorie value in its source data, so this total may be low. Tap the food to check or add values.</p>
       )}
       {totals.protein >= goal && goal > 0 && (
         <p className="mt-2 flex items-center justify-center gap-1.5 text-xs font-semibold"><Check size={13} strokeWidth={3} /> Protein goal hit</p>
@@ -234,7 +232,7 @@ function HeroCard({ totals, goal, targets, burned = 0, addBurned }: { totals: To
         {targets ? (
           <div className="flex rounded-full bg-white/15 p-0.5" role="group" aria-label="Show calories">
             {(['eaten', 'left'] as const).map((v) => (
-              <button key={v} onClick={() => updateSettings({ dashView: v })} aria-pressed={view === v} className={cx('h-7 rounded-full px-3 text-[12.5px] font-semibold transition', view === v ? 'bg-white text-[rgb(var(--hero-b))]' : 'text-white/90')}>{v === 'eaten' ? 'Consumed' : 'Remaining'}</button>
+              <button key={v} onClick={() => updateSettings({ dashView: v })} aria-pressed={view === v} className={cx('h-10 rounded-full px-4 text-[13px] font-semibold transition', view === v ? 'bg-white text-[rgb(var(--hero-b))]' : 'text-white/90')}>{v === 'eaten' ? 'Consumed' : 'Remaining'}</button>
             ))}
           </div>
         ) : <span />}
@@ -280,7 +278,7 @@ function WeekStrip({ date, onSelect }: { date: string; onSelect: (d: string) => 
         const planned = future && entries.some((e) => e.date === d && e.planned);
         return (
           <button key={d} onClick={() => { haptic(); onSelect(d); }} aria-label={`${fromKey(d).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${isToday ? ' (today)' : future ? ' (plan meals)' : ''}`} className="relative flex flex-col items-center gap-2">
-            <span className={cx('text-[12px] font-semibold', isToday ? 'text-accent' : sel ? 'text-ink' : 'text-dim')}>
+            <span className={cx('text-[13px] font-semibold', isToday ? 'text-accent' : sel ? 'text-ink' : 'text-dim')}>
               {isToday ? 'Today' : fromKey(d).toLocaleDateString(undefined, { weekday: 'short' })}
             </span>
             <Ring value={future ? 0 : v} size={40} stroke={3} dashed={future || v === 0} color={hit ? 'accent' : 'ink'} track="line">
@@ -389,23 +387,21 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
     updateSettings({ homeNutrients: next, ...(pri?.length ? { priorityNutrients: [...next, ...pri.filter((x) => !next.includes(x) && x !== k)] } : {}) });
   };
   const needle = search.trim().toLowerCase();
-  // Calories first and on their own, then the person's four.
+  // Calories are the big number in the card above, so only the person's four are listed here.
   const kcalItem = { label: 'Calories', eaten: totals.kcal, target: targets?.kcal ?? 0, color: 'rgb(var(--accent))', icon: Flame, unit: ' kcal', limit: false, incomplete: totals.incomplete.kcal };
   const groups: { title: string; rows: [string, typeof kcalItem][] }[] = [
-    { title: 'Calories', rows: [['kcal', kcalItem]] },
     { title: 'Nutrients', rows: (simple ? (['protein'] as HomeNutrient[]) : saved).filter((k) => catalogue[k]).map((k) => [k, catalogue[k] as typeof kcalItem]) },
   ];
   return (
     <div className="card mt-3 p-4" data-testid="nutrition-overview">
       {!simple && (
         <div className="mb-2.5 flex items-center justify-between gap-2">
-          <p className="text-[16px] font-bold">Nutrition overview</p>
+          <p className="text-[17px] font-bold">Nutrition overview</p>
           <button onClick={() => setPicking(true)} className="hit text-[13px] font-semibold text-accent" data-testid="choose-nutrients">Choose what shows</button>
         </div>
       )}
       {groups.map((g, gi) => (
       <div key={g.title} className={cx(gi > 0 && 'mt-3.5 border-t border-line pt-3')} data-testid={`overview-${g.title.toLowerCase().replace(/ /g, '-')}`}>
-      <p className="mb-2 text-[12px] font-bold uppercase tracking-wide text-silver">{g.title}</p>
       <div className="space-y-2.5">
       {g.rows.map(([key, m]) => {
         const left = m.target - m.eaten;
@@ -432,7 +428,7 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
       </div>
       </div>
       ))}
-      <Link to={`/history?date=${date}&focus=nutrients`} className="mt-3 block text-center text-[14px] font-semibold text-accent" data-testid="view-all-nutrients">View all nutrients ›</Link>
+      <Link to={`/history?date=${date}&focus=nutrients`} className="hit mt-3 block text-center text-[14px] font-semibold text-accent" data-testid="view-all-nutrients">View all nutrients ›</Link>
       {!simple && (
         <>
           <Sheet open={picking} onClose={() => { setPicking(false); setSearch(''); }} title="Nutrients on Home">
@@ -548,12 +544,11 @@ function Greeting({ name }: { name?: string }) {
   const h = new Date().getHours();
   const hello = h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   return (
-    <div className="mt-4 flex items-start justify-between gap-3" data-testid="home-greeting">
+    <div className="mt-4 flex items-center justify-between gap-3" data-testid="home-greeting">
       <div className="min-w-0">
-        <p className="text-[24px] font-extrabold leading-tight tracking-tight">Welcome back{first ? `, ${first}` : ''}</p>
-        <p className="mt-0.5 text-[14px] text-silver">{hello}! Here’s your day.</p>
-      </div>
-      <ColourDots className="mt-1" />
+        <p className="page-title">{hello}{first ? `, ${first}` : ''}</p>
+              </div>
+      <ColourDots />
     </div>
   );
 }

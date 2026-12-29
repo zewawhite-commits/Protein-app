@@ -104,7 +104,7 @@ export default function Premium() {
             <span key={i} className="grid h-16 w-16 place-items-center rounded-full bg-primary text-on-primary ring-4 ring-bg"><Icon size={26} strokeWidth={2} /></span>
           ))}
         </div>
-        <h1 className="mt-5 text-[32px] font-extrabold leading-[1.1] tracking-tight">Reach your goal faster</h1>
+        <h1 className="mt-5 text-[28px] font-extrabold leading-[1.1] tracking-tight">Reach your goal faster</h1>
         <p className="mx-auto mt-2 max-w-sm text-[15px] text-silver">Snap any meal, chat with your AI coach, and get workout guides, recipes and eating plans built for you. Nutrition numbers always come from real food records.</p>
       </div>
 
@@ -129,7 +129,7 @@ export default function Premium() {
           <TrialCard className="mb-4" />
           {accountsEnabled && !session && (
             <div className="card mb-4 p-5">
-              <p className="text-[16px] font-bold">Try Plus free for 3 days</p>
+              <p className="text-[17px] font-bold">Try Plus free for 3 days</p>
               <p className="mb-3 mt-1 text-sm text-silver">Create a free account to start — no card needed.</p>
               <SignInButtons />
             </div>
@@ -142,7 +142,7 @@ export default function Premium() {
               <div key={t.name} className={cx('card p-5', t.best && 'ring-2 ring-ink')}>
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="flex items-center gap-2 text-[18px] font-extrabold">{t.name}{t.best && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-on-primary">Most popular</span>}</p>
+                    <p className="flex items-center gap-2 text-[17px] font-extrabold">{t.name}{t.best && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-on-primary">Most popular</span>}</p>
                     {t.tier && <p className="mt-2 text-sm font-bold">Everything in Free, plus:</p>}
                     <ul className="mt-2 space-y-1 text-sm text-silver">{t.perks.map((x) => <li key={x} className="flex items-center gap-2"><Check size={15} className="text-accent" strokeWidth={3} />{x}</li>)}</ul>
                   </div>
@@ -238,13 +238,13 @@ function TierCard({ tier, selected, onClick, price, sub, badge, scans }: { tier:
     <button
       onClick={onClick}
       disabled={!onClick}
-      className={cx('rounded-[24px] border-2 bg-surface p-4 text-left transition', selected ? 'border-ink' : 'border-transparent', !onClick && 'opacity-80')}
+      className={cx('rounded-3xl border-2 bg-surface p-4 text-left transition', selected ? 'border-ink' : 'border-transparent', !onClick && 'opacity-80')}
       style={{ boxShadow: 'var(--shadow)' }}
     >
       <div className="flex items-start justify-between gap-3">
         <span className="flex items-center gap-2 text-lg font-semibold">
           {info.name}
-          {badge && <span className="rounded-full bg-accent px-2 py-0.5 text-[12px] font-semibold text-white">{badge}</span>}
+          {badge && <span className="rounded-full bg-accent px-2 py-0.5 text-[13px] font-semibold text-white">{badge}</span>}
         </span>
         <span className="text-right">
           <span className="num block text-xl font-bold">{price}</span>
@@ -270,7 +270,7 @@ function Welcome({ tier, onDone }: { tier: Tier; onDone: () => void }) {
     <div className="animate-fade-up pb-10 pt-8">
       <div className="text-center">
         <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-accent text-white"><Check size={40} strokeWidth={3} /></span>
-        <h1 className="mt-5 text-[30px] font-extrabold leading-tight tracking-tight">Welcome to {name}!</h1>
+        <h1 className="mt-5 text-[28px] font-extrabold leading-tight tracking-tight">Welcome to {name}!</h1>
         <p className="mx-auto mt-2 max-w-sm text-[15px] text-silver">Everything below is switched on for your account, on every device you sign in to.</p>
       </div>
       <div className="card mt-6 space-y-3 p-5">

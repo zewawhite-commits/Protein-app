@@ -64,7 +64,7 @@ function FastSheet({ open, onClose, running, onStart }: { open: boolean; onClose
           </div>
           <label className="mt-4 block"><span className="text-[14px] text-silver">Started (your last meal)</span><input type="datetime-local" className="field mt-1" value={from} max={toLocalInput(Date.now())} onChange={(e) => setFrom(e.target.value)} /></label>
           <button onClick={() => { const t = new Date(from).getTime(); onStart(goal, Number.isFinite(t) && t <= Date.now() ? t : Date.now()); haptic(15); toast(`${goal}-hour fast started`); onClose(); }} className="btn-primary mt-4 w-full">Start {goal}-hour fast</button>
-          <p className="mt-2 text-[12px] leading-relaxed text-dim">Fasting isn’t right for everyone. Skip it if you’re pregnant, breastfeeding, under 18, diabetic or have a history of disordered eating, and check with a doctor if unsure.</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-dim">Fasting isn’t right for everyone. Skip it if you’re pregnant, breastfeeding, under 18, diabetic or have a history of disordered eating, and check with a doctor if unsure.</p>
         </>
       )}
       <p className="mt-5 text-[15px] font-bold">Past fasts</p>

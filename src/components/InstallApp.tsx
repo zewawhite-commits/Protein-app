@@ -10,9 +10,9 @@ const DISMISS = 'provora-install-dismissed';
 function IOSSteps() {
   return (
     <ol className="mt-3 space-y-2 text-[14px]">
-      <li className="flex items-center gap-2.5"><span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-[12px] font-bold text-white">1</span>Tap <Share size={16} className="text-accent" aria-label="Share" /> <b>Share</b> at the bottom of Safari</li>
-      <li className="flex items-center gap-2.5"><span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-[12px] font-bold text-white">2</span>Scroll and tap <SquarePlus size={16} className="text-accent" aria-hidden /> <b>Add to Home Screen</b></li>
-      <li className="flex items-center gap-2.5"><span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-[12px] font-bold text-white">3</span>Tap <b>Add</b> — Nutivili AI appears with your apps</li>
+      <li className="flex items-center gap-2.5"><span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-bold text-white">1</span>Tap <Share size={16} className="text-accent" aria-label="Share" /> <b>Share</b> at the bottom of Safari</li>
+      <li className="flex items-center gap-2.5"><span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-bold text-white">2</span>Scroll and tap <SquarePlus size={16} className="text-accent" aria-hidden /> <b>Add to Home Screen</b></li>
+      <li className="flex items-center gap-2.5"><span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-bold text-white">3</span>Tap <b>Add</b> — Nutivili AI appears with your apps</li>
     </ol>
   );
 }

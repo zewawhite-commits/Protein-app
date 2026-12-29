@@ -52,7 +52,7 @@ export function ShareRecipeSheet({ food, open, onClose }: { food: CustomFood; op
   const rows: { icon: React.ReactNode; label: string; run: () => void }[] = [
     { icon: <Link2 size={20} />, label: 'Copy link', run: () => void withLink(async (u) => { await navigator.clipboard.writeText(u); toast('Link copied'); onClose(); }) },
     { icon: <Code2 size={20} />, label: 'Embed', run: () => void withLink(async (u) => { await navigator.clipboard.writeText(`<a href="${u}">${food.name} on Nutivili AI</a>`); toast('Embed code copied'); onClose(); }) },
-    { icon: <span className="text-[19px] font-black leading-none">𝕏</span>, label: 'X', run: () => void withLink((u) => { window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(u)}`, '_blank', 'noopener'); }) },
+    { icon: <span className="text-[17px] font-black leading-none">𝕏</span>, label: 'X', run: () => void withLink((u) => { window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(u)}`, '_blank', 'noopener'); }) },
     { icon: <WhatsAppIcon />, label: 'WhatsApp', run: () => void withLink((u) => { window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${u}`)}`, '_blank', 'noopener'); }) },
     { icon: <Mail size={20} />, label: 'Send in Messages', run: () => { onClose(); nav(`/messages?recipe=${encodeURIComponent(food.id)}`); } },
     { icon: <Users size={20} />, label: 'Post to the feed', run: () => { onClose(); nav(`/feed?recipe=${encodeURIComponent(food.id)}`); } },
@@ -60,9 +60,9 @@ export function ShareRecipeSheet({ food, open, onClose }: { food: CustomFood; op
   ];
   return (
     <Sheet open={open} onClose={onClose} title="Share recipe">
-      <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface" style={{ boxShadow: 'var(--shadow)' }}>
+      <div className="divide-y divide-line overflow-hidden rounded-3xl bg-surface" style={{ boxShadow: 'var(--shadow)' }}>
         {rows.map((r) => (
-          <button key={r.label} disabled={busy} onClick={() => { haptic(); r.run(); }} className="flex w-full items-center gap-4 px-5 py-4 text-left text-[16px] font-medium transition active:bg-raised">
+          <button key={r.label} disabled={busy} onClick={() => { haptic(); r.run(); }} className="flex w-full items-center gap-4 px-5 py-4 text-left text-[17px] font-medium transition active:bg-raised">
             <span className="grid w-6 place-items-center">{r.icon}</span>{r.label}
           </button>
         ))}

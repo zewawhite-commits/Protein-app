@@ -93,7 +93,7 @@ export function RecipeView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
       )}
       <PlanBadge needs="plus" what="Personalised recipes made for your goals" free="2 a month on Free" />
       <section className="card p-5">
-        <p className="text-[19px] font-bold tracking-tight">Create a recipe with AI</p>
+        <p className="text-[17px] font-bold tracking-tight">Create a recipe with AI</p>
         <p className="mt-0.5 text-sm text-silver">Tell it what you have or fancy. It’s built around your targets and diet; nutrition comes from real food data.</p>
         <label className="relative mt-4 block">
           <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-silver" />
@@ -191,10 +191,10 @@ function RecipeCard({ recipe, savedId, onSave, onDelete }: { recipe: Recipe; sav
               <button onClick={onSave} className="grid h-10 w-10 place-items-center rounded-full bg-surface text-accent" style={{ boxShadow: 'var(--shadow)' }} aria-label="Save recipe"><Bookmark size={17} /></button>
             )}
           </div>
-          <span className="block w-20 overflow-hidden rounded-[26px]" style={{ boxShadow: 'var(--shadow)' }}>
+          <span className="block w-20 overflow-hidden rounded-3xl" style={{ boxShadow: 'var(--shadow)' }}>
             <FoodVisual name={`${recipe.title} ${recipe.ingredients[0]?.name ?? ''}`} size={80} />
           </span>
-          <p className="mt-4 pr-12 text-[24px] font-extrabold leading-tight tracking-tight">{recipe.title}</p>
+          <p className="mt-4 pr-12 text-[22px] font-extrabold leading-tight tracking-tight">{recipe.title}</p>
           <div className="mt-2.5 flex flex-wrap gap-1.5 text-[13px] font-semibold text-ink/75">
             {recipe.cuisine && <span className="rounded-full bg-surface px-3 py-1">{recipe.cuisine}</span>}
             <span className="flex items-center gap-1 rounded-full bg-surface px-3 py-1"><Clock size={13} /> {recipe.minutes} min</span>
@@ -205,7 +205,7 @@ function RecipeCard({ recipe, savedId, onSave, onDelete }: { recipe: Recipe; sav
         <div className="mt-4 grid grid-cols-4 gap-2 text-center">
           {([['kcal', per.kcal, 'Calories'], ['g', per.protein, 'Protein'], ['g', per.carbs, 'Carbs'], ['g', per.fat, 'Fat']] as const).map(([u, v, l]) => (
             <div key={l} className="rounded-2xl bg-raised py-3">
-              <p className="num text-[18px] font-extrabold">{fmt(v)}{u === 'g' ? 'g' : ''}</p>
+              <p className="num text-[17px] font-extrabold">{fmt(v)}{u === 'g' ? 'g' : ''}</p>
               <p className="text-xs text-silver">{l}</p>
             </div>
           ))}

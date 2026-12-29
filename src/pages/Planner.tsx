@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Copy, Layers, Lock, Plus, Repeat, ShoppingBasket, Trash2 } from 'lucide-react';
+import { BookOpen, Check, ChevronLeft, ChevronRight, Copy, Layers, Lock, Plus, Repeat, ShoppingBasket, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
 import { addDays, fromKey, todayKey, weekOf } from '@/lib/dates';
@@ -67,10 +68,10 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
         {!embedded && <Header onBack={() => goBack(nav, '/coach?view=plan&sub=week')} />}
         <div className="card p-6 text-center">
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-primary/12 text-primary"><Lock size={24} /></span>
-          <p className="mt-3 text-[19px] font-bold">Plan your whole week with Plus</p>
-          <p className="mt-1 text-[15px] text-silver">Breakfast, lunch, dinner and snacks for seven days, nutrition totals before you eat, a grocery list in one tap, and “Log as eaten” when you have it.</p>
+          <p className="mt-3 text-[17px] font-bold">Plan your whole week with Plus</p>
+          <p className="mt-1 text-[15px] text-silver">Seven days of meals with totals and a grocery list.</p>
           <Link to="/premium" className="btn-primary mt-5 w-full">Explore Plus</Link>
-          <p className="mt-3 text-[13px] text-dim">On Free you can still plan any single future day from Home: tap a day in the week strip, then “+ Plan food”.</p>
+          <p className="mt-3 text-[13px] text-dim">Free: tap a future day on Home to plan it.</p>
         </div>
         <WeekGrocery from={week[0]} to={week[6]} />
       </div>
@@ -105,9 +106,9 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
         {week.map((d) => {
           const n = planned.filter((e) => e.date === d).length;
           return (
-            <button key={d} role="tab" aria-selected={d === day} onClick={() => { haptic(); setDay(d); }} className={cx('flex flex-col items-center rounded-2xl py-2 text-[12px] font-semibold', d === day ? 'bg-primary text-on-primary' : 'bg-surface')}>
+            <button key={d} role="tab" aria-selected={d === day} onClick={() => { haptic(); setDay(d); }} className={cx('flex flex-col items-center rounded-2xl py-2 text-[13px] font-semibold', d === day ? 'bg-primary text-on-primary' : 'bg-surface')}>
               {fromKey(d).toLocaleDateString(undefined, { weekday: 'short' })}
-              <span className="num text-[16px] font-extrabold">{fromKey(d).getDate()}</span>
+              <span className="num text-[17px] font-extrabold">{fromKey(d).getDate()}</span>
               <span className={cx('mt-0.5 h-1.5 w-1.5 rounded-full', n ? (d === day ? 'bg-on-primary' : 'bg-primary') : 'bg-transparent')} />
             </button>
           );
@@ -118,7 +119,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
         <p className="text-[13px] font-semibold text-silver">{fromKey(day).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} · planned</p>
         <div className="mt-2 grid grid-cols-4 gap-2 text-center">
           {([['kcal', t.kcal, targets?.kcal], ['Protein', t.protein, goal], ['Carbs', t.carbs, targets?.carbs], ['Fat', t.fat, targets?.fat]] as const).map(([l, v, tg]) => (
-            <div key={l} className="rounded-2xl bg-raised py-2"><p className="num text-[16px] font-extrabold">{fmt(v)}{l === 'kcal' ? '' : 'g'}</p><p className="text-[11px] text-silver">{l}{tg ? ` / ${fmt(tg)}` : ''}</p></div>
+            <div key={l} className="rounded-2xl bg-raised py-2"><p className="num text-[17px] font-extrabold">{fmt(v)}{l === 'kcal' ? '' : 'g'}</p><p className="text-[11px] text-silver">{l}{tg ? ` / ${fmt(tg)}` : ''}</p></div>
           ))}
         </div>
         {pva.hasPlan && (
@@ -173,7 +174,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
         );
       })}
       <WeekGrocery from={week[0]} to={week[6]} />
-      <p className="mt-6 text-[12px] leading-relaxed text-dim">Planned food isn’t counted as eaten. When you have it, tap “Did you make it?” and enter how much you ate: your diary gets what you actually ate, and the plan keeps what you planned.</p>
+      <p className="mt-6 text-[13px] leading-relaxed text-dim">Planned food isn’t counted as eaten. When you have it, tap “Did you make it?” and enter how much you ate: your diary gets what you actually ate, and the plan keeps what you planned.</p>
 
       <Sheet open={!!copyFrom} onClose={() => setCopyFrom(null)} title="Copy this day to…">
         <div className="grid gap-2">
@@ -189,8 +190,8 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
 function Header({ onBack, onShop }: { onBack: () => void; onShop?: () => void }) {
   return (
     <header className="pt-safe flex items-center gap-3 pb-4">
-      <button onClick={onBack} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-      <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Meal planner</h1>
+      <BackButton onClick={onBack} />
+      <h1 className="flex-1 page-title">Meal planner</h1>
       {onShop && <button onClick={onShop} className="chip !h-10"><ShoppingBasket size={15} /> Grocery list</button>}
     </header>
   );

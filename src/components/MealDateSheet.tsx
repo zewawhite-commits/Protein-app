@@ -28,7 +28,7 @@ export function MealDateSheet({ open, onClose, title, cta, date: date0, meal: me
     : [{ k: addDays(today, -1), l: 'Yesterday' }, { k: today, l: 'Today' }];
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      <div className="px-5" data-testid="meal-date-sheet">
+      <div className="" data-testid="meal-date-sheet">
         {children}
         <p className="text-[14px] font-semibold">Which meal?</p>
         <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Meal">

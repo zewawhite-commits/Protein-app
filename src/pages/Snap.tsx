@@ -5,7 +5,8 @@ import { MenuFits } from '@/components/MenuFits';
 import { PHOTO_ONLY } from '@/lib/photoDiary';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Check, ChevronRight, CircleCheck, Crown, Droplet, Drumstick, Flame, Minus, Pencil, Plus, Wheat, Focus, ImagePlus, Loader2, Mic, RotateCcw, ScanBarcode, ScanLine, ScanSearch, ScanText, Search, X, Zap } from 'lucide-react';
+import { BackButton } from '@/components/BackHeader';
+import { BookOpen, Check, ChevronRight, CircleCheck, Crown, Droplet, Drumstick, Flame, Minus, Pencil, Plus, Wheat, Focus, ImagePlus, Loader2, Mic, RotateCcw, ScanBarcode, ScanLine, ScanSearch, ScanText, Search, X, Zap } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useFoodDb, usePhotoUrl } from '@/lib/hooks';
 import { deletePhoto, getPhoto, resizeImage, savePhoto } from '@/lib/photos';
@@ -348,9 +349,9 @@ export default function Snap() {
     return (
       <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-12">
         <header className="pt-safe flex items-center pb-4">
-          <button onClick={back} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+          <BackButton onClick={back} />
         </header>
-        <h1 className="text-[30px] font-extrabold leading-tight tracking-tight">Sign in to use AI</h1>
+        <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">Sign in to use AI</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-silver">A free account gets 3 AI scans a day, and keeps your log safe on any phone.</p>
         <div className="card mt-6 p-5"><SignInButtons /></div>
         <Link to={manualUrl()} className="btn-ghost mt-3 w-full">Search foods instead — always free</Link>
@@ -362,9 +363,9 @@ export default function Snap() {
     return (
       <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-12">
         <header className="pt-safe flex items-center pb-4">
-          <button onClick={back} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+          <BackButton onClick={back} />
         </header>
-        <h1 className="text-[30px] font-extrabold leading-tight tracking-tight">Describe your meal</h1>
+        <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">Describe your meal</h1>
         <p className="mt-1 text-[15px] text-silver">Type or say what you ate — at home or eating out. We’ll find each food; you check the amounts.</p>
         <textarea autoFocus value={described} onChange={(e) => setDescribed(e.target.value)} maxLength={500} rows={4} placeholder="e.g. 2 scrambled eggs, a slice of wholemeal toast and a latte" className="field mt-5 !h-auto resize-none py-4 text-[17px]" />
         <div className="mt-3 flex flex-wrap gap-2">
@@ -458,7 +459,7 @@ export default function Snap() {
         </button>
       </header>
 
-      <div className={cx('relative overflow-hidden rounded-[28px] bg-raised', !photoUrl && 'h-16')} style={photoUrl ? { aspectRatio: '4 / 3' } : undefined}>
+      <div className={cx('relative overflow-hidden rounded-3xl bg-raised', !photoUrl && 'h-16')} style={photoUrl ? { aspectRatio: '4 / 3' } : undefined}>
         {photoUrl && <img src={photoUrl} alt="Your meal" className="h-full w-full object-cover" />}
         {phase === 'analyzing' && (
           <div className="absolute inset-0 overflow-hidden bg-black/30">
@@ -478,7 +479,7 @@ export default function Snap() {
       {phase === 'results' && (
         <>
           {quality === 'poor' ? (
-            <div role="alert" className="mt-4 rounded-[20px] bg-warn/10 p-4 text-warn">
+            <div role="alert" className="mt-4 rounded-3xl bg-warn/10 p-4 text-warn">
               <p className="text-[15px] font-bold">This photo is hard to estimate from</p>
               <p className="mt-1 text-[14px] leading-relaxed">{note || 'It’s too dark, blurred or cropped to judge portions.'} The foods below may be right, but weigh them or retake the photo for better numbers.</p>
               <button onClick={retake} className="mt-3 flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold text-ink"><RotateCcw size={15} /> Retake photo</button>
@@ -571,7 +572,7 @@ export default function Snap() {
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {hl.map((h) => <span key={h.text} className={cx('rounded-full px-2.5 py-1 text-[13px] font-semibold', h.tone === 'good' ? 'bg-accent/10 text-accent' : h.tone === 'watch' ? 'bg-warn/15 text-warn' : 'bg-surface')}>{h.text}</span>)}
                 </div>
-                <p className="mt-2 text-[12px] text-dim">Per 100 {label.unit}, using the UK traffic-light thresholds. Fine in a balanced day — just good to know.</p>
+                <p className="mt-2 text-[13px] text-dim">Per 100 {label.unit}, using the UK traffic-light thresholds. Fine in a balanced day — just good to know.</p>
               </div>
             ); })()}
             {(() => {
@@ -686,8 +687,8 @@ function ItemCard({ match, done, quality, onPick, onMethod, manualUrl, onLogIngr
           {sub && <p className="mt-0.5 text-xs font-medium text-silver">{sub}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {item.confidence !== 'high' && <span className={cx('rounded-full px-2.5 py-1 text-[12px] font-semibold', item.confidence === 'low' ? 'bg-warn/15 text-warn' : 'bg-raised text-silver')} title="How sure the AI is about what this food is">{item.confidence === 'low' ? 'Food: not sure — check' : 'Food: fairly sure'}</span>}
-          {item.estimatedGrams > 0 && <span className="rounded-full border border-dashed border-silver/50 px-2.5 py-1 text-[12px] font-medium text-silver" title="AI estimate from the photo — weigh it for the real number">~{item.estimatedGrams} g</span>}
+          {item.confidence !== 'high' && <span className={cx('rounded-full px-2.5 py-1 text-[13px] font-semibold', item.confidence === 'low' ? 'bg-warn/15 text-warn' : 'bg-raised text-silver')} title="How sure the AI is about what this food is">{item.confidence === 'low' ? 'Food: not sure — check' : 'Food: fairly sure'}</span>}
+          {item.estimatedGrams > 0 && <span className="rounded-full border border-dashed border-silver/50 px-2.5 py-1 text-[13px] font-medium text-silver" title="AI estimate from the photo — weigh it for the real number">~{item.estimatedGrams} g</span>}
           {done && <span className="grid h-7 w-7 place-items-center rounded-full bg-accent text-white"><Check size={15} strokeWidth={3} /></span>}
         </div>
       </div>
@@ -727,15 +728,15 @@ function ItemCard({ match, done, quality, onPick, onMethod, manualUrl, onLogIngr
                 <FoodVisual name={f.name} category={f.category} fdcId={f.fdcId} size={42} />
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-2 text-sm font-semibold leading-snug">{title}</p>
-                  <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] font-medium text-silver">
+                  <p className="mt-0.5 flex items-center gap-1.5 truncate text-[13px] font-medium text-silver">
                     <StateBadge state={f.state} />
                     <AllergyTag food={f} />
                     {detail && <span className="truncate">· {detail}</span>}
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="num text-[15px] font-bold leading-none">{f.per100.kcal != null ? fmt(f.per100.kcal) : '–'}<span className="text-[12px] text-silver"> kcal</span></p>
-                  <p className="num mt-0.5 text-[12px] text-dim">{fmt(f.per100.protein, 1)}g protein /100g</p>
+                  <p className="num text-[15px] font-bold leading-none">{f.per100.kcal != null ? fmt(f.per100.kcal) : '–'}<span className="text-[13px] text-silver"> kcal</span></p>
+                  <p className="num mt-0.5 text-[13px] text-dim">{fmt(f.per100.protein, 1)}g protein /100g</p>
                 </div>
                 <ChevronRight size={15} className="text-dim" />
               </button>
@@ -855,7 +856,7 @@ function Camera({ onClose, onCapture, onCaptureMany, mode, onMode, onBarcode, on
       {/* Framing guide */}
       {live === 'on' && (
         <div className="pointer-events-none absolute inset-x-8 top-[18%] bottom-[30%]">
-          {['left-0 top-0 border-l-[3px] border-t-[3px] rounded-tl-[22px]', 'right-0 top-0 border-r-[3px] border-t-[3px] rounded-tr-[22px]', 'left-0 bottom-0 border-l-[3px] border-b-[3px] rounded-bl-[22px]', 'right-0 bottom-0 border-r-[3px] border-b-[3px] rounded-br-[22px]'].map((c) => (
+          {['left-0 top-0 border-l-[3px] border-t-[3px] rounded-tl-3xl', 'right-0 top-0 border-r-[3px] border-t-[3px] rounded-tr-3xl', 'left-0 bottom-0 border-l-[3px] border-b-[3px] rounded-bl-3xl', 'right-0 bottom-0 border-r-[3px] border-b-[3px] rounded-br-3xl'].map((c) => (
             <span key={c} className={cx('absolute h-10 w-10 border-white/90', c)} />
           ))}
         </div>
@@ -913,7 +914,7 @@ function Camera({ onClose, onCapture, onCaptureMany, mode, onMode, onBarcode, on
             <button
               key={m}
               onClick={() => (m === 'barcode' ? onBarcode() : m === 'library' ? fileRef.current?.click() : onMode(m))}
-              className={cx('flex flex-col items-center gap-1 rounded-2xl py-2.5 text-[12px] font-semibold backdrop-blur-md transition active:scale-95', on ? 'bg-white text-black' : 'bg-black/45 text-white')}
+              className={cx('flex flex-col items-center gap-1 rounded-2xl py-2.5 text-[13px] font-semibold backdrop-blur-md transition active:scale-95', on ? 'bg-white text-black' : 'bg-black/45 text-white')}
               aria-pressed={on}
             >
               <Icon size={19} /> {label}
@@ -950,14 +951,14 @@ function IngredientList({ match, onLog }: { match: MatchedItem; onLog: (rows: { 
   const total = ready.reduce((sum, r) => sum + (r.options[r.choice].per100.protein * Number(r.grams)) / 100, 0);
   return (
     <div className="mt-3 space-y-2">
-      <p className="text-[12px] text-silver">Untick what isn’t in your dish, pick the closest match and enter what you used (edible weight).</p>
+      <p className="text-[13px] text-silver">Untick what isn’t in your dish, pick the closest match and enter what you used (edible weight).</p>
       {rows.map((r, i) => {
         const food = r.options[r.choice];
         return (
           <div key={i} className={cx('rounded-2xl bg-raised/70 p-3 transition', !r.on && 'opacity-45')}>
             <div className="flex items-center gap-2">
               <input type="checkbox" checked={r.on} onChange={(e) => update(i, { on: e.target.checked })} className="h-5 w-5 shrink-0 accent-[rgb(var(--accent))]" aria-label={`Include ${r.ing.name}`} />
-              <p className="flex-1 text-sm font-semibold">{r.ing.name}{!r.ing.visible && <span className="ml-1.5 rounded-full bg-warn/15 px-1.5 py-0.5 text-[12px] font-semibold text-warn">often hidden</span>}</p>
+              <p className="flex-1 text-sm font-semibold">{r.ing.name}{!r.ing.visible && <span className="ml-1.5 rounded-full bg-warn/15 px-1.5 py-0.5 text-[13px] font-semibold text-warn">often hidden</span>}</p>
               <div className="relative w-24">
                 <input inputMode="decimal" value={r.grams} onChange={(e) => update(i, { grams: e.target.value.replace(/[^\d.]/g, '') })} placeholder="0" disabled={!r.on} className="field !h-10 pr-7 text-right font-semibold" aria-label={`${r.ing.name} grams`} />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-silver">g</span>
@@ -1030,12 +1031,12 @@ function PlateSummary({ matches, logged, date, onLogAll, onAddExtra }: { matches
     <div className="card mt-4 p-5">
       <div className="flex items-center justify-between gap-3">
         <p className="text-[17px] font-bold">Whole plate</p>
-        <span className="rounded-full border border-dashed border-silver/60 px-2.5 py-1 text-[12px] font-semibold text-silver">{usable.length && usable.every((r) => r.confirmed) ? 'Your weights' : 'Estimate'}</span>
+        <span className="rounded-full border border-dashed border-silver/60 px-2.5 py-1 text-[13px] font-semibold text-silver">{usable.length && usable.every((r) => r.confirmed) ? 'Your weights' : 'Estimate'}</span>
       </div>
       <div className="mt-3 grid grid-cols-4 gap-2 text-center">
         {([['Calories', t.kcal, ''], ['Protein', t.protein, 'g'], ['Carbs', t.carbs, 'g'], ['Fat', t.fat, 'g']] as const).map(([l, v, u]) => (
           <div key={l} className="rounded-2xl bg-raised py-3">
-            <p className="num text-[18px] font-extrabold">{fmt(v)}{u}</p>
+            <p className="num text-[17px] font-extrabold">{fmt(v)}{u}</p>
             <p className="text-xs text-silver">{l}</p>
           </div>
         ))}
@@ -1089,7 +1090,7 @@ function PlateSummary({ matches, logged, date, onLogAll, onAddExtra }: { matches
                 <div className="mt-1.5 grid grid-cols-4 gap-1.5" role="radiogroup" aria-label={`How much ${h.extra.name}`}>
                   {(['none', 'little', 'usual', 'lot'] as const).map((a) => (
                     <button key={a} role="radio" aria-checked={amountOf(h.key) === a} onClick={() => { haptic(); setAmount((x) => ({ ...x, [h.key]: a })); }}
-                      className={cx('rounded-xl px-1 py-2 text-center text-[12px] font-semibold leading-tight transition', amountOf(h.key) === a ? 'bg-ink text-bg' : 'bg-surface text-ink')}>
+                      className={cx('rounded-xl px-1 py-2 text-center text-[13px] font-semibold leading-tight transition', amountOf(h.key) === a ? 'bg-ink text-bg' : 'bg-surface text-ink')}>
                       {AMOUNT_LABEL[a]}<span className="block font-normal opacity-75">{hiddenGrams(h, a)} g</span>
                     </button>
                   ))}
@@ -1268,22 +1269,22 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
         {photoUrl && <img src={photoUrl} alt="Your meal" className="h-full w-full object-cover" />}
         <div className="pt-safe absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-3">
           <button onClick={onClose} className={glass} aria-label="Close"><X size={20} strokeWidth={2.4} /></button>
-          <p className="text-[16px] font-semibold text-white drop-shadow">Nutrition</p>
+          <p className="text-[17px] font-semibold text-white drop-shadow">Nutrition</p>
           <button onClick={onRetake} className={glass} aria-label="Retake"><RotateCcw size={18} /></button>
         </div>
       </div>
       <div className="relative -mt-7 flex flex-1 animate-fade-up flex-col rounded-t-[28px] bg-bg px-5 pb-44 pt-5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-raised px-2.5 py-1 text-[12px] font-semibold text-silver">{time}</span>
-          <span className={cx('rounded-full px-2.5 py-1 text-[12px] font-semibold', status ? 'bg-accent/15 text-accent' : 'bg-raised text-silver')} data-testid="scan-status">{status && <Check size={12} strokeWidth={3} className="mr-1 inline -translate-y-px" />}{scanStatusLabel(status)}</span>
-          <button onClick={onHistory} className="ml-auto flex items-center gap-1 rounded-full bg-raised px-2.5 py-1 text-[12px] font-semibold text-silver" data-testid="scan-history-open"><HistoryIcon size={12} /> History</button>
-          {quality !== 'good' && <span className="rounded-full border border-dashed border-silver/60 px-2.5 py-1 text-[12px] font-semibold text-silver">{quality === 'poor' ? 'Hard photo · rough estimate' : 'Estimate'}</span>}
+          <span className="rounded-full bg-raised px-2.5 py-1 text-[13px] font-semibold text-silver">{time}</span>
+          <span className={cx('rounded-full px-2.5 py-1 text-[13px] font-semibold', status ? 'bg-accent/15 text-accent' : 'bg-raised text-silver')} data-testid="scan-status">{status && <Check size={12} strokeWidth={3} className="mr-1 inline -translate-y-px" />}{scanStatusLabel(status)}</span>
+          <button onClick={onHistory} className="ml-auto flex items-center gap-1 rounded-full bg-raised px-2.5 py-1 text-[13px] font-semibold text-silver" data-testid="scan-history-open"><HistoryIcon size={12} /> History</button>
+          {quality !== 'good' && <span className="rounded-full border border-dashed border-silver/60 px-2.5 py-1 text-[13px] font-semibold text-silver">{quality === 'poor' ? 'Hard photo · rough estimate' : 'Estimate'}</span>}
         </div>
         <div className="mt-2 flex items-start justify-between gap-3">
           <h1 className="min-w-0 flex-1 text-[22px] font-extrabold leading-tight tracking-tight">{dishName(matches.map((m) => m.item.name))}</h1>
           <div className="flex shrink-0 items-center rounded-full border-2 border-line" role="group" aria-label="Servings">
             <button onClick={() => step(-0.5)} disabled={servings <= 0.5} className="grid h-10 w-10 place-items-center disabled:opacity-30" aria-label="Less"><Minus size={16} strokeWidth={2.6} /></button>
-            <span className="num min-w-[2ch] text-center text-[16px] font-bold" aria-live="polite">{servings}</span>
+            <span className="num min-w-[2ch] text-center text-[17px] font-bold" aria-live="polite">{servings}</span>
             <button onClick={() => step(0.5)} className="grid h-10 w-10 place-items-center" aria-label="More"><Plus size={16} strokeWidth={2.6} /></button>
           </div>
         </div>
@@ -1291,7 +1292,7 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
           {tiles.map(({ label, value, icon: Icon, tone }) => (
             <button key={label} onClick={() => onFix(servings)} className="card flex items-center gap-3 p-3.5 text-left transition active:scale-[.98]">
               <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-raised', tone)}><Icon size={19} strokeWidth={2.2} /></span>
-              <span className="min-w-0 flex-1"><span className="block text-[13px] text-silver">{label}</span><span className="num block text-[19px] font-extrabold">{value}</span></span>
+              <span className="min-w-0 flex-1"><span className="block text-[13px] text-silver">{label}</span><span className="num block text-[17px] font-extrabold">{value}</span></span>
               <Pencil size={13} className="self-end text-dim" />
             </button>
           ))}
@@ -1302,14 +1303,14 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
           {rows.map((r, i) => (
             <li key={i} className="flex items-center gap-3 py-3 text-[14px]">
               {r.food && <FoodVisual name={r.food.name} size={34} className="!rounded-full" />}
-              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{r.name}</span><span className="block truncate text-[12px] text-silver">{r.food ? splitName(r.food.name).title : 'Needs a match — tap Fix results'}</span></span>
-              {r.food && <span className="num shrink-0 text-right"><span className="block font-semibold">~{fmt(r.grams)} g</span><span className="block text-[12px] text-silver">{fmt(((r.food.per100.kcal ?? 0) * r.grams) / 100)} kcal</span></span>}
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{r.name}</span><span className="block truncate text-[13px] text-silver">{r.food ? splitName(r.food.name).title : 'Needs a match — tap Fix results'}</span></span>
+              {r.food && <span className="num shrink-0 text-right"><span className="block font-semibold">~{fmt(r.grams)} g</span><span className="block text-[13px] text-silver">{fmt(((r.food.per100.kcal ?? 0) * r.grams) / 100)} kcal</span></span>}
             </li>
           ))}
           {extras.map((x, i) => (
             <li key={`x${i}`} className="flex items-center justify-between gap-3 py-3 text-[14px]">
-              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{x.name}</span><span className="block text-[12px] text-silver">Added by you · usual amount</span></span>
-              <span className="num shrink-0 text-right"><span className="block font-semibold">~{fmt(x.grams)} g</span><span className="block text-[12px] text-silver">{fmt(((x.food.per100.kcal ?? 0) * x.grams) / 100)} kcal</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{x.name}</span><span className="block text-[13px] text-silver">Added by you · usual amount</span></span>
+              <span className="num shrink-0 text-right"><span className="block font-semibold">~{fmt(x.grams)} g</span><span className="block text-[13px] text-silver">{fmt(((x.food.per100.kcal ?? 0) * x.grams) / 100)} kcal</span></span>
             </li>
           ))}
         </ul>
@@ -1352,7 +1353,7 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
           </div>
         </div>
         {note && <p className="mt-3 text-[13px] leading-relaxed text-silver">{note}</p>}
-        <p className="mt-3 text-[12px] leading-relaxed text-dim">AI names the food and guesses the weight; nutrition comes from the food database. Weights marked ~ are estimates — Fix results to weigh or change anything.</p>
+        <p className="mt-3 text-[13px] leading-relaxed text-dim">AI names the food and guesses the weight; nutrition comes from the food database. Weights marked ~ are estimates — Fix results to weigh or change anything.</p>
       </div>
       <div className="pb-safe fixed inset-x-0 bottom-0 z-20 mx-auto max-w-lg border-t border-line bg-bg/95 px-5 pt-3 backdrop-blur" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
         {missing ? (
@@ -1400,7 +1401,7 @@ function ScanHistorySheet({ open, onClose, onAdd, onPlan, onSave }: { open: bool
   useEffect(() => { if (open) setList(scanHistory()); }, [open]);
   return (
     <Sheet open={open} onClose={onClose} title="Scan history">
-      <div className="px-5" data-testid="scan-history">
+      <div className="" data-testid="scan-history">
         {list.length === 0 ? (
           <p className="mt-6 rounded-2xl bg-raised px-4 py-6 text-center text-[14px] text-silver">No scans yet. Meals you scan will appear here.</p>
         ) : (
@@ -1413,8 +1414,8 @@ function ScanHistorySheet({ open, onClose, onAdd, onPlan, onSave }: { open: bool
                     <ScanThumb photoId={r.photoId} name={r.items[0]?.food.name ?? r.dish} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15px] font-semibold">{r.dish}</p>
-                      <p className="text-[12px] text-silver">{relativeDay(todayKeyOf(r.at))} · {new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ~{fmt(kcal)} kcal · {r.items.length} food{r.items.length > 1 ? 's' : ''}</p>
-                      <span className={cx('mt-1 inline-block rounded-full px-2 py-0.5 text-[11.5px] font-semibold', r.status ? 'bg-accent/15 text-accent' : 'bg-raised text-silver')} data-testid="history-status">{scanStatusLabel(r.status)}</span>
+                      <p className="text-[13px] text-silver">{relativeDay(todayKeyOf(r.at))} · {new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ~{fmt(kcal)} kcal · {r.items.length} food{r.items.length > 1 ? 's' : ''}</p>
+                      <span className={cx('mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold', r.status ? 'bg-accent/15 text-accent' : 'bg-raised text-silver')} data-testid="history-status">{scanStatusLabel(r.status)}</span>
                     </div>
                     <button onClick={() => { removeScan(r.id); setList(scanHistory()); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-dim" aria-label={`Remove ${r.dish} from scan history`}><Trash2 size={15} /></button>
                   </div>

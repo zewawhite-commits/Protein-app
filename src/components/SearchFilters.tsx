@@ -125,9 +125,9 @@ export function FilterBar({ pool, filters, setFilters, diet, setDiet, sort, setS
       )}
       <FilterSheet open={open === 'filter'} onClose={() => setOpen(null)} pool={pool} filters={filters} setFilters={setFilters} diet={diet} setDiet={setDiet} />
       <Sheet open={open === 'sort'} onClose={() => setOpen(null)} title="Sort results">
-        <div className="px-5 pb-2" role="radiogroup" aria-label="Sort by" data-testid="sort-sheet">
+        <div className="pb-2" role="radiogroup" aria-label="Sort by" data-testid="sort-sheet">
           {SORTS.map(([v, l]) => (
-            <button key={v} role="radio" aria-checked={sort === v} onClick={() => { haptic(); setSort(v); setOpen(null); }} className="flex w-full items-center justify-between border-b border-line py-4 text-left text-[16px] font-semibold last:border-0">
+            <button key={v} role="radio" aria-checked={sort === v} onClick={() => { haptic(); setSort(v); setOpen(null); }} className="flex w-full items-center justify-between border-b border-line py-4 text-left text-[17px] font-semibold last:border-0">
               {l}{sort === v && <Check size={19} className="text-accent" strokeWidth={2.6} />}
             </button>
           ))}
@@ -159,7 +159,7 @@ function FilterSheet({ open, onClose, pool, filters, setFilters, diet, setDiet }
   const matches = applyFilters(pool, filters).filter((f) => diet === 'all' || fitsDiet(f, diet)).length;
   return (
     <Sheet open={open} onClose={onClose} title="Filter foods">
-      <div className="px-5" data-testid="filter-sheet">
+      <div className="" data-testid="filter-sheet">
         {group('Preparation', 'prep', PREP)}
         {group('Food category', 'cat', CATEGORY)}
         <section className="mb-5" data-testid="filter-group-diet">
@@ -191,7 +191,7 @@ export function AboutFoodData({ db }: { db: FoodDb }) {
           {db.sources.map((s) => (
             <div key={s.name} className="rounded-2xl bg-surface p-3.5" style={{ boxShadow: 'var(--shadow)' }}>
               <p className="font-bold">{s.name}</p>
-              <p className="mt-0.5 text-[12.5px] text-silver">{s.release ? `Release ${s.release} · ` : ''}{s.citation}</p>
+              <p className="mt-0.5 text-[13px] text-silver">{s.release ? `Release ${s.release} · ` : ''}{s.citation}</p>
             </div>
           ))}
         </div>

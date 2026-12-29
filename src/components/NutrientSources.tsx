@@ -42,7 +42,7 @@ export function NutrientSources({ entries, initial = 'protein', title = 'Where i
           ))}
         </ul>
       )}
-      {r.list.length > 0 && <p className="mt-2 text-[12px] text-dim">Total {fmt(r.total, unit === 'g' ? 1 : 0)} {unit}{r.unknown ? ` · ${r.unknown} food${r.unknown > 1 ? 's have' : ' has'} no value for this, so the real total may be higher` : ''}.</p>}
+      {r.list.length > 0 && <p className="mt-2 text-[13px] text-dim">Total {fmt(r.total, unit === 'g' ? 1 : 0)} {unit}{r.unknown ? ` · ${r.unknown} food${r.unknown > 1 ? 's have' : ' has'} no value for this, so the real total may be higher` : ''}.</p>}
     </section>
   );
 }

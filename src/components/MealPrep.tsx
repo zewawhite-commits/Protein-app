@@ -28,9 +28,9 @@ export function MealPrepSheet({ food, servingGrams, maxServings, open, onClose }
       <p className="mb-3 text-[14px] text-silver">One serving ({Math.round(servingGrams)} g) on each day. Nothing counts until you confirm you ate it.</p>
       <p className="text-[14px] font-semibold">How many days?</p>
       <div className="mb-4 mt-2 flex items-center gap-3" data-testid="prep-days">
-        <button onClick={() => setN((v) => Math.max(1, v - 1))} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-[18px] font-bold" aria-label="Fewer days">−</button>
+        <button onClick={() => setN((v) => Math.max(1, v - 1))} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-[17px] font-bold" aria-label="Fewer days">−</button>
         <span className="num min-w-[70px] text-center text-[15px] font-semibold">{n} {n === 1 ? 'day' : 'days'}</span>
-        <button onClick={() => setN((v) => Math.min(top, v + 1))} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-[18px] font-bold" aria-label="More days">+</button>
+        <button onClick={() => setN((v) => Math.min(top, v + 1))} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-[17px] font-bold" aria-label="More days">+</button>
         {maxServings ? <span className="text-[13px] text-dim">recipe makes {maxServings}</span> : null}
       </div>
     </MealDateSheet>

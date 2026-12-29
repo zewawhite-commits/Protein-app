@@ -31,7 +31,7 @@ export function useAddToGrocery(): [(items: GroceryItem[], label: string, messag
         {active.map((l) => (
           <button key={l.id} onClick={() => pending && finish(pending, l.id)} className="flex w-full items-center gap-3 rounded-2xl bg-raised px-4 py-3 text-left" data-testid="add-to-list">
             <ListChecks size={18} className="shrink-0 text-accent" />
-            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{l.name}</span><span className="block text-[12px] text-silver">{l.items.length} items{periodText(l) ? ` · ${periodText(l)}` : ''}</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{l.name}</span><span className="block text-[13px] text-silver">{l.items.length} items{periodText(l) ? ` · ${periodText(l)}` : ''}</span></span>
             <ChevronRight size={16} className="text-dim" />
           </button>
         ))}

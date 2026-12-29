@@ -34,8 +34,8 @@ export function DayNote({ noteKey, label, placeholder }: { noteKey: string; labe
     <div className="rounded-2xl bg-raised p-3" data-testid={`note-edit-${noteKey}`}>
       <textarea autoFocus rows={3} maxLength={1000} value={text} aria-label={label} placeholder={placeholder} onBlur={save}
         onChange={(e) => { setText(e.target.value); live.current = { key: noteKey, text: e.target.value, dirty: true }; }}
-        className="w-full resize-none bg-transparent text-[16px] outline-none placeholder:text-dim" />
-      <div className="mt-1 flex items-center justify-between"><span className="text-[12px] text-dim">Saves by itself. Clear it to remove the note.</span><button onClick={save} className="chip chip-on !h-9 !px-4 text-[13px]">Done</button></div>
+        className="w-full resize-none bg-transparent text-[17px] outline-none placeholder:text-dim" />
+      <div className="mt-1 flex items-center justify-between"><span className="text-[13px] text-dim">Saves by itself. Clear it to remove the note.</span><button onClick={save} className="chip chip-on !h-9 !px-4 text-[13px]">Done</button></div>
     </div>
   );
 }

@@ -51,7 +51,7 @@ export function NutrientList({ values, incomplete, keys = EXTRA_KEYS as readonly
         return (
           <li key={k} className={cx('py-2', highlight?.includes(k) && '-mx-2 rounded-xl bg-accent/5 px-2')} data-mine={highlight?.includes(k) ? '1' : undefined}>
             <div className="flex items-baseline justify-between gap-3">
-              <span className="font-medium">{info.label}{info.limit && <span className="ml-1 text-[12px] text-dim">limit</span>}{highlight?.includes(k) && <span className="ml-1.5 rounded-full bg-accent/15 px-1.5 py-0.5 text-[11px] font-bold text-accent">Yours</span>}</span>
+              <span className="font-medium">{info.label}{info.limit && <span className="ml-1 text-[13px] text-dim">limit</span>}{highlight?.includes(k) && <span className="ml-1.5 rounded-full bg-accent/15 px-1.5 py-0.5 text-[11px] font-bold text-accent">Yours</span>}</span>
               <span className="num">
                 {v == null ? <span className="text-dim">no data</span> : <b>{fmtAmount(v, info.unit)}{incomplete?.[k] && '*'}</b>}
                 {pct != null && <span className={cx('ml-2 inline-block w-11 text-right text-xs', over ? 'font-semibold text-warn' : 'text-silver')}>{fmt(pct * 100)}%</span>}
@@ -89,7 +89,7 @@ export function GroupedNutrientList({ values, incomplete, priority = [], compact
     <div>
       {mine.length > 0 && (
         <section className="rounded-2xl bg-accent/5 px-3 py-1" data-testid="priority-nutrients">
-          <p className="pt-2 text-[12px] font-bold uppercase tracking-wider text-accent">Your nutrients</p>
+          <p className="pt-2 text-[13px] font-bold uppercase tracking-wider text-accent">Your nutrients</p>
           <NutrientList values={values} incomplete={incomplete} keys={mine} compact={compact} />
         </section>
       )}
@@ -98,7 +98,7 @@ export function GroupedNutrientList({ values, incomplete, priority = [], compact
         if (!keys.length) return null;
         return (
           <section key={g} className="mt-3">
-            <p className="text-[12px] font-bold uppercase tracking-wider text-silver">{GROUP_TITLE[g]}</p>
+            <p className="text-[13px] font-bold uppercase tracking-wider text-silver">{GROUP_TITLE[g]}</p>
             <NutrientList values={values} incomplete={incomplete} keys={keys} compact={compact} />
           </section>
         );
@@ -155,7 +155,7 @@ export function NutrientBreakdown({ values, incomplete, macros, water, highlight
   const Group = ({ id, title, count, mine, children, open }: { id: string; title: string; count: number; mine: number; children: ReactNode; open?: boolean }) => (
     <details className="group rounded-2xl bg-raised/60 px-3" open={open} data-testid={`breakdown-${id}`}>
       <summary className="flex cursor-pointer list-none items-center justify-between py-3">
-        <span className="text-[15px] font-semibold">{title} <span className="text-[13px] font-medium text-silver">· {count}</span>{mine > 0 && <span className="ml-1.5 text-[12px] font-bold text-accent">{mine} yours</span>}</span>
+        <span className="text-[15px] font-semibold">{title} <span className="text-[13px] font-medium text-silver">· {count}</span>{mine > 0 && <span className="ml-1.5 text-[13px] font-bold text-accent">{mine} yours</span>}</span>
         <span className="text-silver transition group-open:rotate-180">⌄</span>
       </summary>
       <div className="pb-2">{children}</div>
@@ -176,7 +176,7 @@ export function NutrientBreakdown({ values, incomplete, macros, water, highlight
           <ul><Row label="Water" value={water.ml} target={water.goal} unit="ml" mine={highlight.includes('water')} /></ul>
         </Group>
       )}
-      <p className="px-1 text-[12px] text-dim">{DV_NOTE} Reference values are general guides, not medical advice for you.</p>
+      <p className="px-1 text-[13px] text-dim">{DV_NOTE} Reference values are general guides, not medical advice for you.</p>
     </div>
   );
 }

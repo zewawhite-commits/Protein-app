@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Bookmark, CalendarDays, ChevronRight, Clock, Dumbbell, Flame, Lock, Play, RefreshCw, Search, Timer } from 'lucide-react';
+import { Bookmark, CalendarDays, ChevronRight, Clock, Dumbbell, Flame, Lock, Play, RefreshCw, Timer } from 'lucide-react';
+import { SearchAndFilter, type FilterGroup } from '@/components/FilterMenu';
 import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
@@ -44,14 +45,12 @@ function Img({ src, className, alt = '' }: { src: string; className: string; alt
   return bad ? null : <img src={src} alt={alt} loading="lazy" onError={() => setBad(true)} className={className} />;
 }
 
-const Chips = ({ value, onChange, options, name }: { value: string; onChange: (v: string) => void; options: [string, string][]; name: string }) => (
-  <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-0.5 no-scrollbar" role="group" aria-label={name}>
-    {options.map(([v, l]) => <button key={v} onClick={() => { haptic(); onChange(v); }} aria-pressed={value === v} className={cx('chip !h-9 shrink-0 text-[14px]', value === v && 'chip-on')}>{l}</button>)}
-  </div>
-);
+/** Options without the "any" choice (no pick means any), and a single value as a list, for the filter panel. */
+const some = (o: [string, string][]) => o.filter(([v]) => v);
+const one = (v: string) => (v ? [v] : []);
 
 /** 35,000 ready-made workouts: filter by goal, place, length, level and body part. Free workouts first. */
-export function WorkoutLibrary() {
+export function WorkoutLibrary({ extra = [], onOffline }: { extra?: FilterGroup[]; onOffline?: () => void }) {
   const plus = useHasTier('plus');
   const kg = useStore((s) => s.profile?.bodyWeightKg) || 70;
   const [f, setF] = useState({ goal: '', place: '', time: '', level: '', focus: '', q: '' });
@@ -78,19 +77,18 @@ export function WorkoutLibrary() {
       .then((d) => { if (n !== seq.current) return; setList((l) => (page === 1 ? d.workouts : [...(l ?? []), ...d.workouts])); setMore(d.hasMore); })
       .catch(() => { if (n === seq.current) { setErr(true); if (page === 1) setList([]); } });
   }, [f, page, kg]);
-  const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const pick = (k: keyof typeof f) => (v: string[]) => setF((x) => ({ ...x, [k]: v[0] ?? '' }));
   return (
     <section aria-label="Workout library" className="space-y-3" data-testid="workout-library">
-      <label className="relative block">
-        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-silver" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search workouts, e.g. legs, kettlebell" className="field !pl-11" aria-label="Search workouts" />
-      </label>
-      <Chips name="Goal" value={f.goal} onChange={set('goal')} options={GOALS} />
-      <Chips name="Place" value={f.place} onChange={set('place')} options={PLACES} />
-      <Chips name="Length" value={f.time} onChange={set('time')} options={TIMES} />
-      <Chips name="Level" value={f.level} onChange={set('level')} options={LEVELS} />
-      <Chips name="Body part" value={f.focus} onChange={set('focus')} options={FOCI} />
-      {err && <p className="text-sm text-silver">Couldn’t load workouts. Check your connection and try again.</p>}
+      <SearchAndFilter q={q} setQ={setQ} placeholder="Search workouts" label="Search workouts" title="Filter workouts" groups={[
+        ...extra,
+        { title: 'Goal', options: some(GOALS), value: one(f.goal), onChange: pick('goal') },
+        { title: 'Body part', options: some(FOCI), value: one(f.focus), onChange: pick('focus') },
+        { title: 'Length', options: some(TIMES), value: one(f.time), onChange: pick('time') },
+        { title: 'Level', options: some(LEVELS), value: one(f.level), onChange: pick('level') },
+        { title: 'Where', options: some(PLACES), value: one(f.place), onChange: pick('place') },
+      ]} />
+      {err && <div className="card p-4 text-center"><p className="text-[15px] text-silver">Couldn’t load workouts. Check your connection.</p>{onOffline && <button onClick={() => { haptic(); onOffline(); }} className="btn-ghost mt-3 w-full !h-12" data-testid="offline-workouts">Show workouts that work offline</button>}</div>}
       {!list && !err && <p className="text-sm text-silver">Loading workouts…</p>}
       <ul className={cx('grid grid-cols-1 gap-2.5 transition-opacity', busy && list && 'opacity-50')} aria-busy={busy}>
         {(list ?? []).map((w) => (
@@ -98,7 +96,7 @@ export function WorkoutLibrary() {
             <button onClick={() => { haptic(); setOpen(w.id); }} className="card flex w-full items-center gap-3 p-3 text-left transition active:scale-[.99]">
               <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent"><Dumbbell size={22} /></span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5"><span className="min-w-0 truncate text-[16px] font-bold">{w.name}</span>{w.is_plus && <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent">{plus ? 'PLUS' : <span className="flex items-center gap-1"><Lock size={10} /> PLUS</span>}</span>}</span>
+                <span className="flex items-center gap-1.5"><span className="min-w-0 truncate text-[17px] font-bold">{w.name}</span>{w.is_plus && <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent">{plus ? 'PLUS' : <span className="flex items-center gap-1"><Lock size={10} /> PLUS</span>}</span>}</span>
                 <span className="block text-[13px] text-silver">{w.duration_minutes} min · {LEVEL_NAME[w.level]} · {label(PLACES, w.place)}</span>
                 <span className="block text-[13px] text-silver">{label(GOALS, w.goal)} · about {fmt(w.est_kcal)} kcal</span>
               </span>
@@ -206,9 +204,9 @@ export function LibraryWorkoutSheet({ id, onClose }: { id: number | null; onClos
           <div data-testid="library-workout">
             <p className="text-[15px] text-silver">{d.description}</p>
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-              <div className="card py-2.5"><p className="num text-[19px] font-extrabold" data-testid="exact-time">{clock(secs)}</p><p className="flex items-center justify-center gap-1 text-[12px] text-silver"><Clock size={12} /> exact time</p></div>
-              <div className="card py-2.5"><p className="num text-[19px] font-extrabold">{fmt(kcal)}</p><p className="flex items-center justify-center gap-1 text-[12px] text-silver"><Flame size={12} /> kcal est.</p></div>
-              <div className="card py-2.5"><p className="num text-[19px] font-extrabold">{d.exercise_count}</p><p className="text-[12px] text-silver">exercises</p></div>
+              <div className="card py-2.5"><p className="num text-[17px] font-extrabold" data-testid="exact-time">{clock(secs)}</p><p className="flex items-center justify-center gap-1 text-[13px] text-silver"><Clock size={12} /> exact time</p></div>
+              <div className="card py-2.5"><p className="num text-[17px] font-extrabold">{fmt(kcal)}</p><p className="flex items-center justify-center gap-1 text-[13px] text-silver"><Flame size={12} /> kcal est.</p></div>
+              <div className="card py-2.5"><p className="num text-[17px] font-extrabold">{d.exercise_count}</p><p className="text-[13px] text-silver">exercises</p></div>
             </div>
             <p className="mt-2 text-[13px] text-silver">{LEVEL_NAME[d.level]} · {label(PLACES, d.place)} · {label(GOALS, d.goal)}{d.equipment.length ? ` · ${d.equipment.map(cap).join(', ')}` : ''}</p>
             {d.locked ? (
@@ -340,7 +338,7 @@ const EX_CATS: [string, string][] = [['', 'Any type'], ['strength', 'Strength'],
 const MUSCLES = ['', 'chest', 'shoulders', 'triceps', 'biceps', 'forearms', 'lats', 'middle back', 'lower back', 'traps', 'abdominals', 'quadriceps', 'hamstrings', 'glutes', 'calves', 'adductors', 'abductors', 'neck'];
 
 /** Search all 5,000 exercises on the server: main movements first, their versions (tempo, grip, intervals) after. */
-export function ExerciseSearchAll() {
+export function ExerciseSearchAll({ extra = [] }: { extra?: FilterGroup[] }) {
   const [q, setQ] = useState('');
   const [key, setKey] = useState('');
   const [cat, setCat] = useState('');
@@ -365,13 +363,12 @@ export function ExerciseSearchAll() {
   }, [key, cat, muscle, originals, page]);
   return (
     <section aria-label="All exercises" className="space-y-3" data-testid="exercise-search-all">
-      <label className="relative block">
-        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-silver" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search 5,000 exercises" className="field !pl-11" aria-label="Search all exercises" />
-      </label>
-      <Chips name="Type" value={cat} onChange={setCat} options={EX_CATS} />
-      <Chips name="Muscle" value={muscle} onChange={setMuscle} options={MUSCLES.map((m) => [m, m ? cap(m) : 'Any muscle'] as [string, string])} />
-      <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={!originals} onChange={(e) => setOriginals(!e.target.checked)} className="h-5 w-5" /> Also show versions (tempo, grip, intervals…)</label>
+      <SearchAndFilter q={q} setQ={setQ} placeholder="Search exercises" label="Search all exercises" title="Filter exercises" groups={[
+        ...extra,
+        { title: 'Type', options: some(EX_CATS), value: one(cat), onChange: (v) => setCat(v[0] ?? '') },
+        { title: 'Muscle', options: MUSCLES.filter(Boolean).map((m) => [m, cap(m)] as [string, string]), value: one(muscle), onChange: (v) => setMuscle(v[0] ?? '') },
+        { title: 'Show', options: [['versions', 'Versions too (tempo, grip, intervals)']], value: originals ? [] : ['versions'], onChange: (v) => setOriginals(!v.length) },
+      ]} />
       {err && <p className="text-sm text-silver">Couldn’t load exercises. Check your connection and try again.</p>}
       {!list && !err && <p className="text-sm text-silver">Loading…</p>}
       <ul className="divide-y divide-line">
@@ -380,7 +377,7 @@ export function ExerciseSearchAll() {
             <button onClick={() => { haptic(); setOpen(e.id); }} className="flex w-full items-center gap-3 py-2.5 text-left">
               <span className="grid h-[60px] w-[60px] shrink-0 place-items-center overflow-hidden rounded-2xl bg-raised">{e.image_url || e.photo_urls[0] ? <Img src={(e.image_url || e.photo_urls[0])!} className="h-full w-full object-cover" /> : <Dumbbell size={20} className="text-dim" />}</span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5"><span className="min-w-0 truncate font-semibold">{e.name}</span>{e.is_plus && <span className="shrink-0 rounded-full bg-accent/10 px-1.5 text-[10px] font-bold text-accent">PLUS</span>}</span>
+                <span className="flex items-center gap-1.5"><span className="min-w-0 truncate font-semibold">{e.name}</span>{e.is_plus && <span className="shrink-0 rounded-full bg-accent/10 px-1.5 text-[11px] font-bold text-accent">PLUS</span>}</span>
                 <span className="block truncate text-[13px] text-silver">{e.variation ?? (e.primary_muscles.map(cap).join(', ') || cap(e.category))} · {e.equipment ? cap(e.equipment) : 'No equipment'} · {LEVEL_NAME[e.level]}</span>
               </span>
               <ChevronRight size={16} className="shrink-0 text-dim" />

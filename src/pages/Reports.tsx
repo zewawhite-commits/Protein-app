@@ -1,8 +1,9 @@
 import { waterGoal } from '@/components/Water';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Download, MessageCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, MessageCircle } from 'lucide-react';
 import { reportAdvice } from '@/lib/reportAdvice';
 import { MEAL_ORDER as MEALS, mealLabel } from '@/lib/meals';
 import { useStore } from '@/store/useStore';
@@ -11,7 +12,7 @@ import { sumEntries, dailyGoal } from '@/lib/nutrition';
 import { dailyTargets } from '@/lib/energy';
 import { splitName } from '@/lib/foods';
 import { Segmented, cx, fmt } from '@/components/ui';
-import { downloadReport, reportFileName } from '@/lib/dailyReport';
+import { downloadReport } from '@/lib/dailyReport';
 import { activityName } from '@/lib/exercise';
 import { fmtSleep } from '@/components/Sleep';
 import { NutrientList, fmtAmount, usePriorityNutrients } from '@/components/Nutrients';
@@ -174,8 +175,8 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
   return (
     <div className={embedded ? 'print:max-w-none' : 'mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16 print:max-w-none'}>
       <header className={embedded ? 'flex flex-wrap items-center justify-end gap-2 pb-3 print:hidden' : 'pt-safe flex flex-wrap items-center gap-2 pb-4 print:hidden'}>
-        {!embedded && <button onClick={() => goBack(nav, '/insights')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>}
-        {!embedded && <h1 className="min-w-[60%] flex-1 text-[26px] font-extrabold tracking-tight">Reports</h1>}
+        {!embedded && <BackButton onClick={() => goBack(nav, '/insights')} />}
+        {!embedded && <h1 className="page-title min-w-[60%] flex-1">Reports</h1>}
         <button onClick={() => void copyForAi()} className="chip !h-10" data-testid="report-copy-ai" aria-label="Copy a text summary for an AI assistant"><Copy size={15} /> Copy for AI</button>
         <button onClick={() => void saveAllPdf()} className="chip !h-10" data-testid="report-all"><Download size={15} /> All months (PDF)</button>
       </header>
@@ -194,11 +195,10 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
       )}
       <div className="mt-4 flex items-center justify-between">
         <button disabled={period === 'custom'} onClick={() => (period === 'day' ? setDay((d) => addDays(d, -1)) : setOffset((o) => o + 1))} className="grid h-10 w-10 place-items-center rounded-full bg-surface print:hidden" aria-label="Previous"><ChevronLeft size={18} /></button>
-        <p className="text-center font-bold">Nutivili AI {kind} report · {r.label}</p>
+        <p className="text-center font-bold">{r.label}</p>
         <button disabled={period === 'day' ? day >= todayKey() : offset === 0 || period === 'custom'} onClick={() => (period === 'day' ? setDay((d) => addDays(d, 1)) : setOffset((o) => Math.max(0, o - 1)))} className="grid h-10 w-10 place-items-center rounded-full bg-surface disabled:opacity-30 print:hidden" aria-label="Next"><ChevronRight size={18} /></button>
       </div>
       <button onClick={() => void savePdf()} className="btn-primary mt-3 w-full print:hidden" data-testid="report-download"><Download size={17} /> Download {kind} report (PDF)</button>
-      <p className="mt-1.5 text-center text-xs text-dim print:hidden">{reportFileName(kind, r.from, r.to)} · overview, charts, every day’s food, water, sleep, activity, plan and weight</p>
 
       {now.logged === 0 ? (
         <p className="card mt-4 p-5 text-sm text-silver">No food logged in this {periodWord}. Missing days aren’t counted as zero, so there’s nothing to report yet.</p>

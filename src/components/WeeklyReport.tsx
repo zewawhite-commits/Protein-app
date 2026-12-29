@@ -36,9 +36,9 @@ export function WeeklyReport() {
     <section className="card p-5" aria-label="Weekly report">
       <div className="flex items-baseline justify-between gap-2"><p className="text-[17px] font-bold">Your weekly report</p><p className="text-xs text-silver">{range}</p></div>
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-2xl bg-raised py-3"><p className="num text-[19px] font-extrabold">{r.daysLogged}/7</p><p className="text-xs text-silver">days logged</p></div>
-        <div className="rounded-2xl bg-raised py-3"><p className="num text-[19px] font-extrabold">{fmt(r.kcal)}</p><p className="text-xs text-silver">avg kcal{r.kcalTarget ? ` · target ${fmt(r.kcalTarget)}` : ''}</p></div>
-        <div className="rounded-2xl bg-raised py-3"><p className="num text-[19px] font-extrabold">{fmt(r.protein)}g</p><p className="text-xs text-silver">avg protein · target {fmt(r.proteinTarget)}g</p></div>
+        <div className="rounded-2xl bg-raised py-3"><p className="num text-[17px] font-extrabold">{r.daysLogged}/7</p><p className="text-xs text-silver">days logged</p></div>
+        <div className="rounded-2xl bg-raised py-3"><p className="num text-[17px] font-extrabold">{fmt(r.kcal)}</p><p className="text-xs text-silver">avg kcal{r.kcalTarget ? ` · target ${fmt(r.kcalTarget)}` : ''}</p></div>
+        <div className="rounded-2xl bg-raised py-3"><p className="num text-[17px] font-extrabold">{fmt(r.protein)}g</p><p className="text-xs text-silver">avg protein · target {fmt(r.proteinTarget)}g</p></div>
       </div>
       <ul className="mt-3 space-y-1.5 text-[14px]">
         <li>Protein target met on <b>{r.proteinDaysHit}</b> of {r.daysLogged} logged day{r.daysLogged === 1 ? '' : 's'}.</li>

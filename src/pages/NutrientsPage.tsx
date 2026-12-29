@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowDown, ArrowLeft, ArrowUp, Check, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { EXTRA_KEYS, NUTRIENTS } from '@/lib/nutrients';
 import type { HomeNutrient } from '@/lib/types';
@@ -42,34 +43,34 @@ export default function NutrientsPage() {
   const move = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= list.length) return; haptic(); const next = [...list]; [next[i], next[j]] = [next[j], next[i]]; save(next); };
 
   return (
-    <div className="animate-fade-up pb-nav">
-      <header className="pt-safe flex items-center gap-3 pb-2">
-        <button onClick={() => goBack(nav, '/profile')} className="-ml-2 grid h-11 w-11 place-items-center rounded-full" aria-label="Back"><ArrowLeft size={22} /></button>
-        <h1 className="text-[28px] font-extrabold tracking-tight">Nutrients I track</h1>
+    <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-12">
+      <header className="pt-safe flex items-center gap-3 pb-4">
+        <BackButton onClick={() => goBack(nav, '/profile')} />
+        <h1 className="page-title">Nutrients I track</h1>
       </header>
-      <p className="text-[15px] text-silver">Pick what matters to you and put it in order. Your first four show on Home. Your nutrients also show first on every food and are marked in the Diary’s “All nutrients”.</p>
+      <p className="text-[15px] text-silver">Your first four show on Home.</p>
 
-      <h2 className="mb-2 mt-6 px-1 text-[13px] font-semibold uppercase tracking-wider text-silver">Start from a profile</h2>
+      <h2 className="mb-2 mt-6 px-1 section-title">Start from a profile</h2>
       <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 no-scrollbar" data-testid="nutrient-profiles">
         {NUTRIENT_PROFILES.map((p) => (
-          <button key={p.id} onClick={() => { haptic(); save(p.keys); toast(`${p.title}: ${p.keys.length} nutrients`); }} className="w-44 shrink-0 rounded-[20px] bg-surface p-3.5 text-left" style={{ boxShadow: 'var(--shadow)' }}>
+          <button key={p.id} onClick={() => { haptic(); save(p.keys); toast(`${p.title}: ${p.keys.length} nutrients`); }} className="w-44 shrink-0 rounded-3xl bg-surface p-3.5 text-left" style={{ boxShadow: 'var(--shadow)' }}>
             <span className="block text-[15px] font-semibold">{p.title}</span>
           </button>
         ))}
       </div>
 
-      <h2 className="mb-2 mt-6 px-1 text-[13px] font-semibold uppercase tracking-wider text-silver">Your priorities · {list.length}</h2>
+      <h2 className="mb-2 mt-6 px-1 section-title">Your priorities · {list.length}</h2>
       {list.length === 0 ? (
-        <p className="rounded-[22px] bg-surface p-4 text-sm text-silver">Nothing chosen yet. Pick a profile above or tap nutrients below.</p>
+        <p className="rounded-3xl bg-surface p-4 text-sm text-silver">Nothing chosen yet. Pick a profile above or tap nutrients below.</p>
       ) : (
-        <ol className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface" style={{ boxShadow: 'var(--shadow)' }} data-testid="priority-list">
+        <ol className="divide-y divide-line overflow-hidden rounded-3xl bg-surface" style={{ boxShadow: 'var(--shadow)' }} data-testid="priority-list">
           {list.map((k, i) => (
             <li key={k} className="flex items-center gap-2 px-4 py-2.5">
               <span className="num w-6 text-sm font-bold text-accent">{i + 1}</span>
-              <span className="min-w-0 flex-1 text-[15px] font-semibold">{nutrientLabel(k)}{(['protein', 'carbs', 'fat'].includes(k) || list.filter((x) => !['protein', 'carbs', 'fat'].includes(x)).indexOf(k) < 2) && <span className="ml-2 text-xs font-medium text-dim">on Home</span>}</span>
-              <button onClick={() => move(i, -1)} disabled={i === 0} className="grid h-9 w-9 place-items-center rounded-full bg-raised disabled:opacity-30" aria-label={`Move ${nutrientLabel(k)} up`}><ArrowUp size={16} /></button>
-              <button onClick={() => move(i, 1)} disabled={i === list.length - 1} className="grid h-9 w-9 place-items-center rounded-full bg-raised disabled:opacity-30" aria-label={`Move ${nutrientLabel(k)} down`}><ArrowDown size={16} /></button>
-              <button onClick={() => toggle(k)} className="grid h-9 w-9 place-items-center rounded-full text-dim" aria-label={`Remove ${nutrientLabel(k)}`}><X size={16} /></button>
+              <span className="min-w-0 flex-1 text-[15px] font-semibold">{nutrientLabel(k)}{i < 4 && <span className="ml-2 text-xs font-medium text-dim">on Home</span>}</span>
+              <button onClick={() => move(i, -1)} disabled={i === 0} className="grid h-10 w-10 place-items-center rounded-full bg-raised disabled:opacity-30" aria-label={`Move ${nutrientLabel(k)} up`}><ArrowUp size={16} /></button>
+              <button onClick={() => move(i, 1)} disabled={i === list.length - 1} className="grid h-10 w-10 place-items-center rounded-full bg-raised disabled:opacity-30" aria-label={`Move ${nutrientLabel(k)} down`}><ArrowDown size={16} /></button>
+              <button onClick={() => toggle(k)} className="grid h-10 w-10 place-items-center rounded-full text-dim" aria-label={`Remove ${nutrientLabel(k)}`}><X size={16} /></button>
             </li>
           ))}
         </ol>
@@ -77,7 +78,7 @@ export default function NutrientsPage() {
 
       {GROUPS.map((g) => (
         <section key={g.title} className="mt-6">
-          <h2 className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wider text-silver">{g.title}</h2>
+          <h2 className="mb-2 px-1 section-title">{g.title}</h2>
           <div className="flex flex-wrap gap-2">
             {g.keys.map((k) => {
               const on = list.includes(k);
@@ -91,7 +92,7 @@ export default function NutrientsPage() {
           </div>
         </section>
       ))}
-      <p className="mt-6 px-1 text-[13px] leading-relaxed text-silver">Values come from official food tables. When a food’s table doesn’t list a nutrient, it shows as unknown, never as 0. Daily values are general adult references, not medical advice.</p>
+      <p className="mt-6 px-1 text-[13px] leading-relaxed text-silver">If a food’s source doesn’t list a nutrient, it shows as unknown. General guidance, not medical advice.</p>
     </div>
   );
 }

@@ -110,18 +110,18 @@ export function ManualAdd({ list, draft, onList, onView }: {
     <GroceryShell title="Add groceries" tab="manual" testId="manual-add">
       <form onSubmit={(e) => { e.preventDefault(); add(); }} className="space-y-4">
         <label className="block">
-          <span className="text-[16px] font-semibold text-silver">List title</span>
+          <span className="text-[17px] font-semibold text-silver">List title</span>
           <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={rename} maxLength={60} className="field mt-2" data-testid="manual-title" />
         </label>
         <div>
           <label className="block">
-            <span className="text-[16px] font-semibold text-silver">Item name</span>
+            <span className="text-[17px] font-semibold text-silver">Item name</span>
             <input ref={input} value={name} onChange={(e) => { setName(e.target.value); setVia('typed'); setFocus(true); }} onFocus={() => { if (!quiet.current) setFocus(true); }} onClick={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)}
               placeholder="What do you want to buy?" autoComplete="off" maxLength={60} className="field mt-2" role="combobox" aria-expanded={focus && suggestions.length > 0} aria-autocomplete="list" data-testid="manual-name" />
           </label>
           {focus && suggestions.length > 0 && (
             <ul role="listbox" className="mt-2 overflow-hidden rounded-2xl border border-line bg-surface py-1" data-testid="manual-suggestions">
-              {!q && <li className="px-4 pb-1 pt-2 text-[12px] font-semibold text-dim">You often buy</li>}
+              {!q && <li className="px-4 pb-1 pt-2 text-[13px] font-semibold text-dim">You often buy</li>}
               {suggestions.map((s) => (
                 <li key={s}><button type="button" role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(s)} className="block w-full px-4 py-2.5 text-left text-[15px] active:bg-raised" data-testid="manual-suggestion">{s}</button></li>
               ))}
@@ -130,11 +130,11 @@ export function ManualAdd({ list, draft, onList, onView }: {
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
-            <span className="text-[16px] font-semibold text-silver">Quantity</span>
+            <span className="text-[17px] font-semibold text-silver">Quantity</span>
             <input inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d.]/g, '').slice(0, 7))} className="field mt-2" aria-label="Quantity" data-testid="manual-qty" />
           </label>
           <label className="block">
-            <span className="text-[16px] font-semibold text-silver">Unit</span>
+            <span className="text-[17px] font-semibold text-silver">Unit</span>
             <select value={unit} onChange={(e) => { setUnit(e.target.value as GroceryUnit); setUnitSet(true); }} className="field mt-2" aria-label="Unit" data-testid="manual-unit">
               {PICK_ORDER.map((u) => <option key={u} value={u}>{UNIT_PICK[u]}</option>)}
             </select>

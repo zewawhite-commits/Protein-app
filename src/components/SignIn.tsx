@@ -97,7 +97,7 @@ export function EmailAuth({ start = 'signup', quick = true, onBack, onPreview }:
     return (
       <form className="grid gap-2.5" onSubmit={(e) => { e.preventDefault(); if (code.length === 6) void verify(); }}>
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-accent/10 text-accent"><Mail size={26} /></span>
-        <p className="text-center text-[19px] font-bold tracking-tight">Enter your code</p>
+        <p className="text-center text-[17px] font-bold tracking-tight">Enter your code</p>
         <p className="text-center text-sm leading-relaxed text-silver">We sent a 6-digit code to <b className="text-ink">{addr}</b>.</p>
         <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus aria-label="6-digit code" className="field text-center text-2xl font-semibold tracking-[0.4em]" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="••••••" />
         {error}
@@ -110,7 +110,7 @@ export function EmailAuth({ start = 'signup', quick = true, onBack, onPreview }:
         {onPreview && signup && (
           <button type="button" onClick={() => { setPending(addr); onPreview(); }} className="btn-ghost mt-1 w-full">Look around first</button>
         )}
-        {onPreview && signup && <p className="text-center text-[12px] text-dim">You can see the app now. Logging starts once you enter the code.</p>}
+        {onPreview && signup && <p className="text-center text-[13px] text-dim">You can see the app now. Logging starts once you enter the code.</p>}
       </form>
     );
   }
@@ -124,7 +124,7 @@ export function EmailAuth({ start = 'signup', quick = true, onBack, onPreview }:
   }
   return (
     <form className="grid gap-2.5" onSubmit={(e) => { e.preventDefault(); if (!ready) return; if (pwLogin) { if (pw) void passwordLogin(); } else void send(); }}>
-      <p className="text-[19px] font-bold tracking-tight">{signup ? 'Create your account' : 'Welcome back'}</p>
+      <p className="text-[17px] font-bold tracking-tight">{signup ? 'Create your account' : 'Welcome back'}</p>
       {quick && (
         <>
           <QuickSignIn onError={setErr} disabled={busy} />
@@ -150,7 +150,7 @@ export function EmailAuth({ start = 'signup', quick = true, onBack, onPreview }:
           </label>
         </>
       )}
-      {signup && <p className="px-1 text-[12px] text-dim">You’ll read and accept the <a href="/terms" target="_blank" className="font-semibold underline">Terms</a> and <a href="/privacy" target="_blank" className="font-semibold underline">Privacy Policy</a> before you start.</p>}
+      {signup && <p className="px-1 text-[13px] text-dim">You’ll read and accept the <a href="/terms" target="_blank" className="font-semibold underline">Terms</a> and <a href="/privacy" target="_blank" className="font-semibold underline">Privacy Policy</a> before you start.</p>}
       {error}
       {pwLogin
         ? <button type="submit" disabled={busy || !ready || !pw} className="btn-primary">{Spinner} Log in</button>
@@ -160,7 +160,7 @@ export function EmailAuth({ start = 'signup', quick = true, onBack, onPreview }:
           {usePw ? 'Email me a code instead' : 'Log in with a password instead'}
         </button>
       )}
-      {pwLogin && <p className="-mt-1 text-center text-[12px] text-dim">Forgot it, or never set one? Use the code instead, then set a password in Profile → Settings.</p>}
+      {pwLogin && <p className="-mt-1 text-center text-[13px] text-dim">Forgot it, or never set one? Use the code instead, then set a password in Profile → Settings.</p>}
       <p className="text-center text-sm text-silver">
         {signup ? 'Already have an account? ' : 'New here? '}
         <button type="button" onClick={() => { setSignup(!signup); setErr(''); setUsePw(false); }} className="font-semibold text-accent">{signup ? 'Log in' : 'Create an account'}</button>
@@ -176,7 +176,7 @@ export function SignInButtons() {
   return (
     <div className="grid gap-3">
       <QuickSignIn onError={setErr} />
-      <p className="-mt-1 text-center text-[12px] text-dim">By continuing you agree to the <a href="/terms" target="_blank" className="font-semibold underline">Terms</a> and <a href="/privacy" target="_blank" className="font-semibold underline">Privacy Policy</a>.</p>
+      <p className="-mt-1 text-center text-[13px] text-dim">By continuing you agree to the <a href="/terms" target="_blank" className="font-semibold underline">Terms</a> and <a href="/privacy" target="_blank" className="font-semibold underline">Privacy Policy</a>.</p>
       {err && <p className="text-sm text-danger" role="alert">{err}</p>}
       <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-dim"><span className="h-px flex-1 bg-line" />or with email<span className="h-px flex-1 bg-line" /></div>
       <EmailAuth start="signup" quick={false} />

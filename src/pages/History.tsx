@@ -1,7 +1,7 @@
 import { RecentlyDeleted } from '@/components/RecentlyDeleted';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, GripVertical, FileText, Images, Layers, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed, XCircle, CopyPlus, Repeat } from 'lucide-react';
+import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, GripVertical, FileText, Images, ArchiveRestore, Mic, Pencil, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed, XCircle, CopyPlus, Repeat } from 'lucide-react';
 import { pastChats } from '@/lib/chats';
 import { useStore, goalOn } from '@/store/useStore';
 import { useFoodLookup, usePhotoUrl } from '@/lib/hooks';
@@ -93,11 +93,10 @@ export default function History() {
         </div>
       )}
       {view === 'day' && date <= todayKey() && (
-        <div className="-mx-5 mb-3 flex gap-2 overflow-x-auto px-5 no-scrollbar" aria-label="Add to diary" data-testid="diary-add">
-          <Link to={`/add?date=${date}`} className="chip !h-10 shrink-0 text-[14px]"><Search size={15} /> Search food</Link>
-          <Link to={`/add?date=${date}&recipe=1`} className="chip !h-10 shrink-0 text-[14px]"><BookOpen size={15} /> Choose recipe</Link>
-          <Link to={`/meal?date=${date}`} className="chip !h-10 shrink-0 text-[14px]"><Layers size={15} /> Build your plate</Link>
-          <Link to={`/snap${date !== todayKey() ? `?date=${date}` : ''}`} className="chip !h-10 shrink-0 text-[14px]"><Camera size={15} /> Scan food</Link>
+        <div className="mb-4 grid grid-cols-3 gap-2 text-sm font-semibold" role="group" aria-label="Add to diary" data-testid="diary-add">
+          {([[`/add?date=${date}&voice=1`, Mic, 'Voice log'], [`/add?date=${date}`, Pencil, 'Manual log'], [`/snap${date !== todayKey() ? `?date=${date}` : ''}`, Camera, 'Scan food']] as const).map(([to, Icon, l], i) => (
+            <Link key={l} to={to} className={cx('flex h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl px-1 transition active:scale-95', i === 0 ? 'bg-primary text-on-primary' : 'bg-surface')}><Icon size={17} className="hidden shrink-0 min-[350px]:block" /> {l}</Link>
+          ))}
         </div>
       )}
       {view === 'day' ? <DayDiary date={date} setDate={(d) => go({ date: d })} back={back} onBack={() => back && go({ view: back, back: null })} />
@@ -137,6 +136,8 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const [editing, setEditing] = useState<LogEntry | null>(null);
   const [checking, setChecking] = useState<LogEntry | null>(null);
   const [selecting, setSelecting] = useState(false);
+  const [dayMenu, setDayMenu] = useState(false);
+  const [trash, setTrash] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [closed, setClosed] = useState<string[]>([]);
   const [mealMenu, setMealMenu] = useState<{ meal: Meal; label: string } | null>(null);
@@ -267,8 +268,8 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const toggleDone = () => { haptic(); updateSettings({ daysDone: { ...(settings.daysDone ?? {}), [date]: !done } }); };
   const stat = (label: string, v: number, t?: number, unit = 'g') => (
     <div className="rounded-2xl bg-raised px-3 py-2">
-      <p className="text-[12px] font-semibold text-silver">{label}</p>
-      <p className="num text-[17px] font-bold leading-tight">{fmt(v)}<span className="text-[12px] font-semibold text-silver">{t ? ` / ${fmt(t)}` : ''} {unit}</span></p>
+      <p className="text-[13px] font-semibold text-silver">{label}</p>
+      <p className="num text-[17px] font-bold leading-tight">{fmt(v)}<span className="text-[13px] font-semibold text-silver">{t ? ` / ${fmt(t)}` : ''} {unit}</span></p>
       {t ? <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (v / t) * 100)}%` }} /></div> : null}
     </div>
   );
@@ -290,16 +291,14 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
         <div className="grid grid-cols-2 gap-2">
           {tiles.map((k) => { const info = TILE[k]; if (!info) return null; const t = k === 'kcal' ? targets?.kcal : k === 'protein' ? goal : k === 'carbs' ? targets?.carbs : k === 'fat' ? targets?.fat : k === 'fiber' ? targets?.fiber : undefined; return <button key={k} onClick={() => setSources(k)} className="text-left" aria-label={`${info[0]}: where it came from`}>{stat(info[0], (totals as unknown as Record<string, number>)[k] ?? 0, t, info[1])}</button>; })}
         </div>
-        <button onClick={() => setSources(tiles[0] ?? 'protein')} className="mt-2 px-1 text-[13px] font-semibold text-accent" data-testid="diary-sources">Where it came from · choose what you see</button>
         {planned.length > 0 && <p className="mt-2 px-1 text-[13px] text-silver" data-testid="planned-note">Planned, not counted yet: <span className="num font-semibold text-ink">{fmt(plannedKcal)} kcal</span> in {planned.length} item{planned.length === 1 ? '' : 's'}. See Planned below.</p>}
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <StatusPill status={status} />
-          {date <= today && eaten.length > 0 && <button onClick={toggleDone} aria-pressed={done} className={cx('chip !h-8 !px-2.5 text-[13px]', done && 'chip-on')} data-testid="day-done"><CheckCircle2 size={14} /> {done ? 'Complete' : 'Mark complete'}</button>}
-          <span className="ml-auto flex gap-1.5">
-            {entries.some((e) => !e.skipped) && <button onClick={() => { const src = entries.filter((e) => !e.skipped && (date > today ? e.planned : !e.planned)); if (!src.length) return toast('Nothing to copy yet'); setRepeat({ list: src, title: 'Copy this whole day to…' }); }} aria-label="Copy this whole day" title="Copy this whole day" className="grid h-8 w-8 place-items-center rounded-full bg-raised" data-testid="day-copy"><CopyPlus size={15} /></button>}
-            <RecentlyDeleted />
-            <button onClick={() => updateSettings({ diaryCompact: !compact })} aria-pressed={compact} aria-label="Compact rows" title="Compact rows" className={cx('grid h-8 w-8 place-items-center rounded-full bg-raised', compact && 'bg-accent text-black')} data-testid="diary-compact"><Rows3 size={15} /></button>
-            {entries.length > 0 && <button onClick={() => { setSelecting((x) => !x); setPicked([]); }} aria-pressed={selecting} aria-label={selecting ? 'Done selecting' : 'Select foods'} title="Select foods" className={cx('grid h-8 w-8 place-items-center rounded-full bg-raised', selecting && 'bg-accent text-black')} data-testid="diary-select"><ListChecks size={15} /></button>}
+          {date <= today && eaten.length > 0
+            ? <button onClick={toggleDone} aria-pressed={done} className={cx('chip', done && 'chip-on')} data-testid="day-done"><CheckCircle2 size={16} /> {done ? 'Day complete' : 'Mark day complete'}</button>
+            : <StatusPill status={status} />}
+          <span className="ml-auto flex items-center gap-1.5">
+            {selecting && <button onClick={() => { setSelecting(false); setPicked([]); }} className="chip chip-on" data-testid="diary-select-done">Done</button>}
+            <button onClick={() => { haptic(); setDayMenu(true); }} className="chip" data-testid="day-menu"><MoreHorizontal size={17} /> More</button>
           </span>
         </div>
       </div>
@@ -307,7 +306,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
       {entries.length === 0 && (
         <div className="card mt-3 p-4 text-[14px] text-silver" data-testid="day-empty">
           <p className="font-semibold text-ink">{date > today ? 'Nothing planned for this day yet.' : 'Nothing logged for this day.'}</p>
-          <p className="mt-0.5">{date > today ? 'Meals you plan in Week Plan show up here.' : 'Food you log with + (search, scan, barcode, voice) shows up here. An empty day isn’t counted as 0 kcal.'}</p>
+          <p className="mt-0.5">{date > today ? 'Meals you plan in Week Plan show up here.' : 'Add food above. Empty days aren’t counted.'}</p>
           {date > today && <Link to="/coach?view=plan&sub=week" className="mt-2 inline-block font-semibold text-accent" data-testid="day-open-plan">Open Week Plan</Link>}
         </div>
       )}
@@ -325,7 +324,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
                 <button onClick={() => setClosed((c) => (c.includes(m.value) ? c.filter((x) => x !== m.value) : [...c, m.value]))} className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left" aria-expanded={!isClosed}>
                   <ChevronDown size={16} className={cx('shrink-0 text-dim transition', isClosed && '-rotate-90')} />
                   <span className="min-w-0">
-                    <span className="block text-[16px] font-bold">{m.label}{list.length > 0 && <span className="ml-1.5 text-[13px] font-medium text-dim">{list.length}</span>}{m.time && <span className="ml-1.5 text-[12px] font-medium text-dim">· {m.time}</span>}</span>
+                    <span className="block text-[17px] font-bold">{m.label}{list.length > 0 && <span className="ml-1.5 text-[13px] font-medium text-dim">{list.length}</span>}{m.time && <span className="ml-1.5 text-[13px] font-medium text-dim">· {m.time}</span>}</span>
                     {list.length > 0 && <span className="num block text-xs text-silver" data-testid="meal-macros">{[`${fmt(t.kcal)} kcal`, `${fmt(t.protein)} g protein`, detailed ? `${fmt(t.carbs)} g carbs · ${fmt(t.fat)} g fat` : ''].filter(Boolean).join(' · ')}</span>}
                   </span>
                 </button>
@@ -353,14 +352,14 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
       {drag && (
         <div className="pointer-events-none fixed z-[60] flex items-center gap-2 rounded-2xl bg-surface px-3 py-3 text-[15px] font-semibold ring-2 ring-accent" style={{ top: drag.y + drag.dy, left: drag.left, width: drag.width, boxShadow: 'var(--shadow)' }} data-testid="drag-ghost">
           <GripVertical size={16} className="text-accent" /> <span className="truncate">{drag.label}</span>
-          {drag.over && <span className="ml-auto shrink-0 text-[12.5px] font-medium text-accent">→ {mealLabel(drag.over.meal)}</span>}
+          {drag.over && <span className="ml-auto shrink-0 text-[13px] font-medium text-accent">→ {mealLabel(drag.over.meal)}</span>}
         </div>
       )}
       {planList.length > 0 && (
         <section className="card mt-3 p-2" data-testid="day-planned">
           <div className="flex items-center justify-between gap-2 px-2 pt-1">
             <div className="min-w-0">
-              <p className="text-[16px] font-bold">Planned</p>
+              <p className="text-[17px] font-bold">Planned</p>
               <p className="num text-xs text-silver" data-testid="planned-status">{planned.length} to eat · {fromPlan.length} eaten · {skippedList.length} skipped{planned.length ? ` · ${fmt(plannedKcal)} kcal not counted yet` : ''}</p>
             </div>
             {date <= today && planned.length > 1 && <button onClick={() => confirmAllPlanned(planned)} className="chip !h-9 shrink-0 !px-3 text-[13px]" data-testid="day-ate-all"><CheckCircle2 size={14} /> Ate all</button>}
@@ -383,7 +382,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           ))}
         </section>
       )}
-      <button onClick={() => setSectionsOpen(true)} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line py-3 text-[14px] font-semibold text-silver" data-testid="edit-sections"><Plus size={16} /> Add a meal · edit names, times and order</button>
+      <button onClick={() => setSectionsOpen(true)} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line py-3 text-[14px] font-semibold text-silver" data-testid="edit-sections"><Plus size={16} /> Edit meals</button>
 
       <section className="card mt-3 p-3"><DayNote noteKey={date} label="Add a note for this day" placeholder="How you felt, what you’d change, anything to remember…" /></section>
 
@@ -418,7 +417,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
       )}
 
       {selecting && (
-        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-30 px-4" data-testid="select-bar">
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+9.25rem)] z-30 px-4" data-testid="select-bar">
           <div className="mx-auto flex max-w-lg items-center gap-2 rounded-full bg-surface p-2 pl-4" style={{ boxShadow: 'var(--shadow)' }}>
             <span className="flex-1 text-[14px] font-semibold">{picked.length} selected</span>
             <button disabled={!picked.length} onClick={() => setTarget({ kind: 'copy', list: pickedList })} className="chip !h-9 text-[13px] disabled:opacity-40" data-testid="select-copy"><Copy size={14} /> Copy</button>
@@ -428,6 +427,20 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
         </div>
       )}
 
+      <Sheet open={dayMenu} onClose={() => setDayMenu(false)} title="This day">
+        <div className="card divide-y divide-line px-4" data-testid="day-menu-sheet">
+          {([
+            [BarChart3, 'Where your nutrients came from', () => setSources(tiles[0] ?? 'protein'), 'diary-sources'],
+            ...(entries.some((e) => !e.skipped) ? [[CopyPlus, 'Copy this day to…', () => { const src = entries.filter((e) => !e.skipped && (date > today ? e.planned : !e.planned)); if (!src.length) { toast('Nothing to copy yet'); return; } setRepeat({ list: src, title: 'Copy this whole day to…' }); }, 'day-copy']] : []),
+            ...(entries.length > 0 ? [[ListChecks, 'Select foods to move or delete', () => { setSelecting(true); setPicked([]); }, 'diary-select']] : []),
+            [ArchiveRestore, 'Recently deleted', () => setTrash(true), 'recently-deleted'],
+            [Rows3, compact ? 'Show full rows' : 'Show smaller rows', () => updateSettings({ diaryCompact: !compact }), 'diary-compact'],
+          ] as [typeof Rows3, string, () => void, string][]).map(([Icon, label, run, id]) => (
+            <button key={id} onClick={() => { haptic(); setDayMenu(false); run(); }} className="flex min-h-14 w-full items-center gap-3 text-left text-[15px] font-semibold" data-testid={id}><Icon size={19} className="shrink-0 text-accent" /> {label}</button>
+          ))}
+        </div>
+      </Sheet>
+      <RecentlyDeleted open={trash} onClose={() => setTrash(false)} />
       <Sheet open={!!mealMenu} onClose={() => setMealMenu(null)} title={mealMenu?.label ?? ''}>
         {mealMenu && (() => {
           const list = entries.filter((e) => e.meal === mealMenu.meal);
@@ -491,7 +504,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
 function StatusPill({ status }: { status: DayStatus }) {
   return (
     <span className={cx('inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold', status === 'complete' ? 'bg-good/15 text-good' : 'bg-raised text-silver')} data-testid="day-status">
-      <span className={cx('h-2 w-2 rounded-full', status === 'complete' ? 'bg-good' : status === 'partial' ? 'border-2 border-ink' : status === 'planned' ? 'bg-[#F472B6]' : 'border border-dim')} aria-hidden />
+      <span className={cx('h-2 w-2 rounded-full', status === 'complete' ? 'bg-good' : status === 'partial' ? 'border-2 border-ink' : status === 'planned' ? 'bg-warn' : 'border border-dim')} aria-hidden />
       {STATUS_LABEL[status]}
     </span>
   );
@@ -544,7 +557,7 @@ function MonthCalendar({ date, onOpen }: { date: string; onOpen: (d: string) => 
         <button onClick={() => shift(1)} className="grid h-10 w-10 place-items-center rounded-full bg-raised" aria-label="Next month"><ChevronRight size={18} /></button>
       </div>
       <div className="grid grid-cols-7 gap-y-2 text-center">
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} className="text-[12px] font-semibold text-dim">{d}</span>)}
+        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} className="text-[13px] font-semibold text-dim">{d}</span>)}
         {cells.map((d, i) => {
           if (!d) return <span key={`x${i}`} />;
           const list = byDay.get(d) ?? [];
@@ -565,17 +578,17 @@ function MonthCalendar({ date, onOpen }: { date: string; onOpen: (d: string) => 
               <span className="absolute bottom-0 flex gap-[3px]" aria-hidden>
                 {status === 'complete' && <span className="h-1.5 w-1.5 rounded-full bg-ink" />}
                 {status === 'partial' && <span className="h-1.5 w-1.5 rounded-full border border-ink" />}
-                {planned && <span className="h-1.5 w-1.5 rounded-full bg-[#F472B6]" />}
+                {planned && <span className="h-1.5 w-1.5 rounded-full bg-warn" />}
                 {photoDays.has(d) && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
               </span>
             </button>
           );
         })}
       </div>
-      <div className="mt-4 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[12px] text-silver">
+      <div className="mt-4 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[13px] text-silver">
         <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-ink" />Complete</span>
         <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full border border-ink" />Partly logged</span>
-        <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-[#F472B6]" />Planned</span>
+        <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-warn" />Planned</span>
         <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-accent" />Photos</span>
       </div>
       {inMonth.length > 0 && <p className="mt-2 text-center text-[13px] text-silver" data-testid="cal-summary">{counts.complete ?? 0} complete · {counts.partial ?? 0} partly logged · {(counts.empty ?? 0) + (counts.planned ?? 0)} not logged</p>}
@@ -643,7 +656,7 @@ function Days({ query, onOpen }: { query: string; onOpen: (d: string) => void })
               <section key={k} data-testid="days-group">
                 <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
                   <p className="text-sm font-semibold text-silver">{label(k)}</p>
-                  <p className="num text-[12px] text-silver" data-testid="days-group-summary">{list.length} day{list.length === 1 ? '' : 's'} · avg {fmt(avgK)} kcal · {fmt(avgP)} g protein</p>
+                  <p className="num text-[13px] text-silver" data-testid="days-group-summary">{list.length} day{list.length === 1 ? '' : 's'} · avg {fmt(avgK)} kcal · {fmt(avgP)} g protein</p>
                 </div>
                 <div className="card divide-y divide-line p-1">
                   {list.map((d) => {
@@ -651,17 +664,17 @@ function Days({ query, onOpen }: { query: string; onOpen: (d: string) => void })
                     const names = [...new Set((d.hits.length ? d.hits : d.eaten).map((e) => splitName(e.food.name).title.split(',')[0]))].slice(0, 3).join(', ');
                     const mealsN = new Set(d.eaten.map((e) => e.meal)).size;
                     return (
-                      <button key={d.date} onClick={() => onOpen(d.date)} className="flex w-full items-center gap-3 rounded-[18px] px-2.5 py-2.5 text-left transition active:bg-raised/60" data-testid="days-row" data-date={d.date}>
+                      <button key={d.date} onClick={() => onOpen(d.date)} className="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left transition active:bg-raised/60" data-testid="days-row" data-date={d.date}>
                         <Ring value={v} size={42} stroke={3.5} color={v >= 1 ? 'accent' : 'ink'} track="raised">
                           <span className="num text-[14px] font-bold">{Number(d.date.slice(8))}</span>
                         </Ring>
                         <div className="min-w-0 flex-1">
-                          <p className="flex items-center gap-1.5 text-[15px] font-semibold">{relativeDay(d.date)}<span className="text-[12px] font-medium text-dim">{formatDay(d.date, { weekday: 'short' })}</span></p>
-                          <p className="truncate text-[12px] text-silver">{names}</p>
-                          <p className="num text-[12px] text-dim">{mealsN} meal{mealsN === 1 ? '' : 's'} · {STATUS_LABEL[d.status]}{d.photos ? ` · ${d.photos} photo${d.photos === 1 ? '' : 's'}` : ''}</p>
+                          <p className="flex items-center gap-1.5 text-[15px] font-semibold">{relativeDay(d.date)}<span className="text-[13px] font-medium text-dim">{formatDay(d.date, { weekday: 'short' })}</span></p>
+                          <p className="truncate text-[13px] text-silver">{names}</p>
+                          <p className="num text-[13px] text-dim">{mealsN} meal{mealsN === 1 ? '' : 's'} · {STATUS_LABEL[d.status]}{d.photos ? ` · ${d.photos} photo${d.photos === 1 ? '' : 's'}` : ''}</p>
                         </div>
                         <div className="shrink-0 text-right">
-                          <p className="num text-[16px] font-bold leading-none">{fmt(d.t.kcal)}<span className="text-[11px] text-silver"> kcal</span></p>
+                          <p className="num text-[17px] font-bold leading-none">{fmt(d.t.kcal)}<span className="text-[11px] text-silver"> kcal</span></p>
                           <p className="num mt-1 text-[11px] font-semibold leading-snug text-silver"><span className="text-accent">{fmt(d.t.protein)}g protein</span><br />{fmt(d.t.carbs)}g carbs · {fmt(d.t.fat)}g fat</p>
                         </div>
                       </button>
@@ -743,7 +756,7 @@ function PhotoViewer({ entry, onClose, onEdit, onOpenDay }: { entry: LogEntry | 
   const n = nutrientsFor(entry.food.per100, entry.grams);
   return (
     <Sheet open onClose={onClose} title={only ? 'Meal photo' : splitName(entry.food.name).title}>
-      <div className="px-5" data-testid="photo-viewer">
+      <div className="" data-testid="photo-viewer">
         {url && <img src={url} alt={entry.food.name} className="max-h-[50vh] w-full rounded-3xl object-cover" />}
         <p className="mt-3 text-[14px] text-silver">{mealLabel(entry.meal)} · {formatDay(entry.date, { weekday: 'long', day: 'numeric', month: 'long' })}{entry.time ? ` · ${entry.time}` : ''}</p>
         {only
@@ -784,12 +797,12 @@ function PhotoTile({ entry, onClick }: { entry: LogEntry; onClick: () => void })
   const n = nutrientsFor(entry.food.per100, entry.grams);
   const only = isPhotoOnly(entry);
   return (
-    <button onClick={onClick} className="group relative aspect-[4/5] overflow-hidden rounded-[24px] bg-raised" data-testid="photo-tile">
+    <button onClick={onClick} className="group relative aspect-[4/5] overflow-hidden rounded-3xl bg-raised" data-testid="photo-tile">
       {url && <img src={url} alt={entry.food.name} className="h-full w-full object-cover transition group-hover:scale-105" />}
       <span className="absolute left-2 top-2 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-md">{mealLabel(entry.meal)}{entry.time ? ` · ${entry.time}` : ''}</span>
-      <div className="absolute inset-x-2 bottom-2 rounded-[18px] bg-black/45 p-2.5 text-left text-white backdrop-blur-md">
+      <div className="absolute inset-x-2 bottom-2 rounded-2xl bg-black/45 p-2.5 text-left text-white backdrop-blur-md">
         <p className="truncate text-xs font-semibold">{only ? (entry.note && entry.note !== 'Photo diary' ? entry.note : 'Meal photo') : splitName(entry.food.name).title}</p>
-        <p className="num mt-0.5 text-[12px] font-semibold opacity-80">{only ? 'Photo only · not counted' : `${n.kcal == null ? '—' : fmt(n.kcal)} kcal · ${fmt(n.protein, 1)}g protein`}</p>
+        <p className="num mt-0.5 text-[13px] font-semibold opacity-80">{only ? 'Photo only · not counted' : `${n.kcal == null ? '—' : fmt(n.kcal)} kcal · ${fmt(n.protein, 1)}g protein`}</p>
       </div>
     </button>
   );
@@ -866,7 +879,7 @@ function RepeatSheet({ open, onClose, title, from, count, onConfirm }: { open: b
   const toggle = (d: string) => { haptic(); setPicked((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d])); };
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      <div className="px-5" data-testid="repeat-sheet">
+      <div className="" data-testid="repeat-sheet">
         <p className="text-[14px] text-silver">{count} item{count === 1 ? '' : 's'}. Pick as many days as you like; future days are added as planned, so they only count once you’ve eaten them.</p>
         <div className="mt-3 grid grid-cols-3 gap-2">
           {days.map((d) => (

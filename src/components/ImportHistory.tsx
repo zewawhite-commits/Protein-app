@@ -86,7 +86,7 @@ export function ImportHistoryRow({ Row }: { Row: RowFn }) {
           </div>
         )}
         <button onClick={go} disabled={!fresh.length} className="btn-primary mt-4 w-full" data-testid="import-go">{fresh.length ? `Import ${fmt(fresh.length)} entr${fresh.length === 1 ? 'y' : 'ies'}` : 'Import'}</button>
-        <p className="mt-2 text-center text-[12px] text-dim">Your file stays on this device. Nothing is looked up or guessed.</p>
+        <p className="mt-2 text-center text-[13px] text-dim">Your file stays on this device. Nothing is looked up or guessed.</p>
       </Sheet>
     </>
   );

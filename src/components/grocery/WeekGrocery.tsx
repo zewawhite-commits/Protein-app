@@ -17,8 +17,8 @@ export function WeekGrocery({ from, to }: { from: string; to: string }) {
     <section className="card mt-4 p-4" data-testid="week-grocery">
       <div className="flex items-center gap-2">
         <ShoppingBasket size={18} className="text-accent" />
-        <p className="flex-1 text-[16px] font-bold">Grocery lists</p>
-        <Link to="/grocery" className="text-[13px] font-semibold text-accent">All lists</Link>
+        <p className="flex-1 text-[17px] font-bold">Grocery lists</p>
+        <Link to="/grocery" className="hit text-[13px] font-semibold text-accent">All lists</Link>
       </div>
       {shown.length === 0 ? <p className="mt-2 text-[13px] text-silver">No list for this week yet. Make one from these planned meals, or start your own.</p> : (
         <ul className="mt-2 divide-y divide-line">
@@ -26,7 +26,7 @@ export function WeekGrocery({ from, to }: { from: string; to: string }) {
             <li key={l.id}>
               <button onClick={() => nav(`/grocery?list=${l.id}`)} className="flex w-full items-center gap-3 py-2.5 text-left" data-testid="week-grocery-row">
                 <ListChecks size={18} className="shrink-0 text-accent" />
-                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{l.name}</span><span className="block text-[12px] text-silver">{l.items.length} items · {purchased(l)} purchased{periodText(l) ? ` · ${periodText(l)}` : ''}{l.status !== 'active' ? ` · ${l.status}` : ''}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{l.name}</span><span className="block text-[13px] text-silver">{l.items.length} items · {purchased(l)} purchased{periodText(l) ? ` · ${periodText(l)}` : ''}{l.status !== 'active' ? ` · ${l.status}` : ''}</span></span>
                 <ChevronRight size={16} className="text-dim" />
               </button>
             </li>

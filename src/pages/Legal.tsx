@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { FoodPhoto } from '@/data/foodPhotos';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowLeft } from 'lucide-react';
 import { APP_NAME } from '@/components/fx';
 import { USD_PRICES } from '@/lib/prices';
 
@@ -24,9 +24,9 @@ function Page({ title, children }: { title: string; children: React.ReactNode })
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center pb-4">
-        <button onClick={() => goBack(navigate)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <BackButton onClick={() => goBack(navigate)} />
       </header>
-      <h1 className="text-[32px] font-extrabold leading-tight tracking-tight">{title}</h1>
+      <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">{title}</h1>
       <p className="mt-1 text-sm text-silver">Last updated {UPDATED}</p>
       <div className="legal mt-6 space-y-5 text-[15px] leading-relaxed text-ink/90">{children}</div>
       <nav aria-label="Policies" className="mt-10 flex flex-wrap gap-2 border-t border-line pt-5">
@@ -36,7 +36,7 @@ function Page({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-const H = ({ children }: { children: React.ReactNode }) => <h2 className="pt-2 text-[19px] font-bold text-ink">{children}</h2>;
+const H = ({ children }: { children: React.ReactNode }) => <h2 className="pt-2 text-[17px] font-bold text-ink">{children}</h2>;
 const contact = SUPPORT_EMAIL ? <a className="font-semibold text-accent" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> : 'the support contact in the app (Profile → Contact support)';
 const money = (id: string) => `$${USD_PRICES[id].toFixed(2)}`;
 

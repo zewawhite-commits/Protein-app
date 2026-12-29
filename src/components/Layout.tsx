@@ -88,7 +88,7 @@ export function Layout() {
               end={t.to === '/'}
               data-testid={`nav-${t.label.toLowerCase()}`}
               // Coach sits under the raised +: nudged lower so it has room to breathe.
-              className={({ isActive }) => cx('flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition min-[380px]:text-[12px]', t.to === '/coach' && 'translate-y-[6px]', isActive ? 'text-ink' : 'text-dim')}
+              className={({ isActive }) => cx('flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition min-[380px]:text-[13px]', t.to === '/coach' && 'translate-y-[6px]', isActive ? 'text-ink' : 'text-dim')}
             >
               {({ isActive }) => (
                 <>

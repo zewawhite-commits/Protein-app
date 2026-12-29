@@ -54,17 +54,17 @@ export function HomeInsights() {
     <div className="mt-3 grid grid-cols-2 gap-3" aria-label="Insights">
       <Link to="/insights" className="card block p-4">
         <p className="text-[15px] font-bold">Expenditure</p>
-        <p className="text-[12px] text-silver">{burn ? `Last ${burn.days} days` : 'Estimate'}</p>
-        <p className="num mt-1 text-[20px] font-extrabold leading-tight">{burn ? fmt(burn.kcal) : formula ? fmt(formula) : '–'}<span className="ml-1 text-[12px] font-semibold text-silver">kcal/day</span></p>
-        {burn ? <Spark values={burnLine.length >= 2 ? burnLine : [burn.kcal, burn.kcal]} color="rgb(var(--fat))" /> : <p className="mt-1 text-[12px] leading-snug text-dim">From your details. Log food and weigh in for 2 weeks to measure it.</p>}
+        <p className="text-[13px] text-silver">{burn ? `Last ${burn.days} days` : 'Estimate'}</p>
+        <p className="num mt-1 text-[22px] font-extrabold leading-tight">{burn ? fmt(burn.kcal) : formula ? fmt(formula) : '–'}<span className="ml-1 text-[13px] font-semibold text-silver">kcal/day</span></p>
+        {burn ? <Spark values={burnLine.length >= 2 ? burnLine : [burn.kcal, burn.kcal]} color="rgb(var(--fat))" /> : <p className="mt-1 text-[13px] leading-snug text-dim">From your details. Log food and weigh in for 2 weeks to measure it.</p>}
       </Link>
       <Link to="/insights" className="card block p-4">
         <p className="text-[15px] font-bold">Weight trend</p>
-        <p className="text-[12px] text-silver">Last 30 days</p>
-        <p className="num mt-1 text-[20px] font-extrabold leading-tight">{recent.length ? fmt(fromKg(recent[recent.length - 1].kg, unit), 1) : '–'}<span className="ml-1 text-[12px] font-semibold text-silver">{unit}</span></p>
+        <p className="text-[13px] text-silver">Last 30 days</p>
+        <p className="num mt-1 text-[22px] font-extrabold leading-tight">{recent.length ? fmt(fromKg(recent[recent.length - 1].kg, unit), 1) : '–'}<span className="ml-1 text-[13px] font-semibold text-silver">{unit}</span></p>
         {recent.length >= 2
-          ? <><Spark values={recent.map((w) => w.kg)} color="rgb(var(--accent))" /><p className="num text-[12px] text-silver">{change! > 0 ? '+' : ''}{fmt(fromKg(change!, unit), 1)} {unit}</p></>
-          : <p className="mt-1 text-[12px] leading-snug text-dim">{recent.length ? 'Weigh in again to see your trend.' : 'Log your weight to see a trend.'}</p>}
+          ? <><Spark values={recent.map((w) => w.kg)} color="rgb(var(--accent))" /><p className="num text-[13px] text-silver">{change! > 0 ? '+' : ''}{fmt(fromKg(change!, unit), 1)} {unit}</p></>
+          : <p className="mt-1 text-[13px] leading-snug text-dim">{recent.length ? 'Weigh in again to see your trend.' : 'Log your weight to see a trend.'}</p>}
       </Link>
     </div>
   );

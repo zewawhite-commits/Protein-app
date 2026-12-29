@@ -1,8 +1,9 @@
 import { MealPrepSheet } from '@/components/MealPrep';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { Apple, Archive, ArrowLeft, CalendarDays, CalendarPlus, Carrot, Check, ChevronDown, ChevronRight, Copy, CupSoda, Cookie, Drumstick, Eraser, Fish, Home as HomeIcon, Lightbulb, ListChecks, Milk, Minus, MoreHorizontal, Package, Pencil, Plus, RefreshCw, RotateCcw, Search, Share2, ShoppingBasket, SlidersHorizontal, Trash2, UtensilsCrossed, Wheat, type LucideIcon } from 'lucide-react';
+import { Apple, Archive, CalendarDays, CalendarPlus, Carrot, Check, ChevronDown, ChevronRight, Copy, CupSoda, Cookie, Drumstick, Eraser, Fish, Home as HomeIcon, Lightbulb, ListChecks, Milk, Minus, MoreHorizontal, Package, Pencil, Plus, RefreshCw, RotateCcw, Search, Share2, ShoppingBasket, SlidersHorizontal, Trash2, UtensilsCrossed, Wheat, type LucideIcon } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { splitName } from '@/lib/foods';
 import { addDays, formatDay, todayKey, weekOf } from '@/lib/dates';
@@ -19,7 +20,7 @@ import { Amount } from '@/components/grocery/Amount';
 import { costWith, estimate, useShopPrices } from '@/lib/shopPrices';
 import type { ShopPrice } from '@/lib/priceTags';
 import { PRICED_COUNTRIES, inCountry, money, moneySign, perText, pricesFor, type ShopCountry } from '@/lib/shopCountry';
-import { Sheet, cx } from '@/components/ui';
+import { Empty, Sheet, cx } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import type { CustomFood, Meal } from '@/lib/types';
 
@@ -79,23 +80,14 @@ function GroceryHome({ lists, onOpen, children }: { lists: GroceryList[]; onOpen
   const byNew = [...lists].sort((a, b) => b.updatedAt - a.updatedAt);
   const active = byNew.filter((l) => l.status === 'active');
   const done = byNew.filter((l) => l.status !== 'active');
-  const current = active[0];
   return (
-    <GroceryShell title="Grocery lists" tab="lists" testId="grocery">
-      <section className="card p-5" data-testid="create-card">
-        <p className="text-[22px] font-extrabold leading-tight">Create a new list</p>
-        <p className="mt-2 text-[16px] text-silver">Choose how you want to get started. You can always edit and save your list.</p>
-        <button onClick={() => { haptic(); nav('/grocery?new=1'); }} className="btn-primary mt-4 w-full" data-testid="new-list"><Plus size={19} /> Create new list</button>
-      </section>
-
-      <p className="mb-2 mt-6 text-[20px] font-extrabold">Your saved lists</p>
-      {lists.length === 0 ? <p className="rounded-[20px] border-2 border-line p-4 text-[15px] text-silver" data-testid="your-shopping-empty">No saved lists yet. Lists you make stay here until you delete them.</p> : (
+    <GroceryShell title="Grocery" tab="lists" testId="grocery" right={lists.length > 0 && <button onClick={() => { haptic(); nav('/grocery?new=1'); }} className="btn-primary !h-11 !px-4 text-[15px]" data-testid="new-list"><Plus size={18} /> New list</button>}>
+      {lists.length === 0 ? <Empty icon={<ListChecks size={24} />} title="No lists yet" action={<button onClick={() => { haptic(); nav('/grocery?new=1'); }} className="btn-primary !h-12" data-testid="new-list"><Plus size={18} /> New list</button>} /> : (
         <div className="space-y-2" data-testid="grocery-history">
           {active.map((l) => <ListRow key={l.id} l={l} onOpen={() => onOpen(l.id)} onMenu={() => setMenu(l)} />)}
           {active.length === 0 && <p className="px-1 text-[14px] text-silver">No lists in use right now.</p>}
         </div>
       )}
-      {current && <button onClick={() => onOpen(current.id)} className={`${outline} mt-3 w-full`} data-testid="your-shopping">Open current shopping list</button>}
       {done.length > 0 && (
         <>
           <button onClick={() => setOlder((o) => !o)} aria-expanded={older} className="mt-5 flex w-full items-center gap-2 px-1 text-left text-[15px] font-semibold text-silver" data-testid="older-lists">
@@ -113,11 +105,11 @@ function GroceryHome({ lists, onOpen, children }: { lists: GroceryList[]; onOpen
 function ListRow({ l, onOpen, onMenu }: { l: GroceryList; onOpen: () => void; onMenu: () => void }) {
   const when = periodText(l);
   return (
-    <div className="flex items-center rounded-[20px] border-2 border-line" data-testid="grocery-row">
+    <div className="card flex items-center" data-testid="grocery-row">
       <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3.5 py-3.5 pl-4 text-left" data-testid="grocery-row-open">
         <ListChecks size={24} className="shrink-0 text-accent" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[18px] font-bold">{l.name}</span>
+          <span className="block truncate text-[17px] font-bold">{l.name}</span>
           <span className="block text-[15px] text-silver" data-testid="grocery-row-count">{l.items.length} item{l.items.length === 1 ? '' : 's'} · {purchased(l)} purchased{l.status === 'completed' ? ' · Completed' : l.status === 'archived' ? ' · Archived' : ''}</span>
           {when && <span className="block truncate text-[13px] text-dim">{when}</span>}
         </span>
@@ -139,7 +131,7 @@ function ListMenu({ list, onClose }: { list: GroceryList | null; onClose: () => 
   const rename = () => { const n = name.trim(); if (n && n !== list.name) { save({ ...list, name: n }); toast('List renamed'); } };
   return (
     <Sheet open={!!list} onClose={() => { rename(); onClose(); }} title={list.name}>
-      <div className="px-5 pb-2" data-testid="row-menu">
+      <div className="pb-2" data-testid="row-menu">
         <label className="block text-[14px] font-semibold text-silver">List name
           <span className="mt-1.5 flex gap-2">
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="field !h-12 min-w-0 flex-1" data-testid="row-rename" />
@@ -176,14 +168,14 @@ function CreateList() {
   const q = () => new URLSearchParams(draftQuery(name, p)).toString();
   const manual = () => { const l = newList(name.trim() || DEFAULT_NAME, 'manual', [], p.period ? { ...p } : {}); save(l); haptic(); nav(`/grocery?add=1&list=${l.id}`, { replace: true }); };
   const Card = ({ icon: Icon, title, cta, onClick, testId, main }: { icon: LucideIcon; title: string; cta: string; onClick: () => void; testId: string; main?: boolean }) => (
-    <section className="mt-3 rounded-[24px] border-2 border-line p-5">
-      <p className="flex items-center gap-3 text-[20px] font-bold leading-tight"><Icon size={24} className={main ? 'text-accent' : ''} />{title}</p>
+    <section className="mt-3 rounded-3xl border-2 border-line p-5">
+      <p className="flex items-center gap-3 text-[22px] font-bold leading-tight"><Icon size={24} className={main ? 'text-accent' : ''} />{title}</p>
       <button onClick={() => { haptic(); onClick(); }} className={cx('mt-4 w-full', main ? 'btn-primary' : outline)} data-testid={testId}>{cta}</button>
     </section>
   );
   return (
     <GroceryShell title="Create a list" tab="new" testId="create-list">
-      <label className="block text-[16px] font-semibold text-silver" htmlFor="new-name">Give your list a name</label>
+      <label className="block text-[17px] font-semibold text-silver" htmlFor="new-name">Give your list a name</label>
       <input id="new-name" value={name} onChange={(e) => setName(e.target.value)} onFocus={(e) => name === DEFAULT_NAME && e.target.select()} maxLength={60} className="field mt-2" data-testid="new-list-name" />
       {dates ? (
         <div className="mt-3" data-testid="new-dates">
@@ -267,7 +259,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
   return (
     <div className="mx-auto max-w-lg animate-fade-up px-5 pb-32" data-testid="grocery-list">
       <header className="pt-safe flex items-start gap-3 pb-3">
-        <button onClick={onBack} className="mt-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" aria-label="All lists" data-testid="list-back"><ArrowLeft size={20} /></button>
+        <BackButton onClick={onBack} label="All lists" testId="list-back" />
         <div className="min-w-0 flex-1">
           {renaming ? (
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); save({ ...list, name: name.trim() || list.name }); setRenaming(false); }}>
@@ -307,7 +299,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
 
       <section className="card flex items-center gap-3 p-4" data-testid="list-progress">
         <div className="min-w-0 flex-1">
-          <p className="text-[16px] font-bold">{list.period ? `${PERIOD_LABEL[list.period]} shop` : 'Shopping'}</p>
+          <p className="text-[17px] font-bold">{list.period ? `${PERIOD_LABEL[list.period]} shop` : 'Shopping'}</p>
           <p className="text-[13px] text-silver" data-testid="list-progress-text">{got} of {n} item{n === 1 ? '' : 's'} purchased</p>
           <span className="mt-2 block h-2 overflow-hidden rounded-full bg-raised"><span className="block h-full rounded-full bg-accent transition-all" style={{ width: `${n ? (got / n) * 100 : 0}%` }} data-testid="list-progress-bar" /></span>
         </div>
@@ -318,7 +310,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
       {!!cost && cost.mine + cost.shop > 0 && (
         <div className="card mt-3 flex items-baseline justify-between gap-3 px-4 py-3" data-testid="list-cost">
           <span className="min-w-0"><span className="block text-[15px] font-semibold">Estimated total</span><span className="block text-[13px] text-silver">{[cost.mine && `${cost.mine} price${cost.mine === 1 ? '' : 's'} you added`, cost.shop && `${cost.shop} average shop price${cost.shop === 1 ? '' : 's'}`, cost.of > cost.mine + cost.shop && `${cost.of - cost.mine - cost.shop} without a price`].filter(Boolean).join(' · ')}</span>{cost.shop > 0 && <span className="mt-1 block text-[13px] text-silver" data-testid="price-estimate-note"><b>Prices are estimates</b>, from averages in {inCountry(country!)}. Your shop may charge more or less. Tap a food to see where its price comes from.</span>}</span>
-          <b className="num shrink-0 text-[18px]">{cost.shop ? '≈ ' : ''}{money(cost.total, country!.cur)}</b>
+          <b className="num shrink-0 text-[17px]">{cost.shop ? '≈ ' : ''}{money(cost.total, country!.cur)}</b>
         </div>
       )}
       {country && !priceOk && found.size > 0 && <PriceNotice country={country} />}
@@ -377,8 +369,8 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
                         <span className="line-clamp-2 block text-[13px] text-silver" data-testid="grocery-item-for">{x.from?.length ? `Used for: ${x.from.join(', ')}` : sourcesOf(x, list)[0]}</span>
                       </button>
                       {editing ? <QtyEdit item={x} onChange={(qty) => patch(x.id, { qty })} />
-                        : x.atHome ? <span className="shrink-0 rounded-full bg-accent/15 px-2.5 py-1 text-[12px] font-semibold text-accent" data-testid="in-pantry">Have it ✓</span>
-                          : <span className="num shrink-0 pl-2 text-right text-[14px]" data-testid="grocery-qty"><span className="block font-semibold">{ev ? ev.replace(/^about /, '') : fmtQty({ qty: toBuy(x), unit: x.unit })}{x.unit === 'pcs' && x.qty > 0 && !ev ? ` ${x.qty === 1 ? 'item' : 'items'}` : ''}</span><span className="block text-[12px] text-silver">{[x.pantryQty ? `have ${fmtQty({ qty: x.pantryQty, unit: x.unit })}` : ev ? fmtQty({ qty: toBuy(x), unit: x.unit }) : '', c != null && `${own == null ? '≈ ' : ''}${money(c, country!.cur)}`].filter(Boolean).join(' · ')}</span></span>}
+                        : x.atHome ? <span className="shrink-0 rounded-full bg-accent/15 px-2.5 py-1 text-[13px] font-semibold text-accent" data-testid="in-pantry">Have it ✓</span>
+                          : <span className="num shrink-0 pl-2 text-right text-[14px]" data-testid="grocery-qty"><span className="block font-semibold">{ev ? ev.replace(/^about /, '') : fmtQty({ qty: toBuy(x), unit: x.unit })}{x.unit === 'pcs' && x.qty > 0 && !ev ? ` ${x.qty === 1 ? 'item' : 'items'}` : ''}</span><span className="block text-[13px] text-silver">{[x.pantryQty ? `have ${fmtQty({ qty: x.pantryQty, unit: x.unit })}` : ev ? fmtQty({ qty: toBuy(x), unit: x.unit }) : '', c != null && `${own == null ? '≈ ' : ''}${money(c, country!.cur)}`].filter(Boolean).join(' · ')}</span></span>}
                     </li>
                   );
                 })}
@@ -390,14 +382,14 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
 
       <PlanFromList list={list} />
 
-      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg px-5 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-3" style={{ background: 'linear-gradient(to top, var(--bg) 70%, transparent)' }}>
+      <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg px-5 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-3" style={{ background: 'linear-gradient(to top, rgb(var(--bg)) 70%, transparent)' }}>
         <div className="grid grid-cols-3 gap-1 rounded-full bg-surface p-1" style={{ boxShadow: 'var(--shadow)' }} data-testid="list-filter">
           {([['all', `All items (${n})`], ['needed', `Needed (${left})`], ['bought', `Purchased (${got})`]] as const).map(([k, label]) => <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={cx('h-10 rounded-full text-[13px] font-semibold', filter === k ? 'bg-accent text-black' : 'text-silver')} data-testid={`filter-${k}`}>{label}</button>)}
         </div>
       </div>
 
       <Sheet open={menu} onClose={() => setMenu(false)} title={list.name}>
-        <div className="px-3 pb-2" data-testid="list-menu-sheet">
+        <div className="pb-2" data-testid="list-menu-sheet">
           <MenuItem icon={Pencil} label="Rename" onClick={() => { setMenu(false); setRenaming(true); }} />
           <MenuItem icon={Plus} label="Add items" onClick={() => { setMenu(false); addMore(); }} />
           <MenuItem icon={CalendarDays} label="Change dates (daily, weekly, monthly…)" onClick={() => { setMenu(false); setDates(true); }} />
@@ -410,13 +402,13 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
         </div>
       </Sheet>
       <Sheet open={deleting} onClose={() => setDeleting(false)} title="Delete this list?">
-        <div className="px-5">
+        <div className="">
           <p className="text-[14px] text-silver">“{list.name}” and its {n} item{n === 1 ? '' : 's'} are deleted. This can’t be undone.</p>
           <button onClick={() => { remove(list.id); setDeleting(false); toast('List deleted'); onBack(); }} className="btn-primary mt-4 w-full !bg-danger" data-testid="delete-confirm">Delete list</button>
         </div>
       </Sheet>
       <Sheet open={clearing} onClose={() => setClearing(false)} title="Clear this list?">
-        <div className="px-5">
+        <div className="">
           <p className="text-[14px] text-silver">All {n} items are removed from “{list.name}”. You can undo straight after.</p>
           <button onClick={clearAll} className="btn-primary mt-4 w-full !bg-danger" data-testid="clear-confirm">Clear list</button>
         </div>
@@ -452,7 +444,7 @@ function PlanDiffSheet({ open, list, diff, onClose }: { open: boolean; list: Gro
   const n = diff.count - off.size;
   return (
     <Sheet open={open} onClose={onClose} title="Your Week Plan changed">
-      <div className="px-5" data-testid="plan-diff">
+      <div className="" data-testid="plan-diff">
         <p className="text-[14px] text-silver">Choose which changes to make. Items you added yourself, amounts you changed and anything already purchased stay as they are.</p>
         {diff.added.length > 0 && <><p className="mt-4 text-[14px] font-bold">New ingredients ({diff.added.length})</p><ul className="divide-y divide-line">{diff.added.map((x) => row(x.id, x.name, `${amt(x.qty, x.unit)}${x.from?.[0] ? ` · ${x.from[0]}` : ''}`, 'diff-added'))}</ul></>}
         {diff.changed.length > 0 && <><p className="mt-4 text-[14px] font-bold">Amounts changed ({diff.changed.length})</p><ul className="divide-y divide-line">{diff.changed.map((c) => row(c.item.id, c.item.name, `${amt(c.item.qty, c.item.unit)} → ${amt(c.qty, c.item.unit)}${c.item.bought ? ' · purchased stays ticked' : ''}`, 'diff-changed'))}</ul></>}
@@ -475,8 +467,8 @@ function PeriodPicker({ value, onChange, optional }: { value: { period?: ListPer
       </div>
       {value.period && (
         <div className="mt-2.5 flex items-center gap-2">
-          <label className="min-w-0 flex-1 text-[12px] text-silver">{value.period === 'custom' ? 'From' : 'Starting'}<input type="date" value={start} onChange={(e) => e.target.value && pick(value.period, e.target.value, value.to && value.to >= e.target.value ? value.to : e.target.value)} className="field mt-1 !h-10 text-[14px]" aria-label="Start date" /></label>
-          {value.period === 'custom' && <label className="min-w-0 flex-1 text-[12px] text-silver">To<input type="date" value={value.to ?? start} min={start} onChange={(e) => e.target.value && pick('custom', start, e.target.value)} className="field mt-1 !h-10 text-[14px]" aria-label="End date" /></label>}
+          <label className="min-w-0 flex-1 text-[13px] text-silver">{value.period === 'custom' ? 'From' : 'Starting'}<input type="date" value={start} onChange={(e) => e.target.value && pick(value.period, e.target.value, value.to && value.to >= e.target.value ? value.to : e.target.value)} className="field mt-1 !h-10 text-[14px]" aria-label="Start date" /></label>
+          {value.period === 'custom' && <label className="min-w-0 flex-1 text-[13px] text-silver">To<input type="date" value={value.to ?? start} min={start} onChange={(e) => e.target.value && pick('custom', start, e.target.value)} className="field mt-1 !h-10 text-[14px]" aria-label="End date" /></label>}
         </div>
       )}
       {value.period && value.from && value.to && <p className="mt-2 text-[13px] text-silver" data-testid="period-text">{periodText(value)}</p>}
@@ -485,7 +477,7 @@ function PeriodPicker({ value, onChange, optional }: { value: { period?: ListPer
 }
 
 function Tile({ icon: Icon, label, onClick, on, testId }: { icon: LucideIcon; label: string; onClick: () => void; on?: boolean; testId: string }) {
-  return <button onClick={() => { haptic(); onClick(); }} className={cx('card flex flex-col items-center gap-1.5 px-1 py-3 text-center text-[12px] font-semibold leading-tight', on && 'ring-2 ring-accent')} data-testid={testId}><Icon size={19} className="text-accent" />{label}</button>;
+  return <button onClick={() => { haptic(); onClick(); }} className={cx('card flex flex-col items-center gap-1.5 px-1 py-3 text-center text-[13px] font-semibold leading-tight', on && 'ring-2 ring-accent')} data-testid={testId}><Icon size={19} className="text-accent" />{label}</button>;
 }
 function MenuItem({ icon: Icon, label, onClick, danger, testId }: { icon: LucideIcon; label: string; onClick: () => void; danger?: boolean; testId?: string }) {
   return <button onClick={onClick} className={cx('flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold active:bg-raised', danger && 'text-danger')} data-testid={testId}><Icon size={18} />{label}</button>;
@@ -497,7 +489,7 @@ function DatesSheet({ open, list, onClose, onSave }: { open: boolean; list: Groc
   useEffect(() => { if (open) setV(list.from ? { period: list.period ?? 'custom', from: list.from, to: list.to } : { period: 'week', ...periodRange('week', todayKey()) }); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Sheet open={open} onClose={onClose} title="List dates">
-      <div className="px-5" data-testid="dates-sheet">
+      <div className="" data-testid="dates-sheet">
         <PeriodPicker value={v} onChange={setV} optional={list.source !== 'planner'} />
         <button onClick={() => onSave(v)} className="btn-primary mt-4 w-full" data-testid="dates-save">Save dates</button>
       </div>
@@ -551,7 +543,7 @@ function PlanMeals({ list }: { list: GroceryList }) {
     <>
       <button onClick={() => setOpen(true)} className="btn-primary mt-3 w-full !h-11 text-[14px]" data-testid="list-plan-meals"><CalendarPlus size={16} /> Add these meals to my Week Plan</button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Add to Week Plan">
-        <div className="px-5" data-testid="plan-meals">
+        <div className="" data-testid="plan-meals">
           <p className="text-[14px] text-silver">Pick the days for each meal. One serving goes on each day you pick, as a planned meal: it shows in your diary and counts only when you confirm you ate it.</p>
           {(list.meals ?? []).map((m, i) => {
             const p = pick[i] ?? { meal: slotFor(m.name), days: [] };
@@ -559,14 +551,14 @@ function PlanMeals({ list }: { list: GroceryList }) {
             return (
               <section key={i} className="mt-4 rounded-2xl bg-raised p-3.5" data-testid="plan-meal">
                 <div className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{m.name}</span><span className="block text-[12px] text-silver">{p.days.length} day{p.days.length === 1 ? '' : 's'} picked</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{m.name}</span><span className="block text-[13px] text-silver">{p.days.length} day{p.days.length === 1 ? '' : 's'} picked</span></span>
                   <select value={p.meal} onChange={(e) => setPick((x) => ({ ...x, [i]: { ...p, meal: e.target.value as Meal } }))} className="field !h-9 !w-auto !py-0 text-[13px]" aria-label={`Meal for ${m.name}`}>
                     {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                 </div>
                 <div className="no-scrollbar mt-2.5 flex gap-1.5 overflow-x-auto">
                   {days.map((d) => (
-                    <button key={d} onClick={() => toggle(d)} aria-pressed={p.days.includes(d)} className={cx('chip !h-12 shrink-0 flex-col !gap-0 !px-2.5 text-[12px]', p.days.includes(d) && 'chip-on')} data-testid={`plan-day-${i}-${d}`}>
+                    <button key={d} onClick={() => toggle(d)} aria-pressed={p.days.includes(d)} className={cx('chip !h-12 shrink-0 flex-col !gap-0 !px-2.5 text-[13px]', p.days.includes(d) && 'chip-on')} data-testid={`plan-day-${i}-${d}`}>
                       <span className="font-semibold">{d === today ? 'Today' : formatDay(d, { weekday: 'short' })}</span><span className="opacity-80">{formatDay(d, { day: 'numeric', month: 'short' })}</span>
                     </button>
                   ))}
@@ -608,7 +600,7 @@ function PantrySheet({ open, onClose }: { open: boolean; onClose: () => void }) 
   };
   return (
     <Sheet open={open} onClose={onClose} title="My pantry">
-      <div className="px-5" data-testid="pantry">
+      <div className="" data-testid="pantry">
         <p className="text-[13px] text-silver">Things you already have. They’re marked “In pantry” on your lists. Add an amount and we’ll only list what’s missing.</p>
         <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
           <input value={v} onChange={(e) => setV(e.target.value)} placeholder="e.g. Rice, olive oil" className="field min-w-0 flex-1" aria-label="Add to pantry" />
@@ -629,7 +621,7 @@ function PriceNotice({ country }: { country: ShopCountry }) {
   const updateSettings = useStore((s) => s.updateSettings);
   return (
     <section className="card mt-3 p-4" data-testid="price-notice" aria-labelledby="price-notice-title">
-      <h2 id="price-notice-title" className="text-[16px] font-bold">Prices are estimates</h2>
+      <h2 id="price-notice-title" className="text-[17px] font-bold">Prices are estimates</h2>
       <p className="mt-1 text-[14px] text-silver">We can show about what these foods cost, using average prices in {inCountry(country)}. They aren’t live prices or offers from a shop. What you pay may be more or less, so check the price in your shop.</p>
       <button onClick={() => { haptic(); updateSettings({ priceNoteAt: Date.now() }); }} className="btn-primary mt-3 w-full" data-testid="price-notice-ok">I understand, show prices</button>
     </section>
@@ -653,7 +645,7 @@ function ItemSheet({ list, id, shop, onClose, onPatch, onRemove }: { list: Groce
   return (
     <Sheet open={!!x} onClose={() => { if (x) { const p = { ...(nm.trim() && nm.trim() !== x.name && { name: nm.trim() }), ...(note.trim() !== (x.note ?? '') && { note: note.trim() || undefined }) }; if (Object.keys(p).length) onPatch(x.id, p); } onClose(); }} title={x?.name ?? ''}>
       {x && (
-        <div className="px-5" data-testid="item-sheet">
+        <div className="" data-testid="item-sheet">
           <label className="block text-[13px] font-semibold text-silver">Name
             <input value={nm} onChange={(e) => setNm(e.target.value)} onBlur={() => nm.trim() && nm.trim() !== x.name && onPatch(x.id, { name: nm.trim() })} maxLength={60} className="field mt-1 !h-11" data-testid="item-name" />
           </label>
@@ -683,7 +675,7 @@ function ItemSheet({ list, id, shop, onClose, onPatch, onRemove }: { list: Groce
           </label>
           <p className="mt-4 text-[14px] font-semibold">Where it’s from</p>
           <ul className="mt-1.5 space-y-1.5" data-testid="item-sources">{sourcesOf(x, list).map((s) => <li key={s} className="rounded-xl bg-raised px-3 py-2 text-[14px]">{s}</li>)}</ul>
-          {!x.manual && x.from && x.from.length > 1 && <p className="mt-2 text-[12px] text-dim">Amounts for all {x.from.length} meals are added together.</p>}
+          {!x.manual && x.from && x.from.length > 1 && <p className="mt-2 text-[13px] text-dim">Amounts for all {x.from.length} meals are added together.</p>}
           <div className="mt-4 grid grid-cols-2 gap-2 text-[13px]">
             <button onClick={() => onPatch(x.id, { bought: !x.bought })} className={cx('btn-ghost !h-11', x.bought && 'text-accent')}><Check size={15} /> {x.bought ? 'Purchased' : 'Mark purchased'}</button>
             <button onClick={() => onPatch(x.id, { atHome: !x.atHome })} className={cx('btn-ghost !h-11', x.atHome && 'text-accent')} data-testid="item-have"><HomeIcon size={15} /> {x.atHome ? 'Have it' : 'Already have it'}</button>

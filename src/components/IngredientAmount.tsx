@@ -17,7 +17,7 @@ export function IngredientAmount({ item, food, onChange }: { item: Item; food: F
   const set = (qty: string, u = unit) => { const n = parseQty(qty); onChange({ unit: u.key, qty, grams: n >= 0 ? Math.min(Math.round(n * u.grams * 10) / 10, 20000) : item.grams }); };
   return (
     <div className="mt-1.5 flex items-center gap-2">
-      <input inputMode="text" aria-label={`How much ${item.name}`} className="num h-10 w-16 rounded-xl bg-raised px-2 text-center text-[16px] font-bold outline-none" value={qtyText} onFocus={(e) => e.target.select()} onChange={(e) => set(e.target.value.replace(/[^\d.,/ ½¼¾⅓⅔]/g, '').slice(0, 7))} />
+      <input inputMode="text" aria-label={`How much ${item.name}`} className="num h-10 w-16 rounded-xl bg-raised px-2 text-center text-[17px] font-bold outline-none" value={qtyText} onFocus={(e) => e.target.select()} onChange={(e) => set(e.target.value.replace(/[^\d.,/ ½¼¾⅓⅔]/g, '').slice(0, 7))} />
       <select aria-label={`Unit for ${item.name}`} value={unit.key} onChange={(e) => { const u = opts.find((o) => o.key === e.target.value) ?? opts[0]; haptic(); set(u.key === 'g' || u.key === 'ml' ? String(Math.round(item.grams / u.grams)) : u.key === 'oz' ? String(Math.round((item.grams / u.grams) * 10) / 10) : '1', u); }} className="h-10 min-w-0 max-w-[11rem] flex-1 truncate rounded-xl bg-raised px-2 text-[14px] font-semibold">
         {opts.map((o) => <option key={o.key} value={o.key}>{o.label}{o.key === o.label ? '' : ` (${Math.round(o.grams)} g${o.estimated ? ', est.' : ''})`}</option>)}
       </select>

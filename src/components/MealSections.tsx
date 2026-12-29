@@ -94,7 +94,7 @@ export function MealSectionsSheet({ open, onClose }: { open: boolean; onClose: (
               {setup.order.filter((x) => x !== removing).map((x) => <button key={x} onClick={() => moveAll(removing, x)} className="chip !h-10 text-[14px]">Move to {label(x)}</button>)}
             </div>
             <button onClick={() => drop(removing)} className="btn-ghost w-full">Keep them where they are</button>
-            <p className="text-[12px] text-dim">If you keep them, the section still shows on the days that have food in it. Nothing is deleted.</p>
+            <p className="text-[13px] text-dim">If you keep them, the section still shows on the days that have food in it. Nothing is deleted.</p>
           </div>
         )}
       </Sheet>

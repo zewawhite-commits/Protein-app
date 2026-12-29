@@ -96,13 +96,13 @@ export function OwnerStats() {
             <div className="mt-2 grid grid-cols-3 gap-2 text-center">
               {([['Day 1', ret.day1, 'next day'], ['Week 1', ret.day7, 'days 7–13'], ['Month 1', ret.day30, 'days 30–36']] as const).map(([l, r, w]) => (
                 <div key={l}>
-                  <p className="num text-[20px] font-extrabold leading-none">{pct(r.rate)}</p>
+                  <p className="num text-[22px] font-extrabold leading-none">{pct(r.rate)}</p>
                   <p className="mt-1 text-[13px] font-semibold">{l}</p>
                   <p className="text-[11px] text-silver">{r.eligible ? `${r.returned} of ${r.eligible} · ${w}` : 'not enough time yet'}</p>
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-[12px] text-dim">Share of people who logged food in that window after joining.</p>
+            <p className="mt-2 text-[13px] text-dim">Share of people who logged food in that window after joining.</p>
           </div>
         )}
         {s.topFoods && s.topFoods.length > 0 && (
@@ -126,7 +126,7 @@ export function OwnerStats() {
             {s.aiCost && (
               <p className="mt-2 border-t border-line pt-2 text-[14px]">
                 Estimated AI cost: <b className="num">${s.aiCost.estimatedUsd.toFixed(2)}</b> this month · <span className="num">${s.aiCost.perActivePerson.toFixed(2)}</span> per person using AI
-                <span className="block text-[12px] text-dim">A rough estimate from typical request sizes. Your real bill is in the Anthropic console.</span>
+                <span className="block text-[13px] text-dim">A rough estimate from typical request sizes. Your real bill is in the Anthropic console.</span>
               </p>
             )}
           </div>

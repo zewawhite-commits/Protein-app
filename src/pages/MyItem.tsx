@@ -59,14 +59,14 @@ export default function MyItem() {
       </div>
       <div className="px-5">
         <p className="mt-4 text-[13px] font-semibold uppercase tracking-wide text-accent">{r ? 'My recipe' : 'My food'}</p>
-        <h1 className="text-[26px] font-extrabold leading-tight tracking-tight" data-testid="item-name">{item.name}</h1>
+        <h1 className="text-[28px] font-extrabold leading-tight tracking-tight" data-testid="item-name">{item.name}</h1>
         <p className="mt-1 text-[14px] text-silver">{r ? `${r.servings} ${serving.label.replace(/^1 /, '')}${r.servings === 1 ? '' : 's'} · ${fmt(r.cookedGrams)} g cooked · ${fmt(serving.grams)} g each` : `Serving: ${serving.label}${/\d\s*g/.test(serving.label) ? '' : ` (${fmt(serving.grams)} g)`}`}</p>
 
         <section className="card mt-4 p-4" data-testid="per-serving">
           <p className="text-[13px] font-semibold text-silver">Per {serving.label.replace(/^1 /, '')} ({fmt(serving.grams)} g)</p>
           <div className="mt-2 grid grid-cols-4 gap-2 text-center">
             {([['kcal', 'kcal', ''], ['protein', 'Protein', 'g'], ['carbs', 'Carbs', 'g'], ['fat', 'Fat', 'g']] as const).map(([k, l, u]) => (
-              <div key={k} className="rounded-2xl bg-raised py-2"><p className="num text-[18px] font-extrabold">{per(k, serving.grams) == null ? '–' : `${fmt(per(k, serving.grams)!, k === 'kcal' ? 0 : 1)}${u}`}</p><p className="text-[12px] text-silver">{l}</p></div>
+              <div key={k} className="rounded-2xl bg-raised py-2"><p className="num text-[17px] font-extrabold">{per(k, serving.grams) == null ? '–' : `${fmt(per(k, serving.grams)!, k === 'kcal' ? 0 : 1)}${u}`}</p><p className="text-[13px] text-silver">{l}</p></div>
             ))}
           </div>
           {r && <p className="num mt-2 text-[13px] text-silver">Whole recipe: {fmt(per('kcal', totalGrams) ?? 0)} kcal · {fmt(per('protein', totalGrams) ?? 0)} g protein · {fmt(per('carbs', totalGrams) ?? 0)} g carbs · {fmt(per('fat', totalGrams) ?? 0)} g fat</p>}
@@ -75,7 +75,7 @@ export default function MyItem() {
         {r && (
           <>
             <div className="mt-5 flex items-center justify-between">
-              <h2 className="text-[18px] font-bold">Ingredients</h2>
+              <h2 className="text-[17px] font-bold">Ingredients</h2>
               <div className="flex items-center gap-2" aria-label="Servings">
                 <button onClick={() => setServings(Math.max(1, sv - 1))} className="grid h-8 w-8 place-items-center rounded-full bg-raised" aria-label="Fewer servings">−</button>
                 <span className="num min-w-[86px] text-center text-[14px] font-semibold">{sv} serving{sv === 1 ? '' : 's'}</span>
@@ -91,8 +91,8 @@ export default function MyItem() {
             </div>
             <MealPrepSheet food={item} servingGrams={serving.grams} maxServings={r.servings} open={prep} onClose={() => setPrep(false)} />
             {grocerySheet}
-            <p className="mt-1 px-1 text-[12px] text-dim">Ingredient weights are as added (raw). The finished dish weighs {fmt(r.cookedGrams * scale)} g for {sv} serving{sv === 1 ? '' : 's'}.</p>
-            <h2 className="mt-5 text-[18px] font-bold">Method</h2>
+            <p className="mt-1 px-1 text-[13px] text-dim">Ingredient weights are as added (raw). The finished dish weighs {fmt(r.cookedGrams * scale)} g for {sv} serving{sv === 1 ? '' : 's'}.</p>
+            <h2 className="mt-5 text-[17px] font-bold">Method</h2>
             {r.steps?.length ? <ol className="mt-2 space-y-2.5">{r.steps.map((s, k) => <li key={k} className="flex gap-3 text-[15px] leading-relaxed"><span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full bg-raised text-[13px] font-bold">{k + 1}</span><span>{s.replace(/^\d+[.)]\s*/, '')}</span></li>)}</ol>
               : <p className="mt-1 text-[14px] text-silver">No method written yet. <Link to={`/recipe?id=${encodeURIComponent(item.id)}`} className="font-semibold text-accent">Add the steps</Link></p>}
           </>

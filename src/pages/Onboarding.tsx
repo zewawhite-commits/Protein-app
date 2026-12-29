@@ -297,7 +297,7 @@ export default function Onboarding() {
         )}
         {at === 'terms' && (
           <Question title="Terms and privacy" sub="Please read this before you start.">
-            <div className="max-h-[46dvh] overflow-y-auto rounded-[22px] bg-surface p-5 text-[14px] leading-relaxed text-silver" style={{ boxShadow: 'var(--shadow)' }} tabIndex={0} aria-label="Summary of the terms">
+            <div className="max-h-[46dvh] overflow-y-auto rounded-3xl bg-surface p-5 text-[14px] leading-relaxed text-silver" style={{ boxShadow: 'var(--shadow)' }} tabIndex={0} aria-label="Summary of the terms">
               <p className="font-bold text-ink">Not medical advice</p>
               <p className="mt-1">Nutivili helps you track food, weight and exercise. It is for general information only and is not medical, dietary or treatment advice. Talk to a doctor or registered dietitian before changing your diet, especially if you are pregnant, under 18, have diabetes, kidney disease, an eating disorder or another medical condition.</p>
               <p className="mt-4 font-bold text-ink">Estimates can be wrong</p>
@@ -382,7 +382,7 @@ export default function Onboarding() {
             {healthy && weightKg && (
               <div className="card mb-1 p-5">
                 <p className="text-sm font-semibold text-silver">Healthy weight for {unit === 'kg' ? `${Math.round(heightNum)} cm` : `${Math.floor(heightNum / 2.54 / 12)} ft ${Math.round((heightNum / 2.54) % 12)} in`}</p>
-                <p className="num mt-1 text-[26px] font-extrabold tracking-tight">{fmt(fromKg(healthy[0], unit), 0)}–{fmt(fromKg(healthy[1], unit), 0)} <span className="text-lg text-silver">{unit}</span></p>
+                <p className="num mt-1 text-[28px] font-extrabold tracking-tight">{fmt(fromKg(healthy[0], unit), 0)}–{fmt(fromKg(healthy[1], unit), 0)} <span className="text-lg text-silver">{unit}</span></p>
                 <p className="mt-2 text-sm leading-relaxed text-silver">
                   You weigh <b className="text-ink">{fmt(fromKg(weightKg, unit), 1)} {unit}</b> (BMI {fmt(bmi!, 1)}).{' '}
                   {weightKg < healthy[0] ? 'That’s below the healthy range, so gaining a little is a good idea.' : weightKg > healthy[1] ? `Getting to about ${fmt(fromKg(healthy[1], unit), 0)} ${unit} would put you in the healthy range.` : 'That’s within the healthy range.'}
@@ -451,7 +451,7 @@ export default function Onboarding() {
         {at === 'building' && <Building onDone={next} hasGoalWeight={!!goalWeightKg} />}
         {at === 'tryfree' && (
           <div className="flex flex-1 flex-col">
-            <h1 className="text-center text-[30px] font-extrabold leading-[1.15] tracking-tight">Try Plus free<br />for 3 days</h1>
+            <h1 className="text-center text-[28px] font-extrabold leading-[1.15] tracking-tight">Try Plus free<br />for 3 days</h1>
             <p className="mt-2 text-center text-[15px] text-silver">Snap a meal and see its calories and protein in seconds.</p>
             <ScanPreview />
             <div className="flex-1" />
@@ -464,7 +464,7 @@ export default function Onboarding() {
         {at === 'coach' && (
           <Question title="Do you work with a personal trainer or dietitian?" sub="Your plan stays yours either way — share it with them anytime.">
             {([[true, 'Yes', ThumbsUp], [false, 'No', ThumbsDown]] as const).map(([v, l, Icon]) => (
-              <button key={l} onClick={() => { haptic(); setHasCoach(v); setTimeout(next, 180); }} className={cx('flex h-16 items-center gap-4 rounded-[20px] px-5 text-left text-[17px] font-bold transition', hasCoach === v ? 'bg-primary text-on-primary' : 'bg-surface')} style={hasCoach === v ? undefined : { boxShadow: 'var(--shadow)' }}>
+              <button key={l} onClick={() => { haptic(); setHasCoach(v); setTimeout(next, 180); }} className={cx('flex h-16 items-center gap-4 rounded-3xl px-5 text-left text-[17px] font-bold transition', hasCoach === v ? 'bg-primary text-on-primary' : 'bg-surface')} style={hasCoach === v ? undefined : { boxShadow: 'var(--shadow)' }}>
                 <span className={cx('grid h-10 w-10 place-items-center rounded-full', hasCoach === v ? 'bg-on-primary/15' : 'bg-raised')}><Icon size={19} /></span>{l}
               </button>
             ))}
@@ -523,8 +523,8 @@ export default function Onboarding() {
               {PLAN_CHOICES.map((p) => { const pr = p.tier === 'free' ? { price: '$0', sub: 'forever', save: 0 } : plannedPrice(p.tier, billing); return (
                 <button key={p.tier} onClick={() => { haptic(); setPlanChoice(p.tier); }} className={cx('card w-full p-5 text-left transition active:scale-[.99]', planChoice === p.tier && 'ring-2 ring-ink')}>
                   <div className="flex items-center justify-between gap-3">
-                    <p className="flex items-center gap-2 text-[19px] font-extrabold">{p.name}{p.badge && <span className="whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">{p.badge}</span>}</p>
-                    <p className="text-right"><span className="text-[19px] font-extrabold">{pr.price}</span><span className="block max-w-[140px] text-xs text-silver">{pr.sub}</span>{pr.save > 0 && <span className="mt-1 inline-block rounded-full bg-accent/15 px-2 py-0.5 text-xs font-bold text-accent">Save {pr.save}%</span>}</p>
+                    <p className="flex items-center gap-2 text-[17px] font-extrabold">{p.name}{p.badge && <span className="whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">{p.badge}</span>}</p>
+                    <p className="text-right"><span className="text-[17px] font-extrabold">{pr.price}</span><span className="block max-w-[140px] text-xs text-silver">{pr.sub}</span>{pr.save > 0 && <span className="mt-1 inline-block rounded-full bg-accent/15 px-2 py-0.5 text-xs font-bold text-accent">Save {pr.save}%</span>}</p>
                   </div>
                   <ul className="mt-3 space-y-1.5">{p.perks.map((x) => <li key={x} className="flex items-start gap-2 text-[14px] text-silver"><Check size={16} strokeWidth={3} className="mt-0.5 shrink-0 text-accent" />{x}</li>)}</ul>
                 </button>
@@ -556,7 +556,7 @@ export default function Onboarding() {
 function Question({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col">
-      <h1 className="text-[30px] font-extrabold leading-[1.15] tracking-tight">{title}</h1>
+      <h1 className="text-[28px] font-extrabold leading-[1.15] tracking-tight">{title}</h1>
       <p className="mt-1.5 text-[15px] text-silver">{sub}</p>
       <div className="mt-6 flex flex-1 flex-col gap-2.5">{children}</div>
     </div>
@@ -569,7 +569,7 @@ function Choice<T>({ option, selected, onClick, multi, radio }: { option: Option
     <button
       onClick={() => { haptic(); onClick(); }}
       aria-pressed={selected}
-      className={cx('flex min-h-[76px] w-full items-center gap-4 rounded-[22px] border-2 p-4 text-left transition-colors duration-100 active:scale-[.99]', selected ? 'border-accent bg-accent/10' : 'border-transparent bg-surface')}
+      className={cx('flex min-h-[76px] w-full items-center gap-4 rounded-3xl border-2 p-4 text-left transition-colors duration-100 active:scale-[.99]', selected ? 'border-accent bg-accent/10' : 'border-transparent bg-surface')}
       style={{ boxShadow: 'var(--shadow)' }}
     >
       <span className={cx('grid h-12 w-12 shrink-0 place-items-center rounded-2xl', selected ? 'bg-accent text-white' : 'bg-raised')}><Icon size={22} /></span>
@@ -668,7 +668,7 @@ function Welcome({ signedIn, email, onStart }: { signedIn: boolean; email?: stri
       ) : (
         <div className="grid gap-2.5">
           <QuickSignIn onError={setErr} disabled={busy} />
-          <p className="-mt-1 text-center text-[12px] text-dim">By continuing you agree to the <a href="/terms" target="_blank" className="font-semibold underline">Terms</a> and <a href="/privacy" target="_blank" className="font-semibold underline">Privacy Policy</a>. General wellness guidance, not medical advice.</p>
+          <p className="-mt-1 text-center text-[13px] text-dim">By continuing you agree to the <a href="/terms" target="_blank" className="font-semibold underline">Terms</a> and <a href="/privacy" target="_blank" className="font-semibold underline">Privacy Policy</a>. General wellness guidance, not medical advice.</p>
           {import.meta.env.VITE_PHONE_SIGNIN === 'on' && (
             <button onClick={() => setMode('phone')} className="btn bg-surface text-ink" style={{ boxShadow: 'var(--shadow)' }}>
               <Phone size={18} /> Continue with phone
@@ -727,7 +727,7 @@ function EditTile({ icon: Icon, tone, label, unit, value, onChange, min = 0, max
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   return (
-    <div className={cx('rounded-[22px] bg-raised p-4', big && 'mt-4 flex items-center gap-4')}>
+    <div className={cx('rounded-3xl bg-raised p-4', big && 'mt-4 flex items-center gap-4')}>
       <span className={cx('grid place-items-center rounded-2xl bg-surface', big ? 'h-14 w-14' : 'h-9 w-9', tone)}><Icon size={big ? 26 : 18} strokeWidth={2.2} /></span>
       <div className={cx(big && 'flex-1')}>
         {editing && onChange ? (
@@ -761,14 +761,14 @@ function Building({ onDone, hasGoalWeight }: { onDone: () => void; hasGoalWeight
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center" role="status" aria-live="polite">
       <p className="num text-[64px] font-extrabold leading-none tracking-tight">{pct}%</p>
-      <h1 className="mt-4 text-[26px] font-extrabold leading-tight tracking-tight">We’re setting everything<br />up for you</h1>
+      <h1 className="mt-4 text-[28px] font-extrabold leading-tight tracking-tight">We’re setting everything<br />up for you</h1>
       <div className="mt-6 h-2.5 w-full overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gradient-to-r from-accent/60 to-accent transition-[width] duration-100" style={{ width: `${pct}%` }} /></div>
       <p className="mt-4 h-5 text-[15px] text-silver">{steps[Math.min(steps.length - 1, Math.floor((pct / 100) * steps.length))]}</p>
       <div className="card mt-8 w-full p-5 text-left">
         <p className="font-bold">Daily targets for</p>
         <ul className="mt-2 space-y-2.5">
           {items.map((x, i) => { const done = pct >= ((i + 1) / items.length) * 100 - 1; return (
-            <li key={x} className="flex items-center justify-between text-[16px]"><span>· {x}</span>{done ? <span className="grid h-6 w-6 place-items-center rounded-full bg-ink text-bg"><Check size={14} strokeWidth={3} /></span> : <Loader2 size={18} className="animate-spin text-dim" />}</li>
+            <li key={x} className="flex items-center justify-between text-[17px]"><span>· {x}</span>{done ? <span className="grid h-6 w-6 place-items-center rounded-full bg-ink text-bg"><Check size={14} strokeWidth={3} /></span> : <Loader2 size={18} className="animate-spin text-dim" />}</li>
           ); })}
         </ul>
       </div>
@@ -784,18 +784,18 @@ function ScanPreview() {
   const t = plate.reduce((a, { food, g }) => ({ kcal: a.kcal + ((food.per100.kcal ?? 0) * g) / 100, protein: a.protein + (food.per100.protein * g) / 100, carbs: a.carbs + ((food.per100.carbs ?? 0) * g) / 100, fat: a.fat + ((food.per100.fat ?? 0) * g) / 100 }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
   return (
     <div className="mx-auto mt-6 w-[250px] rounded-[38px] border-[7px] border-ink bg-surface p-2.5 shadow-xl animate-fade-up" aria-label="Example scan">
-      <div className="grid h-[130px] place-items-center rounded-[26px] bg-raised">
+      <div className="grid h-[130px] place-items-center rounded-3xl bg-raised">
         <div className="flex -space-x-3">{['Chicken breast, grilled', 'Rice, white, cooked', 'Salad, mixed'].map((n) => <FoodVisual key={n} name={n} size={76} className="!rounded-full ring-4 ring-raised" />)}</div>
       </div>
       <div className="px-1.5 pb-2 pt-3">
-        <p className="text-[10px] font-semibold text-silver">Example</p>
+        <p className="text-[11px] font-semibold text-silver">Example</p>
         <p className="text-[14px] font-extrabold leading-tight">Grilled chicken with rice and salad</p>
         <div className="mt-2 grid grid-cols-2 gap-1.5">
           {([['Calories', fmt(t.kcal), Flame], ['Carbs', `${fmt(t.carbs)}g`, Wheat], ['Protein', `${fmt(t.protein)}g`, Drumstick], ['Fat', `${fmt(t.fat)}g`, Droplet]] as const).map(([l, v, Icon]) => (
-            <div key={l} className="flex items-center gap-1.5 rounded-xl bg-raised px-2 py-1.5"><Icon size={13} className="text-silver" /><span><span className="block text-[9px] text-silver">{l}</span><span className="num block text-[12px] font-bold">{db ? v : '…'}</span></span></div>
+            <div key={l} className="flex items-center gap-1.5 rounded-xl bg-raised px-2 py-1.5"><Icon size={13} className="text-silver" /><span><span className="block text-[11px] text-silver">{l}</span><span className="num block text-[13px] font-bold">{db ? v : '…'}</span></span></div>
           ))}
         </div>
-        <div className="mt-2 flex gap-1.5"><span className="flex-1 rounded-full border border-line py-1.5 text-center text-[10px] font-semibold">Fix results</span><span className="flex-1 rounded-full bg-ink py-1.5 text-center text-[10px] font-semibold text-bg">Done</span></div>
+        <div className="mt-2 flex gap-1.5"><span className="flex-1 rounded-full border border-line py-1.5 text-center text-[11px] font-semibold">Fix results</span><span className="flex-1 rounded-full bg-ink py-1.5 text-center text-[11px] font-semibold text-bg">Done</span></div>
       </div>
     </div>
   );

@@ -51,7 +51,7 @@ export function GroupChat({ groupId, me }: { groupId: string; me?: string }) {
                 {!mine && (first ? <Avatar name={m.author?.display_name ?? 'Member'} color={m.author?.avatar} photoUrl={m.author?.photoUrl} size={32} /> : <span className="w-8 shrink-0" />)}
                 <div className={cx('max-w-[78%]', mine && 'text-right')}>
                   {!mine && first && <p className="mb-1 px-1 text-xs font-bold text-silver">{m.author?.username ? `@${m.author.username}` : m.author?.display_name}</p>}
-                  <p className={cx('inline-block whitespace-pre-wrap rounded-[20px] px-4 py-2.5 text-left text-[15px]', mine ? 'rounded-br-md bg-primary text-on-primary' : 'rounded-bl-md bg-surface')} style={mine ? undefined : { boxShadow: 'var(--shadow)' }}>
+                  <p className={cx('inline-block whitespace-pre-wrap rounded-3xl px-4 py-2.5 text-left text-[15px]', mine ? 'rounded-br-md bg-primary text-on-primary' : 'rounded-bl-md bg-surface')} style={mine ? undefined : { boxShadow: 'var(--shadow)' }}>
                     {m.body}
                   </p>
                   <p className="mt-0.5 px-1 text-[11px] font-medium text-dim">{time(m.created_at)}</p>
@@ -62,11 +62,11 @@ export function GroupChat({ groupId, me }: { groupId: string; me?: string }) {
         )}
         <div ref={endRef} />
       </div>
-      <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="sticky bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] z-20 flex items-end gap-2">
+      <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="sticky bottom-[calc(env(safe-area-inset-bottom)+9.25rem)] z-20 flex items-end gap-2">
         <textarea
           value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={1000} placeholder="Message the group…"
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }}
-          className="field max-h-32 min-h-[52px] flex-1 resize-none !rounded-[26px] !bg-surface !py-3.5" style={{ boxShadow: 'var(--shadow)' }} aria-label="Message"
+          className="field max-h-32 min-h-[52px] flex-1 resize-none !rounded-3xl !bg-surface !py-3.5" style={{ boxShadow: 'var(--shadow)' }} aria-label="Message"
         />
         <button type="submit" disabled={!text.trim() || busy} className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full bg-primary text-on-primary transition active:scale-95 disabled:opacity-40" aria-label="Send">
           {busy ? <Loader2 size={20} className="animate-spin" /> : <ArrowUp size={22} strokeWidth={2.5} />}

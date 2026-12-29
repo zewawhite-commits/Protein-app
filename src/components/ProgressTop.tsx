@@ -41,7 +41,7 @@ export function WeightAndStreak() {
         <div className="card flex flex-col overflow-hidden">
           <div className="flex-1 p-4 text-center">
             <p className="text-sm font-semibold text-silver">Your weight</p>
-            <p className="num mt-1 text-[26px] font-extrabold leading-tight">{current ? <><CountUp value={fromKg(current, unit)} digits={1} /> <span className="text-base text-silver">{unit}</span></> : '—'}</p>
+            <p className="num mt-1 text-[28px] font-extrabold leading-tight">{current ? <><CountUp value={fromKg(current, unit)} digits={1} /> <span className="text-base text-silver">{unit}</span></> : '—'}</p>
             {goal ? (
               <>
                 <div className="mx-2 mt-2 h-1.5 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-ink" style={{ width: `${pct * 100}%` }} /></div>
@@ -207,11 +207,11 @@ export function WeightChart() {
       {avg && (
         <div className="mt-3 grid grid-cols-2 gap-2 text-center">
           <div className="rounded-2xl bg-raised py-3">
-            <p className="num text-[18px] font-extrabold">{fmt(fromKg(avg.now, unit), 1)} {unit}</p>
+            <p className="num text-[17px] font-extrabold">{fmt(fromKg(avg.now, unit), 1)} {unit}</p>
             <p className="text-xs text-silver">7-day average</p>
           </div>
           <div className="rounded-2xl bg-raised py-3">
-            <p className="num text-[18px] font-extrabold">{avg.prev == null ? '—' : `${avg.now - avg.prev > 0 ? '+' : ''}${fmt(fromKg(avg.now - avg.prev, unit), 1)} ${unit}`}</p>
+            <p className="num text-[17px] font-extrabold">{avg.prev == null ? '—' : `${avg.now - avg.prev > 0 ? '+' : ''}${fmt(fromKg(avg.now - avg.prev, unit), 1)} ${unit}`}</p>
             <p className="text-xs text-silver">vs the week before</p>
           </div>
         </div>
@@ -243,7 +243,7 @@ export function AverageCalories() {
   return (
     <section className="card p-5">
       <p className="text-lg font-bold">Daily average calories</p>
-      <p className="num mt-1 text-[30px] font-extrabold">{fmt(avg)} <span className="text-base font-semibold text-silver">kcal</span>
+      <p className="num mt-1 text-[28px] font-extrabold">{fmt(avg)} <span className="text-base font-semibold text-silver">kcal</span>
         {change != null && <span className={cx('ml-2 text-sm font-bold', change <= 0 ? 'text-accent' : 'text-warn')}>{change > 0 ? '↑' : '↓'} {fmt(Math.abs(change) * 100)}%</span>}
       </p>
       <p className="text-sm text-silver">Last 7 days{change != null ? ', vs the week before' : ''}</p>
@@ -308,7 +308,7 @@ export function BeyondTheScale() {
       <div className="mt-3 grid grid-cols-2 gap-2">
         {tiles.map(([v, l, sub]) => (
           <div key={l} className="rounded-2xl bg-raised p-3.5">
-            <p className="num text-[24px] font-extrabold leading-none">{v}</p>
+            <p className="num text-[22px] font-extrabold leading-none">{v}</p>
             <p className="mt-1 text-[14px] font-semibold">{l}</p>
             <p className="text-xs text-silver">{sub}</p>
           </div>
@@ -340,8 +340,8 @@ export function SmartTarget() {
         <h2 className="text-lg font-bold">Smart calorie target</h2>
         <p className="mt-1 text-sm leading-relaxed text-silver">After about two weeks of logging and a few weigh-ins, Nutivili AI works out what your body really burns and fine-tunes your target, instead of relying on a formula.</p>
         <div className="mt-3 grid grid-cols-2 gap-2 text-center">
-          <div className="rounded-2xl bg-raised py-3"><p className="num text-[18px] font-extrabold">{Math.min(d, 10)}<span className="text-sm text-silver"> / 10</span></p><p className="text-xs text-silver">days logged</p></div>
-          <div className="rounded-2xl bg-raised py-3"><p className="num text-[18px] font-extrabold">{Math.min(w, 4)}<span className="text-sm text-silver"> / 4</span></p><p className="text-xs text-silver">weigh-ins</p></div>
+          <div className="rounded-2xl bg-raised py-3"><p className="num text-[17px] font-extrabold">{Math.min(d, 10)}<span className="text-sm text-silver"> / 10</span></p><p className="text-xs text-silver">days logged</p></div>
+          <div className="rounded-2xl bg-raised py-3"><p className="num text-[17px] font-extrabold">{Math.min(w, 4)}<span className="text-sm text-silver"> / 4</span></p><p className="text-xs text-silver">weigh-ins</p></div>
         </div>
       </section>
     );

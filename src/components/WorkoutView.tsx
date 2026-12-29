@@ -13,7 +13,7 @@ import { SignInButtons } from './SignIn';
 import { GuideSheet } from './ExerciseGuide';
 import { PlanBadge } from './PlanBadge';
 import { WORKOUTS, KIT_NAMES } from '@/data/workouts';
-import { cx } from './ui';
+import { Fold, cx } from './ui';
 import { haptic, toast } from './fx';
 
 const DAYS_FOR: Record<string, number> = { sedentary: 2, light: 3, active: 4, athlete: 5 };
@@ -80,7 +80,7 @@ export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
   return (
     <div className="space-y-4 pb-6">
       {!aiOnly && <FreeWorkouts />}
-      {!aiOnly && <h2 className="px-1 pt-2 text-[18px] font-bold">Personalised AI plan</h2>}
+      {!aiOnly && <h2 className="px-1 pt-2 text-[17px] font-bold">Personalised AI plan</h2>}
       <PlanBadge needs="plus" what="Personalised AI workout plans" />
       {editing ? (
         <section className="card p-5">
@@ -103,22 +103,24 @@ export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
           <div className="flex gap-2">
             {LEVELS.map(([v, l]) => <button key={v} onClick={() => setReq({ ...req, level: v })} className={cx('chip !h-11 flex-1 justify-center !px-2 text-[14px]', req.level === v && 'chip-on')}>{l}</button>)}
           </div>
-          <p className="label mt-4">Main goal <span className="font-normal text-dim">(optional)</span></p>
+          <div className="mt-4"><Fold title="More options" testId="workout-more"><div>
+          <p className="label">Main goal</p>
           <div className="flex flex-wrap gap-2">
             {GOALS.map(([v, l]) => <button key={v} onClick={() => setReq({ ...req, goal: req.goal === v ? undefined : v })} className={cx('chip !h-10', req.goal === v && 'chip-on')}>{l}</button>)}
           </div>
-          <p className="label mt-4">Days you can train <span className="font-normal text-dim">(optional)</span></p>
+          <p className="label mt-4">Days you can train</p>
           <div className="flex gap-1.5">
             {WEEKDAYS.map((d) => { const on = req.weekdays?.includes(d); return <button key={d} onClick={() => { const w = on ? (req.weekdays ?? []).filter((x) => x !== d) : [...(req.weekdays ?? []), d].sort((a, b) => WEEKDAYS.indexOf(a) - WEEKDAYS.indexOf(b)); setReq({ ...req, weekdays: w, ...(w.length >= 2 ? { daysPerWeek: w.length } : {}) }); }} className={cx('chip !h-10 flex-1 justify-center !px-0 text-[13px]', on && 'chip-on')}>{d}</button>; })}
           </div>
-          <p className="label mt-4">Equipment you have <span className="font-normal text-dim">(optional)</span></p>
+          <p className="label mt-4">Equipment you have</p>
           <div className="flex flex-wrap gap-2">
             {KIT.map(([v, l]) => { const on = req.equipment?.includes(v); return <button key={v} onClick={() => setReq({ ...req, equipment: on ? (req.equipment ?? []).filter((x) => x !== v) : [...(req.equipment ?? []), v] })} className={cx('chip !h-10', on && 'chip-on')}>{l}</button>; })}
           </div>
-          <input value={req.likes ?? ''} onChange={(e) => setReq({ ...req, likes: e.target.value })} maxLength={200} placeholder="Exercises you enjoy (optional)" className="field mt-4" aria-label="Exercises you enjoy" />
-          <input value={req.dislikes ?? ''} onChange={(e) => setReq({ ...req, dislikes: e.target.value })} maxLength={200} placeholder="Exercises to leave out (optional)" className="field mt-2" aria-label="Exercises to leave out" />
-          <input value={req.limits ?? ''} onChange={(e) => setReq({ ...req, limits: e.target.value })} maxLength={300} placeholder="Injuries or limits, e.g. ‘bad knee, no jumping’ (optional)" className="field mt-2" aria-label="Injuries or limits" />
-          <input value={req.focus} onChange={(e) => setReq({ ...req, focus: e.target.value })} maxLength={200} placeholder="Anything else? (optional)" className="field mt-2" aria-label="Anything else" />
+          <input value={req.likes ?? ''} onChange={(e) => setReq({ ...req, likes: e.target.value })} maxLength={200} placeholder="Exercises you enjoy" className="field mt-4" aria-label="Exercises you enjoy" />
+          <input value={req.dislikes ?? ''} onChange={(e) => setReq({ ...req, dislikes: e.target.value })} maxLength={200} placeholder="Exercises to leave out" className="field mt-2" aria-label="Exercises to leave out" />
+          <input value={req.limits ?? ''} onChange={(e) => setReq({ ...req, limits: e.target.value })} maxLength={300} placeholder="Injuries or limits, e.g. ‘bad knee, no jumping’" className="field mt-2" aria-label="Injuries or limits" />
+          <input value={req.focus} onChange={(e) => setReq({ ...req, focus: e.target.value })} maxLength={200} placeholder="Anything else?" className="field mt-2" aria-label="Anything else" />
+          </div></Fold></div>
 
           <button onClick={() => void make()} disabled={state.busy} className="btn-primary mt-4 w-full">
             {state.busy ? <><Loader2 size={18} className="animate-spin" /> Building your week…</> : 'Build my workout guide'}
@@ -136,7 +138,7 @@ export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
           <section className="card p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[19px] font-bold leading-snug">{saved.plan.title}</p>
+                <p className="text-[17px] font-bold leading-snug">{saved.plan.title}</p>
                 <p className="mt-0.5 text-sm text-silver">{saved.plan.daysPerWeek} days a week</p>
               </div>
               <button onClick={() => setEditing(true)} className="chip !h-9 shrink-0"><RotateCcw size={15} /> New guide</button>
@@ -186,7 +188,7 @@ function DayCard({ day, defaultOpen, index }: { day: WorkoutDay; defaultOpen: bo
       <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 p-5 text-left">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><Dumbbell size={19} /></span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[16px] font-bold">{day.weekday ? `${day.weekday} · ` : ''}{day.name}</p>
+          <p className="truncate text-[17px] font-bold">{day.weekday ? `${day.weekday} · ` : ''}{day.name}</p>
           <p className="flex items-center gap-1.5 text-sm text-silver"><Timer size={14} /> {day.minutes} min · {day.exercises.length} exercises</p>
         </div>
         <ChevronDown size={18} className={cx('shrink-0 text-dim transition', open && 'rotate-180')} />
@@ -223,7 +225,7 @@ function FreeWorkouts() {
   const picks = ['starter_full', 'home_full_20', 'core_15', 'cardio_easy_10', 'lower_body_25', 'upper_home'].map((id) => WORKOUTS.find((w) => w.id === id)).filter((w): w is (typeof WORKOUTS)[number] => !!w);
   return (
     <section data-testid="free-workouts">
-      <h2 className="px-1 text-[18px] font-bold">Workouts</h2>
+      <h2 className="px-1 text-[17px] font-bold">Workouts</h2>
       <div className="mt-3 grid gap-2">
         {picks.map((w) => (
           <Link key={w.id} to={`/train?tab=workouts&w=${w.id}`} className="card flex items-center gap-3 p-3.5 transition active:scale-[.99]">

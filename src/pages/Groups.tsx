@@ -1,13 +1,15 @@
 import { block } from '@/lib/dm';
 import { ReportSheet } from './Messages';
+import { FollowButton } from '@/components/FollowButton';
 import { MessagesButton } from '@/components/MessagesButton';
 import { MEAL_LABELS, MEAL_ORDER, feedMeal } from '@/lib/meals';
 import { SharedRecipeCard, toShared } from '@/components/SharedRecipeCard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Bookmark, Check, ChevronDown, Copy, Crown, Droplet, Drumstick, Dumbbell, Flame, Globe2, Heart, ImagePlus, Link2, Loader2, Lock, LogOut, MessageCircle, Plus, RefreshCw, Reply, Send, Share2, Smile, SmilePlus, ThumbsUp, Trash2, UserRound, Users, Utensils, Wheat, X, MoreHorizontal, Flag, ShieldOff } from 'lucide-react';
+import { Bookmark, Check, ChevronDown, Copy, Crown, Droplet, Drumstick, Dumbbell, Flame, Globe2, Heart, ImagePlus, Link2, Loader2, Lock, LogOut, MessageCircle, Plus, RefreshCw, Reply, Search, Send, Share2, Smile, SmilePlus, ThumbsUp, Trash2, UserRound, Users, Utensils, Wheat, X, MoreHorizontal, Flag, ShieldOff } from 'lucide-react';
 import { AVATAR_COLORS, Avatar } from '@/components/Avatar';
 import { GroupChat } from '@/components/GroupChat';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { useStore } from '@/store/useStore';
 import { accountsEnabled, useSession } from '@/lib/account';
 import { useDay } from '@/lib/hooks';
@@ -20,12 +22,13 @@ import {
   REACTIONS, addComment, ago, comments as loadComments, createGroup, deletePost, feed, joinGroup, leaveGroup, members as loadMembers,
   COMMUNITY_ID, inviteUrl, joinCommunity, joinPublicGroup, myGroups, myProfile, pendingJoin, publicGroups, myUserId, sharePost, toggleReaction, uploadAvatar, upsertMyProfile, usernameAvailable,
   type Comment, type Group, type Member, type MyProfile, type Post, type PublicGroup, type PublicProfile, type Reaction,
-  following, setFollow, profilesFor,
+  following, findUser, profilesFor,
   postsById,
 } from '@/lib/social';
 import { SignInButtons } from '@/components/SignIn';
 import { FoodVisual } from '@/components/FoodIcon';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
+import { SearchField } from '@/components/FilterMenu';
 import { haptic, toast } from '@/components/fx';
 import { useStreak } from './Today';
 
@@ -53,8 +56,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="animate-fade-up pb-6">
       <header className="pt-safe flex items-center gap-3 pb-4">
-        <Link to="/feed" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back to feed"><ArrowLeft size={20} /></Link>
-        <h1 className="text-[30px] font-extrabold tracking-tight">Groups</h1>
+        <BackButton to="/feed" label="Back to feed" />
+        <h1 className="page-title">Groups</h1>
       </header>
       {children}
     </div>
@@ -62,9 +65,9 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 const STEPS = [
-  { icon: Users, title: 'Join or create a group', body: 'Join a public group, or create a private one and share an invite link.' },
-  { icon: Send, title: 'Post your meals', body: 'Share a meal with its calories and macros — or a photo, a win, a tip.' },
-  { icon: MessageCircle, title: 'Chat and cheer', body: 'React, comment, chat and keep each other’s streaks going.' },
+  { icon: Users, title: 'Join or create a group', body: 'Public, or private with an invite link.' },
+  { icon: Send, title: 'Post your meals', body: 'With calories, a photo or a tip.' },
+  { icon: MessageCircle, title: 'Chat and cheer', body: 'React, comment and message.' },
 ];
 
 const EXAMPLES: Post[] = [
@@ -78,14 +81,14 @@ function Preview({ signIn, note }: { signIn?: boolean; note?: string }) {
   return (
     <>
       {invited && (
-        <div className="mb-4 flex items-center gap-3 rounded-[22px] bg-accent/10 p-4 text-accent">
+        <div className="mb-4 flex items-center gap-3 rounded-3xl bg-accent/10 p-4 text-accent">
           <Users size={20} /><p className="text-sm font-bold">You’ve been invited to a group. Sign in to join — it only takes a moment.</p>
         </div>
       )}
       <div className="card p-6">
         <div className="flex -space-x-2">{['Ava Moore', 'Ben Cole', 'Kemi Ade', 'Leo Park'].map((n, i) => <Avatar key={n} name={n} color={Object.keys(AVATAR_COLORS)[i]} size={52} className="ring-4 ring-surface" />)}</div>
-        <p className="mt-4 text-[24px] font-extrabold leading-tight">Grow with friends</p>
-        <p className="mt-1 text-[15px] text-silver">People who track with friends stick with it. Share meals, chat and keep each other going.</p>
+        <p className="mt-4 text-[22px] font-extrabold leading-tight">Grow with friends</p>
+        <p className="mt-1 text-[15px] text-silver">Share meals and keep each other going.</p>
         <ol className="mt-5 space-y-4">
           {STEPS.map((s, i) => (
             <li key={s.title} className="flex gap-3">
@@ -164,7 +167,7 @@ function Signed() {
   if (!mine?.username || editing) {
     return (
       <>
-        {!mine?.username && <p className="mb-3 px-1 text-sm font-semibold text-silver">Step 1 of 2 · your profile</p>}
+        {!mine?.username && <p className="mb-3 px-1 text-sm font-semibold text-silver">Set up your profile first</p>}
         <ProfileEditor
           initial={mine}
           defaultName={profile?.name ?? ''}
@@ -184,7 +187,7 @@ function Signed() {
         <button onClick={acceptInvite} className="btn-primary mt-4 w-full"><Users size={18} /> Join group</button>
       </Sheet>
       {!groups.length || !group || hub ? (
-        <GroupsHub hasGroups={groups.length > 0} onOpened={opened} onBack={group ? () => setHub(false) : undefined} />
+        <GroupsHub onOpened={opened} onBack={group ? () => setHub(false) : undefined} />
       ) : (
         <GroupView
           key={group.id}
@@ -203,7 +206,7 @@ function Signed() {
 }
 
 /** Find a group: discover public groups, join with a code or link, or create one. */
-function GroupsHub({ hasGroups, onOpened, onBack }: { hasGroups: boolean; onOpened: (g: Group) => void; onBack?: () => void }) {
+function GroupsHub({ onOpened, onBack }: { onOpened: (g: Group) => void; onBack?: () => void }) {
   const [list, setList] = useState<PublicGroup[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => { publicGroups().then(setList, () => setList([])); }, []);
@@ -216,7 +219,6 @@ function GroupsHub({ hasGroups, onOpened, onBack }: { hasGroups: boolean; onOpen
   return (
     <>
       {onBack && <button onClick={onBack} className="chip mb-4 !h-10"><ChevronDown size={16} className="rotate-90" /> Back to my group</button>}
-      {!hasGroups && <p className="mb-3 px-1 text-sm font-semibold text-silver">Step 2 of 2 · find your people</p>}
       {new URLSearchParams(location.search).get('new') === 'create' && (
         <>
           <p className="mb-2 px-1 text-[17px] font-bold">Create a group</p>
@@ -392,12 +394,12 @@ function GroupView({ group, groups, avatar, onAvatar, onSwitch, onChanged, onEdi
 
       <ShareSheet open={sharing} groupId={group.id} onClose={() => setSharing(false)} onShared={() => { setSharing(false); void load(); }} />
       <CommentsSheet post={openPost} onClose={() => { setOpenPost(null); void load(); }} />
-      <PersonSheet groupId={group.id} person={person} me={me} onClose={() => setPerson(null)} onEdit={() => { setPerson(null); onEditProfile(); }} />
+      <PersonSheet onOpenPost={(x) => { setPerson(null); setOpenPost(x); }} groupId={group.id} person={person} me={me} onClose={() => setPerson(null)} onEdit={() => { setPerson(null); onEditProfile(); }} />
 
       <Sheet open={switching} onClose={() => setSwitching(false)} title="Your groups">
         <div className="space-y-2">
           {groups.map((g) => (
-            <button key={g.id} onClick={() => { onSwitch(g.id); setSwitching(false); }} className="flex w-full items-center gap-3 rounded-[20px] bg-surface p-4 text-left font-bold" style={{ boxShadow: 'var(--shadow)' }}>
+            <button key={g.id} onClick={() => { onSwitch(g.id); setSwitching(false); }} className="flex w-full items-center gap-3 rounded-3xl bg-surface p-4 text-left font-bold" style={{ boxShadow: 'var(--shadow)' }}>
               <Users size={18} className="text-accent" /> <span className="flex-1 truncate">{g.name}</span> {g.id === group.id && <Check size={18} className="text-accent" />}
             </button>
           ))}
@@ -444,13 +446,13 @@ function SaveButton({ id }: { id: string }) {
   return <button onClick={() => { haptic(); toast(useStore.getState().toggleSavedPost(id) ? 'Saved. Find it under Saved.' : 'Removed from Saved'); }} aria-pressed={on} aria-label={on ? 'Remove from Saved' : 'Save post'} className={cx('grid h-11 w-11 place-items-center rounded-full', on ? 'text-accent' : 'text-dim')} data-testid="save-post"><Bookmark size={18} fill={on ? 'currentColor' : 'none'} /></button>;
 }
 
-function PostCard({ post, me, onReact, onOpen, onDelete, onAuthor }: { post: Post; me?: string; onReact: (e: Reaction) => void; onOpen: () => void; onDelete: () => void; onAuthor?: () => void }) {
+function PostCard({ post, me, onReact, onOpen, onDelete, onAuthor, follow }: { follow?: React.ReactNode; post: Post; me?: string; onReact: (e: Reaction) => void; onOpen: () => void; onDelete: () => void; onAuthor?: () => void }) {
   const [picker, setPicker] = useState(false);
   const counts = useMemo(() => REACTIONS.map((e) => ({ e, n: post.reactions.filter((r) => r.emoji === e).length, mine: post.reactions.some((r) => r.emoji === e && r.user_id === me) })), [post.reactions, me]);
   const used = counts.filter((c) => c.n > 0);
   const total = post.reactions.length;
-  const when = new Date(post.created_at);
-  const stamp = Date.now() - when.getTime() < 86400e3 ? `Today at ${when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : `${ago(post.created_at)} ago`;
+  const since = ago(post.created_at);
+  const stamp = since === 'now' ? 'Just now' : `${since} ago`;
   return (
     <article className="card overflow-hidden">
       <div className="flex items-center gap-3 px-4 pt-4">
@@ -458,16 +460,16 @@ function PostCard({ post, me, onReact, onOpen, onDelete, onAuthor }: { post: Pos
           <Avatar name={post.author?.display_name ?? 'Member'} color={post.author?.avatar} photoUrl={post.author?.photoUrl} size={40} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-semibold">{post.author?.display_name}</p>
-            <p className="text-xs text-silver">{stamp}</p>
+            <p className="truncate text-xs text-silver">{stamp}</p>
           </div>
         </button>
-        {post.user_id === me && <button onClick={() => { if (confirm('Delete this post? This can’t be undone.')) onDelete(); }} className="grid h-9 w-9 place-items-center rounded-full text-dim" aria-label="Delete post"><Trash2 size={16} /></button>}
+        {follow}
         {me && <SaveButton id={post.id} />}
-        {me && <PostMenu post={post} mine={post.user_id === me} />}
+        {me && <PostMenu post={post} mine={post.user_id === me} onDelete={onDelete} />}
       </div>
       <p className="mt-3 px-4 text-[17px] font-semibold leading-snug">{post.title}</p>
       {post.caption && <p className="mt-1 px-4 text-[15px] text-silver">{post.caption}</p>}
-      {post.photoUrl && <img src={post.photoUrl} alt={post.title} className="mx-4 mt-3 aspect-[4/3] w-[calc(100%-2rem)] rounded-[18px] object-cover" loading="lazy" />}
+      {post.photoUrl && <img src={post.photoUrl} alt={post.title} className="mx-4 mt-3 aspect-[4/3] w-[calc(100%-2rem)] rounded-2xl object-cover" loading="lazy" />}
       {post.recipe && <SharedRecipeCard recipe={post.recipe} />}
       {post.kcal != null && (
         <div className="num mt-3 grid grid-cols-4 gap-2 px-4">
@@ -570,16 +572,16 @@ function ShareSheet({ open, groupId, onClose, onShared, initialTitle = '', initi
   const canPost = !!title.trim() || !!text.trim() || items.length > 0 || !!photo || !!recipeId;
   return (
     <Sheet open={open} onClose={onClose} title="New post">
-      <input ref={titleRef} value={title} onChange={(e) => { setTitle(e.target.value); if (e.target.value.trim()) setNeedTitle(false); }} maxLength={120} aria-label="Title" placeholder="Title (e.g. Post-gym dinner)" className={cx('field text-[16px] font-semibold', needTitle && '!ring-2 !ring-danger')} />
+      <input ref={titleRef} value={title} onChange={(e) => { setTitle(e.target.value); if (e.target.value.trim()) setNeedTitle(false); }} maxLength={120} aria-label="Title" placeholder="Title (e.g. Post-gym dinner)" className={cx('field text-[17px] font-semibold', needTitle && '!ring-2 !ring-danger')} />
       {needTitle && <p className="mt-1.5 px-1 text-sm font-semibold text-danger" role="alert">Add a title before posting.</p>}
-      <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={600} rows={3} placeholder="What’s on your plate? Share a win, a meal or a tip…" className="field mt-3 !h-auto resize-none py-3 text-[16px]" />
+      <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={600} rows={3} placeholder="What’s on your plate? Share a win, a meal or a tip…" className="field mt-3 !h-auto resize-none py-3 text-[17px]" />
       {photo ? (
-        <div className="relative mt-3 overflow-hidden rounded-[22px]">
+        <div className="relative mt-3 overflow-hidden rounded-3xl">
           <img src={photo.url} alt="" className="aspect-[4/3] w-full object-cover" />
           <button onClick={() => setPhoto(null)} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/60 text-white" aria-label="Remove photo"><X size={16} /></button>
         </div>
       ) : (
-        <button onClick={() => fileRef.current?.click()} className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-[18px] border-2 border-dashed border-line font-bold text-silver"><ImagePlus size={19} /> Add a photo</button>
+        <button onClick={() => fileRef.current?.click()} className="mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line font-bold text-silver"><ImagePlus size={19} /> Add a photo</button>
       )}
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
       {myRecipes.length > 0 && (
@@ -657,7 +659,7 @@ function ProfileEditor({ initial, defaultName, onSaved, onCancel }: { initial: M
 
   return (
     <div className="card p-6">
-      <p className="text-[20px] font-extrabold">{initial?.username ? 'Edit profile' : 'Choose your username'}</p>
+      <p className="text-[22px] font-extrabold">{initial?.username ? 'Edit profile' : 'Choose your username'}</p>
       <p className="mt-1 text-sm text-silver">{initial?.username ? 'This is how others see you.' : 'We filled this in from your profile — change anything, then tap Save.'}</p>
       <button onClick={() => fileRef.current?.click()} className="relative mx-auto mt-5 block">
         <Avatar name={name || 'You'} photoUrl={photoUrl} size={104} />
@@ -686,7 +688,7 @@ function ProfileEditor({ initial, defaultName, onSaved, onCancel }: { initial: M
 }
 
 /** A person's profile within this group: photo, name, streak and their posts. */
-function PersonSheet({ groupId, person, me, onClose, onEdit }: { groupId: string; person: { id: string; profile: PublicProfile } | null; me?: string; onClose: () => void; onEdit: () => void }) {
+function PersonSheet({ groupId, person, me, onClose, onEdit, onOpenPost }: { onOpenPost: (p: Post) => void; groupId: string; person: { id: string; profile: PublicProfile } | null; me?: string; onClose: () => void; onEdit: () => void }) {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [isFollowing, setIsFollowing] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -703,7 +705,7 @@ function PersonSheet({ groupId, person, me, onClose, onEdit }: { groupId: string
         <>
           <div className="flex flex-col items-center text-center">
             <Avatar name={p.display_name} color={p.avatar} photoUrl={p.photoUrl} size={96} />
-            <p className="mt-3 text-[20px] font-extrabold">{p.display_name}</p>
+            <p className="mt-3 text-[22px] font-extrabold">{p.display_name}</p>
             {p.username && <p className="text-sm text-silver">@{p.username}</p>}
             <div className="mt-2 flex items-center justify-center gap-2">
               <span className="num rounded-full bg-raised px-3 py-1 text-[13px] font-semibold text-silver">{posts?.length ?? '–'} posts</span>
@@ -712,7 +714,7 @@ function PersonSheet({ groupId, person, me, onClose, onEdit }: { groupId: string
             {person?.id === me && <button onClick={onEdit} className="btn-ghost mt-3 w-full"><UserRound size={17} /> Edit profile</button>}
             {person && person.id !== me && (
               <div className="mt-3 grid w-full grid-cols-2 gap-2">
-                <button onClick={async () => { const on = !isFollowing; setIsFollowing(on); haptic(); try { await setFollow(person.id, on); toast(on ? `Following ${p.display_name}` : 'Unfollowed'); } catch (e) { setIsFollowing(!on); toast((e as Error).message); } }} className={isFollowing ? 'btn-ghost' : 'btn-primary'}>{isFollowing ? 'Following' : 'Follow'}</button>
+                <FollowButton big id={person.id} name={p.display_name} on={isFollowing} onChange={setIsFollowing} />
                 <Link to={`/messages?with=${person.id}`} className="btn-ghost"><MessageCircle size={17} /> Message</Link>
               </div>
             )}
@@ -726,9 +728,9 @@ function PersonSheet({ groupId, person, me, onClose, onEdit }: { groupId: string
           </div>
           <div className="mt-5 grid grid-cols-3 gap-1.5">
             {(posts ?? []).map((x) => (
-              <div key={x.id} className="relative aspect-square overflow-hidden rounded-xl bg-raised">
+              <button key={x.id} onClick={() => onOpenPost(x)} aria-label={x.title} className="relative aspect-square overflow-hidden rounded-xl bg-raised">
                 {x.photoUrl ? <img src={x.photoUrl} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center p-2 text-center text-xs font-semibold">{x.title}</div>}
-              </div>
+              </button>
             ))}
           </div>
           {posts?.length === 0 && <p className="mt-2 text-center text-sm text-silver">No posts yet.</p>}
@@ -761,7 +763,7 @@ function CommentsSheet({ post, onClose }: { post: Post | null; onClose: () => vo
           {list.map((c) => (
             <li key={c.id} className="flex gap-3">
               <Avatar name={c.author?.display_name ?? 'Member'} color={c.author?.avatar} photoUrl={c.author?.photoUrl} size={36} />
-              <div className="min-w-0 rounded-[18px] bg-surface px-3.5 py-2.5" style={{ boxShadow: 'var(--shadow)' }}>
+              <div className="min-w-0 rounded-2xl bg-surface px-3.5 py-2.5" style={{ boxShadow: 'var(--shadow)' }}>
                 <p className="text-sm font-bold">{c.author?.username ? `@${c.author.username}` : c.author?.display_name} <span className="font-medium text-dim">· {ago(c.created_at)}</span></p>
                 <p className="text-sm">{c.body}</p>
               </div>
@@ -778,17 +780,22 @@ function CommentsSheet({ post, onClose }: { post: Post | null; onClose: () => vo
   );
 }
 
+const HEAD = 'grid h-11 w-11 place-items-center rounded-full bg-surface transition active:scale-95';
+
 /** Community feed: everyone's journey posts in one place (Cal AI-style). */
 export function CommunityFeedPage() {
   const session = useSession();
   return (
     <div className="animate-fade-up pb-6">
       <header className="pt-safe flex items-start justify-between gap-3 pb-4">
-        <div>
-          <h1 className="text-[30px] font-extrabold tracking-tight">Feed</h1>
-          <p className="text-sm text-silver">Real journeys from the Nutivili AI community</p>
-        </div>
-        {session && <MessagesButton />}
+        <h1 className="tab-title">Feed</h1>
+        {session && (
+          <span className="flex items-center gap-2">
+            <Link to="/feed?find=1" className={HEAD} style={{ boxShadow: 'var(--shadow)' }} aria-label="Find people" data-testid="find-people"><Search size={19} /></Link>
+            <Link to="/groups" className={HEAD} style={{ boxShadow: 'var(--shadow)' }} aria-label="Groups" data-testid="open-groups"><Users size={19} /></Link>
+            <MessagesButton />
+          </span>
+        )}
       </header>
       {!accountsEnabled ? <FeedPreview note="The feed will open once accounts are switched on for this app." />
         : session === undefined ? <Loading />
@@ -837,6 +844,8 @@ function CommunityFeed() {
   const [show, setShow] = useState<'all' | 'following' | 'saved'>('all');
   const [follows, setFollows] = useState<Set<string>>(new Set());
   useEffect(() => { void following().then(setFollows); }, [person]);
+  const changeFollow = (id: string, on: boolean) => setFollows((f) => { const n = new Set(f); if (on) n.add(id); else n.delete(id); return n; });
+  const finding = params.get('find') === '1';
   const savedIds = useStore((s) => s.savedPosts);
   const [savedList, setSavedList] = useState<Post[] | null>(null);
   const loadSaved = useCallback(() => {
@@ -853,7 +862,8 @@ function CommunityFeed() {
     const pid = params.get('open');
     if (!pid || !posts) return;
     const hit = posts.find((p) => String(p.id) === pid);
-    if (hit) setOpenPost(hit); else toast('That post is no longer available.');
+    if (hit) setOpenPost(hit);
+    else void postsById([pid]).then((r) => { if (r[0]) setOpenPost(r[0]); else toast('That post is no longer available.'); }, () => toast('That post is no longer available.'));
   }, [posts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async () => {
@@ -891,37 +901,72 @@ function CommunityFeed() {
     <>
       <button onClick={() => { haptic(); setSharing(true); }} className="card mb-5 flex w-full items-center gap-3 p-3 text-left">
         <Avatar name={mine.display_name} color={mine.avatar} photoUrl={mine.photoUrl} size={44} />
-        <span className="flex-1 text-[15px] text-dim">Share a meal, a win or your progress…</span>
+        <span className="flex-1 text-[15px] text-dim">Share a meal or a win…</span>
         <span className="grid h-10 w-10 place-items-center rounded-full bg-primary text-on-primary"><Plus size={18} /></span>
       </button>
       <div className="mb-4"><Segmented full value={show} onChange={setShow} options={[{ value: 'all', label: 'Everyone' }, { value: 'following', label: 'Following' }, { value: 'saved', label: 'Saved' }]} /></div>
       {posts === null || (show === 'saved' && savedList === null) ? <Loading /> : posts.length === 0 && show !== 'saved' ? null : (
         <div className="space-y-4">
-          {shown.length === 0 && show === 'following' && <p className="card p-5 text-sm text-silver">Posts from people you follow show here. Tap someone’s name on a post, then Follow.</p>}
+          {shown.length === 0 && show === 'following' && <p className="card p-5 text-sm text-silver">Posts from people you follow show here. <button onClick={() => setParams({ find: '1' }, { replace: true })} className="font-semibold text-accent">Find people</button></p>}
           {shown.length === 0 && show === 'saved' && <p className="card p-5 text-sm text-silver" data-testid="saved-empty">Tap the bookmark on a post to keep it here. Only you can see what you save.</p>}
-          {shown.map((p) => <PostCard key={p.id} post={p} me={me} onAuthor={() => setPerson({ id: p.user_id, profile: p.author! })} onReact={(e) => react(p, e)} onOpen={() => setOpenPost(p)} onDelete={async () => { await deletePost(p); toast('Post deleted'); void load(); }} />)}
+          {shown.map((p) => <PostCard key={p.id} post={p} me={me} follow={p.author && p.user_id !== me && !follows.has(p.user_id) ? <FollowButton id={p.user_id} name={p.author.display_name} on={false} onChange={(on) => changeFollow(p.user_id, on)} /> : undefined} onAuthor={() => setPerson({ id: p.user_id, profile: p.author! })} onReact={(e) => react(p, e)} onOpen={() => setOpenPost(p)} onDelete={async () => { await deletePost(p); toast('Post deleted'); void load(); }} />)}
         </div>
       )}
+      <FindPeople open={finding} onClose={() => setParams({}, { replace: true })} me={me} follows={follows} onFollow={changeFollow} posts={posts ?? []} onPerson={(x) => { setParams({}, { replace: true }); setPerson(x); }} />
       <ShareSheet open={sharing} groupId={COMMUNITY_ID} initialTitle={draft.title || draftRecipe?.name || ''} initialText={draft.text} initialRecipe={draft.recipe} onClose={() => setSharing(false)} onShared={() => { setSharing(false); void load(); }} />
       <CommentsSheet post={openPost} onClose={() => { setOpenPost(null); void load(); if (show === 'saved') loadSaved(); }} />
-      <PersonSheet groupId={COMMUNITY_ID} person={person} me={me} onClose={() => setPerson(null)} onEdit={() => { setPerson(null); setEditing(true); }} />
+      <PersonSheet onOpenPost={(x) => { setPerson(null); setOpenPost(x); }} groupId={COMMUNITY_ID} person={person} me={me} onClose={() => setPerson(null)} onEdit={() => { setPerson(null); setEditing(true); }} />
     </>
   );
 }
 
 
+/** Find people: type a @username, or pick from the people who posted lately. Tap a name for the profile. */
+function FindPeople({ open, onClose, me, follows, onFollow, posts, onPerson }: { open: boolean; onClose: () => void; me?: string; follows: Set<string>; onFollow: (id: string, on: boolean) => void; posts: Post[]; onPerson: (p: { id: string; profile: PublicProfile }) => void }) {
+  const [q, setQ] = useState('');
+  const [hit, setHit] = useState<{ q: string; id?: string; profile?: PublicProfile; error?: string } | null>(null);
+  const name = q.trim().replace(/^@/, '');
+  useEffect(() => {
+    if (!open || name.length < 3) { setHit(null); return; }
+    let live = true;
+    const t = setTimeout(() => { findUser(name).then((u) => { if (live) setHit(u ? { q: name, id: u.user_id, profile: u } : { q: name }); }, (e: Error) => { if (live) setHit({ q: name, error: e.message }); }); }, 400);
+    return () => { live = false; clearTimeout(t); };
+  }, [name, open]);
+  const recent = useMemo(() => [...new Map(posts.filter((p) => p.author && p.user_id !== me).map((p) => [p.user_id, { id: p.user_id, profile: p.author! }])).values()], [posts, me]);
+  const near = recent.filter((r) => !name || `${r.profile.display_name} ${r.profile.username ?? ''}`.toLowerCase().includes(name.toLowerCase()));
+  const list = [...(hit?.id && hit.id !== me && !near.some((r) => r.id === hit.id) ? [{ id: hit.id, profile: hit.profile! }] : []), ...near].slice(0, 30);
+  return (
+    <Sheet open={open} onClose={onClose} title="Find people">
+      <SearchField value={q} onChange={setQ} placeholder="Name or @username" label="Find people" />
+      <div className="mt-3 divide-y divide-line" data-testid="people">
+        {list.map((r) => (
+          <div key={r.id} className="flex items-center gap-3 py-2.5">
+            <button onClick={() => onPerson(r)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+              <Avatar name={r.profile.display_name} color={r.profile.avatar} photoUrl={r.profile.photoUrl} size={44} />
+              <span className="min-w-0"><span className="block truncate text-[15px] font-semibold">{r.profile.display_name}</span>{r.profile.username && <span className="block truncate text-[13px] text-silver">@{r.profile.username}</span>}</span>
+            </button>
+            <FollowButton id={r.id} name={r.profile.display_name} on={follows.has(r.id)} onChange={(on) => onFollow(r.id, on)} />
+          </div>
+        ))}
+        {!list.length && <p className="py-6 text-center text-[15px] text-silver">{hit?.error ?? (name.length >= 3 && hit?.q === name ? 'No one with that username.' : 'Type someone’s full @username.')}</p>}
+      </div>
+    </Sheet>
+  );
+}
+
 /** Report a post, or block its author, from the feed. */
-function PostMenu({ post, mine }: { post: Post; mine?: boolean }) {
+function PostMenu({ post, mine, onDelete }: { post: Post; mine?: boolean; onDelete: () => void }) {
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   const name = post.author?.display_name ?? 'this person';
   return (
     <>
-      <button onClick={() => setOpen(true)} className="grid h-9 w-9 place-items-center rounded-full text-dim" aria-label="Post options"><MoreHorizontal size={17} /></button>
+      <button onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-full text-dim" aria-label="Post options"><MoreHorizontal size={17} /></button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Post">
         <div className="grid gap-2">
           <button onClick={() => { setOpen(false); nav(`/messages?post=${post.id}&title=${encodeURIComponent(post.title.slice(0, 120))}`); }} className="btn-ghost w-full justify-start"><Send size={16} /> Send in a message</button>
+          {mine && <button onClick={() => { if (confirm('Delete this post? This can’t be undone.')) { setOpen(false); onDelete(); } }} className="btn-ghost w-full justify-start text-danger" aria-label="Delete post"><Trash2 size={16} /> Delete post</button>}
           {!mine && <button onClick={() => { setOpen(false); setReporting(true); }} className="btn-ghost w-full justify-start"><Flag size={16} /> Report post</button>}
           {!mine && <button onClick={async () => { if (!confirm(`Block ${name}? You won’t see their posts and they can’t message or follow you. They won’t be told.`)) return; try { await block(post.user_id); toast('Blocked. Pull to refresh.'); } catch (e) { toast((e as Error).message); } setOpen(false); }} className="btn-ghost w-full justify-start text-danger"><ShieldOff size={16} /> Block {name}</button>}
         </div>

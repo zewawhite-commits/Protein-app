@@ -9,7 +9,7 @@ export function PlanBadge({ needs, what, free }: { needs: 'plus' | 'pro'; what: 
   if (has) return null;
   const name = 'Plus';
   return (
-    <Link to={`/premium?tier=${needs}`} className="flex items-center gap-3 rounded-[22px] bg-accent/10 px-4 py-3 text-accent transition active:scale-[.99]">
+    <Link to={`/premium?tier=${needs}`} className="flex items-center gap-3 rounded-3xl bg-accent/10 px-4 py-3 text-accent transition active:scale-[.99]">
       {!free && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/15"><Lock size={16} /></span>}
       <span className="min-w-0 flex-1 text-[14px] font-semibold leading-snug">{what}<span className="block text-xs font-medium opacity-80">{free ? `${free} · more with ${name}` : `Included with ${name}`}</span></span>
       <span className="shrink-0 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-white">{free ? 'See' : 'Get'} {name}</span>

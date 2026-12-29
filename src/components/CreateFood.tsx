@@ -62,7 +62,7 @@ export function CreateFood({ open, onClose, from, onSaved, initialName, onQuick 
           <label className="block"><span className="label">Food name</span>
             <input className="field" placeholder="e.g. Homemade chicken sandwich" value={name} onChange={(e) => setName(e.target.value)} aria-label="Food name" maxLength={80} />
           </label>
-          <p className="pt-1 text-[16px] font-bold">How would you like to add its nutrition?</p>
+          <p className="pt-1 text-[17px] font-bold">How would you like to add its nutrition?</p>
           <div className="space-y-2" role="radiogroup" aria-label="How would you like to add its nutrition?">
             {HOWS.map(({ value, title, text, Icon }) => (
               <button key={value} type="button" role="radio" aria-checked={how === value} data-testid={`create-how-${value}`} onClick={() => { haptic(); setHow(value); }}
@@ -232,9 +232,9 @@ function Form({ from, onDone, initialName, initialBasis }: { from?: Food; onDone
       </div>
       {name.trim().length >= 2 && (
         <div className="-mt-1 flex flex-wrap items-center gap-1.5" role="group" aria-label="Suggested serving units">
-          <span className="text-[12px] text-silver">{GROUP_NAMES[groupOf({ name, category: '', source: 'custom' })]} · measured in:</span>
+          <span className="text-[13px] text-silver">{GROUP_NAMES[groupOf({ name, category: '', source: 'custom' })]} · measured in:</span>
           {suggestedUnits(name).filter((u) => u !== 'g').map((u) => <button key={u} type="button" onClick={() => setServingLabel(`1 ${u}`)} className={cx('chip !h-8 !px-3 text-[13px]', servingLabel === `1 ${u}` && 'chip-on')}>{u}</button>)}
-          <span className="text-[12px] text-dim">then enter how many grams one weighs</span>
+          <span className="text-[13px] text-dim">then enter how many grams one weighs</span>
         </div>
       )}
       <p className="text-[14px] font-bold">Nutrition {basis === '100' ? 'per 100 g' : basis === '100ml' ? 'per 100 ml' : `per ${servingLabel.trim() || `1 ${word}`}`}</p>

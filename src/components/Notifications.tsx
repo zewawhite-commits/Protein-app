@@ -135,7 +135,7 @@ export function NotificationBell() {
     <>
       <button onClick={() => { haptic(); setOpen(true); }} className="relative grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label={`Notifications${unread ? `, ${unread} new` : ''}`}>
         {unread ? <BellRing size={20} className="text-ink" /> : <Bell size={20} />}
-        {unread > 0 && <span className="num absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[12px] font-bold text-on-primary" data-testid="bell-unread">{unread > 9 ? '9+' : unread}</span>}
+        {unread > 0 && <span className="num absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[13px] font-bold text-on-primary" data-testid="bell-unread">{unread > 9 ? '9+' : unread}</span>}
       </button>
       <Sheet
         open={open}
@@ -147,11 +147,11 @@ export function NotificationBell() {
           {tabs.map((t) => (
             <button key={t.value} role="tab" aria-selected={view === t.value} onClick={() => { haptic(); setView(t.value); }} className={cx('flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition', view === t.value ? 'bg-accent text-on-primary' : 'bg-raised text-silver')}>
               {t.label}
-              {t.count > 0 && <span className={cx('num grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold', view === t.value ? 'bg-white/25 text-on-primary' : 'bg-[#F472B6] text-white')}>{t.count}</span>}
+              {t.count > 0 && <span className={cx('num grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold', view === t.value ? 'bg-white/25 text-on-primary' : 'bg-primary text-white')}>{t.count}</span>}
             </button>
           ))}
         </div>
-        <div className="mt-3 overflow-hidden rounded-[22px] bg-surface" style={{ boxShadow: 'var(--shadow)' }}>
+        <div className="mt-3 overflow-hidden rounded-3xl bg-surface" style={{ boxShadow: 'var(--shadow)' }}>
           {shown.length === 0 ? (
             <div className="px-5 py-8 text-center" data-testid="notif-empty">
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-accent/10 text-accent"><Bell size={22} /></span>
@@ -165,7 +165,7 @@ export function NotificationBell() {
                 const fresh = isNew(n);
                 const row = (
                   <div className="flex gap-3 bg-surface px-4 py-3.5">
-                    <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-full', n.icon === 'water' ? 'bg-[#4AA3DF]/15 text-[#2F86C4]' : n.icon === 'like' ? 'bg-[#F472B6]/15 text-[#DB2777]' : TONE[n.kind])}><Icon size={18} /></span>
+                    <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-full', n.icon === 'water' ? 'bg-[#4AA3DF]/15 text-[#2F86C4]' : n.icon === 'like' ? 'bg-primary/15 text-[#DB2777]' : TONE[n.kind])}><Icon size={18} /></span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[15px] font-semibold leading-snug">{n.title}</p>
                       {n.body && <p className="mt-0.5 text-sm text-silver">{n.body}</p>}
@@ -188,10 +188,10 @@ export function NotificationBell() {
           )}
         </div>
         {shown.length > 0 && <p className="mt-2 text-center text-xs text-dim">Swipe a notification sideways to delete it.</p>}
-        <Link to="/messages" onClick={() => setOpen(false)} className="mt-3 flex items-center gap-3 rounded-[22px] bg-surface px-4 py-3.5" style={{ boxShadow: 'var(--shadow)' }} data-testid="open-messages">
+        <Link to="/messages" onClick={() => setOpen(false)} className="mt-3 flex items-center gap-3 rounded-3xl bg-surface px-4 py-3.5" style={{ boxShadow: 'var(--shadow)' }} data-testid="open-messages">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><MessageCircle size={18} /></span>
           <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">Messages</span>{unreadMessages > 0 && <span className="block text-sm text-silver">{unreadMessages} unread</span>}</span>
-          {unreadMessages > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-[#F472B6] px-1.5 text-[12px] font-bold text-white">{unreadMessages}</span>}
+          {unreadMessages > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1.5 text-[13px] font-bold text-white">{unreadMessages}</span>}
           <span className="text-sm font-semibold text-accent">Open inbox</span>
           <ChevronRight size={18} className="-ml-2 text-accent" />
         </Link>

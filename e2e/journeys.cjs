@@ -44,7 +44,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   const nav = (await p.locator('nav').last().innerText()).replace(/\s+/g, ' ');
   check('bottom nav: Home Feed Coach + Progress Profile', /Home.*Feed.*Coach.*Progress.*Profile/s.test(nav) && (await p.getByRole('button', { name: 'Log food' }).count()) > 0, nav);
   const home = await p.locator('body').innerText();
-  check('home quick actions: Scan food, Recipes, Food, Diary, Exercises', ['Scan food', 'Recipes', 'Food', 'Diary', 'Exercises'].every((w) => home.includes(w)), home.slice(0, 500));
+  check('home: search with Voice, Manual and Scan beside it, then the shortcuts', ['Voice log', 'Manual log', 'Scan food', 'Diary', 'Recipes', 'Grocery', 'Exercises'].every((w) => home.includes(w)), home.slice(0, 500));
   await p.getByRole('button', { name: 'Log food' }).click(); await p.waitForTimeout(700);
   const menu = await p.locator('body').innerText();
   check('+ menu has the six actions and Reports', ['Search food', 'Build your plate', 'Create a recipe', 'Add to meal plan', 'Saved meals', 'Log workout', 'Reports'].every((w) => menu.includes(w)) && !['Log by voice', 'Log manually'].some((w) => menu.includes(w)), menu.slice(-400));
@@ -68,13 +68,24 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
 
   // Recipes page
   await go(p, '/recipes?tab=discover', 6000);
-  const rp = await p.locator('body').innerText();
-  check('recipes page: tools + cuisine chips worldwide', /Create recipe/.test(rp) && /Import recipe/.test(rp) && /Create with AI/.test(rp) && ['British', 'European', 'Caribbean', 'Middle Eastern', 'South Asian', 'East Asian', 'Southeast Asian', 'Latin American', 'Mediterranean', 'Nigerian', 'Ghanaian', 'African', 'American'].every((c) => rp.includes(c)), rp.slice(0, 600));
+  await p.getByTestId('recipe-add').click(); await p.waitForTimeout(500);
+  const tools = await p.getByTestId('recipe-tools').innerText();
+  check('recipes page: Add opens Create, Import and Create with AI', /Create/.test(tools) && /Import/.test(tools) && /with AI/.test(tools), tools);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  await p.getByTestId('filter-menu').first().click(); await p.waitForTimeout(500);
+  const fp = await p.getByTestId('filter-panel').innerText();
+  check('recipes page: Filter lists cuisines worldwide', ['British', 'European', 'Caribbean', 'Middle Eastern', 'South Asian', 'East Asian', 'Southeast Asian', 'Latin American', 'Mediterranean', 'Nigerian', 'Ghanaian', 'African', 'American'].every((w) => fp.includes(w)), fp.slice(0, 600));
+  await p.getByTestId('filter-panel').getByRole('button', { name: 'Caribbean' }).or(p.getByTestId('filter-panel').getByRole('radio', { name: 'Caribbean' })).first().click();
+  await p.getByTestId('filter-apply').click(); await p.waitForTimeout(700);
+  check('recipes page: chosen filter shows and can be taken off', /Caribbean/.test(await p.getByTestId('active-filters').innerText()));
+  await p.getByTestId('active-filters').getByRole('button').first().click(); await p.waitForTimeout(500);
+  check('recipes page: filter cleared', !(await p.getByTestId('active-filters').count()));
   await p.waitForSelector('[data-testid="recipes-popular"] button', { timeout: 15000 }).catch(() => {});
   check('recipes: Popular and Recommended rows with recipe cards', (await p.locator('[data-testid="recipes-popular"] button').count()) >= 10 && (await p.locator('[data-testid="recipes-for-you"] button').count()) >= 5);
   await p.locator('[data-testid="recipes-popular"] button').first().click(); await p.waitForTimeout(800);
   check('popular recipe opens with ingredients and Log', /Ingredients/.test(await p.locator('[role=dialog]').last().innerText()) && (await p.getByRole('button', { name: /^Log$/ }).count()) > 0);
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  await p.getByTestId('recipe-add').click(); await p.waitForTimeout(500);
   await p.getByRole('button', { name: /Create with AI/ }).click(); await p.waitForTimeout(1200);
   check('Create with AI opens AI tab inside Recipes', /tab=ai/.test(p.url()), p.url());
   await go(p, '/recipes?tab=discover', 6000);

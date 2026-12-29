@@ -56,12 +56,12 @@ export function MenuFits({ matches, date, onPick }: { matches: MatchedItem[]; da
           </li>
         ))}
       </ul>
-      {ranked.some((r) => r.allergens.length) && <p className="mt-2 text-[12px] text-danger">Dishes that may contain something on your avoid list aren’t suggested.</p>}
-      <p className="mt-2 text-[12px] text-dim">Restaurant recipes vary — ask how a dish is cooked, and check the full list below.</p>
+      {ranked.some((r) => r.allergens.length) && <p className="mt-2 text-[13px] text-danger">Dishes that may contain something on your avoid list aren’t suggested.</p>}
+      <p className="mt-2 text-[13px] text-dim">Restaurant recipes vary — ask how a dish is cooked, and check the full list below.</p>
       <button
         onClick={() => nav(`/coach?ask=${encodeURIComponent(`I'm at a restaurant. The menu has: ${matches.map((m) => m.item.name).slice(0, 40).join(', ')}. What should I order for my goals, and how should I ask for it to be made?`)}`)}
         className="chip mt-3 !h-10 w-full justify-center text-[14px]" data-testid="menu-ask-coach">
-        <MessageCircle size={15} /> Ask Coach what to order{!plus && <span className="ml-1 text-[10px] font-bold text-accent">PLUS</span>}
+        <MessageCircle size={15} /> Ask Coach what to order{!plus && <span className="ml-1 text-[11px] font-bold text-accent">PLUS</span>}
       </button>
     </section>
   );

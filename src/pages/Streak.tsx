@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowLeft, Check } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
 import { loggedDays, loggingStreak } from '@/lib/streak';
@@ -21,11 +22,11 @@ export default function Streak() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe pb-4">
-        <button onClick={() => goBack(nav)} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <BackButton onClick={() => goBack(nav)} />
       </header>
       <section className="card p-6" data-testid="streak-card">
         <div className="flex items-center justify-between">
-          <h1 className="text-[20px] font-bold">Your streak</h1>
+          <h1 className="text-[22px] font-bold">Your streak</h1>
           <span className="rounded-full bg-good/12 px-3 py-1 text-[14px] font-semibold text-good">Active</span>
         </div>
 
@@ -33,13 +34,13 @@ export default function Streak() {
           <p className="flex items-center justify-center gap-3 text-[40px] font-extrabold leading-none"><span aria-hidden>🔥</span><span className="num text-accent">{unit(s.current)}</span></p>
           <p className="mt-3 text-[15px] text-silver">Your current logging streak</p>
           <p className="mt-3 text-[22px] font-extrabold">{s.current === 0 ? 'Build your consistency!' : s.loggedToday ? 'Keep it going!' : 'Don’t break the chain!'}</p>
-          <p className="mt-1 text-[16px] text-silver">
+          <p className="mt-1 text-[17px] text-silver">
             {s.current === 0 ? 'Log a meal today to start your streak.' : s.loggedToday ? 'Today is logged. See you tomorrow.' : 'Log a meal today to keep your streak.'}
           </p>
         </div>
 
         <div className="mt-7 border-t border-line pt-6">
-          <p className="text-[18px] font-bold">This week</p>
+          <p className="text-[17px] font-bold">This week</p>
           <div className="mt-4 grid grid-cols-7 gap-2 text-center">
             {week.map((d, i) => (
               <div key={d}>
@@ -50,9 +51,9 @@ export default function Streak() {
           </div>
         </div>
 
-        <div className="mt-6 space-y-4 border-t border-line pt-5 text-[16px]">
-          <p className="flex items-center justify-between"><span className="text-silver">Longest streak</span><b className="num text-[20px]">{unit(s.longest)}</b></p>
-          <p className="flex items-center justify-between"><span className="text-silver">Total active days</span><b className="num text-[20px]">{unit(s.total)}</b></p>
+        <div className="mt-6 space-y-4 border-t border-line pt-5 text-[17px]">
+          <p className="flex items-center justify-between"><span className="text-silver">Longest streak</span><b className="num text-[22px]">{unit(s.longest)}</b></p>
+          <p className="flex items-center justify-between"><span className="text-silver">Total active days</span><b className="num text-[22px]">{unit(s.total)}</b></p>
         </div>
       </section>
     </div>

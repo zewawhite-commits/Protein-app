@@ -65,11 +65,11 @@ export function CookMode({ title, servings, ingredients, steps, onClose }: { tit
     <div className="fixed inset-0 z-[60] flex flex-col bg-bg" role="dialog" aria-modal aria-label={`Cooking ${title}`} data-testid="cook-mode">
       <header className="flex items-center gap-3 border-b border-line px-5 pb-3 pt-[max(env(safe-area-inset-top),16px)]">
         <button onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-raised" aria-label="Close cooking mode"><X size={18} /></button>
-        <p className="min-w-0 flex-1 text-[16px] font-bold leading-snug">{title}</p>
+        <p className="min-w-0 flex-1 text-[17px] font-bold leading-snug">{title}</p>
         <span className="shrink-0 rounded-full bg-raised px-3 py-1 text-[13px] font-semibold">Serves {servings}</span>
       </header>
       <main className="flex-1 overflow-y-auto px-5 pb-[max(env(safe-area-inset-bottom),24px)] pt-4">
-        <p className="text-[20px] font-extrabold">Ingredients</p>
+        <p className="text-[22px] font-extrabold">Ingredients</p>
         <ul className="mt-1 divide-y divide-line">
           {ingredients.map((t, i) => (
             <li key={i}>
@@ -80,13 +80,13 @@ export function CookMode({ title, servings, ingredients, steps, onClose }: { tit
             </li>
           ))}
         </ul>
-        <p className="mt-7 text-[20px] font-extrabold">Method</p>
+        <p className="mt-7 text-[22px] font-extrabold">Method</p>
         <ol className="mt-2 space-y-3">
           {steps.map((step, i) => (
             <li key={i} className={cx('card p-4 transition', done.has(i) && 'opacity-60')} data-testid="cook-step">
               <button onClick={() => { haptic(); flip(setDone, i); }} className="flex w-full gap-3 text-left" aria-pressed={done.has(i)}>
                 <span className={cx('num grid h-8 w-8 shrink-0 place-items-center rounded-full text-[15px] font-bold', done.has(i) ? 'bg-accent text-on-primary' : 'bg-raised')}>{done.has(i) ? <Check size={16} /> : i + 1}</span>
-                <span className="text-[18px] leading-relaxed">{step.text}</span>
+                <span className="text-[17px] leading-relaxed">{step.text}</span>
               </button>
               {(step.heat || step.oven_c) && (
                 <div className="mt-3 flex flex-wrap gap-2 pl-11">
@@ -98,7 +98,7 @@ export function CookMode({ title, servings, ingredients, steps, onClose }: { tit
             </li>
           ))}
         </ol>
-        <button onClick={() => { haptic(); onClose(); }} className="btn-primary mt-6 w-full !h-14 text-[16px]"><Check size={18} /> Done cooking</button>
+        <button onClick={() => { haptic(); onClose(); }} className="btn-primary mt-6 w-full !h-14 text-[17px]"><Check size={18} /> Done cooking</button>
       </main>
     </div>,
     document.body,

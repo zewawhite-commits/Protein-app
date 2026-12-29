@@ -28,7 +28,7 @@ export function HomeRecipes() {
   return (
     <section className="mt-6" data-testid="home-recipes">
       <div className="flex items-center justify-between px-1">
-        <h2 className="text-[18px] font-bold">Recipe ideas</h2>
+        <h2 className="text-[17px] font-bold">Recipe ideas</h2>
         <Link to="/recipes" className="text-[14px] font-semibold text-accent">All recipes</Link>
       </div>
       <div className="no-scrollbar -mx-5 mt-2 flex gap-3 overflow-x-auto px-5 pb-1">
@@ -39,8 +39,8 @@ export function HomeRecipes() {
               <DishPhoto name={r.food.name} category={r.food.category} className="h-[104px] w-full" />
               <div className="p-3">
                 <p className="line-clamp-2 text-[14px] font-bold leading-snug">{r.name}</p>
-                <p className="mt-1 truncate text-[12px] text-silver">{r.country ?? r.cuisine}</p>
-                <p className="num mt-1 text-[12px] font-semibold">{fmt((n(r.food.per100.kcal) * g) / 100)} kcal · {fmt((n(r.food.per100.protein) * g) / 100)} g protein</p>
+                <p className="mt-1 truncate text-[13px] text-silver">{r.country ?? r.cuisine}</p>
+                <p className="num mt-1 text-[13px] font-semibold">{fmt((n(r.food.per100.kcal) * g) / 100)} kcal · {fmt((n(r.food.per100.protein) * g) / 100)} g protein</p>
               </div>
             </Link>
           );

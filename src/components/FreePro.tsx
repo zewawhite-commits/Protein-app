@@ -19,7 +19,7 @@ export function TrialCard({ className }: { className?: string }) {
   if (paid || (!free.on && (serverTier === 'plus' || serverTier === 'pro'))) return null;
   if (free.on) {
     return (
-      <div className={cx('flex items-center gap-3 rounded-[22px] bg-accent/10 px-4 py-3.5 text-accent', className)}>
+      <div className={cx('flex items-center gap-3 rounded-3xl bg-accent/10 px-4 py-3.5 text-accent', className)}>
         <BadgeCheck size={18} className="shrink-0" />
         <p className="text-[14px] font-semibold">You have Plus free for {free.days} more day{free.days === 1 ? '' : 's'}. No card, nothing to cancel.</p>
       </div>
@@ -96,7 +96,7 @@ function EnterCode({ createdAt }: { createdAt: string }) {
       catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
     }}>
       <p className="text-[14px] font-semibold">Have a friend’s invite code?</p>
-      <p className="text-[12px] text-silver">New accounts can use one within 14 days of signing up.</p>
+      <p className="text-[13px] text-silver">New accounts can use one within 14 days of signing up.</p>
       <div className="mt-2 flex gap-2">
         <input value={code} onChange={(e) => setCode(e.target.value)} aria-label="Friend’s invite code" placeholder="Paste code or link" className="field flex-1 !h-11" />
         <button disabled={!ok || busy} className="btn-primary !h-11 !px-4 text-sm">{busy ? '…' : 'Use code'}</button>
@@ -123,7 +123,7 @@ export async function shareInvite(userId?: string) {
 export function InviteRow({ className }: { className?: string }) {
   const session = useSession();
   return (
-    <button onClick={() => void shareInvite(session?.user.id)} className={cx('flex w-full items-center gap-3 rounded-[22px] px-3 py-2.5 text-left', className)} data-testid="invite-row">
+    <button onClick={() => void shareInvite(session?.user.id)} className={cx('flex w-full items-center gap-3 rounded-3xl px-3 py-2.5 text-left', className)} data-testid="invite-row">
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-raised text-ink"><UserPlus size={20} /></span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">Invite your friends</span>

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchUsage } from '@/lib/premium';
-import { Link, Navigate } from 'react-router-dom';
-import { Archive, ArchiveRestore, ArrowLeft, ExternalLink, Lock, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Navigate } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
+import { Archive, ArchiveRestore, ExternalLink, Lock, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useFoodDb } from '@/lib/hooks';
 import { sourceInfo, searchFoods, splitName, STATE_LABEL } from '@/lib/foods';
@@ -37,10 +38,10 @@ export default function Admin() {
     <div className="animate-fade-up">
       <header className="pt-safe pb-5">
         <div className="flex items-center gap-3">
-          <Link to="/profile" className="grid h-11 w-11 place-items-center rounded-full bg-surface" aria-label="Back"><ArrowLeft size={18} /></Link>
+          <BackButton to="/profile" />
           <div>
             <p className="eyebrow">Admin</p>
-            <h1 className="text-[26px] font-semibold tracking-tight">Nutrition records</h1>
+            <h1 className="text-[28px] font-semibold tracking-tight">Nutrition records</h1>
           </div>
         </div>
       </header>
@@ -80,7 +81,7 @@ export default function Admin() {
                   <StateBadge state={f.state} />
                   <span className="num">{fmt(f.per100.protein, 1)} g / 100 g</span>
                 </div>
-                <p className="mt-1 truncate text-[12px] text-dim">Source: {f.sourceNote}</p>
+                <p className="mt-1 truncate text-[13px] text-dim">Source: {f.sourceNote}</p>
               </div>
               <button onClick={() => setEditing(f)} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-silver" aria-label="Edit"><Pencil size={15} /></button>
               <button onClick={() => archive(f.id, !f.archived)} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-silver" aria-label={f.archived ? 'Restore' : 'Archive'}>
@@ -91,7 +92,7 @@ export default function Admin() {
         </div>
       ) : (
         <div className="mt-4">
-          <p className="mb-3 flex items-start gap-2 rounded-[20px] bg-raised p-3.5 text-xs font-medium leading-relaxed text-silver">
+          <p className="mb-3 flex items-start gap-2 rounded-3xl bg-raised p-3.5 text-xs font-medium leading-relaxed text-silver">
             <Lock size={14} className="mt-0.5 shrink-0" />
             USDA and FAO records are read-only so they always match the published source. To correct or add a food, create a custom record and cite its source.
           </p>
@@ -101,11 +102,11 @@ export default function Admin() {
           </div>
           <div className="card overflow-hidden p-1.5">
             {usdaResults.map((f) => (
-              <a key={f.id} href={sourceInfo(f).url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-[22px] px-3.5 py-3 hover:bg-raised/60">
+              <a key={f.id} href={sourceInfo(f).url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-3xl px-3.5 py-3 hover:bg-raised/60">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{splitName(f.name).title}</p>
                   <p className="truncate text-xs text-silver">{splitName(f.name).detail || f.category}</p>
-                  <p className="mt-1 text-[12px] text-dim num">
+                  <p className="mt-1 text-[13px] text-dim num">
                     {sourceInfo(f).label} · {STATE_LABEL[f.state]} · {fmt(f.per100.protein, 2)}g protein · {fmt(f.per100.fat, 2)}g fat · {fmt(f.per100.carbs, 2)}g carbs · {fmt(f.per100.kcal)} kcal
                   </p>
                 </div>
@@ -225,7 +226,7 @@ function CustomFoodForm({ initial, categories, onDone }: { initial?: CustomFood;
       </div>
 
       {errors.length > 0 && (
-        <ul className="space-y-1 rounded-[20px] bg-danger/10 p-3.5 text-xs font-semibold text-danger">
+        <ul className="space-y-1 rounded-3xl bg-danger/10 p-3.5 text-xs font-semibold text-danger">
           {errors.map((e) => <li key={e}>{e}</li>)}
         </ul>
       )}

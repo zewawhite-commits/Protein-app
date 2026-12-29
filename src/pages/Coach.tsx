@@ -9,9 +9,10 @@ import { mealLabel } from '@/lib/meals';
 import { makeItem } from '@/lib/grocery';
 import { useAddToGrocery } from '@/components/grocery/AddToGrocery';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowUp, Bookmark, ChevronRight, FolderOpen, History, ImagePlus, MessageCircle, Mic, RotateCcw, Trash2, Volume2, VolumeX, X } from 'lucide-react';
-import { CoachHelp, CoachMore, CoachSnapshot, MyCreations, saveRecommendation } from '@/components/CoachHome';
+import { ArrowUp, Bookmark, ChevronRight, FolderOpen, History, ImagePlus, Mic, SquarePen, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { CoachHelp, CoachSnapshot, MyCreations, saveRecommendation } from '@/components/CoachHome';
 import { ActivitySummary } from '@/components/Movement';
 import { SR, type Recognizer } from '@/components/VoiceSheet';
 import { useFreePro } from '@/lib/perks';
@@ -40,7 +41,7 @@ import { FoodSheet } from '@/components/FoodSheet';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { PlanView, editPlanAI } from '@/components/PlanView';
 import { planChanges, wantsPlanEdit, type DayPlan } from '@/lib/plan';
-import { APP_NAME, haptic, toast } from '@/components/fx';
+import { haptic, toast } from '@/components/fx';
 
 interface Msg extends ChatTurn { logText?: string; cookedText?: string; activities?: SaidExercise[]; streaming?: boolean; updates?: ProfileUpdate[]; applied?: boolean; foods?: CoachFood[]; error?: boolean; planEdit?: { id: string; before: DayPlan; changes: string[]; undone?: boolean }; premium?: boolean; signIn?: boolean; thumb?: string; fromPhoto?: boolean }
 interface Pending { data: string; mediaType: 'image/jpeg'; thumb: string }
@@ -84,13 +85,6 @@ const save = (m: Msg[]) => {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(m.slice(-40))); } catch { /* storage unavailable */ }
 };
 
-const STARTERS = [
-  'High-protein breakfast ideas',
-  'Healthy snacks under 200 kcal',
-  'How can I eat more fibre?',
-  'Is my sugar too high today?',
-  'Send a photo of your meal',
-];
 
 /** Everything the AI needs to know about the person and their day. */
 export function useCoachContext(): CoachContext {
@@ -182,6 +176,7 @@ export default function Coach() {
   const [params, setParams] = useSearchParams();
   const raw = params.get('view');
   const [creations, setCreations] = useState(false);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const paid = useStore((s) => isPremiumActive(s.premium) || s.serverTier === 'pro' || s.serverTier === 'plus');
   const freePro = useFreePro().on;
   if (raw === 'recipe') return <Navigate to="/recipes?tab=ai" replace />;
@@ -189,17 +184,13 @@ export default function Coach() {
   const setView = (v: View) => { const next = new URLSearchParams(); if (v !== 'chat') next.set('view', v); setParams(next, { replace: true }); };
   return (
     <div className="animate-fade-up">
-      <header className="pt-safe flex items-center justify-between gap-3 pb-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><MessageCircle size={20} /></span>
-          <div className="min-w-0">
-            <h1 className="flex items-center gap-2 text-[22px] font-bold leading-tight tracking-tight">{APP_NAME.replace(/\s*AI$/, '')} Coach {!(paid || freePro) && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold tracking-wide text-accent">PLUS</span>}</h1>
-          </div>
-        </div>
-        <button onClick={() => { haptic(); setCreations(true); }} className="chip !h-9 shrink-0 !px-3 text-[13px]" data-testid="my-creations-btn"><FolderOpen size={15} /> My Creations</button>
+      <header className="pt-safe flex items-center gap-2 pb-4">
+        <h1 className="tab-title min-w-0 flex-1">Coach {!(paid || freePro) && <span className="ml-1 inline-block rounded-full bg-accent/15 px-2 py-0.5 align-middle text-[11px] font-bold tracking-wide text-accent">PLUS</span>}</h1>
+        <span ref={setSlot} className="flex items-center gap-2" />
+        <button onClick={() => { haptic(); setCreations(true); }} className="chip !h-11 shrink-0 !bg-surface !px-3.5" data-testid="my-creations-btn" aria-label="My Creations"><FolderOpen size={16} /> Saved</button>
       </header>
       <div className="mb-4"><Segmented full value={view} onChange={(v) => { haptic(); setView(v); }} options={[{ value: 'chat', label: 'Chat' }, { value: 'plan', label: 'Meal Plans' }, { value: 'workouts', label: 'Workouts' }]} /></div>
-      {view === 'chat' ? <Chat /> : view === 'plan' ? <MealPlans key={params.get('sub') ?? ''} /> : <CoachWorkouts />}
+      {view === 'chat' ? <Chat header={slot} /> : view === 'plan' ? <MealPlans key={params.get('sub') ?? ''} /> : <CoachWorkouts />}
       <MyCreations open={creations} onClose={() => setCreations(false)} />
     </div>
   );
@@ -217,7 +208,8 @@ function CoachWorkouts() {
 }
 const WorkoutViewLazy = lazy(() => import('@/components/WorkoutView').then((m) => ({ default: m.WorkoutView })));
 
-function Chat() {
+/** The conversation. Its history and new-chat buttons sit in the page header (`header`). */
+function Chat({ header }: { header: HTMLElement | null }) {
   const session = useSession();
   // Which conversation this is: every chat is kept under Past chats, so "New chat" loses nothing.
   const wanted = new URLSearchParams(location.search).get('chat');
@@ -384,48 +376,41 @@ function Chat() {
 
   return (
     <div className="flex min-h-[calc(100dvh-14rem)] flex-col">
-      <div className="mb-2 flex justify-end gap-2">
-        <button onClick={() => { haptic(); setShowPast(true); }} className="chip !h-9" data-testid="chat-history"><History size={14} /> Chat history</button>
-        {msgs.length > 0 && <button onClick={() => { haptic(); setChatId(crypto.randomUUID()); setMsgs([]); }} className="chip !h-9" aria-label="New chat"><RotateCcw size={14} /> New chat</button>}
-      </div>
+      {header && createPortal(<>
+        {msgs.length > 0 && <button onClick={() => { haptic(); setChatId(crypto.randomUUID()); setMsgs([]); }} className="grid h-11 w-11 place-items-center rounded-full bg-surface" aria-label="New chat"><SquarePen size={18} /></button>}
+        <button onClick={() => { haptic(); setShowPast(true); }} className="chip !h-11 !bg-surface !px-3.5" data-testid="chat-history" aria-label="Chat history"><History size={16} /> Chats</button>
+      </>, header)}
       <PastChats open={showPast} current={chatId} onClose={() => setShowPast(false)} onPick={(c) => { setShowPast(false); setChatId(c.id); setMsgs(c.msgs); }} />
 
-      <div className="flex-1 space-y-3 pb-6">
+      <div className={cx('space-y-3 pb-6', !locked && 'flex-1')}>
         {msgs.length === 0 && (
           <div className="space-y-5" data-testid="coach-home">
             <CoachSnapshot />
-            <CoachHelp onAsk={ask} />
-            <CoachMore onAsk={ask} onStart={(q) => { setText(q); document.querySelector<HTMLTextAreaElement>('[data-testid="coach-input"]')?.focus(); }} />
-            <div className="card p-4">
-              <p className="text-[13px] font-semibold text-silver">Quick questions</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {useStore.getState().savedPlans.length > 0 && <button onClick={() => setText('Change my meal plan: ')} className="chip !h-9 !bg-raised text-[14px]" data-testid="starter-plan-edit">Change my meal plan</button>}
-                {STARTERS.map((s) => <button key={s} onClick={() => (s.startsWith('Send a photo') ? fileRef.current?.click() : ask(s))} className="chip !h-9 !bg-raised text-[14px]">{s.startsWith('Send a photo') && <ImagePlus size={15} />}{s}</button>)}
+            <CoachHelp onAsk={ask} onStart={(q) => { if (locked) { ask(q); return; } setText(q); document.querySelector<HTMLTextAreaElement>('[data-testid="coach-input"]')?.focus(); }} onPhoto={() => (locked ? ask('') : fileRef.current?.click())} />
+            {locked && <Link to="/premium" className="btn-primary w-full" data-testid="coach-plus">Chat with Coach on Plus</Link>}
+            {accountsEnabled && session === null && (
+              <div className="card p-4">
+                <p className="mb-3 text-[15px] font-semibold">Sign in to keep your diary safe</p>
+                <SignInButtons />
               </div>
-              {accountsEnabled && session === null && (
-                <div className="mt-5 border-t border-line pt-4">
-                  <p className="mb-3 text-sm font-semibold">Sign in to keep your diary safe. The coach comes with Plus</p>
-                  <SignInButtons />
-                </div>
-              )}
-            </div>
+            )}
           </div>
         )}
 
         {msgs.map((m, i) => (m.role === 'user' ? (
           <div key={i} className="flex justify-end">
             <div className="flex max-w-[85%] flex-col items-end gap-1.5">
-              {m.thumb && <img src={m.thumb} alt="Your photo" className="h-40 w-40 rounded-[22px] object-cover" />}
-              <p className="whitespace-pre-wrap rounded-[22px] rounded-br-md bg-primary px-4 py-2.5 text-[15px] text-on-primary">{m.content}</p>
+              {m.thumb && <img src={m.thumb} alt="Your photo" className="h-40 w-40 rounded-3xl object-cover" />}
+              <p className="whitespace-pre-wrap rounded-3xl rounded-br-md bg-primary px-4 py-2.5 text-[15px] text-on-primary">{m.content}</p>
               {m.activities && <SaveActivities items={m.activities} />}
               {m.logText && <CoachLogCard text={m.logText} />}
               {m.cookedText && <CoachCookedCard text={m.cookedText} />}
-              <button onClick={() => setMsgs((all) => all.filter((_, j) => j !== i))} className="flex items-center gap-1 text-[12px] text-dim" aria-label="Delete this message"><Trash2 size={12} /> Delete</button>
+              <button onClick={() => setMsgs((all) => all.filter((_, j) => j !== i))} className="flex items-center gap-1 text-[13px] text-dim" aria-label="Delete this message"><Trash2 size={12} /> Delete</button>
             </div>
           </div>
         ) : (
           <div key={i} className="max-w-[92%]">
-            <div className={cx('whitespace-pre-wrap rounded-[22px] rounded-bl-md px-4 py-3 text-[15px] leading-relaxed', m.error ? 'bg-danger/10 text-ink' : 'bg-surface')} style={m.error ? undefined : { boxShadow: 'var(--shadow)' }}>
+            <div className={cx('whitespace-pre-wrap rounded-3xl rounded-bl-md px-4 py-3 text-[15px] leading-relaxed', m.error ? 'bg-danger/10 text-ink' : 'bg-surface')} style={m.error ? undefined : { boxShadow: 'var(--shadow)' }}>
               {m.content}
               {m.premium && <Link to="/premium" className="mt-2 block font-semibold text-accent">See plans →</Link>}
               {m.signIn && <div className="mt-3"><SignInButtons /></div>}
@@ -451,17 +436,17 @@ function Chat() {
                     setPlaying(i);
                     window.speechSynthesis.speak(u);
                   }}
-                  className={cx('flex items-center gap-1 text-[12px]', playing === i ? 'text-accent' : 'text-dim')}
+                  className={cx('flex items-center gap-1 text-[13px]', playing === i ? 'text-accent' : 'text-dim')}
                   aria-label={playing === i ? 'Stop reading aloud' : 'Read this reply aloud'}
                   data-testid="reply-speak"
                 >{playing === i ? <VolumeX size={13} /> : <Volume2 size={13} />} {playing === i ? 'Stop' : 'Listen'}</button>
               )}
-              {!m.error && !m.streaming && <button onClick={() => { haptic(); saveRecommendation(m.content); }} className="flex items-center gap-1 text-[12px] text-dim" aria-label="Save this reply to My Creations" data-testid="reply-save"><Bookmark size={12} /> Save</button>}
-              <button onClick={() => setMsgs((all) => all.filter((_, j) => j !== i))} className="flex items-center gap-1 text-[12px] text-dim" aria-label="Delete this reply"><Trash2 size={12} /> Delete</button>
+              {!m.error && !m.streaming && <button onClick={() => { haptic(); saveRecommendation(m.content); }} className="flex items-center gap-1 text-[13px] text-dim" aria-label="Save this reply to My Creations" data-testid="reply-save"><Bookmark size={12} /> Save</button>}
+              <button onClick={() => setMsgs((all) => all.filter((_, j) => j !== i))} className="flex items-center gap-1 text-[13px] text-dim" aria-label="Delete this reply"><Trash2 size={12} /> Delete</button>
             </div>
             {!!m.foods?.length && <FoodCards foods={m.foods} estimate={m.fromPhoto} onOpen={(food, grams, plan) => setOpen({ food, grams, photo: m.fromPhoto, plan })} />}
             {!!m.updates?.length && (
-              <div className="mt-2 rounded-[20px] bg-accent/10 p-4">
+              <div className="mt-2 rounded-3xl bg-accent/10 p-4">
                 <p className="text-sm font-bold text-accent">Update your profile?</p>
                 <ul className="mt-1.5 space-y-1 text-sm">{m.updates.map((u) => <li key={u.field + u.value}>• {u.label}</li>)}</ul>
                 {m.applied ? (
@@ -475,7 +460,7 @@ function Chat() {
         )))}
 
         {busy && !msgs[msgs.length - 1]?.streaming && (
-          <div className="inline-flex items-center gap-1.5 rounded-[22px] rounded-bl-md bg-surface px-4 py-3.5" style={{ boxShadow: 'var(--shadow)' }} role="status" aria-label="Coach is thinking">
+          <div className="inline-flex items-center gap-1.5 rounded-3xl rounded-bl-md bg-surface px-4 py-3.5" style={{ boxShadow: 'var(--shadow)' }} role="status" aria-label="Coach is thinking">
             <span className="mr-1 text-sm font-medium text-silver">Thinking</span>
             {[0, 1, 2].map((d) => <span key={d} className="h-1.5 w-1.5 animate-bounce rounded-full bg-silver" style={{ animationDelay: `${d * 0.15}s` }} />)}
           </div>
@@ -484,23 +469,18 @@ function Chat() {
       </div>
 
       {pending && (
-        <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+10.5rem)] z-20 mb-2 flex items-center gap-3 self-start rounded-[20px] bg-surface p-2 pr-3" style={{ boxShadow: 'var(--shadow)' }}>
+        <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+14.25rem)] z-20 mb-2 flex items-center gap-3 self-start rounded-3xl bg-surface p-2 pr-3" style={{ boxShadow: 'var(--shadow)' }}>
           <img src={pending.thumb} alt="Photo to send" className="h-14 w-14 rounded-2xl object-cover" />
           <span className="text-sm font-medium text-silver">Photo ready — add a question or just send</span>
           <button onClick={() => setPending(null)} className="grid h-8 w-8 place-items-center rounded-full bg-raised" aria-label="Remove photo"><X size={15} /></button>
         </div>
       )}
       {locked ? (
-        <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] z-20 pt-6" style={{ background: 'linear-gradient(to top, rgb(var(--bg)) 0%, rgb(var(--bg)) 72%, rgb(var(--bg) / 0) 100%)' }}>
-          <div className="card p-5 text-center">
-            <p className="text-[17px] font-bold">The AI coach comes with Plus</p>
-            <p className="mt-1 text-sm text-silver">Ask anything about your food, goals and training, send photos, and get meal ideas built from your diary. Everything else stays free.</p>
-            <Link to="/premium" className="btn-primary mt-4 w-full">See Plus</Link>
-          </div>
-        </div>
+        msgs.length > 0 && <Link to="/premium" className="btn-primary w-full" data-testid="coach-plus">Chat with Coach on Plus</Link>
       ) : (
       // The box stays put above the tab bar; messages scroll above it and never sit underneath it.
-      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-20 pb-1 pt-6" style={{ background: 'linear-gradient(to top, rgb(var(--bg)) 0%, rgb(var(--bg)) 78%, rgb(var(--bg) / 0) 100%)' }}>
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+9.25rem)] z-20 pt-4" style={{ background: 'linear-gradient(to top, rgb(var(--bg)) 0%, rgb(var(--bg)) 78%, rgb(var(--bg) / 0) 100%)' }}>
+      <p className="mt-1.5 text-center text-[13px] text-dim" data-testid="coach-disclaimer">ⓘ For general wellness only. Not a substitute for professional medical advice.</p>
       <form
         onSubmit={(e) => { e.preventDefault(); spokeLast.current = false; void send(text); }}
         className="flex items-end gap-2"
@@ -525,7 +505,7 @@ function Chat() {
           maxLength={2000}
           placeholder={pending ? 'Ask about this photo…' : 'Ask your Coach…'}
           data-testid="coach-input"
-          className="field max-h-32 min-h-[52px] flex-1 resize-none !rounded-[26px] !bg-surface !py-3.5"
+          className="field max-h-32 min-h-[52px] flex-1 resize-none !rounded-3xl !bg-surface !py-3.5"
           style={{ boxShadow: 'var(--shadow)' }}
           aria-label="Message"
         />
@@ -539,7 +519,6 @@ function Chat() {
         </button>
         )}
       </form>
-      <p className="mt-1.5 text-center text-[12px] text-dim" data-testid="coach-disclaimer">ⓘ For general wellness only. Not a substitute for professional medical advice.</p>
       </div>
       )}
 
@@ -559,7 +538,7 @@ function PastChats({ open, current, onClose, onPick }: { open: boolean; current:
         <div className="space-y-1 pb-2">
           {list.map((c) => (
             <div key={c.id} className="flex items-center gap-2">
-              <button onClick={() => onPick(c)} className="min-w-0 flex-1 rounded-[18px] px-3 py-2.5 text-left active:bg-raised/60">
+              <button onClick={() => onPick(c)} className="min-w-0 flex-1 rounded-2xl px-3 py-2.5 text-left active:bg-raised/60">
                 <p className="truncate text-[15px] font-semibold">{c.title}</p>
                 <p className="text-xs text-silver">{new Date(c.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · {c.msgs.length} messages</p>
               </button>
@@ -588,7 +567,7 @@ function FoodCards({ foods, onOpen, estimate }: { foods: CoachFood[]; onOpen: (f
         const n = match ? nutrientsFor(match.per100, g) : null;
         const title = f.localName && f.localName !== f.name ? f.localName : f.name;
         return match ? (
-          <div key={i} className="rounded-[18px] px-3 py-2.5" data-testid="coach-food">
+          <div key={i} className="rounded-2xl px-3 py-2.5" data-testid="coach-food">
           <button onClick={() => { haptic(); onOpen(match, f.portionGrams || undefined); }} className="flex w-full items-center gap-3 text-left">
             <FoodVisual name={match.name} category={match.category} size={48} />
             <div className="min-w-0 flex-1">
@@ -596,7 +575,7 @@ function FoodCards({ foods, onOpen, estimate }: { foods: CoachFood[]; onOpen: (f
               <p className="num text-xs text-silver">
                 {estimate && f.portionGrams ? `~${g} g (AI estimate)` : `${g} g${f.portionGrams ? ' portion' : ''}`} · {n?.kcal != null ? `${fmt(n.kcal)} kcal · ` : ''}<span className="text-accent">{fmt(n!.protein, 1)} g protein</span>
               </p>
-              <p className="truncate text-[12px] text-dim">Matched: {splitName(match.name).title}</p>
+              <p className="truncate text-[13px] text-dim">Matched: {splitName(match.name).title}</p>
             </div>
             <ChevronRight size={16} className="shrink-0 text-dim" />
           </button>
@@ -608,7 +587,7 @@ function FoodCards({ foods, onOpen, estimate }: { foods: CoachFood[]; onOpen: (f
           </div>
           </div>
         ) : (
-          <Link key={i} to={`/add?q=${encodeURIComponent(f.searchQueries[0] ?? f.name)}`} className="flex items-center gap-3 rounded-[18px] p-2">
+          <Link key={i} to={`/add?q=${encodeURIComponent(f.searchQueries[0] ?? f.name)}`} className="flex items-center gap-3 rounded-2xl p-2">
             <FoodVisual name={f.name} size={48} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px] font-semibold">{title}</p>
@@ -630,7 +609,7 @@ function SaveActivities({ items }: { items: SaidExercise[] }) {
   const today = todayKey();
   const saved = (x: SaidExercise) => exercises.some((e) => e.date === today && e.type === x.type && e.minutes === x.minutes);
   const left = items.filter((x) => !saved(x));
-  if (!left.length) return <p className="text-[12px] text-silver">Saved to today’s activity ✓</p>;
+  if (!left.length) return <p className="text-[13px] text-silver">Saved to today’s activity ✓</p>;
   return (
     <div className="w-full rounded-2xl bg-surface p-3 text-left" style={{ boxShadow: 'var(--shadow)' }}>
       <p className="text-[13px] font-semibold">Save to today’s activity?</p>

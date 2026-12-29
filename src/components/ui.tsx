@@ -1,6 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import type { PrepState } from '@/lib/types';
 import { STATE_LABEL } from '@/lib/foods';
 
@@ -122,8 +122,7 @@ export function StateBadge({ state, className }: { state: PrepState; className?:
   return (
     <span
       className={cx(
-        'inline-flex h-5 items-center rounded-full px-2 text-[12px] font-semibold uppercase tracking-wide',
-        state === 'cooked' ? 'bg-ink text-bg' : state === 'raw' ? 'bg-accent/10 text-accent' : 'bg-raised text-silver',
+        'inline-flex h-5 items-center rounded-full bg-raised px-2 text-[11px] font-semibold text-silver',
         className,
       )}
     >
@@ -136,7 +135,7 @@ export function PageHeader({ title, right, sub }: { title: string; right?: React
   return (
     <header className="pt-safe pb-5">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-[30px] font-bold leading-none tracking-tight">{title}</h1>
+        <h1 className="tab-title">{title}</h1>
         {right}
       </div>
       {sub && <div className="mt-2 text-sm font-medium text-silver">{sub}</div>}
@@ -172,6 +171,21 @@ export function Empty({ icon, title, body, action }: { icon: ReactNode; title: s
       {body && <p className="mt-1 max-w-[16rem] text-sm text-silver">{body}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
+  );
+}
+
+/** A section that stays out of the way until it's wanted: its title is always visible, its contents open on tap. */
+export function Fold({ title, children, open: start = false, testId }: { title: string; children: ReactNode; open?: boolean; testId?: string }) {
+  const [open, setOpen] = useState(start);
+  useEffect(() => { if (start) setOpen(true); }, [start]);
+  return (
+    <section data-testid={testId}>
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="card flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left">
+        <span className="section-title">{title}</span>
+        <ChevronDown size={19} className={cx('shrink-0 text-silver transition', open && 'rotate-180')} />
+      </button>
+      {open && <div className="mt-3 space-y-4">{children}</div>}
+    </section>
   );
 }
 

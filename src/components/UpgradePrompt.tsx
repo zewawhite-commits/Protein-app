@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { X, Camera, ChefHat, ClipboardList, Dumbbell, MessageCircle, ShoppingBasket, Sparkle, TrendingUp, Utensils } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
+import { fetchPlans } from '@/lib/premium';
 import { haptic } from './fx';
 
 const KEY = 'nutivili-upgrade-shown';
@@ -23,7 +24,8 @@ const REASONS = [
 
 /**
  * A once-a-week "why Plus" sheet on opening the app. Never shown before someone has really used
- * the app (3+ days with food logged), never to Plus members, and always easy to close.
+ * the app (3+ days with food logged), never to Plus members, and always easy to close. Only on Home,
+ * so it never lands on top of something they're doing, and only once Plus can really be bought.
  */
 export function UpgradePrompt() {
   const plus = useHasTier('plus');
@@ -33,16 +35,24 @@ export function UpgradePrompt() {
   const [more, setMore] = useState(false);
   const name = useStore((s) => s.profile?.name);
   const nav = useNavigate();
+  const home = useLocation().pathname === '/';
   useEffect(() => {
     // ?whyplus=1 opens it on demand (for checking the wording); otherwise only after real use.
     if (!plus && new URLSearchParams(window.location.search).get('whyplus') === '1') { setOpen(true); return; }
-    if (plus || !onboarded || loggedDays < 3) return;
+    if (plus || !home || !onboarded || loggedDays < 3) return;
     let last = 0;
     try { last = Number(localStorage.getItem(KEY) || 0); } catch { return; }
     if (Date.now() - last < WEEK) return;
-    const t = setTimeout(() => { setOpen(true); try { localStorage.setItem(KEY, String(Date.now())); } catch { /* ignore */ } }, 1500);
-    return () => clearTimeout(t);
-  }, [plus, onboarded, loggedDays]);
+    let live = true;
+    const t = setTimeout(() => {
+      fetchPlans().then((p) => {
+        if (!live || !p || document.querySelector('[role="dialog"]')) return;
+        setOpen(true);
+        try { localStorage.setItem(KEY, String(Date.now())); } catch { /* ignore */ }
+      }, () => undefined);
+    }, 1500);
+    return () => { live = false; clearTimeout(t); };
+  }, [plus, home, onboarded, loggedDays]);
   if (plus || !open) return null;
   const first = (name ?? '').trim().split(/\s+/)[0];
   const close = () => { setOpen(false); setMore(false); };
@@ -58,15 +68,15 @@ export function UpgradePrompt() {
             <div className="relative flex h-full flex-col items-center justify-end gap-4 px-7 pb-7" style={{ paddingTop: 'calc(max(env(safe-area-inset-top), 1rem) + 3.5rem)' }}>
               <span className="rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold uppercase tracking-[.16em] text-white backdrop-blur-md">Nutivili Plus</span>
               <div className="w-full max-w-[300px] space-y-3">
-                <div className="ml-auto w-[88%] -rotate-[1.5deg] rounded-[20px] bg-white px-3.5 py-3 shadow-[0_14px_34px_rgb(0_0_0/.28)]">
-                  <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#13996B]">Your coach</p>
+                <div className="ml-auto w-[88%] -rotate-[1.5deg] rounded-3xl bg-white px-3.5 py-3 shadow-[0_14px_34px_rgb(0_0_0/.28)]">
+                  <p className="text-[11px] font-bold uppercase tracking-[.12em] text-[#13996B]">Your coach</p>
                   <p className="mt-1 text-[13px] leading-snug text-[#18201C]">Protein dipped midweek. Add eggs at breakfast to stay on track.</p>
                 </div>
-                <div className="w-[92%] rotate-1 rounded-[20px] bg-white px-3.5 py-3 shadow-[0_14px_34px_rgb(0_0_0/.28)]">
+                <div className="w-[92%] rotate-1 rounded-3xl bg-white px-3.5 py-3 shadow-[0_14px_34px_rgb(0_0_0/.28)]">
                   <div className="flex items-center gap-3">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#13996B]/10 text-[#13996B]"><Camera size={18} /></span>
-                    <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold text-[#18201C]">Plate scanned</span><span className="block text-[12px] leading-tight text-[#6B746F]">640 kcal · 42 g protein</span></span>
-                    <span className="shrink-0 rounded-full bg-[#13996B] px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-white">Unlimited</span>
+                    <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold text-[#18201C]">Plate scanned</span><span className="block text-[13px] leading-tight text-[#6B746F]">640 kcal · 42 g protein</span></span>
+                    <span className="shrink-0 rounded-full bg-[#13996B] px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-white">Unlimited</span>
                   </div>
                 </div>
               </div>
@@ -80,9 +90,9 @@ export function UpgradePrompt() {
               ))}
             </ul>
             <div className="min-h-4 flex-1" />
-            <button onClick={() => { haptic(); setMore(true); }} className="btn-primary mt-4 w-full !h-14 text-[16px]">See all 9 reasons</button>
+            <button onClick={() => { haptic(); setMore(true); }} className="btn-primary mt-4 w-full !h-14 text-[17px]">See all 9 reasons</button>
             <button onClick={close} className="mt-2 h-11 w-full text-[15px] font-semibold text-silver">Not now</button>
-            <p className="text-center text-[12px] text-dim">From $3.75/month billed yearly · cancel any time</p>
+            <p className="text-center text-[13px] text-dim">From $3.75/month billed yearly · cancel any time</p>
           </div>
         </div>
       ) : (

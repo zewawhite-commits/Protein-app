@@ -36,7 +36,7 @@ export function ProgressPhotos() {
       </div>
       <p className="mt-0.5 text-sm text-silver">Private to this phone. Add one every week or two.</p>
       <div className="-mx-5 mt-3 flex gap-2.5 overflow-x-auto px-5 pb-1 no-scrollbar">
-        <button onClick={() => fileRef.current?.click()} className="grid h-28 w-20 shrink-0 place-items-center rounded-[18px] border-2 border-dashed border-line text-silver" aria-label="Add progress photo">
+        <button onClick={() => fileRef.current?.click()} className="grid h-28 w-20 shrink-0 place-items-center rounded-2xl border-2 border-dashed border-line text-silver" aria-label="Add progress photo">
           <span className="flex flex-col items-center gap-1 text-xs font-bold"><Camera size={20} /> Add</span>
         </button>
         {[...photos].reverse().map((p) => <Thumb key={p.id} p={p} onClick={() => setCompare(true)} />)}
@@ -50,7 +50,7 @@ export function ProgressPhotos() {
 function Thumb({ p, onClick, selected }: { p: ProgressPhoto; onClick: () => void; selected?: boolean }) {
   const url = usePhotoUrl(p.photoId);
   return (
-    <button onClick={onClick} className={cx('relative h-28 w-20 shrink-0 overflow-hidden rounded-[18px] bg-raised', selected && 'ring-[3px] ring-accent')}>
+    <button onClick={onClick} className={cx('relative h-28 w-20 shrink-0 overflow-hidden rounded-2xl bg-raised', selected && 'ring-[3px] ring-accent')}>
       {url && <img src={url} alt="" className="h-full w-full object-cover" />}
       <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 pb-1 pt-4 text-[11px] font-bold text-white">{formatDay(p.date, { day: 'numeric', month: 'short' })}</span>
     </button>
@@ -110,7 +110,7 @@ function CompareSheet({ open, onClose }: { open: boolean; onClose: () => void })
 function Big({ p, label, active, onClick }: { p: ProgressPhoto; label: string; active: boolean; onClick: () => void }) {
   const url = usePhotoUrl(p.photoId);
   return (
-    <button onClick={onClick} className={cx('relative aspect-[3/4] overflow-hidden rounded-[20px] bg-raised', active && 'ring-[3px] ring-accent')}>
+    <button onClick={onClick} className={cx('relative aspect-[3/4] overflow-hidden rounded-3xl bg-raised', active && 'ring-[3px] ring-accent')}>
       {url && <img src={url} alt="" className="h-full w-full object-cover" />}
       <span className="num absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-2 pt-8 text-center text-sm font-bold text-white">{label}</span>
     </button>

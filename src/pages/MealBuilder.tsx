@@ -1,8 +1,9 @@
 import { mayOffer } from '@/lib/tastes';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowLeft, ArrowLeftRight, Bookmark, Check, ChevronDown, Layers, ListTree, Minus, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Bookmark, Check, ChevronDown, Layers, ListTree, Minus, Plus, Search, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { foodById, splitName } from '@/lib/foods';
@@ -290,8 +291,8 @@ export default function MealBuilder() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-36">
       <header className="pt-safe flex items-center gap-3 pb-3">
-        <button onClick={() => goBack(nav)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">{editing ? 'Change your plate' : 'Build your plate'}</h1>
+        <BackButton onClick={() => goBack(nav)} />
+        <h1 className="flex-1 page-title">{editing ? 'Change your plate' : 'Build your plate'}</h1>
       </header>
 
       {restored && items.length > 0 && (
@@ -304,7 +305,7 @@ export default function MealBuilder() {
 
       {!items.length && !gone && (
         <section data-testid="plate-start">
-          <p className="px-1 text-[15px] text-silver">Pick any dish from any country and its usual parts go on the plate. Then change, swap, add or take out anything, down to the ingredients.</p>
+          <p className="px-1 text-[15px] text-silver">Pick a dish, then change, add or remove anything in it.</p>
           <div className="mt-3"><FoodSearch autoFocus={!editing} onPick={pick} placeholder="Search a dish or food, e.g. thali" /></div>
           {mine.length > 0 && (
             <div className="mt-5" data-testid="my-dishes">
@@ -323,7 +324,7 @@ export default function MealBuilder() {
             ))}
           </ul>
           {!allPlates && readyMade.length > 7 && <button onClick={() => setAllPlates(true)} className="mt-1 flex h-12 w-full items-center justify-center text-[14px] font-semibold text-accent" data-testid="more-plates">Show {readyMade.length - 7} more plates</button>}
-          <p className="mt-2 px-1 text-[13px] text-silver">Thousands more dishes from around the world open the same way: search for one above.</p>
+          <p className="mt-2 px-1 text-[13px] text-silver">Search above for thousands more.</p>
         </section>
       )}
 
@@ -331,7 +332,7 @@ export default function MealBuilder() {
         <>
           <section className="card p-4" data-testid="plate-card">
             <label className="sr-only" htmlFor="meal-name">Plate name</label>
-            <input id="meal-name" value={plate.name} maxLength={60} onChange={(e) => patch({ name: e.target.value })} placeholder={defaultName(items)} className="w-full rounded-xl bg-transparent text-[20px] font-bold outline-none placeholder:text-ink focus:bg-raised focus:px-2" />
+            <input id="meal-name" value={plate.name} maxLength={60} onChange={(e) => patch({ name: e.target.value })} placeholder={defaultName(items)} className="w-full rounded-xl bg-transparent text-[22px] font-bold outline-none placeholder:text-ink focus:bg-raised focus:px-2" />
             {profile && versionsOf(profile).length > 1 && !editing && (
               <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Which one did you have?">
                 {versionsOf(profile).map((v) => <button key={v.dish} role="radio" aria-checked={v.dish === dish} onClick={() => { if (v.dish !== dish) { haptic(); openDish(v); } }} className={cx('chip !h-auto min-h-10 !px-3 py-1.5 text-left text-[13px]', v.dish === dish && 'chip-on')}>{v.version}</button>)}
@@ -371,7 +372,7 @@ export default function MealBuilder() {
                 <li key={i.food.id} className="px-1 py-3" data-testid="plate-part">
                   <div className="flex items-start gap-2">
                     <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-x-2 text-[16px] font-semibold">{i.name}<AllergyTag food={i.food} />{i.ai && <span className="rounded-full border border-dashed border-silver/60 px-2 text-[11px] font-semibold text-silver">AI estimate</span>}</span>
+                      <span className="flex flex-wrap items-center gap-x-2 text-[17px] font-semibold">{i.name}<AllergyTag food={i.food} />{i.ai && <span className="rounded-full border border-dashed border-silver/60 px-2 text-[11px] font-semibold text-silver">AI estimate</span>}</span>
                       <span className="num block text-[13px] text-silver">{i.food.per100.kcal == null ? 'Calories unknown' : `${fmt((i.food.per100.kcal * i.grams) / 100)} kcal`} · {fmt((i.food.per100.protein * i.grams) / 100, 1)} g protein</span>
                     </span>
                     <button onClick={() => setPicker({ kind: 'swap', swap: i.food.id })} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-silver active:bg-raised" aria-label={`Swap ${i.name}`}><ArrowLeftRight size={17} /></button>
@@ -380,7 +381,7 @@ export default function MealBuilder() {
                   <div className="mt-1.5 flex items-center gap-2">
                     <button onClick={() => { haptic(); setAmount(i.food.id, { grams: nudge(i, -1) }); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised" aria-label={`Less ${i.name}`}><Minus size={17} /></button>
                     <button onClick={() => setOpen(open === i.food.id ? null : i.food.id)} aria-expanded={open === i.food.id} aria-label={`Amount of ${i.name}: ${amountText(i)}. Type an exact amount`} className="num flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-raised px-2 py-1 text-[15px] font-bold leading-tight" data-testid="part-amount">
-                      <span className="min-w-0 text-center">{amountText(i)} {!/ g$/.test(amountText(i)) && <span className="block text-[12px] font-medium text-silver">{fmt(i.grams)} g</span>}</span><ChevronDown size={15} className={cx('shrink-0 text-dim transition', open === i.food.id && 'rotate-180')} />
+                      <span className="min-w-0 text-center">{amountText(i)} {!/ g$/.test(amountText(i)) && <span className="block text-[13px] font-medium text-silver">{fmt(i.grams)} g</span>}</span><ChevronDown size={15} className={cx('shrink-0 text-dim transition', open === i.food.id && 'rotate-180')} />
                     </button>
                     <button onClick={() => { haptic(); setAmount(i.food.id, { grams: nudge(i, 1) }); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised" aria-label={`More ${i.name}`}><Plus size={17} /></button>
                   </div>
@@ -419,14 +420,14 @@ export default function MealBuilder() {
             <h2 className="text-[17px] font-bold">Whole plate</h2>
             <dl className="mt-2 grid grid-cols-4 gap-2 text-center">
               {([['Calories', known.kcal, ''], ['Protein', totals.protein, ' g'], ['Carbs', known.carbs, ' g'], ['Fat', known.fat, ' g']] as const).map(([l, v, u]) => (
-                <div key={l} className="rounded-2xl bg-raised px-1 py-2"><dd className="num text-[17px] font-extrabold">{v == null ? '?' : `${fmt(v)}${u}`}</dd><dt className="text-[12px] text-silver">{l}</dt></div>
+                <div key={l} className="rounded-2xl bg-raised px-1 py-2"><dd className="num text-[17px] font-extrabold">{v == null ? '?' : `${fmt(v)}${u}`}</dd><dt className="text-[13px] text-silver">{l}</dt></div>
               ))}
             </dl>
             {noKcal.length > 0 && <p className="mt-2 text-[13px] text-silver">No calorie figure for {noKcal.join(', ')}, so the real total is higher.</p>}
             <details className="group mt-3">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[15px] font-semibold">All nutrients <ChevronDown size={17} className="text-dim transition group-open:rotate-180" /></summary>
               <GroupedNutrientList compact priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((k) => [k, known[k]]))} incomplete={Object.fromEntries(EXTRA_KEYS.map((k) => [k, totals.incomplete[k]]))} />
-              {EXTRA_KEYS.some((k) => totals.incomplete[k] && known[k] != null) && <p className="mt-2 text-[12px] text-dim">* At least one food has no figure for this, so the real amount may be higher.</p>}
+              {EXTRA_KEYS.some((k) => totals.incomplete[k] && known[k] != null) && <p className="mt-2 text-[13px] text-dim">* At least one food has no figure for this, so the real amount may be higher.</p>}
             </details>
             <details className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[15px] font-semibold">Cooked it all together? <ChevronDown size={17} className="text-dim transition group-open:rotate-180" /></summary>

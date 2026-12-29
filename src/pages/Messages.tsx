@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { Archive, ArrowLeft, ArrowUp, BellOff, ChefHat, Copy, Download, FileText, Flag, Loader2, PenSquare, MoreHorizontal, Paperclip, Pencil, Reply, Search, ShieldOff, Trash2, UserMinus, X } from 'lucide-react';
+import { Archive, ArrowUp, BellOff, ChefHat, Copy, Download, FileText, Flag, Loader2, PenSquare, MoreHorizontal, Paperclip, Pencil, Reply, Search, ShieldOff, Trash2, UserMinus, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useSession } from '@/lib/account';
 import { acceptChat, ago, findUser, myUserId, setFollow, type PublicProfile } from '@/lib/social';
@@ -87,7 +88,7 @@ export default function Messages() {
 
       {hits && hits.length > 0 && (
         <div className="card mt-3 divide-y divide-line p-1.5">
-          <p className="px-3 py-2 text-[12px] font-semibold text-silver">Messages</p>
+          <p className="px-3 py-2 text-[13px] font-semibold text-silver">Messages</p>
           {hits.slice(0, 12).map((m) => {
             const other = list?.find((c) => c.with === m.sender || c.with === m.recipient)?.with ?? (m.sender);
             return (
@@ -114,8 +115,8 @@ export default function Messages() {
                 <span className={cx('block truncate text-sm', c.unread ? 'font-semibold text-ink' : 'text-silver')}>{preview(c.last as DM)}</span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
-                <span className={cx('text-[12px]', c.unread && !c.muted ? 'font-semibold text-[#F472B6]' : 'text-dim')}>{ago(c.last.created_at)}</span>
-                {c.unread > 0 && !c.muted ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#F472B6] px-1.5 text-[11px] font-bold text-white" data-testid="chat-unread">{c.unread}</span> : <span className="h-5" />}
+                <span className={cx('text-[13px]', c.unread && !c.muted ? 'font-semibold text-accent' : 'text-dim')}>{ago(c.last.created_at)}</span>
+                {c.unread > 0 && !c.muted ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-on-primary" data-testid="chat-unread">{c.unread}</span> : <span className="h-5" />}
               </span>
             </button>
           ))}
@@ -136,8 +137,8 @@ function Shell({ children, back, title = 'Messages', right }: { children: React.
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-32">
       <header className="pt-safe flex items-center gap-3 pb-4">
-        <button onClick={back} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="min-w-0 flex-1 truncate text-[22px] font-extrabold tracking-tight">{title}</h1>
+        <BackButton onClick={back} />
+        <h1 className="min-w-0 flex-1 truncate page-title">{title}</h1>
         {right}
       </header>
       {children}
@@ -157,7 +158,7 @@ export function ReportSheet({ open, onClose, target, what = 'this' }: { open: bo
       </div>
       <textarea className="field mt-3 !h-24 py-3" maxLength={1000} placeholder="Anything else we should know? (optional)" value={details} onChange={(e) => setDetails(e.target.value)} />
       <button disabled={!cat || busy} onClick={async () => { setBusy(true); try { await report(target, cat!, details); toast('Reported. Thank you — our team will review it.'); setCat(null); setDetails(''); onClose(); } catch (e) { toast((e as Error).message); } finally { setBusy(false); } }} className="btn-primary mt-4 w-full">{busy && <Loader2 size={17} className="animate-spin" />} Send report</button>
-      <p className="mt-2 text-center text-[12px] text-dim">Reports are private. If someone is in danger, contact local emergency services.</p>
+      <p className="mt-2 text-center text-[13px] text-dim">Reports are private. If someone is in danger, contact local emergency services.</p>
     </Sheet>
   );
 }
@@ -254,10 +255,10 @@ function Thread({ other, chat, profile, onBack, preRecipe, prePost }: { other: s
           return (
             <div key={m.id} className={cx('flex flex-col', mine ? 'items-end' : 'items-start')}>
               <button onClick={() => !m.pending && setAct(m)} className={cx('flex max-w-[85%] flex-col text-left', mine ? 'items-end' : 'items-start')} aria-label="Message options">
-                {quoted && <span className="mb-1 max-w-full truncate rounded-xl border-l-4 border-accent bg-raised px-3 py-1.5 text-[12px] text-silver">{preview(quoted)}</span>}
+                {quoted && <span className="mb-1 max-w-full truncate rounded-xl border-l-4 border-accent bg-raised px-3 py-1.5 text-[13px] text-silver">{preview(quoted)}</span>}
                 {m.attachment && <AttachmentView m={m} onOpen={(url) => setViewer({ url, m })} />}
-                {m.body && <span className={cx('whitespace-pre-wrap rounded-[20px] px-4 py-2.5 text-[15px]', mine ? 'rounded-br-md bg-primary text-on-primary' : 'rounded-bl-md bg-surface', m.pending === 'failed' && 'opacity-60')}>{m.body}</span>}
-                {m.shared_post && <Link to="/groups" onClick={(e) => e.stopPropagation()} className="mt-1 rounded-2xl bg-surface px-4 py-2.5 text-[14px]" style={{ boxShadow: 'var(--shadow)' }}>Shared post: <b>{m.shared_post.title}</b> <span className="text-accent">· Open feed</span></Link>}
+                {m.body && <span className={cx('whitespace-pre-wrap rounded-3xl px-4 py-2.5 text-[15px]', mine ? 'rounded-br-md bg-primary text-on-primary' : 'rounded-bl-md bg-surface', m.pending === 'failed' && 'opacity-60')}>{m.body}</span>}
+                {m.shared_post && <Link to={`/feed?open=${m.shared_post.post_id}`} onClick={(e) => e.stopPropagation()} className="mt-1 rounded-2xl bg-surface px-4 py-2.5 text-[14px]" style={{ boxShadow: 'var(--shadow)' }}>Shared post: <b>{m.shared_post.title}</b> <span className="text-accent">· Open feed</span></Link>}
               </button>
               {m.recipe && <div className="w-full max-w-[92%] [&>div]:mx-0"><SharedRecipeCard recipe={m.recipe} /></div>}
               {rs.length > 0 && <span className="mt-0.5 rounded-full bg-surface px-2 py-0.5 text-[13px]" style={{ boxShadow: 'var(--shadow)' }}>{rs.map((r) => r.emoji).join(' ')}</span>}

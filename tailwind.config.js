@@ -23,7 +23,12 @@ export default {
       fontSize: {
         xs: ['13px', { lineHeight: '1.5' }],
         sm: ['14px', { lineHeight: '1.6' }],
-        base: ['16px', { lineHeight: '1.6' }],
+        base: ['17px', { lineHeight: '1.5' }],
+        // The whole app uses one short scale: 11 · 13 · 14 · 15 · 17 · 22 · 28 (bigger only for hero numbers).
+        lg: ['17px', { lineHeight: '1.4' }],
+        xl: ['22px', { lineHeight: '1.25' }],
+        '2xl': ['22px', { lineHeight: '1.25' }],
+        '3xl': ['28px', { lineHeight: '1.15' }],
       },
       // Heavier weights (variable font): text reads bolder and more modern.
       fontWeight: { normal: '400', medium: '500', semibold: '600', bold: '700', extrabold: '800' },

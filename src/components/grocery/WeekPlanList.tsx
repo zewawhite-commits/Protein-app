@@ -61,7 +61,7 @@ function StaplesSheet({ open, onClose }: { open: boolean; onClose: () => void })
   const add = () => { const n = v.trim(); if (!n) return; if (!staples.some((s) => s.toLowerCase() === n.toLowerCase())) update({ groceryStaples: [...staples, n.charAt(0).toUpperCase() + n.slice(1)] }); setV(''); };
   return (
     <Sheet open={open} onClose={onClose} title="Your pantry staples">
-      <div className="px-5" data-testid="staples-sheet">
+      <div className="" data-testid="staples-sheet">
         <p className="text-[14px] text-silver">Things you always keep at home. When “Exclude pantry staples” is on, they’re left off lists made from your Week Plan. “Cooking oil” covers every oil, “Basic seasonings” covers dried spices, herbs and stock cubes.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {staples.map((s) => <button key={s} onClick={() => update({ groceryStaples: staples.filter((x) => x !== s) })} className="chip !h-10 text-[14px]" aria-label={`Remove ${s}`} data-testid="staple">{s} <X size={14} /></button>)}
@@ -187,9 +187,9 @@ export function WeekPlanList({ draft, week, onSaved, onHelp }: {
           <button disabled={!n} onClick={finish} className="btn-primary !h-12" data-testid="plan-save">{`${existing ? 'Update' : 'Save'} list (${n} item${n === 1 ? '' : 's'})`}</button>
         </div>
       }>
-        <p className="text-[19px] font-bold">Review ingredients</p>
+        <p className="text-[17px] font-bold">Review ingredients</p>
         <p className="mt-1 text-[15px] text-silver">{plan.label === 'Choose a week or dates' ? 'Your dates' : plan.label} · {short(plan.f)} – {short(plan.t)} · {inc} meal{inc === 1 ? '' : 's'} · {people} {people === 1 ? 'person' : 'people'}. Change names and amounts, remove anything, mark what you already have, or add more.</p>
-        <label className="mt-4 block"><span className="text-[16px] font-semibold text-silver">List title</span>
+        <label className="mt-4 block"><span className="text-[17px] font-semibold text-silver">List title</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="field mt-2" data-testid="plan-name" />
         </label>
         {existing && <p className="mt-3 rounded-2xl bg-raised px-4 py-3 text-[14px] text-silver" data-testid="plan-updates">Updates your list “{existing.name}”. Items you added yourself and anything already purchased are kept.</p>}
@@ -236,23 +236,23 @@ export function WeekPlanList({ draft, week, onSaved, onHelp }: {
 
   return (
     <GroceryShell title="Week Plan" tab="plan" testId="plan-list">
-      <p className="text-[19px] font-bold">Generate from your planned meals</p>
+      <p className="text-[17px] font-bold">Generate from your planned meals</p>
       <p className="mt-1 text-[15px] text-silver">Choose which plan to use. Ingredients can be reviewed before adding.</p>
       <div className="mt-4 space-y-2" role="radiogroup" aria-label="Which plan">
         {plans.map((p) => {
           const on = p.k === sel;
           const s = slots(p), c = planned(p).length;
           return (
-            <div key={p.k} className={cx('rounded-[22px] transition', on ? 'bg-raised ring-2 ring-accent' : 'border-2 border-line')}>
+            <div key={p.k} className={cx('rounded-3xl transition', on ? 'bg-raised ring-2 ring-accent' : 'border-2 border-line')}>
               <button role="radio" aria-checked={on} onClick={() => choose(p)} className="block w-full p-4 text-left" data-testid={`plan-pick-${p.k}`}>
-                <span className="block text-[19px] font-bold">{p.label}</span>
+                <span className="block text-[17px] font-bold">{p.label}</span>
                 <span className="mt-0.5 block text-[14px] text-silver">{s.length ? s.join(' · ') : 'No meals planned yet'}</span>
                 <span className="block text-[13px] text-dim">{short(p.f)} – {short(p.t)} · {c} planned meal{c === 1 ? '' : 's'}</span>
               </button>
               {p.k === 'custom' && on && (
                 <div className="flex gap-2 px-4 pb-4" data-testid="plan-dates">
-                  <label className="min-w-0 flex-1 text-[12px] text-silver">From<input type="date" value={range.f} onChange={(e) => e.target.value && setRange((r) => ({ f: e.target.value, t: r.t >= e.target.value ? r.t : addDays(e.target.value, 6) }))} className="field mt-1 !h-10 text-[14px]" aria-label="From date" data-testid="plan-from" /></label>
-                  <label className="min-w-0 flex-1 text-[12px] text-silver">To<input type="date" value={range.t} min={range.f} onChange={(e) => e.target.value && e.target.value >= range.f && setRange((r) => ({ ...r, t: e.target.value }))} className="field mt-1 !h-10 text-[14px]" aria-label="To date" data-testid="plan-to" /></label>
+                  <label className="min-w-0 flex-1 text-[13px] text-silver">From<input type="date" value={range.f} onChange={(e) => e.target.value && setRange((r) => ({ f: e.target.value, t: r.t >= e.target.value ? r.t : addDays(e.target.value, 6) }))} className="field mt-1 !h-10 text-[14px]" aria-label="From date" data-testid="plan-from" /></label>
+                  <label className="min-w-0 flex-1 text-[13px] text-silver">To<input type="date" value={range.t} min={range.f} onChange={(e) => e.target.value && e.target.value >= range.f && setRange((r) => ({ ...r, t: e.target.value }))} className="field mt-1 !h-10 text-[14px]" aria-label="To date" data-testid="plan-to" /></label>
                 </div>
               )}
             </div>
@@ -261,9 +261,9 @@ export function WeekPlanList({ draft, week, onSaved, onHelp }: {
       </div>
 
       {meals.length > 0 && (
-        <section className="mt-3 rounded-[22px] border-2 border-line" data-testid="plan-meals-pick">
+        <section className="mt-3 rounded-3xl border-2 border-line" data-testid="plan-meals-pick">
           <button onClick={() => setMealsOpen((o) => !o)} aria-expanded={mealsOpen} className="flex w-full items-center gap-2 p-4 text-left" data-testid="plan-meals-toggle">
-            <span className="min-w-0 flex-1"><span className="block text-[16px] font-bold">Meals to include</span><span className="block text-[14px] text-silver" data-testid="plan-meals-count">{inc} of {meals.length} planned meals</span></span>
+            <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">Meals to include</span><span className="block text-[14px] text-silver" data-testid="plan-meals-count">{inc} of {meals.length} planned meals</span></span>
             <ChevronDown size={18} className={cx('text-dim transition', mealsOpen && 'rotate-180')} />
           </button>
           {mealsOpen && (
@@ -292,7 +292,7 @@ export function WeekPlanList({ draft, week, onSaved, onHelp }: {
       )}
 
       <div className="mt-4 flex items-center gap-3">
-        <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">Cooking for</span><span className="block text-[13px] text-silver">Your plan holds one person’s portions. Amounts are multiplied.</span></span>
+        <span className="min-w-0 flex-1"><span className="block text-[17px] font-semibold">Cooking for</span><span className="block text-[13px] text-silver">Your plan holds one person’s portions. Amounts are multiplied.</span></span>
         <span className="flex shrink-0 items-center rounded-full bg-raised">
           <button type="button" onClick={() => setOpts((o) => ({ ...o, people: Math.max(1, (o.people ?? 1) - 1) }))} className="grid h-11 w-11 place-items-center" aria-label="Fewer people"><Minus size={15} /></button>
           <span className="num w-20 text-center text-[14px] font-semibold" data-testid="plan-people">{people} {people === 1 ? 'person' : 'people'}</span>

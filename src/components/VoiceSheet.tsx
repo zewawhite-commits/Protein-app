@@ -219,7 +219,7 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
         <div className="mx-auto mt-3 h-1.5 w-14 shrink-0 rounded-full bg-line" aria-hidden />
         <div className="grid shrink-0 grid-cols-[44px_1fr_44px] items-center gap-2 px-5 pt-3">
           <button onClick={close} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Close"><X size={19} /></button>
-          <h2 className="text-center text-[17px] font-extrabold leading-tight min-[360px]:text-[19px]">Log food with voice</h2>
+          <h2 className="text-center text-[17px] font-extrabold leading-tight min-[360px]:text-[17px]">Log food with voice</h2>
           <button onClick={() => talkBack(!speak)} aria-pressed={speak} className={cx('grid h-11 w-11 place-items-center rounded-full bg-surface', speak ? 'text-accent' : 'text-silver')} style={{ boxShadow: 'var(--shadow)' }} aria-label="Read questions out loud">{speak ? <Volume2 size={19} /> : <VolumeX size={19} />}</button>
         </div>
 
@@ -231,7 +231,7 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
           {shown && (editing
             ? <EditHeard text={heard} onCancel={() => setEditing(false)} onSave={(t) => { setEditing(false); setHeard(heardShown(t)); setAgain(null); setErr(''); const next = db ? reread(t, ctx, lines) : lines; setLines(next); if (next.length) follow(next); else setErr('I couldn’t pick out a food in that. Try naming the foods, like “two eggs and toast”.'); }} />
             : (
-              <button onClick={() => { stopAll(); setEditing(true); }} className="mt-4 flex w-full items-center gap-3 rounded-[22px] bg-surface px-3.5 py-3 text-left" style={{ boxShadow: 'var(--shadow)' }} aria-label={`You said: ${shown}. Tap to correct it`} data-testid="voice-heard">
+              <button onClick={() => { stopAll(); setEditing(true); }} className="mt-4 flex w-full items-center gap-3 rounded-3xl bg-surface px-3.5 py-3 text-left" style={{ boxShadow: 'var(--shadow)' }} aria-label={`You said: ${shown}. Tap to correct it`} data-testid="voice-heard">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-accent"><Mic size={17} /></span>
                 <span className="min-w-0 flex-1 text-[15px] leading-snug">{shown}</span>
                 {live && !ask ? null : lines.length ? <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary text-on-primary"><Check size={15} strokeWidth={3} /></span> : <Pencil size={16} className="shrink-0 text-silver" />}
@@ -244,7 +244,7 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
           {(typing || !SR) && !ask && <TypeBox label="Type what you ate" placeholder="e.g. 2 boiled eggs and toast" onSend={take} />}
           {!typing && SR && !listening && !ask && !lines.length && <button onClick={() => { stopAll(); setTyping(true); }} className="mx-auto mt-3 block h-11 px-4 text-[14px] font-semibold text-silver">Can’t talk right now? Type instead</button>}
 
-          <div className="mt-4 rounded-[22px] bg-surface p-3.5" style={{ boxShadow: ready && !meal ? '0 0 0 2px rgb(var(--accent) / .6)' : 'var(--shadow)' }}>
+          <div className="mt-4 rounded-3xl bg-surface p-3.5" style={{ boxShadow: ready && !meal ? '0 0 0 2px rgb(var(--accent) / .6)' : 'var(--shadow)' }}>
             <div className="flex items-start gap-2">
               <span className="hidden h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-accent min-[380px]:grid"><UtensilsCrossed size={17} /></span>
               <span className="shrink-0 pt-[8px] text-[14px] font-semibold">Meal for</span>
@@ -255,8 +255,8 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
           </div>
 
           {lines.length > 0 && (
-            <div className="mt-4 rounded-[22px] bg-surface px-3.5 pb-1.5 pt-4" style={{ boxShadow: 'var(--shadow)' }} data-testid="voice-found">
-              <p className="text-[16px] font-bold">We found this for you</p>
+            <div className="mt-4 rounded-3xl bg-surface px-3.5 pb-1.5 pt-4" style={{ boxShadow: 'var(--shadow)' }} data-testid="voice-found">
+              <p className="text-[17px] font-bold">We found this for you</p>
               <div className="divide-y divide-line">
                 {lines.map((l) => <FoodRow key={l.key} line={l} open={open === l.key} onOpen={() => setOpen((o) => (o === l.key ? null : l.key))} onChange={(to) => change(l.key, to)} custom={custom} />)}
               </div>
@@ -284,7 +284,7 @@ function Microphone({ on, small, disabled, status, onTap }: { on: boolean; small
         {on && <span className="absolute inset-3 animate-ping rounded-full bg-primary/10 motion-reduce:animate-none" />}
         <span className={cx('grid place-items-center rounded-full bg-primary/[0.12]', mid)}><span className={cx('grid place-items-center rounded-full bg-primary text-on-primary', core)}><Mic size={small ? 27 : 38} /></span></span>
       </button>
-      <p className="mt-1.5 text-[16px] font-bold" aria-live="polite">{status}</p>
+      <p className="mt-1.5 text-[17px] font-bold" aria-live="polite">{status}</p>
     </div>
   );
 }
@@ -304,8 +304,8 @@ function Question({ ask, again, live, onAnswer, onTyping }: { ask: Ask; again: s
   const others = ask.chips.map((c) => <button key={c.label} onClick={() => { haptic(); onAnswer(c); }} className={cx('min-h-[40px] rounded-full px-3.5 py-2 text-left text-[14px] font-semibold leading-tight', c.drop ? 'text-silver underline underline-offset-2' : 'bg-surface')}>{c.label}</button>);
   const chip = 'min-h-[40px] rounded-full px-3.5 py-2 text-left text-[14px] font-semibold leading-tight';
   return (
-    <div ref={box} className="mt-4 scroll-mt-3 rounded-[22px] bg-primary/[0.08] p-4" role="group" aria-label="Question" data-testid="voice-question">
-      <p className="text-[16px] font-bold leading-snug" aria-live="assertive">{ask.text}</p>
+    <div ref={box} className="mt-4 scroll-mt-3 rounded-3xl bg-primary/[0.08] p-4" role="group" aria-label="Question" data-testid="voice-question">
+      <p className="text-[17px] font-bold leading-snug" aria-live="assertive">{ask.text}</p>
       {again && again !== ask.text && <p className="mt-1 text-[14px] text-silver" role="status">{again}</p>}
       {live && <p className="mt-1 text-[14px] text-silver">“{live}”</p>}
       {groups.map((g, i) => <div key={i} className="mt-3 flex flex-wrap gap-2">{g.map((label) => <button key={label} onClick={() => pick(i, label)} aria-pressed={picked[i] === label} className={cx(chip, picked[i] === label ? 'bg-primary text-on-primary' : 'bg-surface')}>{label}</button>)}{i === groups.length - 1 && others}</div>)}
@@ -319,7 +319,7 @@ function TypeBox({ label, placeholder, onSend, onFocus }: { label: string; place
   const [t, setT] = useState('');
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (t.trim()) { onSend(t.trim()); setT(''); } }} className="mt-3 flex gap-2">
-      <input className="field !h-11 min-w-0 flex-1 !text-[16px]" placeholder={placeholder} value={t} onFocus={onFocus} onChange={(e) => setT(e.target.value)} aria-label={label} enterKeyHint="done" />
+      <input className="field !h-11 min-w-0 flex-1 !text-[17px]" placeholder={placeholder} value={t} onFocus={onFocus} onChange={(e) => setT(e.target.value)} aria-label={label} enterKeyHint="done" />
       <button type="submit" disabled={!t.trim()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary disabled:opacity-40" aria-label="Done"><Check size={18} strokeWidth={2.6} /></button>
     </form>
   );
@@ -328,8 +328,8 @@ function TypeBox({ label, placeholder, onSend, onFocus }: { label: string; place
 function EditHeard({ text, onSave, onCancel }: { text: string; onSave: (t: string) => void; onCancel: () => void }) {
   const [t, setT] = useState(text);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (t.trim()) onSave(t.trim()); }} className="mt-4 rounded-[22px] bg-surface p-3.5" style={{ boxShadow: 'var(--shadow)' }}>
-      <textarea autoFocus rows={3} className="field !h-auto w-full !py-2.5 !text-[16px] leading-snug" value={t} onChange={(e) => setT(e.target.value)} aria-label="Correct what you said" />
+    <form onSubmit={(e) => { e.preventDefault(); if (t.trim()) onSave(t.trim()); }} className="mt-4 rounded-3xl bg-surface p-3.5" style={{ boxShadow: 'var(--shadow)' }}>
+      <textarea autoFocus rows={3} className="field !h-auto w-full !py-2.5 !text-[17px] leading-snug" value={t} onChange={(e) => setT(e.target.value)} aria-label="Correct what you said" />
       <div className="mt-2 grid grid-cols-2 gap-2">
         <button type="button" onClick={onCancel} className="btn-ghost !h-11 text-[14px]">Cancel</button>
         <button type="submit" disabled={!t.trim()} className="btn-primary !h-11 text-[14px]">Update</button>
@@ -353,9 +353,9 @@ function FoodRow({ line: l, open, onOpen, onChange, custom }: { line: VoiceLine;
               <span className="num block text-[13px] leading-snug text-silver">{amountText(l)}</span>
               <span className="num block text-[13px] font-semibold leading-snug text-accent">{fmt(kcal)} kcal · {fmt(protein, 1)} g protein</span>
             </> : <span className="block text-[13px] font-semibold text-warn">{!l.food ? 'Not found yet' : l.unsure ? 'Check which one' : 'How much?'}</span>}
-            {l.includes && <span className="block text-[12px] text-silver">{l.includes.join(', ')} already counted in it</span>}
-            {l.said.without && l.food && l.grams && !l.unsure && <span className="block text-[12px] text-silver">{withoutNote(l.food, l.grams, l.said.without)}</span>}
-            {l.said.partOf && <span className="block text-[12px] text-silver">In your {l.said.partOf}</span>}
+            {l.includes && <span className="block text-[13px] text-silver">{l.includes.join(', ')} already counted in it</span>}
+            {l.said.without && l.food && l.grams && !l.unsure && <span className="block text-[13px] text-silver">{withoutNote(l.food, l.grams, l.said.without)}</span>}
+            {l.said.partOf && <span className="block text-[13px] text-silver">In your {l.said.partOf}</span>}
           </span>
         </button>
         {l.grams && l.serving && !l.unsure ? (
@@ -382,13 +382,13 @@ function Fix({ line: l, onChange, custom }: { line: VoiceLine; onChange: (to: (l
         <p className="text-[13px] font-semibold text-silver">Serving</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           {servings.map((s) => <button key={s.name} onClick={() => { haptic(); onChange((x) => setCount({ ...x, serving: null }, x.serving && x.serving.name !== 'g' && x.count ? x.count : 1, { name: tidy(s.name), per: s.per })); }} aria-pressed={l.serving?.name === tidy(s.name)} className={cx(chip, l.serving?.name === tidy(s.name) ? 'bg-primary text-on-primary' : 'bg-surface')}>{tidy(s.name)}</button>)}
-          <label className="flex h-9 items-center gap-1 rounded-full bg-surface px-3 text-[13px] font-semibold"><input inputMode="decimal" className="num w-12 bg-transparent text-right !text-[16px] outline-none" value={l.grams ?? ''} onChange={(e) => { const v = Number(e.target.value.replace(',', '.')); onChange((x) => (e.target.value === '' || !(v > 0) ? { ...x, grams: null, count: null, serving: null } : setCount({ ...x, serving: null }, v, { name: 'g', per: 1 }))); }} aria-label={`Grams of ${l.said.text}`} /> g</label>
+          <label className="flex h-9 items-center gap-1 rounded-full bg-surface px-3 text-[13px] font-semibold"><input inputMode="decimal" className="num w-12 bg-transparent text-right !text-[17px] outline-none" value={l.grams ?? ''} onChange={(e) => { const v = Number(e.target.value.replace(',', '.')); onChange((x) => (e.target.value === '' || !(v > 0) ? { ...x, grams: null, count: null, serving: null } : setCount({ ...x, serving: null }, v, { name: 'g', per: 1 }))); }} aria-label={`Grams of ${l.said.text}`} /> g</label>
         </div>
       </>}
       <p className="mt-3 text-[13px] font-semibold text-silver">Not right? Choose another food</p>
-      <input className="field mt-1.5 !h-11 !text-[16px]" placeholder="Search foods" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Search for the right food instead of ${l.said.text}`} />
+      <input className="field mt-1.5 !h-11 !text-[17px]" placeholder="Search foods" value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Search for the right food instead of ${l.said.text}`} />
       <div className="mt-1.5 space-y-1.5">
-        {others.map((f) => <button key={f.id} onClick={() => { haptic(); setQ(''); onChange((x) => withFood(x, f)); }} className="block min-h-[40px] w-full rounded-xl bg-surface px-3 py-2 text-left text-[14px] font-semibold leading-tight">{splitName(f.name).title}<span className="block text-[12px] font-normal text-silver">{splitName(f.name).detail}</span></button>)}
+        {others.map((f) => <button key={f.id} onClick={() => { haptic(); setQ(''); onChange((x) => withFood(x, f)); }} className="block min-h-[40px] w-full rounded-xl bg-surface px-3 py-2 text-left text-[14px] font-semibold leading-tight">{splitName(f.name).title}<span className="block text-[13px] font-normal text-silver">{splitName(f.name).detail}</span></button>)}
         {q.trim().length > 1 && !others.length && <p className="px-1 text-[13px] text-silver">No food with that name.</p>}
       </div>
       <button onClick={() => { haptic(); onChange(() => null); }} className="mt-2 inline-flex h-10 items-center gap-1.5 text-[14px] font-semibold text-danger"><Trash2 size={15} /> Remove</button>

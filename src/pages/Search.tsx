@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowLeft, BookOpen, Camera, ChefHat, ChevronRight, Clock, Heart, Loader2, MessageCircle, Mic, Plus, Scale, Search as SearchIcon, ShoppingBasket, SlidersHorizontal, Utensils, X } from 'lucide-react';
+import { BookOpen, Camera, ChefHat, ChevronRight, Clock, Heart, Loader2, MessageCircle, Mic, Plus, Scale, Search as SearchIcon, ShoppingBasket, SlidersHorizontal, Utensils, X } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { confidentMatch, splitName } from '@/lib/foods';
@@ -204,15 +205,15 @@ export default function SearchPage() {
     <div className="mx-auto max-w-lg animate-fade-up px-5 pb-32" data-testid="universal-search">
       <header className="pt-safe sticky top-0 z-20 -mx-5 bg-bg/95 px-5 pb-2 pt-3 backdrop-blur">
         <div className="flex items-center gap-2">
-          <button onClick={() => goBack(nav)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" aria-label="Back"><ArrowLeft size={20} /></button>
+          <BackButton onClick={() => goBack(nav)} />
           <form className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full bg-surface pl-4 pr-1.5" style={{ boxShadow: 'var(--shadow)' }} onSubmit={(e) => { e.preventDefault(); remember(); (document.activeElement as HTMLElement | null)?.blur(); }}>
             <SearchIcon size={18} className="shrink-0 text-silver" />
-            <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={dbMode ? 'Search the food database' : 'Search foods, recipes and the app…'} enterKeyHint="search" className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-dim" aria-label="Search Nutivili" data-testid="search-input" />
+            <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={dbMode ? 'Search the food database' : 'Search everything'} enterKeyHint="search" className="h-full min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-dim" aria-label="Search Nutivili" data-testid="search-input" />
             {text && <button type="button" onClick={() => setText('')} className="grid h-8 w-8 place-items-center rounded-full text-dim" aria-label="Clear search"><X size={16} /></button>}
             <button type="button" onClick={listen} className={cx('grid h-9 w-9 place-items-center rounded-full', listening ? 'bg-accent text-black' : 'bg-raised text-ink')} aria-label={listening ? 'Stop listening' : 'Search by voice'}><Mic size={17} /></button>
           </form>
         </div>
-        {dbMode && <h1 className="mt-3 text-[24px] font-extrabold tracking-tight" data-testid="food-db-title">Food database</h1>}
+        {dbMode && <h1 className="mt-3 text-[22px] font-extrabold tracking-tight" data-testid="food-db-title">Food database</h1>}
         {dbMode && (
           <div className="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto" data-testid="food-db-groups">
             {GROUPS.map(([g]) => <button key={g} onClick={() => setFilters((f) => ({ ...f, group: f.group === g ? undefined : g }))} aria-pressed={filters.group === g} className={cx('chip !h-9 shrink-0 text-[13px]', filters.group === g && 'chip-on')} data-testid="food-db-group">{g}</button>)}
@@ -259,7 +260,7 @@ export default function SearchPage() {
             <Section title="Ingredients" more={tab === 'all' && results.ingredients.length > 4 ? () => setTab('ingredients') : undefined}>
               {results.ingredients.slice(0, tab === 'all' ? 4 : 60).map((f) => (
                 <FoodRow key={f.id} food={f} badge="Ingredient" onOpen={() => openFood(f)}
-                  extra={<span className="flex gap-1.5"><button onClick={(e) => { e.stopPropagation(); toGrocery(f.name, 100, 'g'); }} className="chip !h-8 !px-2.5 text-[12px]" aria-label={`Add ${f.name} to grocery list`} data-testid="ingredient-grocery"><ShoppingBasket size={13} /> Grocery</button><Link onClick={(e) => e.stopPropagation()} to={`/recipe?with=${encodeURIComponent(f.id)}&g=100`} className="chip !h-8 !px-2.5 text-[12px]" aria-label={`Add ${f.name} to a recipe`}><ChefHat size={13} /> Recipe</Link></span>}
+                  extra={<span className="flex gap-1.5"><button onClick={(e) => { e.stopPropagation(); toGrocery(f.name, 100, 'g'); }} className="chip !h-8 !px-2.5 text-[13px]" aria-label={`Add ${f.name} to grocery list`} data-testid="ingredient-grocery"><ShoppingBasket size={13} /> Grocery</button><Link onClick={(e) => e.stopPropagation()} to={`/recipe?with=${encodeURIComponent(f.id)}&g=100`} className="chip !h-8 !px-2.5 text-[13px]" aria-label={`Add ${f.name} to a recipe`}><ChefHat size={13} /> Recipe</Link></span>}
                   pick={canCompare ? { on: picked.some((x) => x.id === f.id), toggle: () => setPicked((p) => (p.some((x) => x.id === f.id) ? p.filter((x) => x.id !== f.id) : [...p, f].slice(-4))) } : undefined} />
               ))}
             </Section>
@@ -326,13 +327,13 @@ function FoodRow({ food, badge, onOpen, fav, onFav, extra, pick }: { food: Food;
   const sv = food.portions?.[0];
   return (
     <div className="flex items-center gap-2 px-1.5 py-1.5" data-testid="search-food">
-      {pick && <button onClick={pick.toggle} role="checkbox" aria-checked={pick.on} aria-label={`Compare ${title}`} className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 text-[12px] font-bold', pick.on ? 'border-accent bg-accent text-black' : 'border-line')}>{pick.on ? '✓' : ''}</button>}
+      {pick && <button onClick={pick.toggle} role="checkbox" aria-checked={pick.on} aria-label={`Compare ${title}`} className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 text-[13px] font-bold', pick.on ? 'border-accent bg-accent text-black' : 'border-line')}>{pick.on ? '✓' : ''}</button>}
       <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <FoodVisual name={food.name} category={food.category} fdcId={food.fdcId} size={42} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5"><span className="truncate text-[15px] font-semibold">{title}</span><Badge>{badge}</Badge></span>
-          {detail && <span className="block truncate text-[12px] text-dim">{detail}</span>}
-          <span className="num block text-[12px] text-silver">{n.kcal == null ? '— kcal' : `${fmt(n.kcal)} kcal`} · <span className="text-accent">{fmt(n.protein, 1)} g protein</span> / 100 g{sv ? ` · ${sv.label}` : ''}</span>
+          {detail && <span className="block truncate text-[13px] text-dim">{detail}</span>}
+          <span className="num block text-[13px] text-silver">{n.kcal == null ? '— kcal' : `${fmt(n.kcal)} kcal`} · <span className="text-accent">{fmt(n.protein, 1)} g protein</span> / 100 g{sv ? ` · ${sv.label}` : ''}</span>
           {extra && <span className="mt-1.5 block">{extra}</span>}
         </span>
       </button>
@@ -348,7 +349,7 @@ function LinkRow({ to, name, badge, sub, onLog }: { to: string; name: string; ba
       <FoodVisual name={name} size={42} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5"><span className="truncate text-[15px] font-semibold">{splitName(name).title}</span><Badge>{badge}</Badge></span>
-        <span className="num block truncate text-[12px] text-silver">{sub}</span>
+        <span className="num block truncate text-[13px] text-silver">{sub}</span>
       </span>
       {!onLog && <ChevronRight size={16} className="shrink-0 text-dim" />}
     </Link>
@@ -371,7 +372,7 @@ function ActionCard({ parsed, foods, custom, onFood, onGrocery, dish }: { parsed
     return card(f ? (
       <>
         <p className="text-[13px] font-semibold text-silver">Log “{a.text}”</p>
-        <p className="mt-1 text-[16px] font-bold">{splitName(f.name).title}{g ? <span className="num font-semibold text-silver"> · {fmt(g.grams)} g</span> : null}</p>
+        <p className="mt-1 text-[17px] font-bold">{splitName(f.name).title}{g ? <span className="num font-semibold text-silver"> · {fmt(g.grams)} g</span> : null}</p>
         {g && f.per100.kcal != null && <p className="num text-[13px] text-silver">{fmt((f.per100.kcal * g.grams) / 100)} kcal · {fmt((f.per100.protein * g.grams) / 100, 1)} g protein · from the food database</p>}
         <button onClick={() => onFood(f)} className="btn-primary mt-3 w-full !h-11" data-testid="action-log">Check amount, choose meal &amp; log</button>
       </>
@@ -380,7 +381,7 @@ function ActionCard({ parsed, foods, custom, onFood, onGrocery, dish }: { parsed
   if (a.kind === 'grocery') {
     const f = foods[0];
     const name = f && words(f.name).some((w) => words(a.item).some((x) => w.startsWith(x.replace(/s$/, '')))) ? splitName(f.name).title.split(',')[0] : a.item.charAt(0).toUpperCase() + a.item.slice(1);
-    return card(<><p className="text-[13px] font-semibold text-silver">Grocery list</p><p className="mt-1 text-[16px] font-bold">Add “{name}”</p><button onClick={() => onGrocery(name)} className="btn-primary mt-3 w-full !h-11" data-testid="action-grocery"><ShoppingBasket size={16} /> Add to grocery list</button></>);
+    return card(<><p className="text-[13px] font-semibold text-silver">Grocery list</p><p className="mt-1 text-[17px] font-bold">Add “{name}”</p><button onClick={() => onGrocery(name)} className="btn-primary mt-3 w-full !h-11" data-testid="action-grocery"><ShoppingBasket size={16} /> Add to grocery list</button></>);
   }
   if (a.kind === 'totals') {
     const date = a.when === 'yesterday' ? addDays(todayKey(), -1) : todayKey();
@@ -394,7 +395,7 @@ function ActionCard({ parsed, foods, custom, onFood, onGrocery, dish }: { parsed
         {eaten.length ? (
           <div className="mt-2 grid grid-cols-2 gap-2" data-testid="action-totals">
             {([['Calories', t.kcal, tg?.kcal, 'kcal'], ['Protein', t.protein, goal, 'g'], ['Carbs', t.carbs, tg?.carbs, 'g'], ['Fat', t.fat, tg?.fat, 'g']] as const).map(([l, v, g, u]) => (
-              <div key={l} className="rounded-2xl bg-raised px-3 py-2"><p className="text-[12px] text-silver">{l}</p><p className="num text-[16px] font-bold">{fmt(v)}<span className="text-[12px] font-semibold text-silver">{g ? ` / ${fmt(g)}` : ''} {u}</span></p></div>
+              <div key={l} className="rounded-2xl bg-raised px-3 py-2"><p className="text-[13px] text-silver">{l}</p><p className="num text-[17px] font-bold">{fmt(v)}<span className="text-[13px] font-semibold text-silver">{g ? ` / ${fmt(g)}` : ''} {u}</span></p></div>
             ))}
           </div>
         ) : <p className="mt-1 text-[14px] text-silver">Nothing logged yet. That’s not counted as 0.</p>}
@@ -410,7 +411,7 @@ function ActionCard({ parsed, foods, custom, onFood, onGrocery, dish }: { parsed
   if (a.kind === 'have' || a.kind === 'pantry') return card(<p className="text-[14px] text-silver">{a.kind === 'pantry' ? 'Recipes that use what’s in your pantry' : `Recipes using ${a.items.join(', ')}`}, most matching ingredients first.</p>);
   if (a.kind === 'ingredientsFor') return card(dish ? (
     <>
-      <Link to={dish.recipe.to} className="flex items-center justify-between gap-2"><span className="text-[16px] font-bold">Ingredients for {dish.recipe.name}</span><span className="text-[13px] font-semibold text-accent">Recipe</span></Link>
+      <Link to={dish.recipe.to} className="flex items-center justify-between gap-2"><span className="text-[17px] font-bold">Ingredients for {dish.recipe.name}</span><span className="text-[13px] font-semibold text-accent">Recipe</span></Link>
       <ul className="mt-2 divide-y divide-line text-[14px]" data-testid="action-ingredients">{dish.items.map((i, k) => <li key={k} className="flex justify-between gap-3 py-1.5"><span className="min-w-0 truncate">{splitName(i.name).title}</span><span className="num shrink-0 text-silver">{fmt(i.grams)} g</span></li>)}</ul>
       <button onClick={() => { const st = useStore.getState(); const l = addToActiveList(st, dish.items.map((i) => makeItem(i.name, i.grams, 'g', { from: [dish.recipe.name] })), dish.recipe.name); toast(`${dish.items.length} ingredients added to “${l.name}”`); }} className="btn-ghost mt-3 w-full !h-11 text-[14px]" data-testid="action-ingredients-grocery"><ShoppingBasket size={16} /> Add all to grocery list</button>
     </>
@@ -449,7 +450,7 @@ function EmptyState({ history, onPick, onForget, onClear, recentIds, favIds, byI
   return (
     <div className="mt-3 space-y-5" data-testid="search-start">
       <div className="grid grid-cols-4 gap-2">
-        {actions.map((a) => <Link key={a.label} to={a.to} className="flex flex-col items-center gap-1.5 rounded-[20px] bg-surface px-1 py-3 text-center" style={{ boxShadow: 'var(--shadow)' }}><span className="grid h-10 w-10 place-items-center rounded-full bg-raised"><a.icon size={18} /></span><span className="text-[12px] font-semibold leading-tight">{a.label}</span></Link>)}
+        {actions.map((a) => <Link key={a.label} to={a.to} className="flex flex-col items-center gap-1.5 rounded-3xl bg-surface px-1 py-3 text-center" style={{ boxShadow: 'var(--shadow)' }}><span className="grid h-10 w-10 place-items-center rounded-full bg-raised"><a.icon size={18} /></span><span className="text-[13px] font-semibold leading-tight">{a.label}</span></Link>)}
       </div>
       {history.length > 0 && (
         <section>
@@ -466,7 +467,7 @@ function EmptyState({ history, onPick, onForget, onClear, recentIds, favIds, byI
       )}
       {recent.length > 0 && <Section title="Recently logged">{recent.map((f) => <FoodRow key={f.id} food={f} badge={f.source === 'custom' ? 'My food' : 'Food'} onOpen={() => onFood(f)} />)}</Section>}
       {favs.length > 0 && <Section title="Favourites">{favs.map((f) => <FoodRow key={f.id} food={f} badge="Favourite" onOpen={() => onFood(f)} />)}</Section>}
-      <p className="px-1 text-[13px] text-silver">Try “chicken curry”, “100g boiled rice”, “high protein breakfast”, “ingredients for chicken soup”, “log two boiled eggs” or “add tomatoes to my grocery list”.</p>
+      <p className="px-1 text-[13px] text-silver">Try “chicken curry”, “100 g boiled rice” or “add tomatoes to my grocery list”.</p>
     </div>
   );
 }
@@ -483,7 +484,7 @@ function CompareSheet({ foods, onClose }: { foods: Food[] | null; onClose: () =>
   return (
     <Sheet open={!!foods} onClose={onClose} title="Compare foods">
       {foods && (
-        <div className="px-4" data-testid="compare">
+        <div className="" data-testid="compare">
           <div className="mb-3 flex gap-2">
             <button onClick={() => setBasis('100')} className={cx('chip !h-9 text-[13px]', basis === '100' && 'chip-on')}>Per 100 g</button>
             <button onClick={() => setBasis('serving')} className={cx('chip !h-9 text-[13px]', basis === 'serving' && 'chip-on')}>Per serving</button>
@@ -497,7 +498,7 @@ function CompareSheet({ foods, onClose }: { foods: Food[] | null; onClose: () =>
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-[12px] text-dim">From the food database. “—” means the value isn’t recorded, not zero.</p>
+          <p className="mt-2 text-[13px] text-dim">From the food database. “—” means the value isn’t recorded, not zero.</p>
         </div>
       )}
     </Sheet>
@@ -515,11 +516,11 @@ function FiltersSheet({ open, onClose, value, onChange }: { open: boolean; onClo
   const cuisines = CUISINES.map(([c]) => c);
   return (
     <Sheet open={open} onClose={onClose} title="Filters">
-      <div className="px-5" data-testid="filters-sheet">
+      <div className="" data-testid="filters-sheet">
         <div className="grid grid-cols-2 gap-3">
           {num('maxKcal', 'Max calories')}{num('minProtein', 'Min protein (g)')}{num('maxCarbs', 'Max carbs (g)')}{num('maxFat', 'Max fat (g)')}
         </div>
-        <label className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-3 text-[14px]"><span>Only foods with full numbers<span className="block text-[12px] text-silver">Hide records missing calories, carbs, fat or fibre</span></span>
+        <label className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-3 text-[14px]"><span>Only foods with full numbers<span className="block text-[13px] text-silver">Hide records missing calories, carbs, fat or fibre</span></span>
           <input type="checkbox" checked={!!v.complete} onChange={(e) => setV({ ...v, complete: e.target.checked })} className="h-5 w-5 accent-[var(--accent)]" data-testid="filter-complete" /></label>
         <label className="mt-3 block"><span className="text-[13px] font-semibold text-silver">Food category</span>
           <select value={v.group ?? ''} onChange={(e) => setV({ ...v, group: e.target.value || undefined })} className="field mt-1 !h-11"><option value="">Any</option>{GROUPS.map(([g]) => <option key={g}>{g}</option>)}</select>

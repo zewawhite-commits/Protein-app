@@ -37,7 +37,7 @@ function Plate({ rows, field, scale, color, label, kcal }: { rows: PortionRow[];
       </svg>
       <figcaption className="mt-1 text-center">
         <p className="text-[13px] font-semibold text-silver">{label}</p>
-        <p className="num text-[16px] font-extrabold">{fmt(kcal)} kcal</p>
+        <p className="num text-[17px] font-extrabold">{fmt(kcal)} kcal</p>
       </figcaption>
     </figure>
   );
@@ -59,8 +59,8 @@ export function PortionCoach({ plan, onApply, applied }: { plan: PortionPlan; on
         <span className="flex items-center gap-2">
           <span className="grid h-9 w-9 place-items-center rounded-full bg-accent/10 text-accent"><Scale size={18} /></span>
           <span>
-            <span className="block text-[12px] font-semibold uppercase tracking-wide text-silver">Portion coach</span>
-            <span className={cx('block text-[16px] font-bold', tone)}>{plan.headline}</span>
+            <span className="block text-[13px] font-semibold uppercase tracking-wide text-silver">Portion coach</span>
+            <span className={cx('block text-[17px] font-bold', tone)}>{plan.headline}</span>
           </span>
         </span>
         <span className="text-[13px] font-semibold text-silver">{open ? 'Hide' : 'Show'}</span>
@@ -85,7 +85,7 @@ export function PortionCoach({ plan, onApply, applied }: { plan: PortionPlan; on
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: color.get(r.index) }} />
                     <span className="truncate font-medium">{r.name}</span>
-                    <span className="shrink-0 text-[12px] text-dim">{KIND_LABEL[r.kind]}</span>
+                    <span className="shrink-0 text-[13px] text-dim">{KIND_LABEL[r.kind]}</span>
                   </span>
                   <span className="num shrink-0 font-semibold">
                     {r.to === r.from ? `${r.from} g` : <>{r.from} g <span className="text-silver">→</span> <span className={r.to > r.from ? 'text-accent' : 'text-[#C9873A]'}>{r.to} g</span></>}
@@ -105,7 +105,7 @@ export function PortionCoach({ plan, onApply, applied }: { plan: PortionPlan; on
                 const d = plan.after[k] - plan.before[k];
                 return (
                   <div key={l} className="rounded-2xl bg-raised py-2.5">
-                    <p className="num text-[16px] font-extrabold">{fmt(plan.after[k])}{u}</p>
+                    <p className="num text-[17px] font-extrabold">{fmt(plan.after[k])}{u}</p>
                     <p className="text-[11px] text-silver">{l} {Math.abs(d) >= 1 && <span className="num">({d > 0 ? '+' : '−'}{fmt(Math.abs(d))})</span>}</p>
                   </div>
                 );

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { BackButton } from '@/components/BackHeader';
 import { OwnerStats } from '@/components/OwnerStats';
 import { AiCosts } from '@/components/AiCosts';
 import { PhotoReview } from '@/components/PhotoReview';
@@ -14,8 +13,8 @@ export default function Owner() {
   return (
     <div className="mx-auto max-w-lg px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-4">
-        <Link to="/profile" className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></Link>
-        <h1 className="text-2xl font-extrabold tracking-tight">Owner dashboard</h1>
+        <BackButton to="/profile" />
+        <h1 className="page-title">Owner dashboard</h1>
       </header>
       {admin === false && <p className="card p-5 text-sm leading-relaxed text-silver">This page is only for the app owner. Sign in with the email you put in <b className="text-ink">ADMIN_EMAILS</b> in Vercel (Settings → Environment Variables), then open it again.</p>}
       {admin && <><OwnerStats /><AiCosts /><DishCoverage /><PhotoReview /></>}

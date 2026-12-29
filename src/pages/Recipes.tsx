@@ -8,8 +8,9 @@ import { CookBook, CookRow, CookSheet, recentlyViewed, useSavedCook, type CookCa
 import { useHasTier } from '@/lib/perks';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowLeft, BookOpen, CalendarPlus, ChefHat, Download, Heart, Plus, Search, ShoppingBasket } from 'lucide-react';
+import { BookOpen, CalendarPlus, ChefHat, Download, Heart, Plus, ShoppingBasket } from 'lucide-react';
 import { useAllFoods } from '@/lib/hooks';
 import { useStore } from '@/store/useStore';
 import { todayKey } from '@/lib/dates';
@@ -20,7 +21,8 @@ import { loadLibrary, RecipeSheet, type LibraryRecipe } from '@/components/Recip
 import { DishPhoto } from '@/components/FoodIcon';
 import { FoodSheet } from '@/components/FoodSheet';
 import { AllergyGuard, useAvoid } from '@/components/Allergy';
-import { Segmented, Sheet, cx, fmt } from '@/components/ui';
+import { Segmented, Sheet, fmt } from '@/components/ui';
+import { SearchAndFilter } from '@/components/FilterMenu';
 import { haptic, toast } from '@/components/fx';
 import type { Food } from '@/lib/types';
 
@@ -30,6 +32,7 @@ const readSaved = (): string[] => { try { return JSON.parse(localStorage.getItem
 
 /** Recipes: browse 12,000+ measured dishes from every region, your own recipes and saved favourites. Free for everyone. */
 export default function Recipes() {
+  const [adding, setAdding] = useState(false);
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'cook';
@@ -51,15 +54,18 @@ export default function Recipes() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-24">
       <header className="pt-safe flex items-center gap-3 pb-3">
-        <button onClick={() => goBack(nav)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Recipes</h1>
+        <BackButton onClick={() => goBack(nav)} />
+        <h1 className="flex-1 page-title">Recipes</h1>
+        <button onClick={() => { haptic(); setAdding(true); }} className="btn-primary !h-11 !px-4 text-[15px]" data-testid="recipe-add"><Plus size={18} /> Add</button>
       </header>
-      <div className="grid grid-cols-3 gap-2" data-testid="recipe-tools">
-        <Link to="/recipe" className="card flex flex-col items-center gap-1.5 p-3 text-center text-[14px] font-semibold"><span className="grid h-9 w-9 place-items-center rounded-full bg-primary text-on-primary"><Plus size={18} /></span>Create recipe</Link>
-        <Link to="/recipe?import=1" className="card flex flex-col items-center gap-1.5 p-3 text-center text-[14px] font-semibold"><span className="grid h-9 w-9 place-items-center rounded-full bg-raised"><Download size={18} /></span>Import recipe</Link>
-        <button onClick={() => setParams({ tab: 'ai' }, { replace: true })} className="card flex flex-col items-center gap-1.5 p-3 text-center text-[14px] font-semibold"><span className="grid h-9 w-9 place-items-center rounded-full bg-raised"><ChefHat size={18} /></span>Create with AI <span className="-mt-1 text-[11px] font-bold text-accent">PLUS</span></button>
-      </div>
-      <div className="mt-4"><Segmented<Tab> full value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[{ value: 'cook', label: 'Recipes' }, { value: 'discover', label: 'Dishes' }, { value: 'mine', label: `My recipes${custom.length + aiSaved.length ? ` (${custom.length + aiSaved.length})` : ''}` }, { value: 'saved', label: `Saved${saved.length + savedCook.length ? ` (${saved.length + savedCook.length})` : ''}` }]} /></div>
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Add a recipe">
+        <div className="card divide-y divide-line px-4" data-testid="recipe-tools">
+          <Link to="/recipe" className="flex min-h-14 items-center gap-3 font-semibold"><Plus size={19} className="text-accent" /> Create recipe</Link>
+          <Link to="/recipe?import=1" className="flex min-h-14 items-center gap-3 font-semibold"><Download size={19} className="text-accent" /> Import from a link</Link>
+          <button onClick={() => { setAdding(false); setParams({ tab: 'ai' }, { replace: true }); }} className="flex min-h-14 w-full items-center gap-3 text-left font-semibold"><ChefHat size={19} className="text-accent" /> Create with AI <span className="ml-auto text-[11px] font-bold text-accent">PLUS</span></button>
+        </div>
+      </Sheet>
+      <div><Segmented<Tab> full value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[{ value: 'cook', label: 'Recipes' }, { value: 'discover', label: 'Dishes' }, { value: 'mine', label: `My recipes${custom.length + aiSaved.length ? ` (${custom.length + aiSaved.length})` : ''}` }, { value: 'saved', label: `Saved${saved.length + savedCook.length ? ` (${saved.length + savedCook.length})` : ''}` }]} /></div>
       {tab === 'cook' && <CookBook />}
       {tab === 'discover' && <Discover index={index} writtenByName={writtenByName} onOpen={(r) => { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); }} saved={saved} onSave={toggleSave} />}
       {tab === 'saved' && <SavedCook />}
@@ -128,23 +134,14 @@ function Discover({ index, writtenByName, onOpen, saved, onSave }: { index: Inde
   }, [index, q, region, type, quick, mineDiet, diet, avoid, writtenByName]);
   return (
     <section className="mt-4" data-testid="recipe-discover">
-      <label className="relative block">
-        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-silver" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search recipes or ingredients" className="field !pl-11" aria-label="Search recipes" />
-      </label>
+      <SearchAndFilter q={q} setQ={setQ} placeholder="Search dishes or ingredients" label="Search recipes" title="Filter dishes" groups={[
+        { title: 'Meal', options: MEAL_TYPES.map((t) => [t, t === 'Mains' ? 'Lunch & dinner' : t] as [string, string]), value: type === 'All' ? [] : [type], onChange: (v) => setType((v[0] as MealType | undefined) ?? 'All') },
+        { title: 'Nutrition and diet', multi: true, options: [...(diet && diet !== 'all' ? [['mine', 'Fits my diet'] as [string, string]] : []), ...['High protein', 'Under 500 kcal', 'Quick meals', 'Vegetarian', 'Vegan', 'Pescatarian', 'With method'].map((f) => [f, f === 'With method' ? 'With cooking steps' : f] as [string, string])], value: [...(mineDiet && diet && diet !== 'all' ? ['mine'] : []), ...quick], onChange: (v) => { setMineDiet(v.includes('mine')); setQuick(v.filter((x) => x !== 'mine')); } },
+        { title: 'Cuisine', options: CUISINES.map(([c]) => [c, c] as [string, string]), value: region === 'All' ? [] : [region], onChange: (v) => setRegion(v[0] ?? 'All') },
+      ]} />
       <AllergyGuard className="mt-2" />
-      <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5">
-        {['All', ...CUISINES.map(([c]) => c)].map((r) => <button key={r} onClick={() => { haptic(); setRegion(r); }} className={cx('chip !h-9 shrink-0 text-[14px]', region === r && 'chip-on')}>{r === 'All' ? 'All cuisines' : r}</button>)}
-      </div>
-      <div className="no-scrollbar -mx-5 mt-2 flex gap-2 overflow-x-auto px-5">
-        {(['All', ...MEAL_TYPES] as const).map((t) => <button key={t} onClick={() => setType(t)} className={cx('chip !h-9 shrink-0 text-[14px]', type === t && 'chip-on')}>{t === 'All' ? 'All meals' : t === 'Mains' ? 'Lunch & dinner' : t}</button>)}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {['High protein', 'Quick meals', 'Under 500 kcal', 'Vegetarian', 'Vegan', 'Pescatarian', 'With method'].map((f) => <button key={f} onClick={() => setQuick((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f]))} className={cx('chip !h-8 !px-3 text-[13px]', quick.includes(f) && 'chip-on')}>{f}</button>)}
-        {diet && diet !== 'all' && <button onClick={() => setMineDiet((v) => !v)} className={cx('chip !h-8 !px-3 text-[13px]', mineDiet && 'chip-on')}>Fits my diet</button>}
-      </div>
       {index && !q && region === 'All' && type === 'All' && !quick.length && <Shelves index={index} diet={diet} onOpen={onOpen} />}
-      <p className="mt-3 px-1 text-[13px] text-silver">{index ? `${list.length.toLocaleString()} recipes${!q && region === 'All' && type === 'All' && !quick.length ? ' (dishes plus their vegan, vegetarian and other-protein versions)' : ''}` : 'Loading recipes…'}</p>
+      <p className="mt-3 px-1 text-[13px] text-silver">{index ? `${list.length.toLocaleString()} dishes` : 'Loading dishes…'}</p>
       <List items={list} empty="No recipes match. Try fewer filters." onOpen={onOpen} saved={saved} onSave={onSave} hasMethod={(r) => writtenByName.has(r.name.toLowerCase())} />
     </section>
   );
@@ -164,7 +161,7 @@ function List({ items, empty, onOpen, saved, onSave, hasMethod }: { items: Index
               <button onClick={() => { haptic(); onOpen(r); }} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                 <DishPhoto name={r.food.name} className="h-16 w-16 shrink-0 rounded-2xl" width={128} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[16px] font-bold">{r.name}</span>
+                  <span className="block truncate text-[17px] font-bold">{r.name}</span>
                   <span className="block truncate text-[13px] text-silver">{r.country ?? r.cuisine} · {r.type} · {hasMethod(r) ? 'full method' : 'ingredients only'}</span>
                   {serv && <span className="num mt-0.5 block text-[13px] font-semibold">{fmt(((r.food.per100.kcal ?? 0) * serv.grams) / 100)} kcal · {fmt((r.food.per100.protein * serv.grams) / 100)} g protein <span className="font-normal text-silver">per {serv.label}</span></span>}
                 </span>
@@ -205,17 +202,17 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
         ))}
       </div>
       <div className="mt-3 flex items-center justify-center gap-3" aria-label="Servings">
-        <button onClick={() => setCount((c) => Math.max(0.5, c - 0.5))} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-[18px] font-bold" aria-label="Fewer servings">−</button>
+        <button onClick={() => setCount((c) => Math.max(0.5, c - 0.5))} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-[17px] font-bold" aria-label="Fewer servings">−</button>
         <span className="num min-w-[110px] text-center text-[15px] font-semibold">{count} {count === 1 ? 'serving' : 'servings'}</span>
-        <button onClick={() => setCount((c) => c + 0.5)} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-[18px] font-bold" aria-label="More servings">+</button>
+        <button onClick={() => setCount((c) => c + 0.5)} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-[17px] font-bold" aria-label="More servings">+</button>
       </div>
-      <p className="mt-1 text-center text-[12px] text-dim">For {count === 1 ? 'one serving' : `${count} servings`} ({fmt(serv.grams * count)} g), from the measured ingredients below.</p>
+      <p className="mt-1 text-center text-[13px] text-dim">For {count === 1 ? 'one serving' : `${count} servings`} ({fmt(serv.grams * count)} g), from the measured ingredients below.</p>
       <div className="mt-4 grid grid-cols-3 gap-2">
         <button onClick={() => setLog({ food: r.food, plan: false })} className="btn-primary !h-12 text-sm"><BookOpen size={16} /> Log</button>
         <button onClick={() => setLog({ food: r.food, plan: true })} className="btn-ghost !h-12 text-sm"><CalendarPlus size={16} /> Plan</button>
         <button onClick={onSave} className="btn-ghost !h-12 text-sm"><Heart size={16} className={saved ? 'fill-accent text-accent' : ''} /> {saved ? 'Saved' : 'Save'}</button>
       </div>
-      <p className="mt-5 text-[16px] font-bold">Ingredients{r.yieldGrams ? ` (whole recipe, ${fmt(r.yieldGrams)} g cooked)` : ''}</p>
+      <p className="mt-5 text-[17px] font-bold">Ingredients{r.yieldGrams ? ` (whole recipe, ${fmt(r.yieldGrams)} g cooked)` : ''}</p>
       <ul className="mt-2 divide-y divide-line text-[15px]">
         {r.ingredients.map((i, k) => <li key={k} className="flex justify-between gap-3 py-2"><span className="min-w-0">{i.name.split(',').slice(0, 3).join(',')}</span><span className="num shrink-0 text-silver">{fmt(i.grams)} g</span></li>)}
       </ul>
@@ -259,7 +256,7 @@ function Shelves({ index, diet, onOpen }: { index: IndexedRecipe[]; diet?: strin
               <DishPhoto name={r.food.name} category={r.food.category} className="h-[96px] w-full" />
               <div className="p-2.5">
                 <p className="line-clamp-2 text-[14px] font-bold leading-snug">{r.name}</p>
-                <p className="num mt-1 text-[12px] text-silver">{fmt(((r.food.per100.kcal ?? 0) * g) / 100)} kcal · {fmt((r.food.per100.protein * g) / 100)} g protein</p>
+                <p className="num mt-1 text-[13px] text-silver">{fmt(((r.food.per100.kcal ?? 0) * g) / 100)} kcal · {fmt((r.food.per100.protein * g) / 100)} g protein</p>
               </div>
             </button>
           );

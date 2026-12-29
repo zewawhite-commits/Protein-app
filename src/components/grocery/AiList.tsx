@@ -174,25 +174,25 @@ export function AiList({ list, draft, onSkip, onDone }: {
         <>
           {res && <button onClick={() => { setErr(null); setAsking(false); }} className="mb-3 text-[15px] font-semibold text-accent" data-testid="ai-back">← Back to my suggestions</button>}
           <p className="text-[22px] font-extrabold leading-tight">{organise ? `Organise “${list!.name}”` : 'What would you like to shop for?'}</p>
-          {organise && <p className="mt-2 text-[16px] text-silver">AI sorts your items into categories and suggests anything missing. You decide what changes.</p>}
+          {organise && <p className="mt-2 text-[17px] text-silver">AI sorts your items into categories and suggests anything missing. You decide what changes.</p>}
 
-          <label className="mt-4 block text-[16px] font-semibold text-silver" htmlFor="ai-ask">{organise ? 'Anything it should know? (optional)' : 'Describe your shopping needs'}</label>
+          <label className="mt-4 block text-[17px] font-semibold text-silver" htmlFor="ai-ask">{organise ? 'Anything it should know? (optional)' : 'Describe your shopping needs'}</label>
           <textarea id="ai-ask" value={text} onChange={(e) => setText(e.target.value)} rows={4} maxLength={600}
             placeholder={organise ? 'For example: I’m cooking a curry and pasta this week…' : 'For example: create a week’s shopping list with quick breakfasts, high-protein meals and plenty of vegetables…'}
-            className="field mt-2 !h-auto py-3 text-[16px]" data-testid="ai-text" />
+            className="field mt-2 !h-auto py-3 text-[17px]" data-testid="ai-text" />
 
-          <p className="mt-4 text-[16px] font-semibold text-silver">What’s your goal?</p>
+          <p className="mt-4 text-[17px] font-semibold text-silver">What’s your goal?</p>
           <div className="mt-1" role="radiogroup" aria-label="What's your goal?">
             {(Object.keys(AI_GOALS) as AiGoal[]).map((g) => <Radio key={g} on={goal === g} label={AI_GOALS[g]} onClick={() => setGoal(g)} testId={`ai-goal-${g}`} />)}
           </div>
 
-          <label className="mt-3 block"><span className="text-[16px] font-semibold text-silver">Dietary preferences</span>
+          <label className="mt-3 block"><span className="text-[17px] font-semibold text-silver">Dietary preferences</span>
             <select value={diet} onChange={(e) => setDiet(e.target.value)} className="field mt-2" data-testid="ai-diet">
               <option value="">No specific preference</option>
               {DIETS.map((d) => <option key={d} value={d}>{d}</option>)}
             </select>
           </label>
-          <label className="mt-4 block"><span className="text-[16px] font-semibold text-silver">Optional budget</span>
+          <label className="mt-4 block"><span className="text-[17px] font-semibold text-silver">Optional budget</span>
             <input value={budget} onChange={(e) => setBudget(e.target.value)} maxLength={60} placeholder="Enter your budget and currency (optional)" className="field mt-2" data-testid="ai-budget" />
           </label>
 
@@ -215,12 +215,12 @@ export function AiList({ list, draft, onSkip, onDone }: {
           <button disabled={busy || (!organise && !text.trim())} onClick={() => void ask()} className="btn-primary mt-5 w-full" data-testid="ai-suggest">
             {busy ? <><Loader2 size={18} className="animate-spin" /> Thinking…</> : organise ? 'Organise my list' : 'Generate suggestions'}
           </button>
-          <button onClick={onSkip} className="mt-3 w-full py-2 text-center text-[16px] font-semibold text-silver" data-testid="ai-skip">Skip AI and add manually</button>
+          <button onClick={onSkip} className="mt-3 w-full py-2 text-center text-[17px] font-semibold text-silver" data-testid="ai-skip">Skip AI and add manually</button>
         </>
       ) : (
         <div data-testid="ai-preview">
           {!organise && (
-            <label className="block"><span className="text-[16px] font-semibold text-silver">List name</span>
+            <label className="block"><span className="text-[17px] font-semibold text-silver">List name</span>
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="field mt-2" data-testid="ai-name" />
             </label>
           )}
@@ -262,7 +262,7 @@ export function AiList({ list, draft, onSkip, onDone }: {
                     <div className="flex items-center gap-2">
                       <button onClick={() => edit(r.key, { on: !r.on })} role="checkbox" aria-checked={r.on} aria-label={`Keep ${r.name}`} className={cx('grid h-7 w-7 shrink-0 place-items-center rounded-md border-2', r.on ? 'border-accent bg-accent text-black' : 'border-line')} data-testid="ai-keep">{r.on && <Check size={15} strokeWidth={3} />}</button>
                       <input value={r.name} disabled={organise && r.onList} onChange={(e) => change(r.key, { name: e.target.value })} className="min-w-0 flex-1 bg-transparent text-[15px] font-semibold outline-none" aria-label="Item name" data-testid="ai-row-name" />
-                      {organise && !r.onList && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[12px] font-semibold text-accent">New</span>}
+                      {organise && !r.onList && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[13px] font-semibold text-accent">New</span>}
                       {!(organise && r.onList) && <button onClick={() => { const before = rows; setRows((rs2) => rs2.filter((x) => x.key !== r.key)); toast(`${r.name} removed`, { action: { label: 'Undo', run: () => setRows(before) } }); }} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-dim" aria-label={`Remove ${r.name}`} data-testid="ai-remove"><Trash2 size={15} /></button>}
                     </div>
                     <div className="mt-1.5 flex items-center gap-2 pl-9">

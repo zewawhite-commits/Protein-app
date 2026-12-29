@@ -5,9 +5,10 @@ import { AutoBackups, ShareReportRow } from '@/components/DataTools';
 import { SignInButtons } from '@/components/SignIn';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
 import { useEffect } from 'react';
-import { Beef, Bell, Type, Settings, CalendarHeart, Target, Utensils, ArrowLeft, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, UserRound, XCircle } from 'lucide-react';
+import { Beef, Bell, Type, Settings, CalendarHeart, Target, Utensils, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, XCircle, Plus } from 'lucide-react';
 import { useStore, exportData } from '@/store/useStore';
 import { cancelSubscription, fetchBilling, isPremiumActive, manageSubscription, type Billing } from '@/lib/premium';
 import { SUPPORT_EMAIL } from '@/pages/Legal';
@@ -120,36 +121,30 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
     <div className="animate-fade-up">
       {isSettings ? (
         <header className="pt-safe flex items-center gap-3 pb-2">
-          <button onClick={() => goBack(navigate, '/profile')} className="-ml-2 grid h-11 w-11 place-items-center rounded-full transition active:bg-raised" aria-label="Back"><ArrowLeft size={22} /></button>
-          <h1 className="text-[28px] font-extrabold tracking-tight">{secTitle ?? 'Settings'}</h1>
+          <BackButton onClick={() => goBack(navigate, '/profile')} />
+          <h1 className="page-title">{secTitle ?? 'Settings'}</h1>
         </header>
       ) : (
-        <PageHeader title="Profile" />
+        <PageHeader title="Profile" right={<Link to="/settings" className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Settings" data-testid="profile-settings"><Settings size={20} /></Link>} />
       )}
 
       {!isSettings && (
         <>
           <ProfileHero onEdit={() => setEditing(true)} />
-          {/* The things people look for most, first. */}
           <Group title="Quick access">
             <Link to="/history" className="block"><Row icon={<CalendarDays size={18} />} label="Diary" chevron></Row></Link>
             <Link to="/goals" className="block"><Row icon={<Target size={18} />} label="My goals" chevron><span className="text-sm text-silver">{goalCount ? `${goalCount} active` : ''}</span></Row></Link>
             <InviteRow />
           </Group>
           {/* Food, nutrition and reminders live here on Profile (not inside Settings). */}
-          <Group title="Food & nutrition">
+          <Group title="Food & health">
             <Link to="/settings?s=diet" className="block" data-testid="profile-diet"><Row icon={<Utensils size={18} />} label="Food & diet" chevron></Row></Link>
             <Link to="/nutrients" className="block" data-testid="profile-nutrients"><Row icon={<SlidersHorizontal size={18} />} label="Nutrients I track" chevron></Row></Link>
             <Link to="/settings?s=tracking" className="block" data-testid="profile-tracking"><Row icon={<Scale size={18} />} label="Tracking & nutrition" chevron></Row></Link>
             <Link to="/settings?s=notifications" className="block" data-testid="profile-notifications"><Row icon={<Bell size={18} />} label="Notifications & reminders" chevron><span className="text-sm text-silver">{settings.reminders?.enabled ? 'On' : 'Off'}</span></Row></Link>
-          </Group>
-          <Group title="Wellness">
             <Link to="/goals" className="block" data-testid="wellness-iron"><Row icon={<Beef size={18} />} label="Iron support" chevron><span className="text-sm text-silver">{profile.iron?.low || profile.iron?.heavyPeriods || profile.iron?.plantBased ? 'On' : 'Off'}</span></Row></Link>
+            {profile.sex !== 'male' && <Link to="/wellness/cycle" className="block" data-testid="wellness-cycle"><Row icon={<CalendarHeart size={18} />} label="Period tracker" chevron><span className="text-sm text-silver">{settings.cycle?.on ? 'On' : 'Off'}</span></Row></Link>}
           </Group>
-          {/* Period tracker: its own heading on Profile (women only). */}
-          {profile.sex !== 'male' && <Group title="Period tracker">
-            <Link to="/wellness/cycle" className="block" data-testid="wellness-cycle"><Row icon={<CalendarHeart size={18} />} label="Dates and predictions" chevron><span className="text-sm text-silver">{settings.cycle?.on ? 'On' : 'Off'}</span></Row></Link>
-          </Group>}
           <PersonalDetails profile={profile} unit={settings.bodyUnit} dailyKcal={dailyKcal} onEdit={() => setEditing(true)} />
           <PreferencesCard onEdit={() => setEditing(true)} />
           <SubscriptionGroup />
@@ -157,9 +152,6 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           <TrialCard className="mt-5" />
           <InviteCard className="mt-5" />
           <OwnerLink />
-          <Group title="App">
-            <Link to="/settings" className="block" data-testid="profile-settings"><Row icon={<Settings size={18} />} label="Settings" chevron></Row></Link>
-          </Group>
         </>
       )}
 
@@ -311,23 +303,24 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
 
 function PersonalDetails({ profile, unit, dailyKcal, onEdit }: { profile: import("@/lib/types").Profile; unit: 'kg' | 'lb'; dailyKcal?: number; onEdit: () => void }) {
   const w = (kg?: number | null) => (kg ? `${fmt(unit === 'lb' ? kg * 2.20462 : kg, 1)} ${unit}` : 'Add');
-  const rows: [string, string][] = [
-    ['Name', profile.name || 'Add your name'],
+  // The newest weigh-in (kept in date order), the same number as the top of the page.
+  const newest = useStore((s) => s.weights[s.weights.length - 1]?.kg);
+  const cells: [string, string][] = [
     ['Age', profile.age ? `${profile.age}` : 'Add'],
     ['Height', profile.heightCm ? (unit === 'lb' ? `${Math.floor(profile.heightCm / 2.54 / 12)} ft ${Math.round((profile.heightCm / 2.54) % 12)} in` : `${profile.heightCm} cm`) : 'Add'],
-    ['Weight', w(profile.bodyWeightKg)],
-    // Shown under Daily targets already; here only while it can't be worked out yet.
-    ...(dailyKcal ? [] : [['Daily calories', 'Add height and age'] as [string, string]]),
+    ['Weight', w(newest ?? profile.bodyWeightKg)],
   ];
   return (
-    <Group title="Personal details">
-      {rows.map(([label, value]) => (
-        <button key={label} onClick={onEdit} className="w-full">
-          <Row icon={<UserRound size={18} />} label={label} chevron><span className="max-w-[50%] truncate text-sm font-semibold text-silver">{value}</span></Row>
-        </button>
-      ))}
-      <p className="px-4 pb-3 pt-1 text-xs leading-relaxed text-dim">Your age, sex, height and weight give the calories your body uses at rest (Mifflin–St Jeor equation). Your activity level adds what you burn moving, and your weight goal and pace raise or lower it. Your protein target comes from your weight. Change any of these and your targets update from today; past days keep theirs.</p>
-    </Group>
+    <section className="mt-6" data-testid="personal-details">
+      <div className="mb-3 flex items-center justify-between px-1">
+        <p className="text-sm font-semibold text-silver">Personal details</p>
+        <button onClick={onEdit} className="hit text-sm font-semibold text-accent">Edit</button>
+      </div>
+      <button onClick={onEdit} className="card grid w-full grid-cols-3 divide-x divide-line py-4 text-center" aria-label={`Personal details: ${cells.map(([l, v]) => `${l} ${v}`).join(', ')}. Edit`}>
+        {cells.map(([label, value]) => <span key={label} className="px-1"><span className={cx('block text-[17px] font-bold', value === 'Add' && 'text-accent')}>{value}</span><span className="block text-[13px] text-silver">{label}</span></span>)}
+      </button>
+      {!dailyKcal && <p className="mt-2 px-1 text-[13px] text-silver">Add your height and age to get a daily calorie goal.</p>}
+    </section>
   );
 }
 
@@ -342,7 +335,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 function Row({ icon, label, children, chevron, danger }: { icon: React.ReactNode; label: string; children?: React.ReactNode; chevron?: boolean; danger?: boolean }) {
   return (
-    <div className={cx('flex min-h-[60px] items-center gap-3.5 rounded-[22px] px-3 py-2 text-left', danger && 'text-danger')}>
+    <div className={cx('flex min-h-[60px] items-center gap-3.5 rounded-3xl px-3 py-2 text-left', danger && 'text-danger')}>
       <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-full bg-raised', danger ? 'text-danger' : 'text-ink')}>{icon}</span>
       <span className="min-w-0 shrink font-semibold leading-snug">{label}</span>
       <span className="ml-auto flex min-w-0 shrink justify-end pl-2 text-right leading-snug">{children}</span>
@@ -386,7 +379,7 @@ function AccountCard() {
   return (
     <Group title="Account">
       <Row icon={<Cloud size={18} />} label="Signed in as">
-        <span className="max-w-[55%] truncate text-sm font-semibold text-silver">{session.user.email}</span>
+        <span className="truncate text-sm font-semibold text-silver">{session.user.email}</span>
       </Row>
       <SyncRow userId={session.user.id} />
       <PhoneRow saved={(session.user.user_metadata?.phone_number as string | undefined) ?? ''} />
@@ -496,19 +489,15 @@ function PreferencesCard({ onEdit }: { onEdit: () => void }) {
         <button onClick={onEdit} className="hit text-sm font-semibold text-accent">Edit</button>
       </div>
       <div className="card space-y-4 p-5">
-        {rows.map(([label, items, tone]) => (
+        {rows.filter(([, items]) => items.length).map(([label, items, tone]) => (
           <div key={label}>
             <p className="text-xs font-semibold uppercase tracking-wide text-dim">{label}</p>
-            {items.length ? (
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {items.map((i) => <span key={i} className={cx('rounded-full px-3 py-1 text-[13px] font-semibold', tone ? 'bg-danger/10 text-danger' : 'bg-raised')}>{i}</span>)}
               </div>
-            ) : (
-              <button onClick={onEdit} className="hit mt-1 text-sm text-silver">Not set — add</button>
-            )}
           </div>
         ))}
-        <p className="text-xs text-dim">Used for food suggestions, the coach, recipes, workouts and plans. Weight and other goals are in My goals.</p>
+        {rows.some(([, items]) => !items.length) && <button onClick={onEdit} className="flex min-h-11 items-center gap-2 text-[15px] font-semibold text-accent" data-testid="add-preferences"><Plus size={17} /> Add your food preferences</button>}
       </div>
     </section>
   );
@@ -596,20 +585,20 @@ function SettingsMenu({ isOwner }: { isOwner: boolean }) {
   return (
     <div className="mt-1 space-y-1.5" data-testid="settings-menu">
       {SETTINGS_SECTIONS.filter(([k]) => k !== 'admin' || isOwner).map(([k, label, sub]) => (
-        <Link key={k} to={`/settings?s=${k}`} className="flex items-center gap-3.5 rounded-[18px] bg-surface px-3.5 py-2 transition active:scale-[0.99]" style={{ boxShadow: 'var(--shadow)' }} data-testid="settings-row">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-raised">{SECTION_ICON[k]}</span>
-          <span className="min-w-0 flex-1"><span className="block text-[15.5px] font-semibold leading-snug">{label}</span><span className="block truncate text-[13.5px] leading-snug text-silver">{sub}</span></span>
+        <Link key={k} to={`/settings?s=${k}`} className="flex items-center gap-3.5 rounded-2xl bg-surface px-3.5 py-2 transition active:scale-[0.99]" style={{ boxShadow: 'var(--shadow)' }} data-testid="settings-row">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-raised">{SECTION_ICON[k]}</span>
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-snug">{label}</span><span className="block truncate text-[14px] leading-snug text-silver">{sub}</span></span>
           <ChevronRight size={20} className="shrink-0 text-silver" />
         </Link>
       ))}
       {accountsEnabled && session && (
         <button
           onClick={() => { if (confirm('Sign out? Your log is saved to your account and removed from this phone.')) signOut().catch((e) => alert((e as Error).message)); }}
-          className="flex w-full items-center gap-4 rounded-[20px] bg-surface px-4 py-3.5 text-left transition active:scale-[0.99]" style={{ boxShadow: 'var(--shadow)' }}
+          className="flex w-full items-center gap-4 rounded-3xl bg-surface px-4 py-3.5 text-left transition active:scale-[0.99]" style={{ boxShadow: 'var(--shadow)' }}
           data-testid="settings-signout"
         >
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-danger/10 text-danger"><LogOut size={20} /></span>
-          <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-snug text-danger">Sign out</span><span className="mt-0.5 block text-[14px] leading-snug text-silver">Your diary stays saved to your account</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-[17px] font-semibold leading-snug text-danger">Sign out</span><span className="mt-0.5 block text-[14px] leading-snug text-silver">Your diary stays saved to your account</span></span>
         </button>
       )}
       <VersionLine />

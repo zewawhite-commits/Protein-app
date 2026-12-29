@@ -1,8 +1,9 @@
 import { parseRoutineText } from '@/lib/liveWorkout';
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowLeft, Check, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
+import { Check, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { EXERCISE_LIBRARY, burnedKcal, type Routine, type RoutineExercise } from '@/lib/exercise';
 import { todayKey } from '@/lib/dates';
@@ -25,8 +26,8 @@ export default function Routines() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-4">
-        <button onClick={() => goBack(nav, '/train')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">My routines</h1>
+        <BackButton onClick={() => goBack(nav, '/train')} />
+        <h1 className="flex-1 page-title">My routines</h1>
       </header>
       <button onClick={() => setEditing('new')} className="btn-primary w-full"><Plus size={18} /> New routine</button>
       {routines.length === 0 && <p className="card mt-4 p-5 text-sm text-silver">Save the workouts you repeat (e.g. “Push day”, “Legs”) with sets, reps and weights. Then log a whole session in one tap.</p>}
@@ -69,8 +70,8 @@ function Editor({ initial, onDone }: { initial: Routine | null; onDone: () => vo
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-4">
-        <button onClick={onDone} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="text-[26px] font-extrabold tracking-tight">{initial ? 'Edit routine' : 'New routine'}</h1>
+        <BackButton onClick={onDone} />
+        <h1 className="page-title">{initial ? 'Edit routine' : 'New routine'}</h1>
       </header>
       {!initial && (
         <details className="card mb-4 p-4">
@@ -124,8 +125,8 @@ function LogSession({ routine, onDone }: { routine: Routine; onDone: () => void 
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-4">
-        <button onClick={onDone} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="text-[24px] font-extrabold tracking-tight">{routine.name}</h1>
+        <BackButton onClick={onDone} />
+        <h1 className="page-title">{routine.name}</h1>
       </header>
       <div className="card divide-y divide-line p-1.5">
         {routine.exercises.map((e, i) => (

@@ -4,8 +4,9 @@ import { IngredientAmount } from '@/components/IngredientAmount';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowLeft, Lock, Plus, Search, Trash2, Share2, TriangleAlert } from 'lucide-react';
+import { Lock, Plus, Search, Trash2, Share2, TriangleAlert } from 'lucide-react';
 import { useHasTier } from '@/lib/perks';
 import { useStore } from '@/store/useStore';
 import { useAllFoods, useFoodDb } from '@/lib/hooks';
@@ -227,8 +228,8 @@ export default function RecipeBuilder() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-4">
-        <button onClick={() => goBack(navigate, '/recipes')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">{existing ? 'Edit recipe' : base ? 'Make it your way' : params.get('plate') ? 'Build your plate' : 'Create a recipe'}</h1>
+        <BackButton onClick={() => goBack(navigate, '/recipes')} />
+        <h1 className="flex-1 page-title">{existing ? 'Edit recipe' : base ? 'Make it your way' : params.get('plate') ? 'Build your plate' : 'Create a recipe'}</h1>
         {existing && <button onClick={() => setShare(true)} className="chip !h-10"><Share2 size={15} /> Share</button>}
       </header>
       {existing && <ShareRecipeSheet food={existing} open={share} onClose={() => setShare(false)} />}
@@ -242,7 +243,7 @@ export default function RecipeBuilder() {
       {!existing && !base && <div className="mb-5" ref={(el) => { if (el && params.get('import') && !importScrolled.current) { importScrolled.current = true; el.scrollIntoView({ block: 'start' }); } }}><RecipeImport onImported={imported} /></div>}
       {check && <ImportAllergens lines={[...check.lines, ...check.unmatched, ...check.items.map((i) => i.name)]} />}
       {check && (check.unmatched.length > 0 || check.guessed.length > 0 || check.missing.length > 0 || check.note) && (
-        <div className="mb-5 rounded-[20px] bg-warn/15 p-4 text-sm">
+        <div className="mb-5 rounded-3xl bg-warn/15 p-4 text-sm">
           <p className="font-bold">Please check</p>
           {check.unmatched.length > 0 && <p className="mt-1">Not found, add these yourself below: {check.unmatched.join('; ')}</p>}
           {check.missing.length > 0 && <p className="mt-1"><b>Needs an amount</b> (the recipe doesn’t say how much — enter what you used, they’re at 0 g): {check.missing.join('; ')}</p>}
@@ -272,7 +273,7 @@ export default function RecipeBuilder() {
               <button onClick={() => { setItems((cur) => cur.filter((_, k) => k !== i)); setSwapping(null); }} className="grid h-9 w-9 place-items-center rounded-full text-dim" aria-label={`Remove ${it.name}`}><Trash2 size={16} /></button>
             </div>
             <IngredientAmount item={it} food={foodOf(it.foodId)} onChange={(v) => setItems((cur) => cur.map((x, k) => (k === i ? { ...x, ...v } : x)))} />
-            <p className="num mt-0.5 text-[12px] text-silver">
+            <p className="num mt-0.5 text-[13px] text-silver">
               {it.per100.kcal == null ? <span className="text-warn">no calorie data</span> : `${fmt((it.per100.kcal * it.grams) / 100)} kcal`} · {fmt((it.per100.protein * it.grams) / 100, 1)} g protein
               {it.per100.carbs != null && ` · ${fmt((it.per100.carbs * it.grams) / 100, 1)} g carbs`}{it.per100.fat != null && ` · ${fmt((it.per100.fat * it.grams) / 100, 1)} g fat`}
             </p>
@@ -373,7 +374,7 @@ export default function RecipeBuilder() {
               <input inputMode="decimal" value={dServ} onChange={(e) => setDServ(e.target.value.replace(/[^\d.,]/g, '').slice(0, 4))} className="field !h-10 !w-20 text-center" aria-label="Servings eaten" data-testid="servings-eaten" />
             </label>
             <p className="num text-[14px]">{fmt(servingGrams * nEat)} g · <b>{perServing(per100.kcal) == null ? '–' : fmt(perServing(per100.kcal)! * nEat)} kcal</b> · {perServing(per100.protein) == null ? '–' : fmt(perServing(per100.protein)! * nEat, 1)} g protein</p>
-            {dDate > todayKey() && <p className="text-[12px] text-dim">A future day is planned, not counted, until you say you ate it.</p>}
+            {dDate > todayKey() && <p className="text-[13px] text-dim">A future day is planned, not counted, until you say you ate it.</p>}
           </div>
         )}
         <button onClick={save} disabled={!valid || (!toRecipes && !toFoods && !toDiary) || (toDiary && (nEat <= 0 || !dMeal))} className={cx('btn-primary mt-4 w-full', saveAnyway && recipeHits.length > 0 && '!bg-danger !text-white')} data-testid="save-recipe">
@@ -392,7 +393,7 @@ function Choice({ on, set, icon, title, tag, testid }: { on: boolean; set: (v: b
   return (
     <button role="checkbox" aria-checked={on} onClick={() => { haptic(); set(!on); }} data-testid={testid} className={cx('flex items-start gap-3 rounded-2xl border-2 p-3 text-left transition', on ? 'border-accent bg-accent/8' : 'border-line bg-surface')}>
       <span className={cx('mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 text-[14px] font-bold', on ? 'border-accent bg-accent text-white' : 'border-line')}>{on ? '✓' : ''}</span>
-      <span className="min-w-0 flex-1"><span className="flex items-center gap-2 font-bold"><span className="text-accent">{icon}</span>{title}</span><span className="mt-1.5 inline-block rounded-full bg-accent/10 px-2 py-0.5 text-[12px] font-semibold text-accent">{tag}</span></span>
+      <span className="min-w-0 flex-1"><span className="flex items-center gap-2 font-bold"><span className="text-accent">{icon}</span>{title}</span><span className="mt-1.5 inline-block rounded-full bg-accent/10 px-2 py-0.5 text-[13px] font-semibold text-accent">{tag}</span></span>
     </button>
   );
 }
@@ -408,7 +409,7 @@ function SwapDelta({ from, to, servings }: { from: { grams: number; per100: Food
     return <span key={k} className={r > 0 ? 'text-ink' : r < 0 ? 'text-silver' : ''}>{label} {r > 0 ? '+' : ''}{r} {unit}</span>;
   };
   return (
-    <span className="num mt-0.5 flex flex-wrap gap-x-2 text-[12px] font-semibold text-accent" data-testid="swap-delta">
+    <span className="num mt-0.5 flex flex-wrap gap-x-2 text-[13px] font-semibold text-accent" data-testid="swap-delta">
       <span className="text-dim">Per serving:</span>{row('Calories', 'kcal', 'kcal')}{row('Protein', 'protein', 'g')}{row('Carbs', 'carbs', 'g')}{row('Fat', 'fat', 'g')}
     </span>
   );
@@ -428,7 +429,7 @@ function ImportAllergens({ lines }: { lines: string[] }) {
   return (
     <div className="mb-3 space-y-2" data-testid="import-allergens">
       {mine.length > 0 && (
-        <div role="alert" className="flex items-start gap-3 rounded-[20px] bg-danger/10 px-4 py-3 text-danger">
+        <div role="alert" className="flex items-start gap-3 rounded-3xl bg-danger/10 px-4 py-3 text-danger">
           <TriangleAlert size={18} className="mt-0.5 shrink-0" />
           <p className="text-[14px] font-semibold leading-snug">Contains {mine.join(', ').toLowerCase()}, on your avoid list.<span className="block font-normal opacity-90">Swap or remove those ingredients before you save or plan it.</span></p>
         </div>

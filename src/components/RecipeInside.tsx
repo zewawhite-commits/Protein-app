@@ -43,11 +43,11 @@ export function RecipeInside({ recipe, grams, onAdjust }: { recipe: RecipeDef; g
                   <li key={ing.foodId + i} className="flex items-center gap-2 py-2 text-[14px]">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{ing.name}</span>
-                      <span className="num block text-[12px] text-silver">{kcal != null ? `${fmt(kcal)} kcal` : 'kcal unknown'} · {fmt((ing.per100.protein * a) / 100, 1)} g protein</span>
+                      <span className="num block text-[13px] text-silver">{kcal != null ? `${fmt(kcal)} kcal` : 'kcal unknown'} · {fmt((ing.per100.protein * a) / 100, 1)} g protein</span>
                     </span>
                     <span className="relative">
                       <input inputMode="decimal" value={String(Math.round(a))} onChange={(e) => change(i, Number(e.target.value.replace(/[^\d.]/g, '')) || 0)} className="field !h-9 !w-20 pr-6 text-right text-[14px]" aria-label={`${ing.name} grams`} />
-                      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[12px] text-silver">g</span>
+                      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[13px] text-silver">g</span>
                     </span>
                   </li>
                 );

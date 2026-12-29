@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, ChevronLeft, ChevronRight, Dumbbell, History, Pause, Play, Plus, RefreshCw, Search, SkipForward, SlidersHorizontal, Timer, Trash2, Trophy, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronLeft, ChevronRight, Dumbbell, History, Pause, Play, Plus, RefreshCw, Search, SkipForward, SlidersHorizontal, Timer, Trash2, Trophy, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { CATEGORY_NAMES, LIBRARY, findExercise } from '@/data/exerciseLibrary';
 import { GuideBrowser, GuideSheet } from '@/components/ExerciseGuide';
@@ -95,8 +96,8 @@ function Start() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-4">
-        <button onClick={() => goBack(nav, '/train')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Workout</h1>
+        <BackButton onClick={() => goBack(nav, '/train')} />
+        <h1 className="flex-1 page-title">Workout</h1>
         <Link to="/train" className="chip !h-10"><BookOpen size={15} /> Workouts & exercises</Link>
       </header>
 
@@ -252,7 +253,7 @@ function Active({ w }: { w: ActiveWorkout }) {
                 {e.group && <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-bold text-white" title="Superset">{e.group}</span>}
                 <button onClick={() => setGuideFor({ name: e.name, key: e.key })} className="min-w-0 flex-1 text-left">
                   {e.block && e.block !== 'main' && <p className="text-[11px] font-bold uppercase tracking-wide text-silver">{e.block === 'warm_up' ? 'Warm-up' : 'Cool-down'}</p>}
-                  <p className="truncate text-[16px] font-bold text-accent">{e.name}</p>
+                  <p className="truncate text-[17px] font-bold text-accent">{e.name}</p>
                   <p className="text-xs text-silver">{[e.muscle, CATEGORY_LABEL[e.kind], e.tempo && `tempo ${e.tempo}`, e.rest != null && (e.rest ? `rest ${e.rest} s` : e.group ? 'no rest — next exercise' : '')].filter(Boolean).join(' · ')} · tap for how-to</p>
                 </button>
                 <ExerciseTimer k={e.key} seconds={e.kind === 'time' ? (e.sets.find((x) => !x.done)?.seconds ?? e.sets[0]?.seconds ?? (lib ? timedSeconds({ kind: lib.kind, level: lib.level, guide: lib }) : null) ?? 30) : null} />
@@ -291,7 +292,7 @@ function Active({ w }: { w: ActiveWorkout }) {
                       <div key={j}>
                       <div className={cx('mt-1.5 grid grid-cols-[2rem_1fr_4.2rem_4.2rem_2.5rem] items-center gap-2 rounded-xl px-1 py-1', s.done && 'bg-accent/10', on && !s.done && 'ring-2 ring-accent')}>
                         <button onClick={() => { haptic(); setFor({ type: nextSetType(s.type) }); }} aria-label={`Set ${j + 1} type: ${SET_TYPES[s.type ?? 'working'].label}. Tap to change`} title="Tap: warm-up, drop set, to failure"
-                          className={cx('num h-8 rounded-lg text-sm font-bold', s.type && s.type !== 'working' ? 'bg-accent/15 text-accent' : '')}>{s.type && s.type !== 'working' ? SET_TYPES[s.type].short : n}{s.side ? <span className="text-[10px]">{s.side === 'left' ? 'L' : 'R'}</span> : null}</button>
+                          className={cx('num h-8 rounded-lg text-sm font-bold', s.type && s.type !== 'working' ? 'bg-accent/15 text-accent' : '')}>{s.type && s.type !== 'working' ? SET_TYPES[s.type].short : n}{s.side ? <span className="text-[11px]">{s.side === 'left' ? 'L' : 'R'}</span> : null}</button>
                         <span className="num truncate text-xs text-silver">{p ? (p.seconds ? `${p.seconds}s` : `${p.weightKg ? `${p.weightKg}×` : ''}${p.reps ?? '–'}`) : '—'}</span>
                         <input inputMode="decimal" aria-label={`Set ${j + 1} kg`} value={s.weightKg ?? ''} placeholder={p?.weightKg ? String(p.weightKg) : '–'} onChange={(x) => update(e.key, (y) => ({ ...y, sets: y.sets.map((z, k) => (k === j ? { ...z, weightKg: Number(x.target.value.replace(',', '.')) || undefined } : z)) }))} className="field !h-9 !px-2 text-center" />
                         {e.kind === 'time'
@@ -321,7 +322,7 @@ function Active({ w }: { w: ActiveWorkout }) {
                     const next = { done: false, ...(last?.weightKg ? { weightKg: last.weightKg } : {}), ...(last?.reps ? { reps: last.reps } : {}), ...(last?.seconds ? { seconds: last.seconds } : {}) };
                     return { ...y, sets: [...y.sets, ...(y.sides ? [{ ...next, side: 'left' as const }, { ...next, side: 'right' as const }] : [next])] };
                   })} className="mt-2 w-full rounded-xl bg-raised py-2 text-sm font-semibold">+ Add set</button>
-                  <p className="mt-1.5 text-[12px] text-dim">Tap a set number for warm-up (W), drop set (D) or to failure (F). Warm-ups don’t count towards records.</p>
+                  <p className="mt-1.5 text-[13px] text-dim">Tap a set number for warm-up (W), drop set (D) or to failure (F). Warm-ups don’t count towards records.</p>
                 </div>
               )}
               <input value={e.note ?? ''} onChange={(x) => update(e.key, (y) => ({ ...y, note: x.target.value.slice(0, 200) }))} placeholder="Note (optional)" aria-label={`${e.name} note`} className="mt-2 w-full bg-transparent text-sm text-silver outline-none" />
@@ -426,7 +427,7 @@ function GuidePlayer({ w }: { w: ActiveWorkout }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-lg px-5" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }} data-testid="guide-player">
       <div className="card p-3">
-        <div className="flex items-center justify-between gap-2 text-[12px] font-semibold text-silver">
+        <div className="flex items-center justify-between gap-2 text-[13px] font-semibold text-silver">
           <span>Follow-along · step {g.index + 1} of {total}</span>
           <button onClick={() => { if (confirm('Turn off the follow-along timer? You can keep logging sets yourself.')) set((c) => ({ ...c, guide: undefined })); }} aria-label="Turn off follow-along timer" className="grid h-7 w-7 place-items-center rounded-full bg-raised"><X size={14} /></button>
         </div>
@@ -435,7 +436,7 @@ function GuidePlayer({ w }: { w: ActiveWorkout }) {
           {step.type === 'work' ? (ex?.kind === 'time' || !step.reps ? `${step.seconds} s` : `${step.reps} reps — about ${step.seconds} s${ex?.tempo ? `, tempo ${ex.tempo}` : ''}`) : nextEx ? `Next: ${nextEx.name}${nextWork?.reps ? ` × ${nextWork.reps}` : ''}` : 'Last one done next'}
         </p>
         <div className="mt-2 flex items-center gap-2">
-          <span className={cx('num w-16 text-[26px] font-extrabold tabular-nums', !auto && left === 0 && 'text-accent')} aria-label="Step time left">{clock(left)}</span>
+          <span className={cx('num w-16 text-[28px] font-extrabold tabular-nums', !auto && left === 0 && 'text-accent')} aria-label="Step time left">{clock(left)}</span>
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${Math.min(100, (left / Math.max(1, step.seconds)) * 100)}%` }} /></div>
         </div>
         <div className="mt-2 grid grid-cols-[auto_1fr_auto] gap-2">
@@ -471,7 +472,7 @@ function RestBar({ rest, restLength, onLength, onAdjust, onSkip }: { rest: { unt
       <div className="card p-3">
         {rest ? (
           <div className="flex items-center gap-2">
-            <span className="num w-16 text-[24px] font-extrabold tabular-nums" aria-label="Rest left">{clock(left)}</span>
+            <span className="num w-16 text-[22px] font-extrabold tabular-nums" aria-label="Rest left">{clock(left)}</span>
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${Math.min(100, (left / rest.total) * 100)}%` }} /></div>
             <button onClick={() => onAdjust(-15)} className="chip !h-9 !px-2.5 text-xs">−15</button>
             <button onClick={() => onAdjust(15)} className="chip !h-9 !px-2.5 text-xs">+15</button>

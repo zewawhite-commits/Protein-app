@@ -71,7 +71,7 @@ export function QuickCalories({ open, onClose, date = todayKey() }: { open: bool
         {([['kcal', 'Calories', 'kcal'], ['protein', 'Protein', 'g'], ['carbs', 'Carbs', 'g'], ['fat', 'Fat', 'g']] as const).map(([k, l, u]) => (
           <label key={k} className="rounded-2xl bg-raised px-3 py-2">
             <span className="block text-xs font-semibold text-silver">{l} ({u}){k === 'kcal' ? '' : ' · optional'}</span>
-            <input inputMode="decimal" autoFocus={k === 'kcal'} aria-label={l} className="num mt-0.5 w-full bg-transparent text-[20px] font-bold outline-none" placeholder="—" value={v[k]} onChange={(e) => setV((x) => ({ ...x, [k]: e.target.value.replace(/[^\d.,]/g, '').slice(0, 6) }))} />
+            <input inputMode="decimal" autoFocus={k === 'kcal'} aria-label={l} className="num mt-0.5 w-full bg-transparent text-[22px] font-bold outline-none" placeholder="—" value={v[k]} onChange={(e) => setV((x) => ({ ...x, [k]: e.target.value.replace(/[^\d.,]/g, '').slice(0, 6) }))} />
           </label>
         ))}
       </div>

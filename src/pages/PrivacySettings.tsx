@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useSession } from '@/lib/account';
 import { blockedList, getPrivacy, restrict, restrictedList, savePrivacy, unblock, DEFAULT_PRIVACY, type DmFrom, type Privacy } from '@/lib/dm';
 import { upsertMyProfile, type PublicProfile } from '@/lib/social';
@@ -63,8 +64,8 @@ export default function PrivacySettings() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-4">
-        <button onClick={() => goBack(nav, '/profile')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="flex-1 text-[24px] font-extrabold tracking-tight">Privacy &amp; security</h1>
+        <BackButton onClick={() => goBack(nav, '/profile')} />
+        <h1 className="flex-1 page-title">Privacy &amp; security</h1>
       </header>
       {session === null ? <div className="card p-5"><p className="mb-3 font-semibold">Sign in to manage your privacy</p><SignInButtons /></div> : !p ? <p className="flex justify-center text-silver"><Loader2 className="animate-spin" /></p> : (
         <div className="space-y-5">
@@ -88,7 +89,7 @@ export default function PrivacySettings() {
               <Toggle on={p.show_activity} label="Show my streak and activity" sub="Off: your streak isn’t shown on your profile or leaderboards" onChange={(v) => { void set({ show_activity: v }); if (!v) void upsertMyProfile({ streak: 0 }).catch(() => undefined); }} />
             </div>
           </section>
-          <p className="-mt-3 px-1 text-[12px] text-dim">Who you follow and who follows you is always private: nobody else can see those lists or counts.</p>
+          <p className="-mt-3 px-1 text-[13px] text-dim">Who you follow and who follows you is always private: nobody else can see those lists or counts.</p>
           <section>
             <p className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wide text-silver">Notifications</p>
             <div className="card divide-y divide-line p-1">
@@ -98,12 +99,12 @@ export default function PrivacySettings() {
           <section>
             <p className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wide text-silver">Blocked accounts</p>
             <div className="card p-1"><People list={blocked} empty="You haven’t blocked anyone." action="Unblock" onAction={async (id) => { try { await unblock(id); setBlocked((b) => (b ?? []).filter((x) => x.user_id !== id)); toast('Unblocked. They aren’t told.'); } catch (e) { toast((e as Error).message); } }} /></div>
-            <p className="mt-2 px-1 text-[12px] text-dim">Blocked people can’t message you, follow you, find you, or see or react to your posts. They’re never told.</p>
+            <p className="mt-2 px-1 text-[13px] text-dim">Blocked people can’t message you, follow you, find you, or see or react to your posts. They’re never told.</p>
           </section>
           <section>
             <p className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wide text-silver">Restricted accounts</p>
             <div className="card p-1"><People list={restricted} empty="No restricted accounts." action="Unrestrict" onAction={async (id) => { try { await restrict(id, false); setRestricted((b) => (b ?? []).filter((x) => x.user_id !== id)); toast('Unrestricted'); } catch (e) { toast((e as Error).message); } }} /></div>
-            <p className="mt-2 px-1 text-[12px] text-dim">A restricted person’s messages wait in Requests and they don’t see when you’ve read them.</p>
+            <p className="mt-2 px-1 text-[13px] text-dim">A restricted person’s messages wait in Requests and they don’t see when you’ve read them.</p>
           </section>
           <section>
             <p className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wide text-silver">Your data</p>

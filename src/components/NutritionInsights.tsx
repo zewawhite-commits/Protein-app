@@ -53,7 +53,7 @@ export function NutrientGaps() {
           </ul>
         </>
       )}
-      <p className="mt-3 text-[12px] leading-relaxed text-dim">{unknown > 0 && checked >= 5 ? `Left out: ${unknown} nutrient${unknown === 1 ? '' : 's'} most of your foods don’t list. ` : ''}Some foods don’t list every nutrient, so real intake can be higher. General information, not medical advice — if you think you’re deficient, talk to a doctor before taking supplements.</p>
+      <p className="mt-3 text-[13px] leading-relaxed text-dim">{unknown > 0 && checked >= 5 ? `Left out: ${unknown} nutrient${unknown === 1 ? '' : 's'} most of your foods don’t list. ` : ''}Some foods don’t list every nutrient, so real intake can be higher. General information, not medical advice — if you think you’re deficient, talk to a doctor before taking supplements.</p>
     </section>
   );
 }
@@ -91,7 +91,7 @@ export function TargetCheck() {
   }, [profile]);
   if (!warnings.length) return null;
   return (
-    <section role="note" className="mt-4 rounded-[22px] bg-warn/10 p-4 text-ink">
+    <section role="note" className="mt-4 rounded-3xl bg-warn/10 p-4 text-ink">
       <p className="flex items-center gap-2 font-semibold text-warn"><TriangleAlert size={17} /> Check your targets</p>
       <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[14px] leading-relaxed">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
       <Link to="/profile?edit=1" className="hit mt-2 inline-block text-[14px] font-semibold text-accent">Edit targets</Link>
@@ -124,7 +124,7 @@ export function PlantNutrients() {
                   <span className="num text-silver">{fmt(n.avg, n.avg < 10 ? 1 : 0)} / {fmt(n.target)} {n.unit} · {n.pct}%{n.known < 0.6 ? ' · partly unknown' : ''}</span>
                 </div>
                 <div className="mt-1 h-2 overflow-hidden rounded-full bg-raised"><div className={n.pct < 70 ? 'h-full rounded-full bg-amber-500' : 'h-full rounded-full bg-accent'} style={{ width: `${Math.min(100, n.pct)}%` }} /></div>
-                {n.key === 'vitB12' && level === 'vegan' && <p className="mt-1 text-[12px] text-dim">B12 comes almost only from animal foods, fortified foods (some plant milks, cereals, nutritional yeast) or supplements.</p>}
+                {n.key === 'vitB12' && level === 'vegan' && <p className="mt-1 text-[13px] text-dim">B12 comes almost only from animal foods, fortified foods (some plant milks, cereals, nutritional yeast) or supplements.</p>}
               </li>
             ))}
           </ul>

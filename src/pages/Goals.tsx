@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowLeft, Check, Pause, Play, Target, Trash2 } from 'lucide-react';
+import { CalendarCheck, Check, Drumstick, Dumbbell, Flame, Footprints, Gem, GlassWater, Pause, Play, Scale, Trash2, type LucideIcon } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { GOAL_INFO, GOAL_KINDS, GOAL_LIMITS, goalProgress, type GoalKind, type GoalSetting } from '@/lib/myGoals';
 import { ProfileForm } from '@/components/ProfileForm';
@@ -15,6 +16,8 @@ import { FOCUS, focusLabel } from '@/lib/focus';
  * Nothing is chosen for you. Each has its own target, period and (for weight) an optional date,
  * and can be paused, marked done or removed. Progress shows here and on the Progress tab.
  */
+const GOAL_ICON: Record<GoalKind, LucideIcon> = { weight: Scale, protein: Drumstick, calories: Flame, water: GlassWater, workouts: CalendarCheck, distance: Footprints, strength: Dumbbell, iron: Gem };
+
 export default function Goals() {
   const nav = useNavigate();
   const stored = useStore((s) => s.settings.goals);
@@ -26,11 +29,10 @@ export default function Goals() {
   const off = GOAL_KINDS.filter((k) => !goals[k]?.on);
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-28">
-      <header className="pt-safe flex items-center gap-3 pb-2">
-        <button onClick={() => goBack(nav, '/profile')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="text-[28px] font-extrabold tracking-tight">My goals</h1>
+      <header className="pt-safe flex items-center gap-3 pb-4">
+        <BackButton onClick={() => goBack(nav, '/profile')} />
+        <h1 className="page-title">My goals</h1>
       </header>
-      <p className="mb-4 px-1 text-sm text-silver">Choose what you want to work on. You can have several, or none. Weight is only one way to measure progress.</p>
       <FocusCard />
 
       {on.length > 0 && (
@@ -40,12 +42,11 @@ export default function Goals() {
       )}
 
       <p className="mb-2 mt-6 px-1 text-[15px] font-semibold">{on.length ? 'Add another goal' : 'Pick a goal'}</p>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
         {off.map((k) => (
-          <button key={k} onClick={() => { haptic(); setEditing(k); }} className="card p-4 text-left transition active:scale-[.98]">
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-accent/10 text-accent"><Target size={18} /></span>
-            <span className="mt-2.5 block font-bold">{GOAL_INFO[k].title}</span>
-            <span className="block text-[13px] text-silver">{GOAL_INFO[k].what}</span>
+          <button key={k} onClick={() => { haptic(); setEditing(k); }} className="card flex items-center gap-3 p-3.5 text-left transition active:scale-[.98]">
+            {(() => { const Icon = GOAL_ICON[k]; return <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><Icon size={18} /></span>; })()}
+            <span className="text-[15px] font-bold leading-snug">{GOAL_INFO[k].title}</span>
           </button>
         ))}
       </div>
@@ -66,7 +67,7 @@ function GoalCard({ kind, g, onEdit }: { kind: GoalKind; g: GoalSetting; onEdit:
           <p className="font-bold">{info.title}</p>
           <p className="text-[13px] text-silver">{p.target != null ? `${fmt(p.target, kind === 'water' ? 1 : 0)} ${info.unit}${info.period === 'day' ? ' a day' : info.period === 'week' ? ' a week' : ''}` : 'No target yet'}{g.deadline ? ` · by ${new Date(g.deadline).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}</p>
         </div>
-        {status && <span className={cx('shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold', g.done ? 'bg-accent text-white' : p.onTrack ? 'bg-accent/10 text-accent' : 'bg-raised text-silver')}>{status}</span>}
+        {status && <span className={cx('shrink-0 rounded-full px-2.5 py-1 text-[13px] font-semibold', g.done ? 'bg-accent text-white' : p.onTrack ? 'bg-accent/10 text-accent' : 'bg-raised text-silver')}>{status}</span>}
       </div>
       {pct != null && <div className="mt-3 h-2 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-accent" style={{ width: `${pct * 100}%` }} /></div>}
       <p className="num mt-2 text-[13px] text-silver">
@@ -183,7 +184,7 @@ export function GoalsSummary() {
   return (
     <section className="card mb-5 p-4">
       <div className="flex items-center justify-between">
-        <p className="text-[16px] font-bold">Your goals</p>
+        <p className="text-[17px] font-bold">Your goals</p>
         <button onClick={() => nav('/goals')} className="hit text-sm font-semibold text-accent">{on.length ? 'Manage' : 'Set goals'}</button>
       </div>
       {on.length === 0 ? <p className="mt-1 text-sm text-silver">Pick what you’re working on — weight, protein, water, workouts and more. Optional.</p> : (

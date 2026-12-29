@@ -21,10 +21,10 @@ export function EntryRow({ entry, onClick, deletable = true, compact, selected, 
   return (
     <div className="flex items-center" data-testid="entry-row">
     {onSelect && <button onClick={() => { haptic(); onSelect(); }} role="checkbox" aria-checked={!!selected} aria-label={`Select ${title}`} className={cx('ml-2 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2', selected ? 'border-accent bg-accent text-black' : 'border-line')}>{selected && <Check size={15} strokeWidth={3} />}</button>}
-    <button onClick={onSelect ?? onClick} className={cx('flex min-w-0 flex-1 items-center text-left transition active:scale-[.99] active:bg-raised/60', compact ? 'gap-3 rounded-[16px] px-3 py-2' : 'gap-4 rounded-[22px] p-3.5', entry.planned && 'opacity-60')}>
+    <button onClick={onSelect ?? onClick} className={cx('flex min-w-0 flex-1 items-center text-left transition active:scale-[.99] active:bg-raised/60', compact ? 'gap-3 rounded-2xl px-3 py-2' : 'gap-4 rounded-3xl p-3.5', entry.planned && 'opacity-60')}>
       <FoodVisual name={entry.food.name} category={lookup(entry.foodId)?.category} photoId={entry.photoId} fdcId={entry.food.fdcId} size={compact ? 36 : 56} />
       <div className="min-w-0 flex-1">
-        <p className={cx('font-bold leading-snug', compact ? 'truncate text-[15px]' : 'line-clamp-2 text-[16px]')}>{title}</p>
+        <p className={cx('font-bold leading-snug', compact ? 'truncate text-[15px]' : 'line-clamp-2 text-[17px]')}>{title}</p>
         <p className="num mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-silver">
           <StateBadge state={entry.food.state} className="shrink-0" />
           <span className="whitespace-nowrap">{fmt(entry.grams)} g</span>
@@ -37,7 +37,7 @@ export function EntryRow({ entry, onClick, deletable = true, compact, selected, 
       </div>
       <div className="text-right">
         <p className={cx('num font-bold leading-none', compact ? 'text-[15px]' : 'text-lg')}>{n.kcal == null ? '—' : fmt(n.kcal)}</p>
-        <p className="mt-1 text-[12px] font-semibold text-dim">kcal</p>
+        <p className="mt-1 text-[13px] font-semibold text-dim">kcal</p>
       </div>
     </button>
     {deletable && !onSelect && <button onClick={remove} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-dim transition active:bg-raised active:text-danger" aria-label={`Delete ${title}`}><Trash2 size={17} /></button>}

@@ -96,8 +96,12 @@
   .depth-track { box-shadow: inset 0 2px 3px rgb(0 0 0 / .14), inset 0 -1px 0 rgb(255 255 255 / .5); }
 
   .card { @apply bg-surface rounded-[24px]; box-shadow: var(--shadow); }
-  .tile { @apply bg-raised rounded-[20px]; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-6 h-14 text-[16px] font-bold transition active:scale-[.98] disabled:opacity-30 disabled:pointer-events-none; }
+  .tile { @apply bg-raised rounded-3xl; }
+  /* Titles: a screen opened from another screen, and a main tab. */
+  .page-title { @apply text-[22px] font-extrabold leading-tight tracking-tight; }
+  .tab-title { @apply text-[28px] font-extrabold leading-tight tracking-tight; }
+  .section-title { @apply text-[17px] font-bold; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-6 h-14 text-[17px] font-bold transition active:scale-[.98] disabled:opacity-30 disabled:pointer-events-none; }
   .btn-primary { @apply btn bg-primary text-on-primary; }
   .btn-ghost { @apply btn bg-raised text-ink; }
   .chip { @apply inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-raised text-sm font-semibold text-ink/70 whitespace-nowrap transition active:scale-[.97]; }

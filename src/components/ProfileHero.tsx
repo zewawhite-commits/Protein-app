@@ -79,7 +79,7 @@ export function ProfileHero({ onEdit }: { onEdit: () => void }) {
         <button onClick={onEdit} className="card grid w-full grid-cols-4 gap-2 p-4 text-center transition active:scale-[.99]">
           {([['Calories', targets?.kcal, ''], ['Protein', goal, 'g'], ['Carbs', targets?.carbs, 'g'], ['Fat', targets?.fat, 'g']] as const).map(([l, v, u]) => (
             <div key={l}>
-              <p className="num text-[18px] font-extrabold">{v == null ? '—' : `${fmt(v)}${u}`}</p>
+              <p className="num text-[17px] font-extrabold">{v == null ? '—' : `${fmt(v)}${u}`}</p>
               <p className="text-xs font-semibold text-silver">{l}</p>
             </div>
           ))}

@@ -286,7 +286,7 @@ function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey()
       <AllergyTextBanner what="plan" texts={plan.meals.flatMap((m) => [m.title, ...m.items.map((i) => `${i.name} ${i.localName}`)])} />
       <div className="card p-5">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-[19px] font-bold leading-snug">{plan.title}</p>
+          <p className="text-[17px] font-bold leading-snug">{plan.title}</p>
           {savedId ? (
             <button onClick={onDelete} className="chip !h-9 shrink-0" aria-label="Remove saved plan"><Trash2 size={15} /> Remove</button>
           ) : (
@@ -310,18 +310,18 @@ function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey()
       </div>
       {matched.map((m, i) => (
         <div key={i} className="card p-2" data-testid="plan-meal">
-          <p className="px-3 pb-1 pt-2.5 text-sm font-semibold text-silver">{MEAL_LABEL[m.meal]} · <span className="text-ink">{m.title}</span>{swap[i] && <span className="ml-1 text-[12px] text-accent">swapped</span>}</p>
+          <p className="px-3 pb-1 pt-2.5 text-sm font-semibold text-silver">{MEAL_LABEL[m.meal]} · <span className="text-ink">{m.title}</span>{swap[i] && <span className="ml-1 text-[13px] text-accent">swapped</span>}</p>
           {m.rows.map(({ it, food }, j) => <PlanRow key={j} item={it} food={food} onOpen={(f) => setOpen({ food: f, grams: it.grams })} />)}
           <div className="flex flex-wrap items-center gap-1.5 px-2 pb-2 pt-1">
-            {[0.5, 1, 1.5].map((k) => <button key={k} onClick={() => setScale((x) => ({ ...x, [i]: k }))} aria-pressed={(scale[i] ?? 1) === k} className={cx('chip !h-8 !px-2.5 text-[12px]', (scale[i] ?? 1) === k && 'chip-on')}>{k === 0.5 ? '½' : k === 1.5 ? '1½' : '1'}×</button>)}
-            <button onClick={() => void newIdea(i)} disabled={renewing !== null} className="chip !h-8 !px-2.5 text-[12px]" data-testid="plan-new-idea">{renewing === i ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} New idea{!plus && <span className="text-[10px] font-bold text-accent">PLUS</span>}</button>
-            <button onClick={() => swapMeal(i)} className="chip !h-8 !px-2.5 text-[12px]">Swap</button>
-            <button onClick={() => { setPq(''); setPicking(i); }} className="chip !h-8 !px-2.5 text-[12px]">Choose a recipe</button>
-            <button onClick={() => { const rows = m.rows.filter((r) => r.food); saveMeal(m.title, rows.map((r) => ({ foodId: r.food!.id, food: r.food!, grams: r.it.grams })) as never); toast('Saved to Saved meals'); }} className="chip !h-8 !px-2.5 text-[12px]">Save meal</button>
-            {done[i] ? <span className="ml-auto text-[12px] font-semibold text-good">{done[i] === 'log' ? 'Logged ✓' : 'In your plan ✓'}</span> : (
+            {[0.5, 1, 1.5].map((k) => <button key={k} onClick={() => setScale((x) => ({ ...x, [i]: k }))} aria-pressed={(scale[i] ?? 1) === k} className={cx('chip !h-8 !px-2.5 text-[13px]', (scale[i] ?? 1) === k && 'chip-on')}>{k === 0.5 ? '½' : k === 1.5 ? '1½' : '1'}×</button>)}
+            <button onClick={() => void newIdea(i)} disabled={renewing !== null} className="chip !h-8 !px-2.5 text-[13px]" data-testid="plan-new-idea">{renewing === i ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} New idea{!plus && <span className="text-[11px] font-bold text-accent">PLUS</span>}</button>
+            <button onClick={() => swapMeal(i)} className="chip !h-8 !px-2.5 text-[13px]">Swap</button>
+            <button onClick={() => { setPq(''); setPicking(i); }} className="chip !h-8 !px-2.5 text-[13px]">Choose a recipe</button>
+            <button onClick={() => { const rows = m.rows.filter((r) => r.food); saveMeal(m.title, rows.map((r) => ({ foodId: r.food!.id, food: r.food!, grams: r.it.grams })) as never); toast('Saved to Saved meals'); }} className="chip !h-8 !px-2.5 text-[13px]">Save meal</button>
+            {done[i] ? <span className="ml-auto text-[13px] font-semibold text-good">{done[i] === 'log' ? 'Logged ✓' : 'In your plan ✓'}</span> : (
               <>
-                <button onClick={() => addMeal(i, 'plan')} className="chip !h-8 !px-2.5 text-[12px]">Plan</button>
-                <button onClick={() => addMeal(i, 'log')} className="chip chip-on !h-8 !px-2.5 text-[12px]">I ate this</button>
+                <button onClick={() => addMeal(i, 'plan')} className="chip !h-8 !px-2.5 text-[13px]">Plan</button>
+                <button onClick={() => addMeal(i, 'log')} className="chip chip-on !h-8 !px-2.5 text-[13px]">I ate this</button>
               </>
             )}
           </div>
@@ -336,7 +336,7 @@ function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey()
             .slice(0, 25)
             .map((r) => (
               <li key={r.food.id}><button onClick={() => { const i = picking!; setSwap((x) => ({ ...x, [i]: { name: r.name, food: r.food, grams: r.food.portions?.[0]?.grams ?? 300 } })); setDone((x) => { const n = { ...x }; delete n[i]; return n; }); setPicking(null); haptic(); }} className="flex w-full items-center justify-between gap-3 py-3 text-left">
-                <span className="min-w-0"><span className="block truncate font-semibold">{r.name}</span>{r.mine && <span className="text-[12px] text-accent">My recipe</span>}</span>
+                <span className="min-w-0"><span className="block truncate font-semibold">{r.name}</span>{r.mine && <span className="text-[13px] text-accent">My recipe</span>}</span>
                 <span className="num shrink-0 text-[13px] text-silver">{fmt(((r.food.per100.kcal ?? 0) * (r.food.portions?.[0]?.grams ?? 300)) / 100)} kcal</span>
               </button></li>
             ))}
@@ -361,7 +361,7 @@ function PlanRow({ item, food, onOpen }: { item: PlanItem; food?: Food; onOpen: 
   const visualName = `${item.localName} ${item.name}`;
   if (!food) {
     return (
-      <Link to={`/add?q=${encodeURIComponent(item.searchQueries[0] ?? item.name)}`} className="flex items-center gap-3 rounded-[18px] p-2.5">
+      <Link to={`/add?q=${encodeURIComponent(item.searchQueries[0] ?? item.name)}`} className="flex items-center gap-3 rounded-2xl p-2.5">
         <FoodVisual name={visualName} size={46} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-semibold">{title}</p>
@@ -373,7 +373,7 @@ function PlanRow({ item, food, onOpen }: { item: PlanItem; food?: Food; onOpen: 
   }
   const n = nutrientsFor(food.per100, item.grams);
   return (
-    <button onClick={() => { haptic(); onOpen(food); }} className="flex w-full items-center gap-3 rounded-[18px] p-2.5 text-left transition active:bg-raised/60">
+    <button onClick={() => { haptic(); onOpen(food); }} className="flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition active:bg-raised/60">
       <FoodVisual name={visualName} category={food.category} size={48} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-semibold">{title}{title !== item.name && <span className="font-normal text-silver"> · {item.name}</span>}</p>

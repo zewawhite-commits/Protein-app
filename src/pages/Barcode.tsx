@@ -2,7 +2,8 @@ import { CreateFood } from '@/components/CreateFood';
 import { useStore } from '@/store/useStore';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Loader2, ScanBarcode } from 'lucide-react';
+import { BackButton } from '@/components/BackHeader';
+import { Loader2, ScanBarcode } from 'lucide-react';
 import { lookupBarcode } from '@/lib/foodSearch';
 import { todayKey } from '@/lib/dates';
 import type { Food } from '@/lib/types';
@@ -82,13 +83,13 @@ export default function Barcode() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-12">
       <header className="pt-safe flex items-center pb-4">
-        <button onClick={back} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
+        <BackButton onClick={back} />
       </header>
-      <h1 className="text-[30px] font-extrabold leading-tight tracking-tight">Scan a barcode</h1>
+      <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">Scan a barcode</h1>
       <p className="mt-1 text-[15px] text-silver">Point your camera at the barcode on the pack.</p>
       <Link to={`/snap?mode=label${location.search ? `&${location.search.slice(1)}` : ''}`} className="mt-2 inline-block text-[14px] font-semibold text-accent" data-testid="to-label">No barcode? Scan the nutrition label →</Link>
 
-      <div className="relative mt-5 aspect-[4/3] overflow-hidden rounded-[28px] bg-primary">
+      <div className="relative mt-5 aspect-[4/3] overflow-hidden rounded-3xl bg-primary">
         <video ref={videoRef} className="h-full w-full object-cover" muted playsInline />
         <div className="pointer-events-none absolute inset-x-10 top-1/2 h-24 -translate-y-1/2 rounded-2xl border-[3px] border-white/90" />
         {camera !== 'on' && (

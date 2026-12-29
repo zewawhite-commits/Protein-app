@@ -1,8 +1,9 @@
 import { WorkoutView } from '@/components/WorkoutView';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowLeft, Bookmark, BookmarkCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Copy, Dumbbell, Droplet, Moon, Pencil, Play, Plus, Scale, Search, Trash2, Utensils } from 'lucide-react';
+import { Bookmark, BookmarkCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Copy, Dumbbell, Droplet, Moon, Pencil, Play, Plus, Scale, Trash2, Utensils } from 'lucide-react';
 import { HowToPanel } from '@/components/HowTo';
 import { howTo } from '@/lib/exerciseHowTo';
 import type { Routine } from '@/lib/exercise';
@@ -16,6 +17,7 @@ import { MEAL_LABELS, MEAL_ORDER } from '@/lib/meals';
 import { nutrientsFor } from '@/lib/nutrition';
 import { todayKey } from '@/lib/dates';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
+import { SearchAndFilter, type FilterGroup } from '@/components/FilterMenu';
 import { ActivitySummary } from '@/components/Movement';
 import { haptic, toast } from '@/components/fx';
 import { ExerciseSearchAll, WorkoutLibrary } from '@/components/WorkoutLibrary';
@@ -51,25 +53,23 @@ export default function Train() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-24">
       <header className="pt-safe flex items-center gap-3 pb-3">
-        <button onClick={() => goBack(nav, '/coach')} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="flex-1 text-[26px] font-extrabold tracking-tight">Workouts</h1>
+        <BackButton onClick={() => goBack(nav, '/coach')} />
+        <h1 className="flex-1 page-title">Workouts</h1>
       </header>
       <Segmented<Tab> full value={tab} onChange={(v) => { haptic(); setParams({ tab: v }, { replace: true }); }} options={[{ value: 'workouts', label: 'Workouts' }, { value: 'exercises', label: 'Exercises' }, { value: 'saved', label: 'Saved' }, { value: 'history', label: 'History' }]} />
       {err && <p className="mt-4 text-sm text-silver">Couldn’t load exercises. Check your connection and try again.</p>}
       <div className="mt-4">
-        {tab === 'workouts' ? <><ActivitySummary date={todayKey()} /><AiPlanToggle /><LibrarySwitch all={all} /></> : tab === 'exercises' ? <ExercisesTab all={all} /> : tab === 'saved' ? <SavedTab all={all} /> : <HistoryTab />}
+        {tab === 'workouts' ? <><AiPlanToggle /><LibrarySwitch all={all} /></> : tab === 'exercises' ? <ExercisesTab all={all} /> : tab === 'saved' ? <SavedTab all={all} /> : <><ActivitySummary date={todayKey()} /><HistoryTab /></>}
       </div>
     </div>
   );
 }
 
-function Chips<T extends string | number>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: [T, string][]; label: string }) {
-  return (
-    <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-0.5 no-scrollbar" role="group" aria-label={label}>
-      {options.map(([v, l]) => <button key={String(v)} onClick={() => { haptic(); onChange(v); }} aria-pressed={value === v} className={cx('chip !h-9 shrink-0 text-[14px]', value === v && 'chip-on')}>{l}</button>)}
-    </div>
-  );
-}
+/** A pick-one filter for the panel; `any` is the value that means no filter. */
+const group = <T extends string | number>(title: string, options: [T, string][], value: T, any: T, onChange: (v: T) => void): FilterGroup => ({
+  title, options: options.filter(([v]) => v !== any).map(([v, l]) => [String(v), l]), value: value === any ? [] : [String(value)],
+  onChange: (v) => onChange(v.length ? options.find(([x]) => String(x) === v[0])![0] : any),
+});
 
 function Thumb({ ex, size = 64 }: { ex?: Exercise; size?: number }) {
   const [bad, setBad] = useState(false);
@@ -80,7 +80,7 @@ function Thumb({ ex, size = 64 }: { ex?: Exercise; size?: number }) {
   );
 }
 
-function WorkoutsTab({ all }: { all: Exercise[] | null }) {
+function WorkoutsTab({ all, extra }: { all: Exercise[] | null; extra: FilterGroup[] }) {
   const [time, setTime] = useState(0);
   const [level, setLevel] = useState<0 | 1 | 2 | 3>(0);
   const [kit, setKit] = useState<'' | Kit>('');
@@ -90,10 +90,13 @@ function WorkoutsTab({ all }: { all: Exercise[] | null }) {
   const list = WORKOUTS.filter((w) => (!time || w.minutes <= time) && (!level || w.level === level) && (!kit || w.kit === kit) && (!focus || w.focus === focus));
   return (
     <section aria-label="Ready-made workouts" className="space-y-3">
-      <Chips label="Time" value={time} onChange={setTime} options={[[0, 'Any time'], ...DURATIONS.map((d) => [d, `${d} min`] as [number, string])]} />
-      <Chips label="Focus" value={focus} onChange={setFocus} options={[['', 'All'], ...FOCI.map((f) => [f, f] as ['' | Focus, string])]} />
-      <Chips label="Equipment" value={kit} onChange={setKit} options={[['', 'Any equipment'], ...(Object.entries(KIT_NAMES) as ['' | Kit, string][])]} />
-      <Chips label="Level" value={level} onChange={setLevel} options={LEVELS} />
+      <SearchAndFilter title="Filter workouts" groups={[
+        ...extra,
+        group('Body part', FOCI.map((f) => [f, f] as ['' | Focus, string]), focus, '', setFocus),
+        group('Length', DURATIONS.map((d) => [d, `Up to ${d} min`] as [number, string]), time, 0, setTime),
+        group('Level', LEVELS, level, 0, setLevel),
+        group('Equipment', Object.entries(KIT_NAMES) as ['' | Kit, string][], kit, '', setKit),
+      ]} />
       <p className="px-1 text-xs text-silver">{list.length} workout{list.length === 1 ? '' : 's'}</p>
       <ul className="grid grid-cols-1 gap-2.5">
         {list.map((w) => (
@@ -101,7 +104,7 @@ function WorkoutsTab({ all }: { all: Exercise[] | null }) {
             <button onClick={() => { haptic(); setOpen(w); }} className="card flex w-full items-center gap-3 p-3 text-left transition active:scale-[.99]">
               <Thumb ex={w.moves.map(([n]) => findIn(all, n)).find((e) => e?.images.length)} size={72} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[16px] font-bold">{w.name}</span>
+                <span className="block truncate text-[17px] font-bold">{w.name}</span>
                 <span className="block text-[13px] text-silver">{w.minutes} min · {levelName(w.level)} · {KIT_NAMES[w.kit]}</span>
                 <span className="block text-[13px] text-silver">{w.focus} · {w.moves.length} exercise{w.moves.length === 1 ? '' : 's'}</span>
               </span>
@@ -165,32 +168,23 @@ function WorkoutSheet({ w, all, onClose }: { w: Workout | null; all: Exercise[] 
   );
 }
 
-/** Workouts tab: the 35,000-workout library (default) or the quick picks that also work offline. */
+/** Workouts tab: the 35,000-workout library, or the ones kept on the phone (picked in Filter, or when there's no connection). */
 function LibrarySwitch({ all }: { all: Exercise[] | null }) {
   const [params, setParams] = useSearchParams();
-  const src = params.get('src') === 'quick' || params.get('w') ? 'quick' : 'library';
-  const pick = (v: string) => { haptic(); const p = new URLSearchParams(params); if (v === 'quick') p.set('src', 'quick'); else p.delete('src'); setParams(p, { replace: true }); };
-  return (
-    <>
-      <div className="mb-3"><Segmented<string> full value={src} onChange={pick} options={[{ value: 'library', label: '35,000 workouts' }, { value: 'quick', label: 'Quick picks (offline)' }]} /></div>
-      {src === 'library' ? <WorkoutLibrary /> : <WorkoutsTab all={all} />}
-    </>
-  );
+  const quick = params.get('src') === 'quick' || !!params.get('w');
+  const pick = (on: boolean) => { const p = new URLSearchParams(params); p.delete('w'); if (on) p.set('src', 'quick'); else p.delete('src'); setParams(p, { replace: true }); };
+  const extra: FilterGroup[] = [{ title: 'Works without internet', options: [['quick', 'Quick picks']], value: quick ? ['quick'] : [], onChange: (v) => pick(!!v.length) }];
+  return quick ? <WorkoutsTab all={all} extra={extra} /> : <WorkoutLibrary extra={extra} onOffline={() => pick(true)} />;
 }
 
 function ExercisesTab({ all }: { all: Exercise[] | null }) {
   const [params, setParams] = useSearchParams();
   const every = params.get('src') === 'all';
-  const pick = (v: string) => { haptic(); const p = new URLSearchParams(params); if (v === 'all') p.set('src', 'all'); else p.delete('src'); setParams(p, { replace: true }); };
-  return (
-    <>
-      <div className="mb-3"><Segmented<string> full value={every ? 'all' : 'device'} onChange={pick} options={[{ value: 'device', label: 'With photos (offline)' }, { value: 'all', label: 'All 5,000' }]} /></div>
-      {every ? <ExerciseSearchAll /> : <DeviceExercises all={all} />}
-    </>
-  );
+  const extra: FilterGroup[] = [{ title: 'Exercise list', options: [['all', 'All 5,000 exercises']], value: every ? ['all'] : [], onChange: (v) => { const p = new URLSearchParams(params); if (v.length) p.set('src', 'all'); else p.delete('src'); setParams(p, { replace: true }); } }];
+  return every ? <ExerciseSearchAll extra={extra} /> : <DeviceExercises all={all} extra={extra} />;
 }
 
-function DeviceExercises({ all }: { all: Exercise[] | null }) {
+function DeviceExercises({ all, extra }: { all: Exercise[] | null; extra: FilterGroup[] }) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<'' | Category>('');
   const [eq, setEq] = useState('');
@@ -208,14 +202,13 @@ function DeviceExercises({ all }: { all: Exercise[] | null }) {
   const eqName = (k: string) => (EQUIP_NAMES as Record<string, string>)[k] ?? k.charAt(0).toUpperCase() + k.slice(1);
   return (
     <section aria-label="Exercise library" className="space-y-3">
-      <label className="relative block">
-        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-silver" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search exercises, e.g. squat, triceps" className="field !pl-11" aria-label="Search exercises" />
-      </label>
-      <Chips label="Body area" value={cat} onChange={setCat} options={[['', 'All'], ...(Object.entries(CATEGORY_NAMES) as ['' | Category, string][])]} />
-      <Chips label="Equipment" value={eq} onChange={setEq} options={[['', 'Any equipment'], ...equipment.map((k) => [k, eqName(k)] as [string, string])]} />
-      <Chips label="Level" value={level} onChange={setLevel} options={LEVELS} />
-      <Chips label="Type" value={kind} onChange={setKind} options={[['', 'Any type'], ['strength', 'Strength'], ['time', 'Timed & stretches'], ['cardio', 'Cardio']]} />
+      <SearchAndFilter q={q} setQ={setQ} placeholder="Search exercises" label="Search exercises" title="Filter exercises" groups={[
+        ...extra,
+        group('Body part', Object.entries(CATEGORY_NAMES) as ['' | Category, string][], cat, '', setCat),
+        group('Equipment', equipment.map((k) => [k, eqName(k)] as [string, string]), eq, '', setEq),
+        group('Level', LEVELS, level, 0, setLevel),
+        group('Type', [['strength', 'Strength'], ['time', 'Timed & stretches'], ['cardio', 'Cardio']] as [string, string][], kind, '', setKind),
+      ]} />
       <p className="px-1 text-xs text-silver">{all ? `${list.length} of ${all.length} exercises` : 'Loading exercises…'}</p>
       <ul className="divide-y divide-line">
         {list.slice(0, shown).map((e) => (
@@ -261,7 +254,7 @@ export function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: (
     <Sheet open onClose={onClose} title={ex.name}>
       {ex.images.length > 0 ? (
         <div>
-          <div className="relative overflow-hidden rounded-[22px] bg-raised" style={{ aspectRatio: '3 / 2' }}>
+          <div className="relative overflow-hidden rounded-3xl bg-raised" style={{ aspectRatio: '3 / 2' }}>
             <img src={ex.images[img]} alt={`${ex.name}: ${img === 0 ? 'start' : 'end'} position`} className="h-full w-full object-cover" />
             <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-semibold text-white">{img === 0 ? 'Start' : 'End'} position</span>
           </div>
@@ -317,12 +310,12 @@ function SavedTab({ all }: { all: Exercise[] | null }) {
   const copy = (r: Routine) => { saveRoutine({ name: `${r.name} (copy)`, exercises: r.exercises }); toast('Copied'); };
   return (
     <section aria-label="Saved" className="space-y-3">
-      <div className="flex items-center justify-between px-1"><h2 className="text-[18px] font-bold">My workouts</h2><button onClick={() => nav('/routines')} className="chip !h-9 text-[14px]"><Plus size={15} /> Create</button></div>
+      <div className="flex items-center justify-between px-1"><h2 className="text-[17px] font-bold">My workouts</h2><button onClick={() => nav('/routines')} className="chip !h-9 text-[14px]"><Plus size={15} /> Create</button></div>
       {routines.length === 0 && <p className="card p-4 text-[14px] text-silver">No saved workouts yet. Open any workout and tap Save, or create your own.</p>}
       {routines.map((r) => (
         <div key={r.id} className="card p-4" data-testid="saved-workout">
           <div className="flex items-start gap-1">
-            <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-bold">{r.name}</p><p className="text-[13px] text-silver">{r.exercises.length} exercise{r.exercises.length === 1 ? '' : 's'} · {r.exercises.slice(0, 3).map((x) => x.name).join(', ')}{r.exercises.length > 3 ? '…' : ''}</p></div>
+            <div className="min-w-0 flex-1"><p className="truncate text-[17px] font-bold">{r.name}</p><p className="text-[13px] text-silver">{r.exercises.length} exercise{r.exercises.length === 1 ? '' : 's'} · {r.exercises.slice(0, 3).map((x) => x.name).join(', ')}{r.exercises.length > 3 ? '…' : ''}</p></div>
             <button onClick={() => rename(r)} className="grid h-9 w-9 place-items-center rounded-full text-silver" aria-label={`Rename ${r.name}`}><Pencil size={16} /></button>
             <button onClick={() => copy(r)} className="grid h-9 w-9 place-items-center rounded-full text-silver" aria-label={`Copy ${r.name}`}><Copy size={16} /></button>
             <button onClick={() => { if (confirm(`Delete ${r.name}?`)) { removeRoutine(r.id); toast('Workout deleted'); } }} className="grid h-9 w-9 place-items-center rounded-full text-dim" aria-label={`Delete ${r.name}`}><Trash2 size={16} /></button>
@@ -333,7 +326,7 @@ function SavedTab({ all }: { all: Exercise[] | null }) {
           </div>
         </div>
       ))}
-      <h2 className="px-1 pt-3 text-[18px] font-bold">Saved exercises</h2>
+      <h2 className="px-1 pt-3 text-[17px] font-bold">Saved exercises</h2>
       {saved.length === 0 && <p className="card p-4 text-[14px] text-silver">{all ? 'Tap Save on any exercise to keep it here.' : 'Loading…'}</p>}
       <ul className="divide-y divide-line">
         {saved.map((e) => (
@@ -390,7 +383,7 @@ function HistoryTab() {
           <p className="flex items-center gap-2 font-bold"><CalendarDays size={16} /> {month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</p>
           <button onClick={() => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))} className="grid h-9 w-9 place-items-center rounded-full bg-raised" aria-label="Next month"><ChevronRight size={18} /></button>
         </div>
-        <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[12px] font-semibold text-dim">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i}>{d}</span>)}</div>
+        <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[13px] font-semibold text-dim">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i}>{d}</span>)}</div>
         <div className="mt-1 grid grid-cols-7 gap-1">
           {cells.map((d, i) => {
             if (!d) return <span key={i} />;

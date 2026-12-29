@@ -319,7 +319,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
       {/* Calories and macros for the amount chosen, right at the top so nobody has to scroll for them. */}
       <div className="rounded-2xl bg-surface px-4 py-3" style={{ boxShadow: 'var(--shadow)' }} data-testid="sheet-summary">
         <div className="flex items-baseline justify-between gap-2">
-          <p className="num text-[26px] font-extrabold leading-none">{n.kcal == null ? '—' : fmt(n.kcal)}<span className="ml-1 text-[15px] font-semibold text-silver">kcal</span></p>
+          <p className="num text-[28px] font-extrabold leading-none">{n.kcal == null ? '—' : fmt(n.kcal)}<span className="ml-1 text-[15px] font-semibold text-silver">kcal</span></p>
           <p className="num text-[13px] font-medium text-silver">for {fmt(g)} g</p>
         </div>
         <p className="mt-2 text-[11px] font-bold uppercase tracking-wide text-silver">Macros</p>
@@ -365,7 +365,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         {/* 1. Pick a unit: only the ones that fit this kind of food, then weight. */}
         <div className="mb-1 flex items-center justify-between px-1">
           <span className="text-[14px] font-semibold">How would you like to measure it?</span>
-          <span className="text-[12px] text-dim">{GROUP_NAMES[groupOf(food)]}</span>
+          <span className="text-[13px] text-dim">{GROUP_NAMES[groupOf(food)]}</span>
         </div>
         <div className="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 no-scrollbar" role="radiogroup" aria-label="Unit">
           {weightChip(weightUnits[0])}
@@ -406,7 +406,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
               {['¼', '½', '1', '1½', '2', '3'].map((c) => <button key={c} onClick={() => { haptic(); applyCount(c); }} className={cx('chip !h-8 !px-3 text-[13px]', Math.abs(qty - parseQty(c)) < 0.001 && count !== '' && 'chip-on')}>{c}</button>)}
             </div>
             <p className="num mt-3 text-center text-[15px] font-bold">= {fmt(g)} g</p>
-            <p className={cx('mx-auto mt-1 w-fit rounded-full px-2.5 py-0.5 text-center text-[12px] font-semibold', portion === ownPortion ? 'bg-raised text-silver' : portion.verified ? 'bg-accent/10 text-accent' : 'bg-warn/15 text-warn')}>
+            <p className={cx('mx-auto mt-1 w-fit rounded-full px-2.5 py-0.5 text-center text-[13px] font-semibold', portion === ownPortion ? 'bg-raised text-silver' : portion.verified ? 'bg-accent/10 text-accent' : 'bg-warn/15 text-warn')}>
               {portion === ownPortion ? 'Your own size' : portion.verified ? `Verified: ${fmt(portion.grams)} g each, from the food record` : `Estimated: about ${fmt(portion.grams)} g each. Weigh it or set your size`}
             </p>
             <label className="mx-auto mt-2 flex w-fit items-center gap-2 text-[13px] text-silver">Your own size<input inputMode="decimal" value={ownSize} onChange={(e) => { const v = e.target.value.replace(/[^\d.,]/g, ''); setOwnSize(v); const n2 = Number(v.replace(',', '.')); if (n2 > 0) { setPortionIdx(-1); setGrams(toUnit((qty || 1) * n2, unit)); } else setPortionIdx(0); }} className="field !h-9 !w-20 !px-2 text-center" aria-label="Your serving size in grams" placeholder="g" />g each</label>
@@ -478,7 +478,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
               return (
                 <button key={a.id} onClick={() => { haptic(); onSwitchFood(a); }} className="chip shrink-0 !bg-surface !text-ink" style={{ boxShadow: 'var(--shadow)' }}>
                   <span className="max-w-[12rem] truncate">{splitName(a.name).title}</span>
-                  <span className="num text-[12px] text-silver">{dp >= 0 ? '+' : ''}{fmt(dp, 1)}g protein · {dk >= 0 ? '+' : ''}{fmt(dk)} kcal</span>
+                  <span className="num text-[13px] text-silver">{dp >= 0 ? '+' : ''}{fmt(dp, 1)}g protein · {dk >= 0 ? '+' : ''}{fmt(dk)} kcal</span>
                 </button>
               );
             })}
@@ -493,7 +493,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
             {similar.map((a) => (
               <button key={a.id} onClick={() => { haptic(); onSwitchFood(a); }} className="chip shrink-0 !bg-surface !text-ink" style={{ boxShadow: 'var(--shadow)' }}>
                 <span className="max-w-[12rem] truncate">{splitName(a.name).title}</span>
-                <span className="num text-[12px] text-silver">{fmt(a.per100.protein, 0)}g protein · {a.per100.kcal != null ? `${fmt(a.per100.kcal)} kcal` : '– kcal'} /100 g</span>
+                <span className="num text-[13px] text-silver">{fmt(a.per100.protein, 0)}g protein · {a.per100.kcal != null ? `${fmt(a.per100.kcal)} kcal` : '– kcal'} /100 g</span>
               </button>
             ))}
           </div>
@@ -539,23 +539,23 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           </div>
           <div className="flex flex-col items-center">
             <Ring value={day.goal ? after / day.goal : 0} size={58} stroke={6} color="accent" track="raised">
-              <span className="num text-[12px] font-bold">{day.goal ? fmt(Math.min(999, (after / day.goal) * 100)) : 0}%</span>
+              <span className="num text-[13px] font-bold">{day.goal ? fmt(Math.min(999, (after / day.goal) * 100)) : 0}%</span>
             </Ring>
-            <span className="mt-1 text-center text-[12px] font-medium leading-tight text-silver">today’s protein{g > 0 ? ' with this' : ' so far'}</span>
+            <span className="mt-1 text-center text-[13px] font-medium leading-tight text-silver">today’s protein{g > 0 ? ' with this' : ' so far'}</span>
           </div>
         </div>
-        <p className="mt-4 text-[12px] font-bold uppercase tracking-wide text-silver">Macros</p>
+        <p className="mt-4 text-[13px] font-bold uppercase tracking-wide text-silver">Macros</p>
         <div className="mt-1.5 grid grid-cols-4 gap-2 text-center">
           {([['Protein', n.protein, 'protein'], ['Carbs', n.carbs, 'carbs'], ['Fat', n.fat, 'fat'], ['Fibre', n.fiber, 'fiber']] as const).map(([l, v, c]) => (
             <div key={l} className="rounded-2xl bg-raised px-1 py-2">
               <span className={cx('mx-auto mb-1 block h-1.5 w-5 rounded-full', MACRO_COLOR[c])} />
-              {c !== 'fiber' && split && <p className="num text-[12px] font-semibold text-silver" title="Share of this food’s calories">{Math.round(split[c] * 100)}% kcal</p>}
-              <p className="num text-[15px] font-bold">{v == null ? '—' : fmt(v, v < 10 ? 1 : 0)}<span className="text-[12px] text-silver">g</span></p>
-              <p className="text-[12px] text-silver">{l}</p>
+              {c !== 'fiber' && split && <p className="num text-[13px] font-semibold text-silver" title="Share of this food’s calories">{Math.round(split[c] * 100)}% kcal</p>}
+              <p className="num text-[15px] font-bold">{v == null ? '—' : fmt(v, v < 10 ? 1 : 0)}<span className="text-[13px] text-silver">g</span></p>
+              <p className="text-[13px] text-silver">{l}</p>
             </div>
           ))}
         </div>
-        {split && <p className="mt-2 text-center text-[12px] text-dim">“% kcal” is how much of this food’s calories come from each — not your daily goal.</p>}
+        {split && <p className="mt-2 text-center text-[13px] text-dim">“% kcal” is how much of this food’s calories come from each — not your daily goal.</p>}
         {alcohol != null && <p className="mt-2 rounded-2xl bg-raised px-3 py-2 text-center text-[13px] text-silver"><b className="num text-ink">{fmt((alcohol * g) / 100, 1)} g alcohol</b> · about {fmt((alcohol * 7 * g) / 100)} kcal of this. Worked out from the calories (7 kcal per gram); the food tables don’t list it.</p>}
         <DayWithThis add={n} date={date} entry={entry} />
         {!showMore && <PriorityGlance priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((k) => [k, scale(per100[k] ?? null, g)]))} />}
@@ -570,7 +570,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         {showMore && (
           <div className="mt-1 animate-fade">
             <GroupedNutrientList compact priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((k) => [k, scale(per100[k] ?? null, g)]))} />
-            <p className="mt-2 text-[12px] text-dim">% of the daily value (US FDA reference for adults).</p>
+            <p className="mt-2 text-[13px] text-dim">% of the daily value (US FDA reference for adults).</p>
           </div>
         )}
       </div>
@@ -609,7 +609,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
 
       {/* Photo */}
       {photoUrl ? (
-        <div className="relative overflow-hidden rounded-[28px]">
+        <div className="relative overflow-hidden rounded-3xl">
           <img src={photoUrl} alt="Food" className="h-44 w-full object-cover" />
           <button onClick={removePhoto} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/60 text-white backdrop-blur" aria-label="Remove photo">
             <Trash2 size={16} />
@@ -635,7 +635,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
       {/* Source */}
       <div>
         {(() => { const q = dataQuality(food); return (
-          <p className={cx('mb-1 flex items-center justify-center gap-1.5 text-center text-[12px] font-semibold', q.level === 'measured' ? 'text-accent' : 'text-silver')}>
+          <p className={cx('mb-1 flex items-center justify-center gap-1.5 text-center text-[13px] font-semibold', q.level === 'measured' ? 'text-accent' : 'text-silver')}>
             <span className={cx('h-2 w-2 rounded-full', q.level === 'measured' ? 'bg-accent' : q.level === 'calculated' ? 'bg-[#E9B949]' : 'bg-silver')} />
             {q.text}{q.missing > 0 ? ` · ${q.missing} nutrient${q.missing > 1 ? 's' : ''} not listed` : ''}
           </p>
@@ -800,7 +800,7 @@ function DayWithThis({ add, date, entry }: { add: { kcal: number | null; protein
   ];
   return (
     <div className="mt-4 rounded-2xl bg-raised px-4 py-3">
-      <p className="mb-2 text-[12px] font-semibold text-silver">{date === todayKey() ? 'Today' : 'This day'} with this food · eaten / daily target</p>
+      <p className="mb-2 text-[13px] font-semibold text-silver">{date === todayKey() ? 'Today' : 'This day'} with this food · eaten / daily target</p>
       <div className="space-y-1.5">
         {rows.filter(([, , target]) => target).map(([l, v, target, u]) => {
           const pct = Math.min(1, v / target!); const left = target! - v;
@@ -841,7 +841,7 @@ function LibraryActions({ food, onEdit, onClose }: { food: Food; onEdit: () => v
   };
   return (
     <div className="mt-2 rounded-2xl bg-raised p-2" data-testid="library-actions">
-      <p className="px-2 pb-1 text-[12px] font-semibold text-silver">{isRecipe ? 'In My recipes' : 'In My foods'}</p>
+      <p className="px-2 pb-1 text-[13px] font-semibold text-silver">{isRecipe ? 'In My recipes' : 'In My foods'}</p>
       <div className="flex flex-wrap gap-1.5">
         {isRecipe ? <Link to={`/recipe?id=${encodeURIComponent(own.id)}`} onClick={onClose} className="chip !h-8 !px-3 text-[13px]">Edit recipe</Link>
           : <button onClick={onEdit} className="chip !h-8 !px-3 text-[13px]">Edit</button>}

@@ -54,12 +54,11 @@ export function WorldFoods({ onSearch }: { onSearch: (q: string) => void }) {
 
   return (
     <section className="mb-5">
-      <p className="mb-2.5 px-1 text-[15px] font-semibold">Popular</p>
       <div className="-mx-5 flex gap-3 overflow-x-auto px-5 pb-1 no-scrollbar">
         {items.map((w) => {
           return (
             <button key={w.label} onClick={() => { haptic(); onSearch(w.q); }} className="w-24 shrink-0 text-left transition active:scale-95">
-              <div className="overflow-hidden rounded-[22px]" style={{ boxShadow: 'var(--shadow)' }}>
+              <div className="overflow-hidden rounded-3xl" style={{ boxShadow: 'var(--shadow)' }}>
                 <FoodVisual name={w.label} size={96} />
               </div>
               <p className="mt-1.5 truncate text-sm font-semibold">{w.label}</p>

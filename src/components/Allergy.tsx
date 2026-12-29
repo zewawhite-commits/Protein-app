@@ -25,7 +25,7 @@ export function AllergyBanner({ food, className }: { food: Named; className?: st
   const avoid = useAvoid();
   const traces = useMemo(() => foodTraces(food, avoid), [food, avoid]);
   if (!hits.length && traces.length) return (
-    <div role="alert" className={cx('flex items-start gap-3 rounded-[20px] bg-warn/15 px-4 py-3', className)} data-testid="allergy-traces">
+    <div role="alert" className={cx('flex items-start gap-3 rounded-3xl bg-warn/15 px-4 py-3', className)} data-testid="allergy-traces">
       <TriangleAlert size={18} className="mt-0.5 shrink-0 text-warn" />
       <p className="text-[14px] font-semibold leading-snug">
         The label says it may contain traces of {traces.join(', ').toLowerCase()} (cross-contact).
@@ -35,7 +35,7 @@ export function AllergyBanner({ food, className }: { food: Named; className?: st
   );
   if (!hits.length) return null;
   return (
-    <div role="alert" className={cx('flex items-start gap-3 rounded-[20px] bg-danger/10 px-4 py-3 text-danger', className)}>
+    <div role="alert" className={cx('flex items-start gap-3 rounded-3xl bg-danger/10 px-4 py-3 text-danger', className)}>
       <TriangleAlert size={18} className="mt-0.5 shrink-0" />
       <p className="text-[14px] font-semibold leading-snug">
         May contain {hits.join(', ').toLowerCase()} — on your avoid list.
@@ -50,7 +50,7 @@ export function AllergyTag({ food }: { food: Named }) {
   const hits = useAllergens(food);
   if (!hits.length) return null;
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-danger/10 px-2 py-0.5 text-[12px] font-semibold text-danger" title={`May contain ${hits.join(', ')}`}>
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-danger/10 px-2 py-0.5 text-[13px] font-semibold text-danger" title={`May contain ${hits.join(', ')}`}>
       <TriangleAlert size={12} /> {hits[0]}{hits.length > 1 ? ` +${hits.length - 1}` : ''}
     </span>
   );
@@ -62,7 +62,7 @@ export function AllergyTextBanner({ texts, what, className }: { texts: string[];
   const hits = useMemo(() => allergensInAll(texts, avoid), [texts, avoid]);
   if (!hits.length) return null;
   return (
-    <div role="alert" className={cx('flex items-start gap-3 rounded-[20px] bg-danger/10 px-4 py-3 text-danger', className)}>
+    <div role="alert" className={cx('flex items-start gap-3 rounded-3xl bg-danger/10 px-4 py-3 text-danger', className)}>
       <TriangleAlert size={18} className="mt-0.5 shrink-0" />
       <p className="text-[14px] font-semibold leading-snug">
         This {what} may contain {hits.join(', ').toLowerCase()}, which is on your avoid list.

@@ -24,7 +24,7 @@ export function SharedRecipeCard({ recipe, readOnly }: { recipe: SharedRecipe; r
   const serving = recipe.cookedGrams / Math.max(1, recipe.servings);
   const per = (k: string) => { const v = recipe.per100[k]; return v == null ? null : (v * serving) / 100; };
   return (
-    <div className="mx-4 mt-3 rounded-[20px] bg-raised p-4">
+    <div className="mx-4 mt-3 rounded-3xl bg-raised p-4">
       <p className="flex items-center gap-2 font-bold"><ChefHat size={17} className="text-accent" /> {recipe.name}</p>
       <p className="num mt-1 text-sm text-silver">Per serving ({fmt(serving)} g): {per('kcal') != null ? `${fmt(per('kcal')!)} kcal · ` : ''}{fmt(per('protein') ?? 0)} g protein · {recipe.servings} servings{recipe.by ? ` · by @${recipe.by}` : ''}</p>
       {open && (

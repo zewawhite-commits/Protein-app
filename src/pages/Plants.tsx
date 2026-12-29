@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowLeft, ChevronRight, Loader2, Search } from 'lucide-react';
+import { ChevronRight, Loader2, Search } from 'lucide-react';
 import { useAllFoods, useDay } from '@/lib/hooks';
 import { closeGap, regionFor, stapleProteins } from '@/lib/plantCoach';
 
@@ -42,8 +43,8 @@ export default function Plants() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-3">
-        <button onClick={() => goBack(nav)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back"><ArrowLeft size={20} /></button>
-        <h1 className="text-[24px] font-extrabold tracking-tight">Plant-based</h1>
+        <BackButton onClick={() => goBack(nav)} />
+        <h1 className="page-title">Plant-based</h1>
       </header>
       <Segmented<Tab> full value={tab} onChange={setTab} options={[{ value: 'coach', label: 'Coach' }, { value: 'protein', label: 'Protein' }, { value: 'dishes', label: 'Dishes' }, { value: 'guide', label: 'Guide' }]} />
       {!foods && tab !== 'guide' ? <p className="mt-8 flex items-center justify-center gap-2 text-sm text-silver"><Loader2 size={16} className="animate-spin" /> Loading foods…</p>
@@ -63,7 +64,7 @@ function Row({ food, line, onPick }: { food: Food; line: React.ReactNode; onPick
       <FoodVisual name={food.name} category={food.category} size={44} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-semibold">{title}</span>
-        {detail && <span className="block truncate text-[12px] text-dim">{detail}</span>}
+        {detail && <span className="block truncate text-[13px] text-dim">{detail}</span>}
         <span className="block text-[13px] text-silver">{line}</span>
       </span>
     </button>
@@ -204,7 +205,7 @@ function Guide({ onTab }: { onTab: (t: Tab) => void }) {
       <p className="text-[14px] leading-relaxed text-silver">A short beginner’s guide to eating vegan or vegetarian. General information, not medical advice.</p>
       {GUIDE.map(([q, a], i) => (
         <div key={q} className="card overflow-hidden">
-          <button onClick={() => setOpen(open === i ? -1 : i)} className="flex w-full items-center justify-between gap-3 p-4 text-left text-[16px] font-bold" aria-expanded={open === i}>{q}<span className="text-dim">{open === i ? '−' : '+'}</span></button>
+          <button onClick={() => setOpen(open === i ? -1 : i)} className="flex w-full items-center justify-between gap-3 p-4 text-left text-[17px] font-bold" aria-expanded={open === i}>{q}<span className="text-dim">{open === i ? '−' : '+'}</span></button>
           {open === i && <p className="px-4 pb-4 text-[15px] leading-relaxed text-silver">{a}</p>}
         </div>
       ))}

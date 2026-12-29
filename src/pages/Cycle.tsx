@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowLeft, Check, Trash2 } from 'lucide-react';
+import { Check, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { addDays, todayKey, weekOf } from '@/lib/dates';
 import { SYMPTOMS, avgCycle, cycleStatus, missingEnd, ongoingPeriod, periodLastDay, type CycleSettings, type Flow, type Period } from '@/lib/cycle';
@@ -62,8 +63,8 @@ export default function Cycle() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-28">
       <header className="pt-safe flex items-center gap-3 pb-2">
-        <button onClick={() => goBack(nav, '/profile')} className="-ml-2 grid h-11 w-11 place-items-center rounded-full active:bg-raised" aria-label="Back"><ArrowLeft size={22} /></button>
-        <h1 className="text-[28px] font-extrabold tracking-tight">Period tracker</h1>
+        <BackButton onClick={() => goBack(nav, '/profile')} />
+        <h1 className="page-title">Period tracker</h1>
       </header>
       {!on ? (
         <div className="card p-5" data-testid="cycle-intro">
@@ -83,7 +84,7 @@ export default function Cycle() {
                 const est = !inP && status.nextStart && d >= status.nextStart && d <= addDays(status.nextStart, 4);
                 return (
                   <div key={d}>
-                    <p className="text-[12px] text-dim">{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}</p>
+                    <p className="text-[13px] text-dim">{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}</p>
                     <p className={cx('mx-auto mt-1 grid h-9 w-9 place-items-center rounded-full text-[14px] font-semibold', inP ? 'bg-[#F472B6] text-black' : est ? 'border border-dashed border-[#F472B6] text-[#F472B6]' : 'bg-raised', d === today && 'ring-2 ring-ink/60')}>{Number(d.slice(8))}</p>
                   </div>
                 );

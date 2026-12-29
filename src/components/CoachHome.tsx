@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, ArchiveRestore, BarChart3, Refrigerator, Repeat, Wallet, CalendarDays, ChefHat, Copy, Dumbbell, FolderOpen, Footprints, GraduationCap, MoreHorizontal, Pencil, RefreshCw, Search, Shuffle, Sparkles, Trash2, Utensils, UtensilsCrossed, Wand2, X } from 'lucide-react';
+import { Archive, ArchiveRestore, BarChart3, Refrigerator, Repeat, Wallet, CalendarDays, ChefHat, ChevronDown, ImagePlus, Copy, Dumbbell, FolderOpen, Footprints, GraduationCap, MoreHorizontal, Pencil, RefreshCw, Search, Shuffle, Sparkles, Trash2, Utensils, UtensilsCrossed, Wand2, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useDay } from '@/lib/hooks';
 import { todayKey } from '@/lib/dates';
@@ -29,9 +29,9 @@ export function CoachSnapshot() {
     <section className="card grid grid-cols-4 divide-x divide-line p-3" data-testid="coach-snapshot" aria-label="Today so far">
       {cells.map((c) => (
         <div key={c.label} className="min-w-0 px-1.5 text-center">
-          <p className="text-[12px] text-silver">{c.label}</p>
+          <p className="text-[13px] text-silver">{c.label}</p>
           <p className="num truncate text-[17px] font-bold leading-tight">{c.value}</p>
-          {c.sub && <p className="truncate text-[11.5px] text-dim">{c.sub}</p>}
+          {c.sub && <p className="truncate text-[11px] text-dim">{c.sub}</p>}
         </div>
       ))}
     </section>
@@ -39,30 +39,32 @@ export function CoachSnapshot() {
 }
 
 type Help = 'meal' | 'workout' | 'day' | 'progress' | 'eat';
-const HELP: { id: Help; title: string; note: string; icon: typeof Utensils }[] = [
-  { id: 'meal', title: 'Create a meal plan', note: 'Days of meals built around your goal', icon: CalendarDays },
-  { id: 'workout', title: 'Create a workout plan', note: 'Training that fits your week', icon: Dumbbell },
-  { id: 'day', title: 'Plan my day', note: 'What to eat for the rest of today', icon: Wand2 },
-  { id: 'progress', title: 'Review my progress', note: 'How the last weeks went', icon: BarChart3 },
-  { id: 'eat', title: 'What can I eat?', note: 'Ideas that fit what’s left today', icon: Utensils },
+const HELP: { id: Help; title: string; icon: typeof Utensils }[] = [
+  { id: 'meal', title: 'Create a meal plan', icon: CalendarDays },
+  { id: 'workout', title: 'Create a workout plan', icon: Dumbbell },
+  { id: 'day', title: 'Plan my day', icon: Wand2 },
+  { id: 'progress', title: 'Review my progress', icon: BarChart3 },
+  { id: 'eat', title: 'What can I eat?', icon: Utensils },
 ];
 
 const GOALS = ['Lose body fat', 'Build muscle', 'Maintain my weight', 'Eat healthier', 'Improve my nutrition'] as const;
 const STYLES = ['High protein', 'Balanced meals', 'Budget-friendly', 'Dishes from around the world', 'Quick & easy meals'] as const;
 const LENGTHS = [1, 3, 7, 14, 30] as const;
 
-/** "What would you like help with?" + "Let's personalise it" (the Coach prototype). */
-export function CoachHelp({ onAsk }: { onAsk: (q: string) => void }) {
+/** One list of things Coach can do: the main five, and the rest under "More ideas". A meal plan asks its three questions in a panel. */
+export function CoachHelp({ onAsk, onStart, onPhoto }: { onAsk: (q: string) => void; onStart: (q: string) => void; onPhoto: () => void }) {
+  const [more, setMore] = useState(false);
+  const canEditPlan = useStore((s) => s.savedPlans.length > 0);
   const nav = useNavigate();
   const [goals, setGoals] = useState<string[]>([]);
   const [styles, setStyles] = useState<string[]>([]);
   const [days, setDays] = useState<number>(7);
   const [custom, setCustom] = useState('');
-  const [what, setWhat] = useState<Help>('meal');
+  const [planning, setPlanning] = useState(false);
 
   function pick(id: Help) {
     haptic();
-    if (id === 'meal') { setWhat('meal'); document.getElementById('coach-personalise')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (id === 'meal') { setPlanning(true); return; }
     if (id === 'workout') { nav('/coach?view=workouts'); return; }
     if (id === 'day') return onAsk('Plan the rest of my day: what should I eat for my next meals so I hit my targets?');
     if (id === 'progress') return onAsk('Review my progress over the last few weeks: what’s going well, why have my weight and intake moved, and what should I change?');
@@ -86,16 +88,27 @@ export function CoachHelp({ onAsk }: { onAsk: (q: string) => void }) {
         <div className="grid grid-cols-2 gap-2.5" data-testid="coach-help">
           {HELP.map((h, i) => (
             <button key={h.id} onClick={() => pick(h.id)} data-testid={`help-${h.id}`}
-              className={cx('card flex items-start gap-3 p-3.5 text-left active:scale-[0.98]', i === HELP.length - 1 && 'col-span-2', h.id === what && h.id === 'meal' && 'ring-1 ring-accent/50')}>
+              className={cx('card flex items-center gap-3 p-3.5 text-left active:scale-[0.98]', i === HELP.length - 1 && 'col-span-2')}>
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><h.icon size={17} /></span>
-              <span className="min-w-0"><span className="block text-[14.5px] font-semibold leading-snug">{h.title}</span></span>
+              <span className="min-w-0"><span className="block text-[15px] font-semibold leading-snug">{h.title}</span></span>
             </button>
           ))}
         </div>
       </section>
 
-      <section id="coach-personalise" className="card p-4" data-testid="coach-personalise">
-        <h2 className="text-[17px] font-bold">Let’s personalise it</h2>
+      {more ? (
+        <section data-testid="coach-more">
+          <h2 className="section-title mb-2">More ideas</h2>
+          <div className="flex flex-wrap gap-2">
+            {canEditPlan && <button onClick={() => onStart('Change my meal plan: ')} className="chip !bg-surface" data-testid="starter-plan-edit">Change my meal plan</button>}
+            <button onClick={onPhoto} className="chip !bg-surface"><ImagePlus size={16} /> Send a photo of a meal</button>
+            {MORE.map((m) => <button key={m.title} onClick={() => { haptic(); (m.ask.endsWith(' ') ? onStart : onAsk)(m.ask); }} className="chip !bg-surface"><m.icon size={16} className="text-accent" /> {m.title}</button>)}
+          </div>
+        </section>
+      ) : <button onClick={() => { haptic(); setMore(true); }} className="flex min-h-11 w-full items-center justify-center gap-1.5 text-[15px] font-semibold text-accent" data-testid="coach-more-open">More ideas <ChevronDown size={17} /></button>}
+
+      <Sheet open={planning} onClose={() => setPlanning(false)} title="Your meal plan">
+      <section data-testid="coach-personalise">
         <p className="mt-3 text-[13px] font-semibold text-silver">Your goals <span className="font-normal">(pick any)</span></p>
         <div className="mt-1.5 flex flex-wrap gap-2">{GOALS.map((g) => <button key={g} onClick={() => setGoals(goals.includes(g) ? goals.filter((x) => x !== g) : [...goals, g])} aria-pressed={goals.includes(g)} className={cx('chip !h-9 text-[14px]', goals.includes(g) && 'chip-on')}>{g}</button>)}</div>
         <p className="mt-3 text-[13px] font-semibold text-silver">Meal type</p>
@@ -108,40 +121,24 @@ export function CoachHelp({ onAsk }: { onAsk: (q: string) => void }) {
         </div>
         <button onClick={go} className="btn-primary mt-4 w-full" data-testid="personalise-go">Continue</button>
       </section>
+      </Sheet>
     </div>
   );
 }
 
-const MORE: { title: string; note: string; icon: typeof Utensils; ask: string }[] = [
-  { title: 'Meal swap', note: 'Swap a meal for something similar', icon: Shuffle, ask: 'Swap a meal for me: ' },
-  { title: 'Meal rescue', note: 'Fix a day that went off track', icon: RefreshCw, ask: 'Today went off track — help me rescue the rest of the day.' },
-  { title: 'Eating out', note: 'Best picks at a restaurant', icon: UtensilsCrossed, ask: 'I’m eating out at ' },
-  { title: 'Recipe remixer', note: 'Make a recipe fit your goal', icon: ChefHat, ask: 'Remix this recipe to fit my goal: ' },
-  { title: 'Weekly review', note: 'What went well this week', icon: CalendarDays, ask: 'Give me my weekly review: what went well, what to change next week.' },
-  { title: 'Workout adjuster', note: 'Change training for today', icon: Dumbbell, ask: 'Adjust my workout today because ' },
-  { title: 'Food learning', note: 'Learn about a food or nutrient', icon: GraduationCap, ask: 'Teach me about ' },
-  { title: 'What’s missing?', note: 'Nutrients you’re low on, and foods for them', icon: Search, ask: 'What’s missing from what I’ve eaten lately? Which nutrients am I low on, and which foods would fix it?' },
-  { title: 'Budget meal ideas', note: 'Cheap meals that still fit your goal', icon: Wallet, ask: 'Give me budget meal ideas that fit my goal. My budget is ' },
-  { title: 'Leftover assistant', note: 'Turn what you have into a meal', icon: Refrigerator, ask: 'I have these leftovers: ' },
-  { title: 'Habit builder', note: 'One small habit to start this week', icon: Repeat, ask: 'Help me build one small habit this week that fits my goal and how I’ve been eating.' },
+const MORE: { title: string; icon: typeof Utensils; ask: string }[] = [
+  { title: 'Meal swap', icon: Shuffle, ask: 'Swap a meal for me: ' },
+  { title: 'Meal rescue', icon: RefreshCw, ask: 'Today went off track — help me rescue the rest of the day.' },
+  { title: 'Eating out', icon: UtensilsCrossed, ask: 'I’m eating out at ' },
+  { title: 'Recipe remixer', icon: ChefHat, ask: 'Remix this recipe to fit my goal: ' },
+  { title: 'Weekly review', icon: CalendarDays, ask: 'Give me my weekly review: what went well, what to change next week.' },
+  { title: 'Workout adjuster', icon: Dumbbell, ask: 'Adjust my workout today because ' },
+  { title: 'Food learning', icon: GraduationCap, ask: 'Teach me about ' },
+  { title: 'What’s missing?', icon: Search, ask: 'What’s missing from what I’ve eaten lately? Which nutrients am I low on, and which foods would fix it?' },
+  { title: 'Budget meal ideas', icon: Wallet, ask: 'Give me budget meal ideas that fit my goal. My budget is ' },
+  { title: 'Leftover assistant', icon: Refrigerator, ask: 'I have these leftovers: ' },
+  { title: 'Habit builder', icon: Repeat, ask: 'Help me build one small habit this week that fits my goal and how I’ve been eating.' },
 ];
-
-/** "Other things you can ask Coach": tiles that send the question, or start it for you to finish. */
-export function CoachMore({ onAsk, onStart }: { onAsk: (q: string) => void; onStart: (q: string) => void }) {
-  return (
-    <section>
-      <h2 className="mb-2 text-[17px] font-bold">Other things you can ask Coach</h2>
-      <div className="grid grid-cols-2 gap-2.5" data-testid="coach-more">
-        {MORE.map((m) => (
-          <button key={m.title} onClick={() => { haptic(); (m.ask.endsWith(' ') ? onStart : onAsk)(m.ask); }} className="card flex items-start gap-2.5 p-3 text-left active:scale-[0.98]">
-            <m.icon size={17} className="mt-0.5 shrink-0 text-accent" />
-            <span className="min-w-0"><span className="block text-[14px] font-semibold leading-snug">{m.title}</span></span>
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 type Kind = 'plan' | 'workout' | 'recipe' | 'rec';
 interface Creation { id: string; kind: Kind; title: string; date: number; open: string; archived: boolean }
@@ -229,7 +226,7 @@ export function MyCreations({ open, onClose }: { open: boolean; onClose: () => v
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accent">{i.kind === 'plan' ? <CalendarDays size={18} /> : i.kind === 'workout' ? <Footprints size={18} /> : i.kind === 'recipe' ? <ChefHat size={18} /> : <Sparkles size={18} />}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-semibold">{i.title}</p>
-                <p className="text-[12.5px] text-silver">{KIND_LABEL[i.kind]} · {new Date(i.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</p>
+                <p className="text-[13px] text-silver">{KIND_LABEL[i.kind]} · {new Date(i.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</p>
               </div>
               <button onClick={() => openItem(i)} className="chip !h-8 !px-3 text-[13px]" data-testid="creation-open">Open</button>
               <button onClick={() => setMenu(i)} className="grid h-8 w-8 place-items-center rounded-full text-silver" aria-label={`More for ${i.title}`} data-testid="creation-more"><MoreHorizontal size={18} /></button>

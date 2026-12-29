@@ -16,7 +16,7 @@ export function UpdateBanner() {
   if (!ready) return null;
   return (
     <div className="fixed inset-x-0 top-0 z-[60] mx-auto max-w-lg px-4 pt-[max(env(safe-area-inset-top),0.75rem)]" data-testid="update-banner">
-      <div className="flex items-center gap-3 rounded-[20px] bg-surface p-2.5 pl-4" style={{ boxShadow: 'var(--shadow)' }}>
+      <div className="flex items-center gap-3 rounded-3xl bg-surface p-2.5 pl-4" style={{ boxShadow: 'var(--shadow)' }}>
         <RefreshCw size={18} className="shrink-0 text-accent" />
         <p className="min-w-0 flex-1 text-[14px] font-semibold">A new version of Nutivili is ready</p>
         <button onClick={() => { haptic(); updater()?.apply(); }} className="btn-primary !h-10 !px-4 text-[14px]">Update</button>

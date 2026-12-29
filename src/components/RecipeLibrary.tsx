@@ -72,7 +72,7 @@ export function RecipeLibrary() {
   return (
     <section aria-label="Recipe library">
       <div className="flex items-baseline justify-between px-1">
-        <p className="text-[19px] font-bold tracking-tight">Recipes from around the world</p>
+        <p className="text-[17px] font-bold tracking-tight">Recipes from around the world</p>
         {all && <p className="text-xs text-silver">{list.length} of {all.length}</p>}
       </div>
       <label className="relative mt-3 block">
@@ -95,7 +95,7 @@ export function RecipeLibrary() {
               <button onClick={() => { haptic(); setOpen(r); }} className="card flex w-full items-center gap-3 p-3 text-left transition active:scale-[.99]">
                 <FoodVisual name={r.name} size={64} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[16px] font-bold">{r.name}</span>
+                  <span className="block truncate text-[17px] font-bold">{r.name}</span>
                   <span className="block truncate text-[13px] text-silver">{r.cuisine} · {duration(r.minutes)}</span>
                   {n && <span className="num mt-0.5 block text-[13px] font-semibold">{fmt(n.kcal)} kcal · {fmt(n.protein)} g protein <span className="font-normal text-silver">a serving</span></span>}
                 </span>

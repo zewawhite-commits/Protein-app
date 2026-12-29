@@ -20,7 +20,7 @@ import { nutrientsFor } from '@/lib/nutrition';
 import { dailyTargets, maintenanceKcal, measuredBurn } from '@/lib/energy';
 import { splitName } from '@/lib/foods';
 import type { Meal } from '@/lib/types';
-import { PageHeader, Segmented, fmt } from '@/components/ui';
+import { PageHeader, Fold, Segmented, fmt } from '@/components/ui';
 import { FoodVisual } from '@/components/FoodIcon';
 import { useStreak } from './Today';
 import { WeightAndStreak, WeightChart, BeyondTheScale, SmartTarget } from '@/components/ProgressTop';
@@ -114,18 +114,15 @@ export default function Insights() {
       <div className="mb-8 space-y-4">
         <WeightAndStreak />
         <WeightChart />
-        <WeightHistory />
-        <SmartTarget />
+        <Fold title="Weight history and target" testId="fold-weight"><WeightHistory /><SmartTarget /></Fold>
       </div>
 
       <div className="mb-3 flex items-center justify-between px-1">
         <h2 className="text-xl font-bold">What you ate</h2>
         <Segmented value={range} onChange={setRange} options={[{ value: '7', label: '7D' }, { value: '30', label: '30D' }, { value: '90', label: '90D' }]} />
       </div>
-      {/* Calories and macros are separate: one switch for which, then which macro. */}
-      <div className="mb-2"><Segmented full value={metric === 'kcal' ? 'kcal' : 'macros'} onChange={(v) => setMetric(v === 'kcal' ? 'kcal' : 'protein')} options={[{ value: 'kcal', label: 'Calories' }, { value: 'macros', label: 'Macros' }]} /></div>
+      <div className="mb-4"><Segmented full value={metric} onChange={setMetric} options={METRICS.map(({ value, label }) => ({ value, label }))} /></div>
       {metric !== 'kcal' && <MacroAverages range={Number(range)} />}
-      {metric !== 'kcal' && <div className="mb-4 flex justify-center"><Segmented value={metric} onChange={setMetric} options={METRICS.filter((m) => m.value !== 'kcal').map(({ value, label }) => ({ value, label }))} /></div>}
       {metric === 'kcal' && <EnergyBalance range={Number(range)} />}
       {metric === 'kcal' && <div className="mb-4" />}
 
@@ -136,7 +133,7 @@ export default function Insights() {
             <span className="text-xs font-semibold text-silver">no food logged yet</span>
           </div>
           <BarChart series={data.series} unit={unit} highlight={false} />
-          <p className="mt-3 text-sm text-silver">Nothing logged in the last {range} days yet. Add a meal and a bar appears for that day. Averages and the other numbers show up once there’s real food logged.</p>
+          <p className="mt-3 text-sm text-silver">Nothing logged in the last {range} days yet.</p>
           <Link to="/add" className="btn-primary mt-4 w-full">Log a meal</Link>
         </section>
       ) : (
@@ -144,8 +141,7 @@ export default function Insights() {
           {/* Never let a few logged days look like a full record: say what the numbers are based on. */}
           {data.loggedDays < Number(range) && (
             <p className="rounded-2xl bg-raised px-4 py-3 text-[14px] leading-snug text-silver">
-              You logged food on <b className="text-ink">{data.loggedDays} of the last {range} days</b>. These numbers only use those days — days you didn’t log aren’t counted as zero.
-              {data.loggedDays < 3 && ' Log a few more days for a fair picture.'}
+              Based on the <b className="text-ink">{data.loggedDays} of {range} days</b> you logged.
             </p>
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -156,7 +152,7 @@ export default function Insights() {
               <Kpi label="Days on target" value={`${data.within}`} unit={`of ${data.loggedDays}`} sub={data.goalNow ? `ate ${fmt(data.goalNow * 0.9)}–${fmt(data.goalNow * 1.1)} ${unit} (within 10% of your ${fmt(data.goalNow)} ${unit} target)` : `set a ${label.toLowerCase()} target in Goals`} />
             )}
             {metric === 'protein' && <Kpi label="Protein goal streak" value={`${streak}`} unit={streak === 1 ? 'day' : 'days'} sub={streak ? 'days in a row you reached your protein goal' : 'starts the first day you reach your protein goal'} />}
-            <Kpi label="Highest day" value={fmt(data.best?.protein)} unit={unit} sub={data.best ? formatDay(data.best.date, { day: 'numeric', month: 'short' }) : ''} />
+            {metric !== 'protein' && <Kpi label="Highest day" value={fmt(data.best?.protein)} unit={unit} sub={data.best ? formatDay(data.best.date, { day: 'numeric', month: 'short' }) : ''} />}
           </div>
 
           <section className="card p-5">
@@ -168,6 +164,7 @@ export default function Insights() {
             <Link to={`/coach?ask=${encodeURIComponent(`My ${label.toLowerCase()} over the last ${range} days: average ${fmt(data.avg)} ${unit} on ${data.loggedDays} logged days${metric === 'protein' ? `, goal hit on ${data.hit}` : `, within target on ${data.within}`}. What does this chart say about me, and what should I change?`)}`} className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-accent/10 py-3 text-sm font-semibold text-accent"><MessageCircle size={16} /> Ask the coach about this chart</Link>
           </section>
 
+          <Fold title="By meal and food" testId="fold-by-meal">
           <section className="card p-5">
             <h2 className="mb-4 text-lg font-semibold tracking-tight">By meal</h2>
             <div className="space-y-3">
@@ -201,26 +198,25 @@ export default function Insights() {
               ))}
             </ol>
           </section>
+          </Fold>
         </div>
       )}
       {/* 3. How you're eating, beyond the chart. Home's "View all" opens here. */}
       <div id="insights" className="mt-4 scroll-mt-4 space-y-4">
         <WeeklyReport />
-        <TargetCheck />
-        <NutrientGaps />
-        <PlantNutrients />
-        <PlantDiversity />
-        <EatingPatterns />
+        <Fold title="Nutrients and eating habits" testId="fold-nutrients">
+          <NutrientGaps />
+          <TargetCheck />
+          <PlantNutrients />
+          <PlantDiversity />
+          <EatingPatterns />
+        </Fold>
       </div>
 
       {/* 4. Body and activity */}
-      <h2 className="mb-3 mt-8 px-1 text-xl font-bold">Body and activity</h2>
-      <div className="space-y-4">
-        <MovementWeek end={todayKey()} />
-        <ActivitySummary />
-        <BeyondTheScale />
-        <Measurements />
-        <ProgressPhotos />
+      <div className="mt-4 space-y-4">
+        <Fold title="Steps and workouts" testId="fold-activity"><MovementWeek end={todayKey()} /><ActivitySummary /></Fold>
+        <Fold title="Measurements and photos" testId="fold-body"><Measurements /><ProgressPhotos /><BeyondTheScale /></Fold>
         {showFasting && <div id="fasting"><FastingCard /></div>}
       </div>
 
@@ -273,7 +269,7 @@ function BarChart({ series, unit, highlight }: { series: { date: string; protein
           return <circle key={p.date} className="pointer-events-none" cx={x(p.i)} cy={y(p.protein)} r={active === p.i ? 5.5 : n > 30 ? 2.5 : 4} fill={hit ? 'rgb(var(--accent))' : 'rgb(var(--surface))'} stroke="rgb(var(--accent))" strokeWidth="2.2" />;
         })}
       </svg>
-      <div className="mt-1 flex text-[12px] font-semibold text-dim">
+      <div className="mt-1 flex text-[13px] font-semibold text-dim">
         {series.map((s, i) => (
           <span key={s.date} className="flex-1 text-center">
             {showLabel(i) ? (n <= 7 ? fromKey(s.date).toLocaleDateString(undefined, { weekday: 'narrow' }) : fromKey(s.date).getDate()) : ''}
@@ -327,20 +323,19 @@ function EnergyBalance({ range }: { range: number }) {
     <section className="card mb-3 p-5" data-testid="energy-balance" aria-label="Energy balance">
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-[15px] font-bold">Energy balance</p>
-        <p className="text-[12px] text-silver">{v.days} logged {v.days === 1 ? 'day' : 'days'}</p>
+        <p className="text-[13px] text-silver">{v.days} logged {v.days === 1 ? 'day' : 'days'}</p>
       </div>
-      <p className="num mt-2 text-[26px] font-extrabold leading-tight" data-testid="energy-balance-value">
+      <p className="num mt-2 text-[28px] font-extrabold leading-tight" data-testid="energy-balance-value">
         {even ? 'About even' : `${fmt(Math.abs(v.diff!))} kcal`}
         {!even && <span className="ml-1.5 text-[15px] font-semibold text-silver">{v.diff! < 0 ? 'deficit' : 'surplus'} a day</span>}
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2 text-[14px]">
-        <div className="rounded-2xl bg-raised p-3"><p className="text-[12px] text-silver">Eaten, average</p><p className="num font-bold">{fmt(v.eaten!)} kcal</p></div>
-        <div className="rounded-2xl bg-raised p-3"><p className="text-[12px] text-silver">{v.measured ? 'You burn (measured)' : 'You burn (estimate)'}</p><p className="num font-bold">{fmt(v.burn!)} kcal</p></div>
+        <div className="rounded-2xl bg-raised p-3"><p className="text-[13px] text-silver">Eaten, average</p><p className="num font-bold">{fmt(v.eaten!)} kcal</p></div>
+        <div className="rounded-2xl bg-raised p-3"><p className="text-[13px] text-silver">{v.measured ? 'You burn (measured)' : 'You burn (estimate)'}</p><p className="num font-bold">{fmt(v.burn!)} kcal</p></div>
       </div>
       <p className="mt-3 text-sm text-silver">
         {even ? 'That’s close to maintenance: your weight should stay about the same.' : `If this continues, about ${perWeek} ${v.diff! < 0 ? 'down' : 'up'} a week.`}
-        {' '}{v.measured ? 'Your burn is worked out from your own food log and weigh-ins.' : 'Your burn is estimated from your details until there are 2 weeks of logs and weigh-ins.'}
-        {' '}Days with meals left out make this look lower than it is.{v.unknown ? ` ${v.unknown} ${v.unknown === 1 ? 'food has' : 'foods have'} no calorie value and ${v.unknown === 1 ? 'isn’t' : 'aren’t'} counted.` : ''}
+                {v.unknown ? ` ${v.unknown} ${v.unknown === 1 ? 'food has' : 'foods have'} no calorie value and ${v.unknown === 1 ? 'isn’t' : 'aren’t'} counted.` : ''}
       </p>
     </section>
   );

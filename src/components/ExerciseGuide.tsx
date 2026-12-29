@@ -31,11 +31,11 @@ export function ExerciseVisual({ ex, size = 'card' }: { ex: LibExercise; size?: 
   const db = useDbImages(ex.id);
   const [pos, setPos] = useState(0);
   if (!checked && db.length) {
-    if (size === 'thumb') return <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-[14px] bg-raised"><img src={db[0]} alt="" className="h-full w-full object-cover" /></span>;
+    if (size === 'thumb') return <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-raised"><img src={db[0]} alt="" className="h-full w-full object-cover" /></span>;
     return (
-      <figure className="overflow-hidden rounded-[22px] bg-raised">
+      <figure className="overflow-hidden rounded-3xl bg-raised">
         <img src={db[pos]} alt={`${ex.name}: ${pos === 0 ? 'start' : 'end'} position`} className="aspect-[3/2] w-full object-cover" loading="lazy" />
-        <figcaption className="flex items-center justify-between gap-2 px-3 py-1.5 text-[12px] text-dim">
+        <figcaption className="flex items-center justify-between gap-2 px-3 py-1.5 text-[13px] text-dim">
           <span>{pos === 0 ? 'Start' : 'End'} position · Free Exercise DB</span>
           {db.length > 1 && <span className="flex gap-1">{db.map((_, i) => <button key={i} onClick={() => setPos(i)} aria-pressed={pos === i} className={cx('rounded-full px-2 py-0.5 font-semibold', pos === i ? 'bg-ink text-bg' : 'bg-surface text-ink')}>{i === 0 ? 'Start' : 'End'}</button>)}</span>}
         </figcaption>
@@ -45,18 +45,18 @@ export function ExerciseVisual({ ex, size = 'card' }: { ex: LibExercise; size?: 
   const photo = checked;
   if (size === 'thumb') {
     return (
-      <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-[14px] bg-raised">
+      <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-raised">
         {photo ? <img src={sizedPhoto(photo.url, 96)} alt="" className="h-full w-full object-cover" /> : <Dumbbell size={18} className="text-dim" />}
       </span>
     );
   }
   return photo ? (
-    <figure className="overflow-hidden rounded-[22px] bg-raised">
+    <figure className="overflow-hidden rounded-3xl bg-raised">
       <img src={sizedPhoto(photo.url, 720)} alt={`${ex.name}`} className="aspect-[4/3] w-full object-cover" loading="lazy" />
       <figcaption className="px-3 py-1.5 text-[11px] text-dim">Photo{photo.author ? ` by ${photo.author}` : ''}. A photo can’t fully teach technique — follow the steps below.</figcaption>
     </figure>
   ) : (
-    <div className="flex items-center gap-3 rounded-[22px] bg-raised px-4 py-3.5">
+    <div className="flex items-center gap-3 rounded-3xl bg-raised px-4 py-3.5">
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><Dumbbell size={20} /></span>
       <p className="text-[13px] leading-snug text-silver">No checked photo for this exercise yet — the step-by-step guide below explains exactly how to do it.</p>
     </div>

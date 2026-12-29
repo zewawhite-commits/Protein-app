@@ -172,7 +172,7 @@ export function ExerciseProgress() {
         <div className="mt-3">
           <p className="text-[13px] font-semibold">Workouts per week</p>
           <div className="mt-1 flex h-16 items-end gap-1.5" role="img" aria-label={`Workouts per week, last 8 weeks: ${weeks.join(', ')}`}>
-            {weeks.map((n, i) => <div key={i} className="flex flex-1 flex-col items-center gap-1"><div className={cx('w-full rounded-md', n ? 'bg-accent' : 'bg-raised')} style={{ height: `${Math.max(6, (n / Math.max(1, ...weeks)) * 48)}px` }} /><span className="num text-[10px] text-silver">{n}</span></div>)}
+            {weeks.map((n, i) => <div key={i} className="flex flex-1 flex-col items-center gap-1"><div className={cx('w-full rounded-md', n ? 'bg-accent' : 'bg-raised')} style={{ height: `${Math.max(6, (n / Math.max(1, ...weeks)) * 48)}px` }} /><span className="num text-[11px] text-silver">{n}</span></div>)}
           </div>
           <p className="mt-3 text-[13px] font-semibold">Working sets per muscle group (last 6 weeks)</p>
           {muscles.rows.length === 0 ? <p className="text-sm text-silver">Nothing logged in the last 6 weeks.</p> : (

@@ -39,8 +39,8 @@ export function MovementCard({ date }: { date: string }) {
         {tiles.map((t) => (
           <button key={t.label} onClick={() => { haptic(); t.onClick(); }} className="rounded-2xl bg-raised p-3.5 text-left transition active:scale-[.98]">
             <t.icon size={18} className="text-silver" />
-            <p className="num mt-2 text-[20px] font-extrabold leading-tight">{t.value}</p>
-            <p className="text-[12px] text-silver">{t.label}</p>
+            <p className="num mt-2 text-[22px] font-extrabold leading-tight">{t.value}</p>
+            <p className="text-[13px] text-silver">{t.label}</p>
             {t.pct != null && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, t.pct * 100)}%` }} /></div>}
           </button>
         ))}
@@ -164,12 +164,12 @@ export function ActivitySummary({ date, title = 'Today’s activity' }: { date: 
     <section className="card mb-4 p-4" aria-label={title} data-testid="activity-summary">
       <div className="flex items-center justify-between">
         <p className="font-semibold">{title}</p>
-        <button onClick={() => { haptic(); setOpen(true); }} className="text-[14px] font-semibold text-accent">View details</button>
+        <button onClick={() => { haptic(); setOpen(true); }} className="hit text-[14px] font-semibold text-accent">View details</button>
       </div>
       <div className="mt-2 grid grid-cols-3 gap-2 text-center">
         {stats.map(([v, l]) => <div key={l} className="rounded-2xl bg-raised px-2 py-2.5"><p className="num text-[17px] font-extrabold leading-tight">{v}</p><p className="text-[11px] text-silver">{l}</p></div>)}
       </div>
-      <div className="mt-3 flex items-center gap-2 text-[12px] text-silver">
+      <div className="mt-3 flex items-center gap-2 text-[13px] text-silver">
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-raised"><span className="block h-full rounded-full bg-primary" style={{ width: `${pct * 100}%` }} /></span>
         <span className="num">{a.activeKcal >= moveGoal ? 'Movement goal met' : `${fmt(Math.round(pct * 100))}% of ${fmt(moveGoal)} kcal goal`}</span>
       </div>

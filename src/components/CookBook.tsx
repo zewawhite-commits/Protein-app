@@ -1,6 +1,7 @@
+import { SearchAndFilter } from '@/components/FilterMenu';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarPlus, ChefHat, Clock, Flame, Heart, Lock, ShoppingBasket, Minus, Plus, Search, Thermometer, Users } from 'lucide-react';
+import { CalendarPlus, ChefHat, Clock, Flame, Heart, Lock, ShoppingBasket, Minus, Plus, Thermometer, Users } from 'lucide-react';
 import { useHasTier } from '@/lib/perks';
 import { todayKey } from '@/lib/dates';
 import type { Food, Meal, RecipeDef } from '@/lib/types';
@@ -10,7 +11,7 @@ import { MealPrepSheet } from './MealPrep';
 import { CookMode } from './CookMode';
 import { FoodVisual } from './FoodIcon';
 import { FoodSheet } from './FoodSheet';
-import { Sheet, cx, fmt } from './ui';
+import { Sheet, fmt } from './ui';
 import { haptic, toast } from './fx';
 import { HEAT, heatText } from '@/lib/heat';
 import { EXTRA_KEYS, type ExtraKey } from '@/lib/nutrients';
@@ -63,7 +64,7 @@ function HeatBadge({ heat }: { heat: string }) {
   const h = HEAT[heat];
   if (!h) return null;
   return (
-    <span className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-raised px-2 py-0.5 text-[12px] font-semibold" aria-label={heatText(h)}>
+    <span className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-raised px-2 py-0.5 text-[13px] font-semibold" aria-label={heatText(h)}>
       <span className="flex">{Array.from({ length: 5 }, (_, i) => <Flame key={i} size={12} className={i < h.level ? 'text-[#f97316]' : 'text-line'} fill={i < h.level ? 'currentColor' : 'none'} />)}</span>
       {h.name} · dial {h.dial} of 9 · pan ~{h.panC}°C
     </span>
@@ -112,7 +113,7 @@ export function CookRow({ r, onOpen, locked }: { r: CookCard; onOpen: () => void
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[15px] font-bold leading-snug">{r.name}</span>
         <span className="num mt-0.5 block text-[13px] font-semibold">{r.kcal != null ? `${fmt(r.kcal)} kcal` : ''}{r.protein != null ? ` · ${fmt(r.protein)} g protein` : ''}</span>
-        <span className="block text-[12px] text-silver">{[r.minutes ? `${r.minutes} min` : '', r.servings ? `Serves ${r.servings}` : ''].filter(Boolean).join(' · ')}</span>
+        <span className="block text-[13px] text-silver">{[r.minutes ? `${r.minutes} min` : '', r.servings ? `Serves ${r.servings}` : ''].filter(Boolean).join(' · ')}</span>
       </span>
       {locked && <Lock size={15} className="shrink-0 text-silver" aria-label="Plus" />}
     </button>
@@ -144,16 +145,10 @@ export function CookBook({ logTo }: { logTo?: LogTo } = {}) {
 
   return (
     <section aria-label="Recipes with steps" className="mt-4">
-      <label className="relative block">
-        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-silver" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search recipes, e.g. salmon, oats, curry" className="field !pl-11" aria-label="Search recipes" />
-      </label>
-      <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-0.5 no-scrollbar" role="group" aria-label="Meals">
-        {MEALS.map(([v, l]) => <button key={v} onClick={() => { haptic(); setMeal(v); }} className={cx('chip !h-9 shrink-0 text-[14px]', meal === v && 'chip-on')}>{l}</button>)}
-      </div>
-      <div className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-0.5 no-scrollbar" role="group" aria-label="Collections">
-        {COLLECTIONS.map(([v, l]) => <button key={v} aria-pressed={collection === v} onClick={() => { haptic(); setCollection((c) => (c === v ? '' : v)); }} className={cx('chip !h-9 shrink-0 text-[14px]', collection === v && 'chip-on')}>{l}</button>)}
-      </div>
+      <SearchAndFilter q={q} setQ={setQ} placeholder="Search recipes" label="Search recipes" title="Filter recipes" groups={[
+        { title: 'Meal', options: MEALS.filter(([v]) => v), value: meal ? [meal] : [], onChange: (v) => setMeal(v[0] ?? '') },
+        { title: 'Nutrition and time', options: COLLECTIONS, value: collection ? [collection] : [], onChange: (v) => setCollection(v[0] ?? '') },
+      ]} />
       {err && <p className="mt-4 text-sm text-silver">Couldn’t load recipes. Check your connection and try again.</p>}
       {!list && !err && <p className="mt-4 text-sm text-silver">Loading recipes…</p>}
       <ul className="mt-3 grid gap-2.5" data-testid="cook-list">
@@ -257,7 +252,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
               {EXTRA_KEYS.some((x) => r.per100[x] != null) ? (
                 <div className="mt-2"><GroupedNutrientList compact priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((x) => [x, per(r.per100[x])]))} /></div>
               ) : <p className="mt-2 text-[13px] text-silver">Vitamins and minerals aren’t available for this recipe yet.</p>}
-              <p className="mt-2 text-[12px] text-dim">From the USDA values of each ingredient. “No data” means at least one ingredient has no value for it, so we don’t guess.</p>
+              <p className="mt-2 text-[13px] text-dim">From the USDA values of each ingredient. “No data” means at least one ingredient has no value for it, so we don’t guess.</p>
             </section>
           )}
           <div className="mt-4 grid grid-cols-3 gap-2">
@@ -303,9 +298,9 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
                   <span className="block text-[15px] leading-relaxed">{s.text}</span>
                   {(s.minutes || s.heat || s.oven_c) && (
                     <span className="mt-1.5 flex flex-wrap gap-1.5">
-                      {s.minutes ? <span className="inline-flex items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-[12px] font-semibold"><Clock size={12} /> {s.minutes < 1 ? `${Math.round(s.minutes * 60)} sec` : `${s.minutes} min`}</span> : null}
+                      {s.minutes ? <span className="inline-flex items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-[13px] font-semibold"><Clock size={12} /> {s.minutes < 1 ? `${Math.round(s.minutes * 60)} sec` : `${s.minutes} min`}</span> : null}
                       {s.heat ? <HeatBadge heat={s.heat} /> : null}
-                      {s.oven_c ? <span className="inline-flex items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-[12px] font-semibold"><Thermometer size={12} /> Oven {s.oven_c}°C</span> : null}
+                      {s.oven_c ? <span className="inline-flex items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-[13px] font-semibold"><Thermometer size={12} /> Oven {s.oven_c}°C</span> : null}
                     </span>
                   )}
                 </span>

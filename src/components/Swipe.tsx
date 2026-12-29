@@ -40,7 +40,7 @@ export function SwipeAway({ id, onSwipe, children, action = 'hide', close = fals
   const Icon = action === 'delete' ? Trash2 : EyeOff;
   const label = action === 'delete' ? 'Delete' : 'Hide';
   return (
-    <div className={cx('relative overflow-hidden', !/\brounded/.test(className ?? '') && 'rounded-[22px]', className)} data-testid={testId}>
+    <div className={cx('relative overflow-hidden', !/\brounded/.test(className ?? '') && 'rounded-3xl', className)} data-testid={testId}>
       {/* What the swipe will do, revealed behind the row. */}
       {(dx !== 0 || leaving !== 0) && (
         <div aria-hidden className={cx('absolute inset-0 flex items-center px-5 text-[14px] font-bold transition-colors', dx >= 0 ? 'justify-start' : 'justify-end', action === 'delete' ? (armed || leaving ? 'bg-warn text-white' : 'bg-warn/20 text-warn') : (armed || leaving ? 'bg-accent text-on-primary' : 'bg-accent/15 text-accent'))}>

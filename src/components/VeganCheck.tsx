@@ -50,7 +50,7 @@ export function VeganCheck({ food, onSwitchFood }: { food: Food; onSwitchFood?: 
           {c.animal.length > 0 && <p><b className="text-ink">Animal ingredients:</b> {c.animal.join(', ')}</p>}
           {c.unsure.length > 0 && <p><b className="text-ink">Could be animal-derived:</b> {c.unsure.join('; ')}</p>}
           {food.label?.ingredients && <details><summary className="cursor-pointer font-semibold text-ink">Ingredients</summary><p className="mt-1 text-[13px]">{food.label.ingredients}</p></details>}
-          <p className="text-[12px] text-dim">From the pack data in Open Food Facts, which can be out of date or incomplete. Recipes change, and “may contain” warnings aren’t checked, so read the pack if it matters to you.</p>
+          <p className="text-[13px] text-dim">From the pack data in Open Food Facts, which can be out of date or incomplete. Recipes change, and “may contain” warnings aren’t checked, so read the pack if it matters to you.</p>
           {alts.length > 0 && (
             <div>
               <p className="mb-1.5 font-semibold text-ink">Plant-based alternatives (per 100 g)</p>
@@ -58,7 +58,7 @@ export function VeganCheck({ food, onSwitchFood }: { food: Food; onSwitchFood?: 
                 {alts.map((a) => (
                   <button key={a.id} onClick={() => onSwitchFood?.(a)} className="chip shrink-0 !bg-surface !text-ink">
                     <span className="max-w-[11rem] truncate">{splitName(a.name).title}</span>
-                    <span className="num text-[12px] text-silver">{fmt(a.per100.protein, 0)}g protein · {a.per100.kcal != null ? `${fmt(a.per100.kcal)} kcal` : '– kcal'}{a.per100.sugar != null ? ` · ${fmt(a.per100.sugar, 0)} g sugar` : ''}</span>
+                    <span className="num text-[13px] text-silver">{fmt(a.per100.protein, 0)}g protein · {a.per100.kcal != null ? `${fmt(a.per100.kcal)} kcal` : '– kcal'}{a.per100.sugar != null ? ` · ${fmt(a.per100.sugar, 0)} g sugar` : ''}</span>
                   </button>
                 ))}
               </div>

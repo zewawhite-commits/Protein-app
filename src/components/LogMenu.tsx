@@ -54,7 +54,7 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
         {editing ? (
           <div className="pb-1" data-testid="menu-editor">
             <p className="text-[14px] text-silver">Put your shortcuts in the order you like and switch off the ones you don’t use.</p>
-            <ul className="mt-3 divide-y divide-line overflow-hidden rounded-[22px] bg-surface" style={{ boxShadow: 'var(--shadow)' }}>
+            <ul className="mt-3 divide-y divide-line overflow-hidden rounded-3xl bg-surface" style={{ boxShadow: 'var(--shadow)' }}>
               {sorted.map((i, k) => (
                 <li key={i.id} className="flex items-center gap-3 px-3.5 py-2.5" data-testid={`menu-row-${i.id}`}>
                   <span className={cx('grid h-9 w-9 shrink-0 place-items-center rounded-full', hidden.has(i.id) ? 'bg-raised text-dim' : 'bg-primary text-on-primary')}><i.icon size={17} /></span>
@@ -73,13 +73,13 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
         <div className="pb-1" data-testid="log-menu">
           <div className="grid grid-cols-2 gap-2.5">
             {items.map((i) => (
-              <button key={i.id} onClick={() => (i.run ? i.run() : go(i.to!))} className="flex flex-col items-start rounded-[22px] bg-surface p-3.5 text-left transition active:scale-[.97]" style={{ boxShadow: 'var(--shadow)' }} data-testid={`menu-${i.id}`}>
+              <button key={i.id} onClick={() => (i.run ? i.run() : go(i.to!))} className="flex flex-col items-start rounded-3xl bg-surface p-3.5 text-left transition active:scale-[.97]" style={{ boxShadow: 'var(--shadow)' }} data-testid={`menu-${i.id}`}>
                 <span className="grid h-11 w-11 place-items-center rounded-full bg-primary text-on-primary"><i.icon size={20} /></span>
                 <span className="mt-2 font-bold">{i.label}</span>
               </button>
             ))}
           </div>
-          <button onClick={() => go('/reports')} className="mt-3 flex w-full items-center gap-3 rounded-[22px] bg-raised px-4 py-3 text-left" data-testid="menu-reports">
+          <button onClick={() => go('/reports')} className="mt-3 flex w-full items-center gap-3 rounded-3xl bg-raised px-4 py-3 text-left" data-testid="menu-reports">
             <BarChart3 size={18} className="text-accent" /><span className="flex-1 font-semibold">Reports</span>
           </button>
         </div>
@@ -87,11 +87,11 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
       </Sheet>
       <Sheet open={pick} onClose={() => setPick(false)} title="Exercises">
         <div className="grid gap-2.5">
-          <button onClick={() => { haptic(); setPick(false); nav('/train'); }} className="flex items-center gap-3 rounded-[22px] bg-surface p-4 text-left" style={{ boxShadow: 'var(--shadow)' }}>
+          <button onClick={() => { haptic(); setPick(false); nav('/train'); }} className="flex items-center gap-3 rounded-3xl bg-surface p-4 text-left" style={{ boxShadow: 'var(--shadow)' }}>
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary"><BookOpen size={20} /></span>
             <span><span className="block font-bold">See our exercises</span><span className="text-sm text-silver">Workouts and 895 exercises with photos</span></span>
           </button>
-          <button onClick={() => { haptic(); setPick(false); setExercise(true); }} className="flex items-center gap-3 rounded-[22px] bg-surface p-4 text-left" style={{ boxShadow: 'var(--shadow)' }}>
+          <button onClick={() => { haptic(); setPick(false); setExercise(true); }} className="flex items-center gap-3 rounded-3xl bg-surface p-4 text-left" style={{ boxShadow: 'var(--shadow)' }}>
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary"><PenLine size={20} /></span>
             <span><span className="block font-bold">Log an activity</span><span className="text-sm text-silver">Walk, run, gym, dance, sport or your own</span></span>
           </button>
@@ -147,7 +147,7 @@ export function ExerciseSheet({ open, onClose, date }: { open: boolean; onClose:
       <SayExercise date={date} kg={kg} onDone={onClose} />
       <p className="mb-2 mt-5 text-xs font-bold uppercase tracking-wide text-dim">Or fill it in</p>
       <button onClick={() => { onClose(); navToRoutines('/workout'); }} className="btn-primary mb-2 w-full"><Dumbbell size={18} /> Start a live workout (timer, sets, rest)</button>
-      <button onClick={() => { onClose(); navToRoutines('/routines'); }} className="mb-4 flex w-full items-center gap-3 rounded-[18px] bg-accent/10 px-4 py-3 text-left font-semibold text-accent"><Dumbbell size={18} /> Use a saved routine (sets, reps, weights)</button>
+      <button onClick={() => { onClose(); navToRoutines('/routines'); }} className="mb-4 flex w-full items-center gap-3 rounded-2xl bg-accent/10 px-4 py-3 text-left font-semibold text-accent"><Dumbbell size={18} /> Use a saved routine (sets, reps, weights)</button>
       <div className="flex flex-wrap gap-2">
         {(Object.keys(EXERCISES) as ExerciseType[]).map((t) => (
           <button key={t} onClick={() => setType(t)} className={cx('chip !h-10', type === t && 'chip-on')}>{EXERCISES[t].label}</button>
@@ -193,7 +193,7 @@ export function ExerciseSheet({ open, onClose, date }: { open: boolean; onClose:
           {([['Sets', sets, setSets, 2], ['Reps', reps, setReps, 3], [unit, load, setLoad, 5], ['Secs', secs, setSecs, 4]] as const).map(([l, v, set, max]) => (
             <label key={l} className="rounded-2xl bg-raised p-2 text-center">
               <span className="block text-xs font-semibold text-silver">{l}</span>
-              <input inputMode="decimal" value={v} onChange={(e) => set(e.target.value.replace(/[^\d.]/g, '').slice(0, max))} className="num mt-0.5 w-full bg-transparent text-center text-[16px] font-bold outline-none" placeholder="–" aria-label={l} />
+              <input inputMode="decimal" value={v} onChange={(e) => set(e.target.value.replace(/[^\d.]/g, '').slice(0, max))} className="num mt-0.5 w-full bg-transparent text-center text-[17px] font-bold outline-none" placeholder="–" aria-label={l} />
             </label>
           ))}
         </div>
@@ -223,7 +223,7 @@ export function ExerciseList({ date }: { date: string }) {
       <div className="card p-2">
         {list.map((e) => (
           <div key={e.id} className="flex items-center gap-4 p-3">
-            <span className="grid h-12 w-12 place-items-center rounded-[16px] bg-raised"><Dumbbell size={20} /></span>
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-raised"><Dumbbell size={20} /></span>
             <div className="min-w-0 flex-1">
               <p className="font-bold">{e.detail?.name ?? EXERCISES[e.type].label}</p>
               {e.detail && <p className="num text-sm font-semibold">{describeDetail(e.detail, unit)}</p>}

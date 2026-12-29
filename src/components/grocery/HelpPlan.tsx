@@ -1,7 +1,8 @@
 import { isNigerian } from '@/lib/tastes';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Check, CircleCheck, Minus, Plus, Repeat, Search, ShieldCheck, Trash2, X } from 'lucide-react';
+import { BackButton } from '@/components/BackHeader';
+import { Check, CircleCheck, Minus, Plus, Repeat, Search, ShieldCheck, Trash2, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useAllFoods } from '@/lib/hooks';
 import { splitName } from '@/lib/foods';
@@ -205,14 +206,14 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
   return (
     <div className="mx-auto max-w-lg animate-fade-up px-5 pb-36" data-testid="help-flow">
       <header className="pt-safe flex items-center gap-3 pb-2">
-        <button onClick={back} className="grid h-11 w-11 place-items-center rounded-full bg-surface" aria-label="Back"><ArrowLeft size={20} /></button>
+        <BackButton onClick={back} />
         {stepNo >= 0 && <div className="flex flex-1 justify-center gap-1.5" aria-label={`Step ${stepNo + 1} of 5`}>{[0, 1, 2, 3, 4].map((i) => <span key={i} className={cx('h-1.5 w-7 rounded-full', i <= stepNo ? 'bg-accent' : 'bg-raised')} />)}</div>}
         <span className="w-11" />
       </header>
 
       {step === 'goal' && (
         <section data-testid="help-step-goal">
-          <h1 className="mt-2 text-center text-[24px] font-extrabold tracking-tight">Help me plan my shopping</h1>
+          <h1 className="mt-2 text-center text-[22px] font-extrabold tracking-tight">Help me plan my shopping</h1>
           <p className="mt-1 text-center text-[14px] text-silver">Tell us what you need and we’ll suggest meals and make your grocery list.</p>
           <p className="mt-6 text-[15px] font-semibold">What are you shopping for?</p>
           <div className="mt-2 space-y-2">
@@ -235,7 +236,7 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
           <p className="mt-5 text-[15px] font-semibold">How many people are you cooking for?</p>
           <div className="mt-2 flex items-center justify-between rounded-2xl bg-surface p-2" style={{ boxShadow: 'var(--shadow)' }}>
             <button onClick={() => setPeople((n) => Math.max(1, n - 1))} className="grid h-10 w-10 place-items-center rounded-full bg-raised" aria-label="Fewer people"><Minus size={16} /></button>
-            <span className="num text-[18px] font-bold" data-testid="help-people">{people}</span>
+            <span className="num text-[17px] font-bold" data-testid="help-people">{people}</span>
             <button onClick={() => setPeople((n) => Math.min(12, n + 1))} className="grid h-10 w-10 place-items-center rounded-full bg-raised" aria-label="More people"><Plus size={16} /></button>
           </div>
           <p className="mt-5 text-[15px] font-semibold">How many days do you want to plan for?</p>
@@ -272,9 +273,9 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
                 <li key={`${p.day}-${p.slot}-${i}`} className={cx('card flex items-center gap-3 p-2.5 pr-3', !p.on && 'opacity-60')} data-testid="help-option">
                   {p.dish ? <FoodVisual name={p.dish.name} size={56} dish /> : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-raised text-dim"><Search size={18} /></span>}
                   <button onClick={() => setChooseFor(i)} className="min-w-0 flex-1 text-left">
-                    <span className="block text-[12px] font-semibold uppercase tracking-wide text-silver">{formatDay(p.day, { weekday: 'short' })} · {p.slot}</span>
+                    <span className="block text-[13px] font-semibold uppercase tracking-wide text-silver">{formatDay(p.day, { weekday: 'short' })} · {p.slot}</span>
                     <span className="block truncate text-[15px] font-semibold">{p.dish ? p.dish.name : 'Choose a recipe'}</span>
-                    {p.dish && <span className="block truncate text-[12px] text-silver">{[p.dish.kcal != null ? `${p.dish.kcal} kcal` : '', p.dish.protein != null ? `${p.dish.protein} g protein` : 'protein unknown', 'a serving'].filter(Boolean).join(' · ')}</span>}
+                    {p.dish && <span className="block truncate text-[13px] text-silver">{[p.dish.kcal != null ? `${p.dish.kcal} kcal` : '', p.dish.protein != null ? `${p.dish.protein} g protein` : 'protein unknown', 'a serving'].filter(Boolean).join(' · ')}</span>}
                   </button>
                   {p.dish && goal !== 'specific' && <button onClick={() => { haptic(); swap(i); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-raised" aria-label={`Swap ${p.dish.name}`} data-testid="help-swap"><Repeat size={15} /></button>}
                   {p.dish && <button onClick={() => { haptic(); setPicks((ps) => ps.map((x, j) => (j === i ? { ...x, on: !x.on } : x))); }} role="checkbox" aria-checked={p.on} aria-label={`Keep ${p.dish.name}`} className={cx('grid h-7 w-7 shrink-0 place-items-center rounded-lg border-2', p.on ? 'border-accent bg-accent text-black' : 'border-line')} data-testid="help-keep">{p.on && <Check size={15} strokeWidth={3} />}</button>}
@@ -284,7 +285,7 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
             </ul>
           )}
           <button onClick={() => setChooseFor('new')} className="btn-ghost mt-3 w-full !h-11 text-[14px]" data-testid="help-add-meal"><Plus size={16} /> Add a meal</button>
-          <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-lg gap-2 px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3" style={{ background: 'linear-gradient(to top, var(--bg) 70%, transparent)' }}>
+          <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-lg gap-2 px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3" style={{ background: 'linear-gradient(to top, rgb(var(--bg)) 70%, transparent)' }}>
             {goal !== 'specific' && <button onClick={swapUnticked} className="btn-ghost !h-14 flex-1 text-[14px]" data-testid="help-swap-all"><Repeat size={16} /> Swap unticked</button>}
             <button disabled={!chosen.length} onClick={() => { haptic([10, 30, 10]); setRemoved([]); setName(GOALS.find((g) => g.id === goal)!.name); setStep('preview'); }} className="btn-primary !h-14 flex-1" data-testid="help-make-list">Generate list</button>
           </div>
@@ -308,8 +309,8 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
                 <ul className="mt-1 divide-y divide-line">
                   {g.items.map((x) => (
                     <li key={x.id} className="flex items-center gap-2 py-2 text-[14px]">
-                      <span className="min-w-0 flex-1"><span className={cx('block truncate font-semibold', x.atHome && 'text-silver line-through')}>{x.name}</span>{x.from && x.from.length > 1 && <span className="block truncate text-[12px] text-dim">For {x.from.length} meals</span>}</span>
-                      {x.atHome ? <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[12px] font-semibold text-accent">In pantry ✓</span>
+                      <span className="min-w-0 flex-1"><span className={cx('block truncate font-semibold', x.atHome && 'text-silver line-through')}>{x.name}</span>{x.from && x.from.length > 1 && <span className="block truncate text-[13px] text-dim">For {x.from.length} meals</span>}</span>
+                      {x.atHome ? <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[13px] font-semibold text-accent">In pantry ✓</span>
                         : <span className="num shrink-0 text-right text-[13px]"><span className="block font-semibold">{everyday(x) ?? fmtQty({ qty: toBuy(x), unit: x.unit })}</span>{everyday(x) && <span className="block text-[11px] text-dim">{fmtQty({ qty: toBuy(x), unit: x.unit })}</span>}</span>}
                       <button onClick={() => setRemoved((r) => [...r, x.name])} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-dim" aria-label={`Leave ${x.name} off the list`}><Trash2 size={14} /></button>
                     </li>
@@ -318,8 +319,8 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
               </details>
             ))}
           </div>
-          <p className="mt-3 text-center text-[12px] text-dim">Amounts come from each recipe’s measured ingredients, for {people$}. “About” counts are typical sizes.</p>
-          <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-lg gap-2 px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3" style={{ background: 'linear-gradient(to top, var(--bg) 70%, transparent)' }}>
+          <p className="mt-3 text-center text-[13px] text-dim">Amounts come from each recipe’s measured ingredients, for {people$}. “About” counts are typical sizes.</p>
+          <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-lg gap-2 px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-3" style={{ background: 'linear-gradient(to top, rgb(var(--bg)) 70%, transparent)' }}>
             <button onClick={() => setStep('meals')} className="btn-ghost !h-14 flex-1 text-[14px]">Edit meals</button>
             <button onClick={finish} className="btn-primary !h-14 flex-1" data-testid="save-list-confirm">Save to Grocery List</button>
           </div>
@@ -329,7 +330,7 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
       {step === 'saved' && saved && (
         <section className="pt-6 text-center" data-testid="help-step-saved">
           <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-accent text-black"><CircleCheck size={40} /></span>
-          <h1 className="mt-4 text-[24px] font-extrabold tracking-tight">Shopping list saved!</h1>
+          <h1 className="mt-4 text-[22px] font-extrabold tracking-tight">Shopping list saved!</h1>
           <p className="mx-auto mt-1 max-w-xs text-[14px] text-silver">“{saved.name}” is in your Grocery List. You can view, edit and tick off items any time.</p>
           <ul className="card mx-auto mt-5 divide-y divide-line px-4 text-left text-[15px]">
             <li className="py-3">{saved.meals?.length ?? 0} meals</li><li className="py-3">{people$}</li><li className="py-3">{days} days</li><li className="py-3">{saved.items.length} items</li>
@@ -391,13 +392,13 @@ function DishPicker({ open, onClose, library, mine, fits, onPick }: { open: bool
   const row = (d: Dish, tag?: string) => (
     <li key={d.key}><button onClick={() => { haptic(); onPick(d); }} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left active:bg-raised" data-testid="dish-pick">
       <FoodVisual name={d.name} size={44} dish />
-      <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{d.name}</span><span className="block truncate text-[12px] text-silver">{[tag, d.country, d.protein != null ? `${d.protein} g protein a serving` : ''].filter(Boolean).join(' · ')}</span></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{d.name}</span><span className="block truncate text-[13px] text-silver">{[tag, d.country, d.protein != null ? `${d.protein} g protein a serving` : ''].filter(Boolean).join(' · ')}</span></span>
       <Plus size={16} className="text-accent" />
     </button></li>
   );
   return (
     <Sheet open={open} onClose={onClose} title="Choose a recipe">
-      <div className="px-5" data-testid="dish-picker">
+      <div className="" data-testid="dish-picker">
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search recipes from around the world" className="field" aria-label="Search recipes" />
         <ul className="mt-3 space-y-1">
           {own.map((d) => row(d, 'Your recipe'))}

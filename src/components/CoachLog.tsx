@@ -85,12 +85,12 @@ export function CoachLogCard({ text }: { text: string }) {
       <ul className="mt-2 space-y-1.5">
         {list.map((r, i) => (
           <li key={i} className="flex items-center gap-2 text-[14px]">
-            <span className="min-w-0 flex-1"><span className="block truncate">{r.food ? `${splitName(r.food.name).title}${eaten(r).length > 1 ? `, no ${r.without!.join(' or ')}` : ''}` : <span className="text-warn">“{r.said}” not found</span>}</span>{r.food && r.without && <span className="block text-[12px] text-silver">{withoutNote(r.food, r.grams, r.without)}</span>}</span>
-            {r.food && <label className="flex items-center rounded-xl bg-raised px-2"><input inputMode="numeric" value={r.grams} onChange={(e) => setRows(list.map((x, k) => (k === i ? { ...x, grams: Number(e.target.value.replace(/\D/g, '')) || 0 } : x)))} className="num w-12 bg-transparent py-1 text-center font-bold outline-none" aria-label={`Grams of ${r.said}`} /><span className="text-[12px] text-silver">g</span></label>}
+            <span className="min-w-0 flex-1"><span className="block truncate">{r.food ? `${splitName(r.food.name).title}${eaten(r).length > 1 ? `, no ${r.without!.join(' or ')}` : ''}` : <span className="text-warn">“{r.said}” not found</span>}</span>{r.food && r.without && <span className="block text-[13px] text-silver">{withoutNote(r.food, r.grams, r.without)}</span>}</span>
+            {r.food && <label className="flex items-center rounded-xl bg-raised px-2"><input inputMode="numeric" value={r.grams} onChange={(e) => setRows(list.map((x, k) => (k === i ? { ...x, grams: Number(e.target.value.replace(/\D/g, '')) || 0 } : x)))} className="num w-12 bg-transparent py-1 text-center font-bold outline-none" aria-label={`Grams of ${r.said}`} /><span className="text-[13px] text-silver">g</span></label>}
           </li>
         ))}
       </ul>
-      <div className="mt-2 grid grid-cols-5 gap-1">{(['breakfast', 'brunch', 'lunch', 'dinner', 'snack'] as Meal[]).map((m) => <button key={m} onClick={() => setMeal(m)} aria-pressed={meal === m} className={cx('chip !h-8 justify-center !px-1 text-[12px]', meal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
+      <div className="mt-2 grid grid-cols-5 gap-1">{(['breakfast', 'brunch', 'lunch', 'dinner', 'snack'] as Meal[]).map((m) => <button key={m} onClick={() => setMeal(m)} aria-pressed={meal === m} className={cx('chip !h-8 justify-center !px-1 text-[13px]', meal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
       <p className="num mt-2 text-[13px] text-silver">{fmt(kcal)} kcal · {fmt(protein)} g protein · numbers from the food database</p>
       {ok.length > 0 && <Link to="/meal" onClick={(e) => { e.preventDefault(); nav(handOver(foods, { date: !plan && date > todayKey() ? todayKey() : date, meal, plan })); }} className="mt-1 flex min-h-11 items-center text-[14px] font-semibold text-accent" data-testid="coach-plate">Change what’s in it</Link>}
       <div className="mt-2 grid grid-cols-2 gap-2">
@@ -135,7 +135,7 @@ export function CoachCookedCard({ text }: { text: string }) {
       {answer === 'which' && (
         <div className="mt-2">
           <p className="text-[13px] text-silver">Which meal is it for?</p>
-          <div className="mt-1.5 grid grid-cols-4 gap-1">{(['breakfast', 'lunch', 'dinner', 'snack'] as Meal[]).map((m) => <button key={m} onClick={() => later(m)} className="chip !h-8 justify-center !px-1 text-[12px]">{MEAL_LABELS[m]}</button>)}</div>
+          <div className="mt-1.5 grid grid-cols-4 gap-1">{(['breakfast', 'lunch', 'dinner', 'snack'] as Meal[]).map((m) => <button key={m} onClick={() => later(m)} className="chip !h-8 justify-center !px-1 text-[13px]">{MEAL_LABELS[m]}</button>)}</div>
         </div>
       )}
     </div>
