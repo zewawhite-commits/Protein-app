@@ -32,7 +32,7 @@ const toFood = (x: ExtFood): Food => ({
 });
 
 // ---------- small on-phone cache ----------
-const LS_KEY = 'nutivili-ext-search-2';
+const LS_KEY = 'nutivili-ext-search-3';
 const TTL = 3 * 24 * 3600 * 1000;
 const MAX = 40;
 const mem = new Map<string, { at: number; page: ExternalPage }>();

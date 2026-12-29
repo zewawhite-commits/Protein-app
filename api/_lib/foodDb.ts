@@ -117,39 +117,22 @@ async function matches(key: string, offset: number, limit: number, run: Query): 
   );
 }
 
-/** Fewer matches than this for a misspelled search means they are mostly products with the same typo. */
-const FEW = 10;
-
 /**
- * One page of results. A search with an unknown word and few or no matches ("chiken brest") also gets the
- * matches for the corrected words; its own matches, if any, stay first on page 1.
+ * One page of results. A search with an unknown word ("spagetti") also gets the matches for the corrected
+ * words. Both are always shown, taking turns: some products really are spelled that way, and they must not
+ * hide the food that was meant.
  */
 export async function searchFoodDb(q: string, page: number, size: number, run: Query | null): Promise<{ foods: ExtFood[]; hasMore: boolean } | null> {
   if (!run) return null;
   const key = searchKey(q);
   const offset = (page - 1) * size;
   const fixed = correctSearch(key);
-  let rows: Record<string, string | null>[];
-  if (!fixed) rows = await matches(key, offset, size + 1, run);
-  else {
-    // Both run side by side, so a typo costs no extra waiting.
-    const [asTyped, corrected] = await Promise.all([
-      matches(key, page === 1 ? 0 : offset, Math.max(size + 1, FEW), run),
-      matches(fixed, offset, size + 1, run),
-    ]);
-    // On later pages, a full page as typed proves the search is a real one.
-    const few = page === 1 ? asTyped.length < FEW : !asTyped.length && (await matches(key, 0, FEW, run)).length < FEW;
-    if (!few) rows = asTyped;
-    else {
-      const more = corrected.length > size;
-      const seen = new Set<string>();
-      const foods = [...(page === 1 ? asTyped : []), ...corrected.slice(0, size)].map(rowToFood)
-        .filter((x): x is ExtFood => !!x && !seen.has(x.id) && !!seen.add(x.id));
-      return { foods, hasMore: more };
-    }
-  }
-  const foods = rows.slice(0, size).map(rowToFood).filter((x): x is ExtFood => !!x);
-  return { foods, hasMore: rows.length > size };
+  // Side by side, so a typo costs no extra waiting.
+  const lists = await Promise.all([key, ...(fixed ? [fixed] : [])].map((k) => matches(k, offset, size + 1, run)));
+  const seen = new Set<string>();
+  const foods = Array.from({ length: size }, (_, i) => lists.map((l) => l[i]).filter(Boolean)).flat().map(rowToFood)
+    .filter((x): x is ExtFood => !!x && !seen.has(x.id) && !!seen.add(x.id));
+  return { foods, hasMore: lists.some((l) => l.length > size) };
 }
 
 export async function barcodeFoodDb(code: string, run: Query | null): Promise<ExtFood | null> {
