@@ -18,6 +18,7 @@ import { MovementCard } from '@/components/Movement';
 import { FastingCard } from '@/components/Fasting';
 import type { HomeNutrient } from '@/lib/types';
 import { Pill, Ring, Sheet, cx, fmt } from '@/components/ui';
+import { ColourDots } from '@/components/ColourDots';
 import { BrandName, CountUp, haptic, tappedTwice, toast } from '@/components/fx';
 import { EXTRA_KEYS, NUTRIENTS } from '@/lib/nutrients';
 import { ironTarget } from '@/lib/iron';
@@ -552,20 +553,7 @@ function Greeting({ name }: { name?: string }) {
         <p className="text-[24px] font-extrabold leading-tight tracking-tight">Welcome back{first ? `, ${first}` : ''}</p>
         <p className="mt-0.5 text-[14px] text-silver">{hello}! Here’s your day.</p>
       </div>
-      <ColourSwitch />
-    </div>
-  );
-}
-
-/** Green or pink, right on Home. */
-function ColourSwitch() {
-  const accent = useStore((s) => s.settings.accent ?? 'pink');
-  const update = useStore((s) => s.updateSettings);
-  return (
-    <div className="mt-1 flex shrink-0 items-center gap-1.5 rounded-full bg-surface p-1" style={{ boxShadow: 'var(--shadow)' }} role="radiogroup" aria-label="App colour">
-      {([['pink', '#db2777'], ['green', '#16a34a']] as const).map(([c, hex]) => (
-        <button key={c} role="radio" aria-checked={accent === c} aria-label={c === 'green' ? 'Green' : 'Pink'} onClick={() => update({ accent: c })} className={cx('h-7 w-7 rounded-full transition', accent === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : 'opacity-70')} style={{ background: hex }} />
-      ))}
+      <ColourDots className="mt-1" />
     </div>
   );
 }

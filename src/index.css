@@ -51,14 +51,15 @@
   color-scheme: dark;
 }
 
-/* Pink accent (optional, works in light and dark). Only the accent colours change. */
-[data-accent='pink'][data-theme='light'], :root[data-accent='pink']:not([data-theme='dark']) {
+/* Pink accent (where everyone starts; people can switch to green). Only the accent colours change. */
+/* The second selector covers pages with their own light or dark wrapper, like the website. */
+[data-accent='pink'][data-theme='light'], [data-accent='pink'] [data-theme='light'], :root[data-accent='pink']:not([data-theme='dark']) {
   --primary: 214 51 132;
   --accent: 196 38 118;
   --glow: 255 190 220;
   --hero-a: 240 98 166; --hero-b: 214 51 132; --hero-c: 186 34 110;
 }
-[data-accent='pink'][data-theme='dark'] {
+[data-accent='pink'][data-theme='dark'], [data-accent='pink'] [data-theme='dark'] {
   --primary: 255 160 206;
   --on-primary: 44 10 28;
   --accent: 250 128 186;
