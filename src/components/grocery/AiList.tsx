@@ -10,6 +10,7 @@ import { AI_GOALS, dishName, mealGroups, type AiGoal, type GroceryAiItem, type G
 import { Sheet, cx } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import { GroceryShell, Radio, outline } from './Shell';
+import { Amount } from './Amount';
 
 const DIETS = ['Vegetarian', 'Vegan', 'Pescatarian', 'Halal', 'Kosher', 'Gluten-free', 'Dairy-free', 'Lactose-free', 'Nut-free', 'Low carb'];
 const UNIT_ORDER: GroceryUnit[] = ['pcs', 'g', 'kg', 'ml', 'L', 'dozen', 'tsp', 'tbsp', 'cup', 'pack', 'tin', 'jar', 'bottle', 'bag', 'bunch'];
@@ -18,7 +19,7 @@ type Result = GroceryAiResult & { allergens?: string[] };
 
 /** Suggestions not saved yet, kept while the app is open so leaving the screen doesn't lose them. */
 const DRAFT = 'nutivili-ai-grocery';
-interface Draft { listId?: string; name: string; text: string; res: Result; rows: Row[] }
+interface Draft { listId?: string; name: string; text: string; res: Result; rows: Row[]; ask?: { goal: AiGoal; diet: string; budget: string; people: number; days: number; exclude: string } }
 function readDraft(listId?: string): Draft | null {
   try { const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null') as Draft | null; return d && d.listId === listId && d.res && Array.isArray(d.rows) ? d : null; } catch { return null; }
 }
@@ -34,15 +35,6 @@ export function mergeSuggestions(old: Row[], next: Row[]): { rows: Row[]; added:
   const fresh = next.filter((r) => !kept.has(id(r))).map((r) => (off.has(id(r)) ? { ...r, on: false } : r));
   const now = new Set([...keep, ...fresh].map(id));
   return { rows: [...keep, ...fresh], added: fresh.filter((r) => !before.has(id(r))).length, removed: [...before].filter((n) => !now.has(n)).length, kept: keep.length };
-}
-
-/** Amount box that accepts decimals while typing ("0." on the way to 0.5). */
-function Amount({ qty, label, onChange }: { qty: number; label: string; onChange: (n: number) => void }) {
-  const [text, setText] = useState(String(qty));
-  useEffect(() => { setText((t) => (Number(t) === qty ? t : String(qty))); }, [qty]);
-  return <input inputMode="decimal" value={text} onFocus={(e) => e.target.select()} onBlur={() => setText(String(qty))}
-    onChange={(e) => { const t = e.target.value.replace(',', '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1'); setText(t); onChange(Number(t) || 0); }}
-    className="field !h-10 !w-16 !px-2 !py-0 text-center text-[14px]" aria-label={label} data-testid="ai-qty" />;
 }
 
 /**
@@ -66,13 +58,13 @@ export function AiList({ list, draft, onSkip, onDone }: {
   const span = (f?: string, t?: string) => (f && t ? Math.round((Date.parse(t) - Date.parse(f)) / 864e5) + 1 : undefined);
   const [saved] = useState(() => readDraft(list?.id));
   const [text, setText] = useState(saved?.text ?? '');
-  const [goal, setGoal] = useState<AiGoal>('balanced');
-  const [diet, setDiet] = useState(() => DIETS.find((d) => d.toLowerCase() === String(profile?.diet ?? '').toLowerCase()) ?? '');
-  const [budget, setBudget] = useState('');
+  const [goal, setGoal] = useState<AiGoal>(saved?.ask?.goal ?? 'balanced');
+  const [diet, setDiet] = useState(() => saved?.ask?.diet ?? DIETS.find((d) => d.toLowerCase() === String(profile?.diet ?? '').toLowerCase()) ?? '');
+  const [budget, setBudget] = useState(saved?.ask?.budget ?? '');
   const [more, setMore] = useState(false);
-  const [people, setPeople] = useState(list?.people ?? 1);
-  const [days, setDays] = useState(span(list?.from ?? draft?.from, list?.to ?? draft?.to) ?? 7);
-  const [exclude, setExclude] = useState('');
+  const [people, setPeople] = useState(saved?.ask?.people ?? list?.people ?? 1);
+  const [days, setDays] = useState(saved?.ask?.days ?? span(list?.from ?? draft?.from, list?.to ?? draft?.to) ?? 7);
+  const [exclude, setExclude] = useState(saved?.ask?.exclude ?? '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ msg: string; plus?: boolean } | null>(null);
   const [res, setRes] = useState<Result | null>(saved?.res ?? null);
@@ -86,7 +78,7 @@ export function AiList({ list, draft, onSkip, onDone }: {
   const [closed, setClosed] = useState<string[]>([]);
   const top = useRef<HTMLDivElement>(null);
   const showing = !!res && !asking;
-  useEffect(() => { if (res) writeDraft({ listId: list?.id, name, text, res, rows }); }, [res, rows, name, text, list?.id]);
+  useEffect(() => { if (res) writeDraft({ listId: list?.id, name, text, res, rows, ask: { goal, diet, budget, people, days, exclude } }); }, [res, rows, name, text, list?.id, goal, diet, budget, people, days, exclude]);
   // Start at the top of the suggestions (or the request), not wherever the last screen was scrolled to.
   const first = useRef(true);
   useEffect(() => { if (first.current) { first.current = false; return; } top.current?.scrollIntoView({ block: 'start' }); }, [showing]);
@@ -181,9 +173,8 @@ export function AiList({ list, draft, onSkip, onDone }: {
       {!res || asking ? (
         <>
           {res && <button onClick={() => { setErr(null); setAsking(false); }} className="mb-3 text-[15px] font-semibold text-accent" data-testid="ai-back">← Back to my suggestions</button>}
-          <span className="inline-block rounded-full bg-accent/15 px-3 py-1 text-[14px] font-semibold text-accent" data-testid="ai-optional">Optional AI assistance</span>
-          <p className="mt-3 text-[22px] font-extrabold leading-tight">{organise ? `Organise “${list!.name}”` : 'What would you like to shop for?'}</p>
-          <p className="mt-2 text-[16px] text-silver">{organise ? 'AI sorts your items into categories and suggests anything missing. You decide what changes.' : 'Tell Nutivili what you want. You decide what goes into your list.'}</p>
+          <p className="text-[22px] font-extrabold leading-tight">{organise ? `Organise “${list!.name}”` : 'What would you like to shop for?'}</p>
+          {organise && <p className="mt-2 text-[16px] text-silver">AI sorts your items into categories and suggests anything missing. You decide what changes.</p>}
 
           <label className="mt-4 block text-[16px] font-semibold text-silver" htmlFor="ai-ask">{organise ? 'Anything it should know? (optional)' : 'Describe your shopping needs'}</label>
           <textarea id="ai-ask" value={text} onChange={(e) => setText(e.target.value)} rows={4} maxLength={600}
@@ -233,6 +224,7 @@ export function AiList({ list, draft, onSkip, onDone }: {
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="field mt-2" data-testid="ai-name" />
             </label>
           )}
+          {!organise && <p className="mt-3 px-1 text-[14px] text-silver" data-testid="ai-plan-summary">{[`${people} ${people === 1 ? 'person' : 'people'}`, `${days} day${days === 1 ? '' : 's'}`, AI_GOALS[goal], diet, budget.trim() && `Budget: ${budget.trim()}`, exclude.trim() && `Without ${exclude.trim()}`].filter(Boolean).join(' · ')}</p>}
           {res.meals.length > 0 && (
             <section className="card mt-3 px-4 py-1" data-testid="ai-meals">
               <button onClick={() => setMealsOpen((o) => !o)} aria-expanded={mealsOpen} className="flex min-h-11 w-full items-center gap-2 text-left text-[15px] font-bold" data-testid="ai-meals-toggle">
@@ -275,7 +267,7 @@ export function AiList({ list, draft, onSkip, onDone }: {
                     </div>
                     <div className="mt-1.5 flex items-center gap-2 pl-9">
                       {!(organise && r.onList) && <>
-                        <Amount qty={r.qty} label={`Amount of ${r.name}`} onChange={(qty) => change(r.key, { qty })} />
+                        <Amount testId="ai-qty" qty={r.qty} label={`Amount of ${r.name}`} onChange={(qty) => change(r.key, { qty })} />
                         <select value={r.unit} onChange={(e) => change(r.key, { unit: e.target.value as GroceryUnit })} className="field !h-10 !w-auto !px-2 !py-0 text-[14px]" aria-label={`Unit for ${r.name}`}>{UNIT_ORDER.map((u) => <option key={u} value={u}>{unitWord(u, r.qty)}</option>)}</select>
                       </>}
                       <select value={r.shelf} onChange={(e) => change(r.key, { shelf: e.target.value as Aisle })} className="field !h-10 !w-auto min-w-0 !px-2 !py-0 text-[13px]" aria-label={`Category for ${r.name}`}>{AISLE_ORDER.map((s) => <option key={s} value={s}>{s}</option>)}</select>

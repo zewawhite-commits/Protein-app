@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, Check, ChefHat, ChevronDown, Home as HomeIcon, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { CalendarDays, Check, ChefHat, ChevronDown, Home as HomeIcon, Minus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { addDays, formatDay, todayKey, weekOf } from '@/lib/dates';
 import { splitName } from '@/lib/foods';
@@ -12,6 +12,13 @@ import { Sheet, cx } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import { GroceryShell, Tick, outline } from './Shell';
 import { UNIT_PICK } from './ManualAdd';
+import { Amount } from './Amount';
+
+/** A review that isn't saved yet, kept while the app is open so leaving the screen doesn't lose it. */
+const DRAFT = 'nutivili-plan-grocery';
+interface Draft { f: string; t: string; sel: string; name: string; rows: Row[]; opts: PlanOpts; skipMeals: string[]; /** The planned meals it was made from: a changed plan starts a new review. */ meals: string }
+const readDraft = (): Draft | null => { try { const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null') as Draft | null; return d && Array.isArray(d.rows) ? d : null; } catch { return null; } };
+const writeDraft = (d: Draft | null) => { try { if (d) sessionStorage.setItem(DRAFT, JSON.stringify(d)); else sessionStorage.removeItem(DRAFT); } catch { /* storage blocked: still works on this screen */ } };
 
 const short = (d: string) => formatDay(d, { day: 'numeric', month: 'short' });
 const DEFAULT_NAME = 'My grocery list';
@@ -124,6 +131,16 @@ export function WeekPlanList({ draft, week, onSaved, onHelp }: {
   const meals = planned(plan);
   const byDay = meals.reduce<Record<string, LogEntry[]>>((a, e) => ({ ...a, [e.date]: [...(a[e.date] ?? []), e] }), {});
   const inc = meals.filter((e) => !skipMeals.includes(e.id)).length;
+  const people = opts.people ?? 1;
+  const mealsKey = (list: LogEntry[]) => list.map((e) => `${e.id}:${e.grams}`).join('|');
+  // Back on this screen with an unsaved review for the same dates and the same planned meals: carry on with it.
+  useEffect(() => {
+    const d = readDraft();
+    if (!d || (draft?.from && (d.f !== draft.from || d.t !== draft.to)) || (week && !(week >= d.f && week <= d.t))) return;
+    if (d.meals !== mealsKey(planned({ k: '', label: '', f: d.f, t: d.t, period: 'custom' }))) { writeDraft(null); return; }
+    setRange({ f: d.f, t: d.t }); setSel(plans.some((p) => p.k === d.sel && p.f === d.f) ? d.sel : 'custom'); setOpts(d.opts); setSkipMeals(d.skipMeals); setRows(d.rows); setName(d.name);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (rows) writeDraft({ f: plan.f, t: plan.t, sel, name, rows, opts, skipMeals, meals: mealsKey(meals) }); }, [rows, name]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const preview = () => {
     haptic();
@@ -154,7 +171,7 @@ export function WeekPlanList({ draft, week, onSaved, onHelp }: {
       const items = refreshFromNeeds(existing.items, chosen, key).map((x) => (touched.has(key(x)) && !x.manual ? { ...x, qty: x.bought ? Math.max(x.qty, touched.get(key(x))!.qty) : touched.get(key(x))!.qty, unit: touched.get(key(x))!.unit, atHome: touched.get(key(x))!.atHome, edited: touched.get(key(x))!.edited } : x));
       l = { ...existing, name: nm, opts, skip, skipMeals, items, madeFrom: madeFromOf(plan.f, plan.t, skipMeals) };
     } else l = newList(nm, 'planner', chosen, { from: plan.f, to: plan.t, period: plan.period, madeFrom: madeFromOf(plan.f, plan.t, skipMeals), opts, skip: left, skipMeals });
-    save(l); haptic([10, 30, 10]);
+    save(l); writeDraft(null); haptic([10, 30, 10]);
     toast(existing ? 'List updated. Your own items and ticks are kept' : 'List saved. It also shows in your Week Plan', { action: { label: 'Week Plan', run: () => nav('/coach?view=plan&sub=week') } });
     onSaved(l.id);
   };
@@ -164,9 +181,14 @@ export function WeekPlanList({ draft, week, onSaved, onHelp }: {
     const byShelf = grouped(rows.filter((r) => !r.gone).map((r) => r.item));
     const rowOf = (x: GroceryItem) => rows.find((r) => r.item.id === x.id)!;
     return (
-      <GroceryShell title="Week Plan" tab="plan" testId="plan-review">
+      <GroceryShell title="Week Plan" tab="plan" testId="plan-review" hero={false} action={
+        <div className="grid grid-cols-[auto_1fr] gap-2">
+          <button onClick={() => { setRows(null); writeDraft(null); }} className={`${outline} !h-12 !px-5`} data-testid="plan-back">Back</button>
+          <button disabled={!n} onClick={finish} className="btn-primary !h-12" data-testid="plan-save">{`${existing ? 'Update' : 'Save'} list (${n} item${n === 1 ? '' : 's'})`}</button>
+        </div>
+      }>
         <p className="text-[19px] font-bold">Review ingredients</p>
-        <p className="mt-1 text-[15px] text-silver">{plan.label === 'Choose a week or dates' ? 'Your dates' : plan.label} · {short(plan.f)} – {short(plan.t)} · {inc} meal{inc === 1 ? '' : 's'}. Change names and amounts, remove anything, mark what you already have, or add more.</p>
+        <p className="mt-1 text-[15px] text-silver">{plan.label === 'Choose a week or dates' ? 'Your dates' : plan.label} · {short(plan.f)} – {short(plan.t)} · {inc} meal{inc === 1 ? '' : 's'} · {people} {people === 1 ? 'person' : 'people'}. Change names and amounts, remove anything, mark what you already have, or add more.</p>
         <label className="mt-4 block"><span className="text-[16px] font-semibold text-silver">List title</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="field mt-2" data-testid="plan-name" />
         </label>
@@ -193,11 +215,11 @@ export function WeekPlanList({ draft, week, onSaved, onHelp }: {
                       <button onClick={() => setRows((rs) => rs && (r.mine ? rs.filter((y) => y !== r) : rs.map((y) => (y === r ? { ...y, on: false, gone: true } : y))))} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-dim" aria-label={`Remove ${x.name}`} data-testid="plan-item-remove"><Trash2 size={15} /></button>
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 pl-9">
-                      <input inputMode="decimal" value={x.qty > 0 ? Math.round(x.qty * 100) / 100 : ''} placeholder="Amount" onChange={(e) => edit(r, { qty: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} className="field !h-9 !w-20 !py-0 text-center text-[14px]" aria-label={`Amount of ${x.name}`} data-testid="plan-item-qty" />
-                      <select value={x.unit} onChange={(e) => edit(r, { unit: e.target.value as GroceryUnit })} className="field !h-9 !w-auto !px-2 !py-0 text-[14px]" aria-label={`Unit for ${x.name}`}>{UNIT_ORDER.map((u) => <option key={u} value={u}>{UNIT_PICK[u]}</option>)}</select>
-                      <button onClick={() => setRows((rs) => rs && rs.map((y) => (y === r ? { ...y, have: !y.have } : y)))} aria-pressed={r.have} className={cx('chip !h-9 text-[13px]', r.have && 'chip-on')} data-testid="plan-item-have"><HomeIcon size={13} /> {r.have ? 'I have it' : 'Have it?'}</button>
+                      <Amount qty={x.qty} placeholder="Amount" onChange={(qty) => edit(r, { qty })} className="field !h-10 !w-20 !px-2 !py-0 text-center text-[14px]" label={`Amount of ${x.name}`} testId="plan-item-qty" />
+                      <select value={x.unit} onChange={(e) => edit(r, { unit: e.target.value as GroceryUnit })} className="field !h-10 !w-auto !px-2 !py-0 text-[14px]" aria-label={`Unit for ${x.name}`}>{UNIT_ORDER.map((u) => <option key={u} value={u}>{UNIT_PICK[u]}</option>)}</select>
+                      <button onClick={() => setRows((rs) => rs && rs.map((y) => (y === r ? { ...y, have: !y.have } : y)))} aria-pressed={r.have} className={cx('chip !h-10 text-[13px]', r.have && 'chip-on')} data-testid="plan-item-have"><HomeIcon size={13} /> {r.have ? 'I have it' : 'Have it?'}</button>
                     </div>
-                    <p className="mt-1 pl-9 text-[12px] text-dim">{ev ? `${ev} · ` : ''}{x.from?.[0] ?? 'Added by you'}{(x.from?.length ?? 0) > 1 ? ` +${x.from!.length - 1} more` : ''}{r.have ? ' · not to buy' : ''}</p>
+                    <p className="mt-1 pl-9 text-[13px] text-dim" data-testid="plan-item-for">{ev ? `${ev.charAt(0).toUpperCase()}${ev.slice(1)} · ` : ''}{x.from?.length ? `Used for: ${x.from.join(', ')}` : 'Added by you'}{r.have ? ' · not to buy' : ''}</p>
                   </li>
                 );
               })}
@@ -208,10 +230,6 @@ export function WeekPlanList({ draft, week, onSaved, onHelp }: {
           <input value={extra} onChange={(e) => setExtra(e.target.value)} maxLength={60} placeholder="Add an ingredient" className="field !h-12 min-w-0 flex-1" aria-label="Add an ingredient" data-testid="plan-add-input" />
           <button disabled={!extra.trim()} className={`${outline} !h-12 shrink-0 !px-4`} data-testid="plan-add"><Plus size={16} /> Add</button>
         </form>
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          <button onClick={() => setRows(null)} className={outline} data-testid="plan-back">Back</button>
-          <button disabled={!n} onClick={finish} className="btn-primary" data-testid="plan-save">{existing ? `Update (${n})` : `Save list (${n})`}</button>
-        </div>
       </GroceryShell>
     );
   }
@@ -273,6 +291,14 @@ export function WeekPlanList({ draft, week, onSaved, onHelp }: {
         </section>
       )}
 
+      <div className="mt-4 flex items-center gap-3">
+        <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">Cooking for</span><span className="block text-[13px] text-silver">Your plan holds one person’s portions. Amounts are multiplied.</span></span>
+        <span className="flex shrink-0 items-center rounded-full bg-raised">
+          <button type="button" onClick={() => setOpts((o) => ({ ...o, people: Math.max(1, (o.people ?? 1) - 1) }))} className="grid h-11 w-11 place-items-center" aria-label="Fewer people"><Minus size={15} /></button>
+          <span className="num w-20 text-center text-[14px] font-semibold" data-testid="plan-people">{people} {people === 1 ? 'person' : 'people'}</span>
+          <button type="button" onClick={() => setOpts((o) => ({ ...o, people: Math.min(20, (o.people ?? 1) + 1) }))} className="grid h-11 w-11 place-items-center" aria-label="More people"><Plus size={15} /></button>
+        </span>
+      </div>
       <div className="mt-3">
         <Tick on={opts.combine} label="Combine duplicate ingredients" onClick={() => setOpts((o) => ({ ...o, combine: !o.combine }))} testId="opt-combine" />
         <Tick on={opts.qty} label="Include ingredient quantities" onClick={() => setOpts((o) => ({ ...o, qty: !o.qty }))} testId="opt-qty" />

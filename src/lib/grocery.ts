@@ -53,10 +53,12 @@ export interface GroceryItem {
   from?: string[];
   /** Added by hand: picked from Nutivili's food database, typed in, or an AI suggestion the person accepted. */
   via?: 'db' | 'typed' | 'ai';
-  /** AI suggestions: what it's for ("Breakfast oats"). */
+  /** What it's for ("Breakfast oats"): from an AI suggestion, or written by the person. */
   note?: string;
   /** The person changed this item's name or amount: an update from the Week Plan leaves it as they set it. */
   edited?: boolean;
+  /** What the person paid or expects to pay: the amount of money for `qty` of this item, in one currency. */
+  price?: { amount: number; qty: number; cur: string; at: number };
 }
 /** A meal chosen in "Help me plan my shopping", kept so it can go into the Meal Planner later. */
 export interface ListMeal { name: string; food: import('./types.js').Food; servingGrams: number; servings: number; /** Day and meal it was picked for (Help me plan). */ day?: string; meal?: string }
@@ -94,7 +96,7 @@ export interface GroceryList {
   skipMeals?: string[];
 }
 /** "Generate from Week Plan" choices. */
-export interface PlanOpts { combine: boolean; qty: boolean; staples: boolean }
+export interface PlanOpts { combine: boolean; qty: boolean; staples: boolean; /** How many people the planned meals are cooked for (each planned amount is one person's). */ people?: number }
 export const PLAN_OPTS: PlanOpts = { combine: true, qty: true, staples: false };
 /** Something at home, optionally with how much there is (then only the rest is bought). */
 export interface PantryItem { id: string; name: string; updatedAt: number; qty?: number; unit?: GroceryUnit }
@@ -216,7 +218,8 @@ export function everyday(x: Pick<GroceryItem, 'name' | 'qty' | 'unit' | 'aisle'>
 export function sourcesOf(x: GroceryItem, l: Pick<GroceryList, 'source'>): string[] {
   const kind = l.source === 'planner' ? 'Meal Planner' : 'Recipe';
   const out = (x.from ?? []).map((f) => `${kind} – ${f}`);
-  if (x.manual || !out.length) out.push(x.via === 'db' ? 'Nutivili food database' : x.via === 'ai' ? (x.note ? `For: ${x.note}` : 'AI suggestion') : 'Added by you');
+  if (x.note) out.push(`For: ${x.note}`);
+  else if (x.manual || !out.length) out.push(x.via === 'db' ? 'Nutivili food database' : x.via === 'ai' ? 'AI suggestion' : 'Added by you');
   return out;
 }
 
@@ -238,6 +241,38 @@ export function grouped(items: GroceryItem[]): { aisle: Aisle; items: GroceryIte
   for (const x of items) { const a = AISLE_ORDER.includes(x.aisle) ? x.aisle : aisleOf(x.name); by.set(a, [...(by.get(a) ?? []), { ...x, aisle: a }]); }
   return AISLE_ORDER.filter((a) => by.has(a)).map((a) => ({ aisle: a, items: by.get(a)!.sort((p, q) => p.name.localeCompare(q.name)) }));
 }
+
+/** What the amount still to buy costs at the person's own price. Null without a price in this currency. */
+export function lineCost(x: Pick<GroceryItem, 'qty' | 'pantryQty' | 'price'>, cur: string): number | null {
+  const p = x.price;
+  if (!p || p.cur !== cur) return null;
+  return p.qty > 0 && x.qty > 0 ? (p.amount * toBuy(x)) / p.qty : p.amount;
+}
+/** Total of the priced items; things already at home cost nothing and aren't counted as missing a price. */
+export function costOf(items: GroceryItem[], cur: string): { total: number; priced: number; of: number } {
+  const buy = items.filter((x) => !x.atHome);
+  const costs = buy.map((x) => lineCost(x, cur)).filter((c): c is number => c != null);
+  return { total: costs.reduce((a, c) => a + c, 0), priced: costs.length, of: buy.length };
+}
+
+/**
+ * The same items by what they're for. Each item appears once: one that several meals share goes under
+ * "For several meals" (its own line lists them all).
+ */
+export function groupedByMeal(items: GroceryItem[]): { title: string; items: GroceryItem[] }[] {
+  const by = new Map<string, GroceryItem[]>();
+  const SHARED = 'For several meals', REST = 'Everything else';
+  for (const x of items) {
+    const k = (x.from?.length ?? 0) > 1 ? SHARED : x.from?.[0] ?? x.note?.trim() ?? '';
+    const t = k ? k.charAt(0).toUpperCase() + k.slice(1) : REST;
+    by.set(t, [...(by.get(t) ?? []), x]);
+  }
+  const last = (t: string) => (t === REST ? 2 : t === SHARED ? 1 : 0);
+  return [...by].map(([title, list]) => ({ title, items: list })).sort((a, b) => last(a.title) - last(b.title));
+}
+
+/** Which list item a new one would be added to (same ingredient, same kind of unit). */
+export const sameItem = (items: GroceryItem[], x: GroceryItem) => items.find((y) => itemKey(y.name, y.unit) === itemKey(x.name, x.unit));
 
 export const fmtQty = (x: Pick<GroceryItem, 'qty' | 'unit'>) => {
   // No amount (a Week Plan list made without quantities, or none given): just the name is shown.
@@ -284,13 +319,13 @@ export function listText(l: GroceryList): string {
 }
 
 /** What the planned (not yet eaten, not skipped) meals need, ingredient by ingredient. */
-export function needsFromPlanned(entries: import('./types.js').LogEntry[], custom: import('./types.js').CustomFood[]): GroceryItem[] {
+export function needsFromPlanned(entries: import('./types.js').LogEntry[], custom: import('./types.js').CustomFood[], people = 1): GroceryItem[] {
   let out: GroceryItem[] = [];
   for (const e of entries) {
     if (!e.planned || e.skipped) continue;
     // "Chicken stew · Mon dinner": which planned meal needs it.
     const label = `${clean(e.food.name).split(',')[0]} · ${fromKey(e.date).toLocaleDateString('en-GB', { weekday: 'short' })} ${e.meal.startsWith('m-') ? 'meal' : e.meal.replace(/\d$/, '')}`;
-    for (const g of groceryList([e], custom)) for (const x of g.items) if (!isTapWater(x.name)) out = mergeItems(out, [makeItem(x.name, x.grams, 'g', { from: [label] })]);
+    for (const g of groceryList([e], custom)) for (const x of g.items) if (!isTapWater(x.name)) out = mergeItems(out, [makeItem(x.name, x.grams * Math.max(1, people), 'g', { from: [label] })]);
   }
   return out;
 }
@@ -306,7 +341,7 @@ export const planKey = (opts: PlanOpts = PLAN_OPTS) => (x: GroceryItem) => `${it
 export function planNeeds(planned: import('./types.js').LogEntry[], custom: import('./types.js').CustomFood[], opts: PlanOpts = PLAN_OPTS, skip: string[] = [], staples?: string[], skipMeals: string[] = []): GroceryItem[] {
   const key = planKey(opts);
   const meals = planned.filter((e) => !skipMeals.includes(e.id));
-  const items = opts.combine ? needsFromPlanned(meals, custom) : meals.flatMap((e) => needsFromPlanned([e], custom));
+  const items = opts.combine ? needsFromPlanned(meals, custom, opts.people) : meals.flatMap((e) => needsFromPlanned([e], custom, opts.people));
   const no = new Set(skip);
   return items
     .filter((x) => !(opts.staples && isStaple(x.name, staples)))

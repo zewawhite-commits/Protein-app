@@ -8,11 +8,16 @@ import { haptic } from '@/components/fx';
 export const outline = 'btn border-2 border-line bg-transparent text-ink';
 
 export type GroceryTab = 'lists' | 'new' | 'manual' | 'ai' | 'plan';
+/** The three ways to make a list, each with one line on what it does. */
+const MODES: [string, string, string, GroceryTab][] = [
+  ['Manual', 'Add items yourself. Always available, no AI.', '/grocery?add=1', 'manual'],
+  ['AI assisted', 'Optional. AI suggests, you decide what goes in.', '/grocery?ai=1', 'ai'],
+  ['Week Plan', 'Uses the ingredients of the meals you planned.', '/grocery?plan=1', 'plan'],
+];
 
 /**
- * Every grocery screen: the "Your groceries, your way." card with the three ways to make a list
- * (Manual, AI assisted, Week Plan), the screen title with a Home link, and Lists / New list / Manual
- * at the bottom. All of them use the same saved lists. `action` is the screen's main button: it stays
+ * Every grocery screen: the screen title with a Home link, a switch between the three ways to make a
+ * list (Manual, AI assisted, Week Plan) while making one, and Lists / New list / Manual at the bottom. All of them use the same saved lists. `action` is the screen's main button: it stays
  * just above that bar. The space both take is measured, so nothing can end up hidden behind them.
  */
 export function GroceryShell({ title, tab, children, testId, hero = true, action }: { title: string; tab: GroceryTab; children: ReactNode; testId: string; hero?: boolean; action?: ReactNode }) {
@@ -38,26 +43,26 @@ export function GroceryShell({ title, tab, children, testId, hero = true, action
   const go = (to: string) => { haptic(); nav(to); };
   return (
     <div className="mx-auto max-w-lg animate-fade-up" style={{ paddingBottom: dockH + 32 }} data-testid={testId}>
-      {hero && (
+      {hero && tab === 'lists' && (
         <section className="pt-safe rounded-b-[30px] bg-gradient-to-br from-accent/20 via-surface to-surface px-5 pb-5" style={{ boxShadow: 'var(--shadow)' }} data-testid="grocery-hero">
           <p className="flex items-center gap-2 pt-3 text-[17px] font-extrabold lowercase tracking-tight"><ShoppingBasket size={22} className="text-accent" /> nutivili</p>
           <p className="mt-3 text-[30px] font-extrabold leading-[1.08] tracking-tight">Your groceries, your way.</p>
           <p className="mt-2 text-[15px] text-silver">Create a list around what you actually want to eat and buy.</p>
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            {([['Manual', 'Always available', '/grocery?add=1', 'manual'], ['AI assisted', 'Optional', '/grocery?ai=1', 'ai'], ['Week Plan', 'Auto ingredients', '/grocery?plan=1', 'week']] as const).map(([t, s, to, id]) => (
-              <button key={t} onClick={() => go(to)} className="rounded-2xl bg-raised/80 p-3 text-left active:scale-[.98]" data-testid={`hero-${id}`}>
-                <span className="block text-[15px] font-bold leading-tight">{t}</span>
-                <span className="mt-0.5 block text-[13px] leading-tight text-silver">{s}</span>
-              </button>
-            ))}
-          </div>
         </section>
       )}
-      <div className={cx('px-5', !hero && 'pt-safe')}>
+      <div className={cx('px-5', !(hero && tab === 'lists') && 'pt-safe')}>
         <header className="flex items-center gap-3 pb-3 pt-5">
           <h1 className="min-w-0 flex-1 truncate text-[22px] font-extrabold tracking-tight" data-testid="grocery-title">{title}</h1>
           <Link to="/" className="flex shrink-0 items-center gap-1.5 text-[15px] font-semibold text-silver" data-testid="grocery-home-link"><HomeIcon size={18} /> Home</Link>
         </header>
+        {hero && MODES.some((m) => m[3] === tab) && (
+          <div className="mb-5" data-testid="grocery-modes">
+            <div className="grid grid-cols-3 gap-1 rounded-full bg-surface p-1" style={{ boxShadow: 'var(--shadow)' }} role="group" aria-label="How to make the list">
+              {MODES.map(([t, , to, k]) => <button key={k} onClick={() => tab !== k && go(to)} aria-pressed={tab === k} className={cx('h-11 rounded-full text-[14px] font-semibold', tab === k ? 'bg-accent text-black' : 'text-silver')} data-testid={`hero-${k}`}>{t}</button>)}
+            </div>
+            <p className="mt-2 px-1 text-[14px] text-silver">{MODES.find((m) => m[3] === tab)![1]}</p>
+          </div>
+        )}
         {children}
       </div>
       <div ref={dock} className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg border-t border-line bg-bg" data-testid="grocery-dock">

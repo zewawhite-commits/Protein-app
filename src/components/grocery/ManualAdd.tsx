@@ -1,9 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useFoodDb } from '@/lib/hooks';
 import { searchFoods, splitName } from '@/lib/foods';
-import { UNITS, applyPantry, frequentItems, makeItem, mergeItems, newList, type GroceryList, type GroceryUnit } from '@/lib/grocery';
+import { UNITS, applyPantry, fmtQty, frequentItems, makeItem, mergeItems, newList, sameItem, unitWord, type GroceryList, type GroceryUnit } from '@/lib/grocery';
 import { haptic, toast } from '@/components/fx';
+import { AISLE_ORDER, aisleOf, type Aisle } from '@/lib/mealPlan';
 import { GroceryShell, outline } from './Shell';
 
 /** How each unit reads in the Unit menu. */
@@ -53,6 +55,9 @@ export function ManualAdd({ list, draft, onList, onView }: {
   const [unit, setUnit] = useState<GroceryUnit>('pcs');
   const [unitSet, setUnitSet] = useState(false);
   const [focus, setFocus] = useState(false);
+  const [more, setMore] = useState(false);
+  const [aisle, setAisle] = useState<Aisle | ''>('');
+  const [note, setNote] = useState('');
   const input = useRef<HTMLInputElement>(null);
   /** Focus moved back to the field after adding: keep the keyboard up without opening "You often buy" again. */
   const quiet = useRef(false);
@@ -77,15 +82,18 @@ export function ManualAdd({ list, draft, onList, onView }: {
     const n = name.trim();
     if (!n) return;
     const amount = Number(qty) > 0 ? Number(qty) : 1;
-    const item = makeItem(n.charAt(0).toUpperCase() + n.slice(1), amount, unit, { manual: true, via });
+    const item = makeItem(n.charAt(0).toUpperCase() + n.slice(1), amount, unit, { manual: true, via, ...(aisle && { aisle }), ...(note.trim() && { note: note.trim() }) });
     const pantry = useStore.getState().pantry;
+    // Already on the list: the amounts are added up, and it says so.
+    const had = list && sameItem(list.items, item);
     let id = list?.id;
     const before = list?.items ?? [];
     if (list) save({ ...list, name: title.trim() || list.name, items: applyPantry(mergeItems(list.items, [item]), pantry) });
     else { const l = newList(title.trim() || 'My grocery list', 'manual', applyPantry([item], pantry), { ...(draft?.period && { period: draft.period, from: draft.from, to: draft.to }) }); save(l); id = l.id; onList(l.id); }
     haptic();
-    toast(`${item.name} added`, { action: { label: 'Undo', run: () => { const cur = useStore.getState().groceryLists.find((x) => x.id === id); if (cur) save({ ...cur, items: before }); } } });
-    setName(''); setQty('1'); setVia('typed'); setUnitSet(false); setUnit('pcs');
+    const now = had && useStore.getState().groceryLists.find((x) => x.id === id)?.items.find((x) => x.id === had.id);
+    toast(now ? `${had.name} was already on your list. Now ${now.unit === 'pcs' ? `${fmtQty(now)} ${unitWord('pcs', now.qty)}` : fmtQty(now)}` : `${item.name} added`, { action: { label: 'Undo', run: () => { const cur = useStore.getState().groceryLists.find((x) => x.id === id); if (cur) save({ ...cur, items: before }); } } });
+    setName(''); setQty('1'); setVia('typed'); setUnitSet(false); setUnit('pcs'); setAisle(''); setNote('');
     quiet.current = true; setFocus(false);
     input.current?.focus();
     quiet.current = false;
@@ -131,10 +139,22 @@ export function ManualAdd({ list, draft, onList, onView }: {
             </select>
           </label>
         </div>
+        <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} className="flex min-h-11 w-full items-center text-left text-[15px] font-semibold text-silver" data-testid="manual-more">
+          <span className="flex-1">Category and what it’s for <span className="font-normal text-dim">(optional)</span></span><ChevronDown size={18} className={more ? 'rotate-180 transition' : 'transition'} />
+        </button>
+        {more && (
+          <div className="space-y-3" data-testid="manual-more-panel">
+            <label className="block text-[15px] font-semibold text-silver">Category
+              <select value={aisle || (name.trim() ? aisleOf(name) : 'Other')} onChange={(e) => setAisle(e.target.value as Aisle)} className="field mt-2" data-testid="manual-aisle">{AISLE_ORDER.map((a) => <option key={a} value={a}>{a}</option>)}</select>
+            </label>
+            <label className="block text-[15px] font-semibold text-silver">What’s it for?
+              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder="e.g. Sunday jollof" className="field mt-2" data-testid="manual-note" />
+            </label>
+          </div>
+        )}
         <button disabled={!name.trim()} className="btn-primary w-full" data-testid="manual-add-item">Add item to list</button>
       </form>
       <button onClick={view} className={`${outline} mt-3 w-full`} data-testid="manual-view">View my list ({count})</button>
-      <p className="mt-4 text-[14px] text-silver">AI suggestions are optional. You can add items yourself at any time.</p>
     </GroceryShell>
   );
 }
