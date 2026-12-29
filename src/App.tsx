@@ -72,8 +72,9 @@ export default function App() {
   const website = path === '/' && (profile ? websiteFirst() : showWebsite(session));
   // Once this tab shows the app (or sign-up), Home stays the app — signing in never bounces to the website.
   useEffect(() => { if (!website) try { sessionStorage.setItem(IN_APP, '1'); } catch { /* storage blocked */ } }, [website]);
-  // Green or pink: the person's choice, on the website and sign-up too. Pink until they choose.
-  const accent = useStore((s) => s.settings.accent ?? 'pink');
+  // Green is the main colour. The website and sign-up are always green; inside the app people can choose pink.
+  const chosen = useStore((s) => s.settings.accent ?? 'green');
+  const accent = website || !profile ? 'green' : chosen;
   useEffect(() => { document.documentElement.dataset.accent = accent; }, [accent]);
   // Bigger text, a choice inside the app (the website keeps its own size).
   const textSize = useStore((s) => s.settings.textSize ?? 'md');

@@ -179,7 +179,7 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           <Segmented<Theme> value={settings.theme} onChange={(t) => updateSettings({ theme: t })} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'Auto' }]} />
         </Row>
         <Row icon={<Palette size={18} />} label="Colour">
-          <Segmented<'green' | 'pink'> value={settings.accent ?? 'pink'} onChange={(a) => updateSettings({ accent: a })} options={[{ value: 'pink', label: 'Pink' }, { value: 'green', label: 'Green' }]} />
+          <Segmented<'green' | 'pink'> value={settings.accent ?? 'green'} onChange={(a) => updateSettings({ accent: a })} options={[{ value: 'green', label: 'Green' }, { value: 'pink', label: 'Pink' }]} />
         </Row>
         <Row icon={<Type size={18} />} label="Text size">
           <Segmented<'md' | 'lg' | 'xl'> value={settings.textSize ?? 'md'} onChange={(t) => updateSettings({ textSize: t })} options={[{ value: 'md', label: 'Aa' }, { value: 'lg', label: 'Aa+' }, { value: 'xl', label: 'Aa++' }]} />

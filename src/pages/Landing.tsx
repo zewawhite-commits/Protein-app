@@ -1,7 +1,5 @@
 import { REVIEWS } from '@/data/reviews';
 import { useEffect, useState, type ReactNode } from 'react';
-import { useStore } from '@/store/useStore';
-import { ColourDots } from '@/components/ColourDots';
 import { Link, useNavigate } from 'react-router-dom';
 import { Camera, Check, CloudOff, Globe2, Mic, Scale, Search, ShieldCheck } from 'lucide-react';
 import { Logo } from '@/components/Logo';
@@ -42,9 +40,7 @@ const SCREENS = [
   { key: 'recipes', title: 'Recipes from everywhere', text: 'Dishes from every cuisine, filtered by meal, protein and calories.' },
 ] as const;
 type Look = 'dark' | 'light';
-type Accent = 'green' | 'pink';
-const shot = (accent: Accent, look: Look, key: string) => `/site/app-${accent === 'pink' ? 'pink-' : ''}${look}-${key}.webp`;
-const useAccent = (): Accent => useStore((s) => s.settings.accent ?? 'pink');
+const shot = (look: Look, key: string) => `/site/app-${look}-${key}.webp`;
 
 /** A modern phone frame around a real app screenshot. */
 /** An iPhone 17 Pro, front view, in its real proportions (402 × 874 points): titanium band, black bezel,
@@ -139,7 +135,6 @@ function Reviews() {
 /** "See it in action": real app screens in phone frames, in dark or light. */
 function AppTour() {
   const [look, setLook] = useState<Look>('light');
-  const accent = useAccent();
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-white via-accent/5 to-white py-16 text-ink md:py-24" data-testid="landing-app-tour">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_45%_at_15%_10%,rgb(var(--accent)/0.14),transparent),radial-gradient(45%_40%_at_90%_90%,rgb(var(--primary)/0.10),transparent)] blur-2xl" aria-hidden />
@@ -159,7 +154,7 @@ function AppTour() {
         <div className="-mx-5 mt-10 flex snap-x snap-mandatory gap-8 overflow-x-auto px-5 pb-6 md:gap-10">
           {SCREENS.map((x) => (
             <figure key={x.key} className="m-0 w-[78%] max-w-[330px] shrink-0 snap-center sm:w-[330px]">
-              <Phone src={shot(accent, look, x.key)} alt={`Nutivili app: ${x.title}`} dark={look === 'dark'} />
+              <Phone src={shot(look, x.key)} alt={`Nutivili app: ${x.title}`} dark={look === 'dark'} />
               <figcaption className="mt-4">
                 <p className="text-[16px] font-bold">{x.title}</p>
                 <p className="mt-1 text-[14px] leading-relaxed text-silver">{x.text}</p>
@@ -179,7 +174,6 @@ const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behav
 
 export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
   const nav = useNavigate();
-  const accent = useAccent();
   // An old link like nutivili.com/#pricing: go to that part of the page and show the plain address.
   useEffect(() => {
     const id = location.hash.slice(1);
@@ -216,10 +210,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
         </div>
         <section className="relative mx-auto grid max-w-6xl items-center gap-8 px-5 pb-14 pt-10 md:grid-cols-[1.05fr_1fr] md:gap-12 md:pt-16" data-testid="landing-hero">
           <div>
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-[13px] font-bold uppercase tracking-wider text-accent">Nutrition tracking for real life</p>
-              <ColourDots />
-            </div>
+            <p className="text-[13px] font-bold uppercase tracking-wider text-accent">Nutrition tracking for real life</p>
             <h1 className="mt-3 text-[40px] font-extrabold leading-[1.05] tracking-tight md:text-[52px]">Eat the food you love. <span className="text-accent">Know what’s in it.</span></h1>
             <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-silver">Track calories, protein, carbs, vitamins and minerals for the meals you actually eat, from any kitchen in the world. Snap it, say it or search it. Logging takes seconds.</p>
             <div className="mt-7 flex flex-wrap gap-3">
@@ -231,7 +222,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
           </div>
           <div className="relative pb-28 md:pb-36" data-testid="landing-hero-visual">
             <Pic photos={[HERO]} eager figClass="m-0 md:ml-16" className="aspect-[4/3] w-full rounded-[28px] object-cover shadow-xl" testId="landing-hero-photo" />
-            <Phone src={shot(accent, 'light', 'food')} alt="Nutivili app: logging a plate of grilled chicken with rice and vegetables" eager className="absolute -bottom-4 left-3 z-10 w-[34%] max-w-[240px] -rotate-3 md:-bottom-2 md:-left-6 md:w-[36%]" />
+            <Phone src={shot('light', 'food')} alt="Nutivili app: logging a plate of grilled chicken with rice and vegetables" eager className="absolute -bottom-4 left-3 z-10 w-[34%] max-w-[240px] -rotate-3 md:-bottom-2 md:-left-6 md:w-[36%]" />
             <div className="absolute right-3 top-3 rounded-2xl border border-white/60 bg-white/75 px-4 py-2.5 text-ink shadow-lg backdrop-blur-xl md:right-5 md:top-5">
               <p className="text-[12px] font-semibold uppercase tracking-wider text-ink/60">½ fillet · 178 g</p>
               <p className="text-[15px] font-bold">Grilled salmon</p>

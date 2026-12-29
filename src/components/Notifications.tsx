@@ -135,7 +135,7 @@ export function NotificationBell() {
     <>
       <button onClick={() => { haptic(); setOpen(true); }} className="relative grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label={`Notifications${unread ? `, ${unread} new` : ''}`}>
         {unread ? <BellRing size={20} className="text-ink" /> : <Bell size={20} />}
-        {unread > 0 && <span className="num absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#F472B6] px-1 text-[12px] font-bold text-white" data-testid="bell-unread">{unread > 9 ? '9+' : unread}</span>}
+        {unread > 0 && <span className="num absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[12px] font-bold text-on-primary" data-testid="bell-unread">{unread > 9 ? '9+' : unread}</span>}
       </button>
       <Sheet
         open={open}

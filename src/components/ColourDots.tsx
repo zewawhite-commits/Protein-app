@@ -1,9 +1,9 @@
 import { useStore } from '@/store/useStore';
 import { cx } from '@/components/ui';
 
-/** Green or pink: two round dots, on Home and at the top of the website. The choice is kept for the whole app. */
+/** Green or pink: two round dots on Home. Green until they choose; the choice is kept for the whole app. */
 export function ColourDots({ className }: { className?: string }) {
-  const accent = useStore((s) => s.settings.accent ?? 'pink');
+  const accent = useStore((s) => s.settings.accent ?? 'green');
   const update = useStore((s) => s.updateSettings);
   return (
     <div className={cx('flex shrink-0 items-center gap-1.5 rounded-full bg-surface p-1', className)} style={{ boxShadow: 'var(--shadow)' }} role="radiogroup" aria-label="App colour">

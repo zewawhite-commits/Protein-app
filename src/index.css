@@ -51,7 +51,7 @@
   color-scheme: dark;
 }
 
-/* Pink accent (where everyone starts; people can switch to green). Only the accent colours change. */
+/* Pink accent (a choice inside the app; green is where everyone starts). Only the accent colours change. */
 /* The second selector covers pages with their own light or dark wrapper, like the website. */
 [data-accent='pink'][data-theme='light'], [data-accent='pink'] [data-theme='light'], :root[data-accent='pink']:not([data-theme='dark']) {
   --primary: 214 51 132;
