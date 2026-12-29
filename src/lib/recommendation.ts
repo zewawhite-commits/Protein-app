@@ -6,6 +6,7 @@
  */
 import type Anthropic from '@anthropic-ai/sdk';
 import { RECOGNITION_MODEL } from './recognition.js';
+import { AI_TASTE } from './tastes.js';
 
 export interface IdeaRequest {
   country?: string;
@@ -70,6 +71,7 @@ const SCHEMA = {
 
 const SYSTEM = `You suggest what someone could eat next: everyday foods and simple meals that fit what's left of their day — mainly their protein goal, without going far past their calories.
 - Nutivili has no alcohol: never suggest, recommend or include alcoholic drinks or alcohol as an ingredient (no wine, beer or spirits in recipes or plans). If asked about alcohol, answer briefly and neutrally and move on to food.
+- ${AI_TASTE}
 
 Tailor suggestions to the person: their goals (e.g. building muscle → protein-dense meals around training; losing fat → lean, filling, lower-energy options; older adults → easy-to-eat protein spread across meals), activity level, and age. If they are pregnant or breastfeeding, avoid foods commonly advised against in pregnancy (e.g. raw or undercooked fish, meat or eggs, unpasteurised dairy, high-mercury fish).
 
@@ -82,7 +84,7 @@ For each idea:
 - "minutes": rough time to prepare (0 if ready to eat). Stay within their time limit if they give one.
 - "swap": one similar alternative in a few words, in case this isn't available (same diet and avoid rules).
 Fit the meal they're planning (breakfast, lunch, dinner or a snack). If calories left are low or below zero, suggest lighter, lean options; if many calories are left, fuller meals are fine. If they say what they have at home, build ideas around those ingredients first. If their budget is low, choose affordable staples (beans, eggs, lentils, sardines, local grains) over expensive cuts. Don't repeat foods they've eaten in the past week or ideas already shown, unless they're staples with no good alternative.
-- "searchQueries": 2–3 short queries phrased like food-composition database entries, most specific first, then generic (e.g. ["moi moi", "cowpeas cooked", "beans cooked"]).
+- "searchQueries": 2–3 short queries phrased like food-composition database entries, most specific first, then generic (e.g. ["lentil soup", "lentils cooked", "beans cooked"]).
 
 Never give nutrient values. Never give medical advice.`;
 

@@ -33,7 +33,7 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
     { id: 'workout', icon: Dumbbell, label: 'Log workout', sub: 'Start, follow or record', run: () => { haptic(); onClose(); setPick(true); } },
     { id: 'week', icon: CalendarDays, label: 'Week Plan', sub: 'Plan and organise meals', to: '/coach?view=plan&sub=week' },
     { id: 'grocery', icon: ShoppingCart, label: 'Grocery list', sub: 'Make, save and shop your lists', to: '/grocery' },
-    { id: 'voice', icon: Mic, label: 'Say what you ate', sub: 'Speak or type it', to: and('/add', 'voice=1') },
+    { id: 'voice', icon: Mic, label: 'Say what you ate', sub: 'Speak, check, log', to: and('/add', 'voice=1') },
     { id: 'label', icon: ScanText, label: 'Scan a food label', sub: 'Nutrition facts on the pack', to: and('/snap', 'mode=label') },
     { id: 'water', icon: Droplet, label: 'Log water', sub: 'Glass or bottle', to: '/?water=1' },
     // Only for women who switched the period tracker on (Profile → Wellness).

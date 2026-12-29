@@ -1,3 +1,4 @@
+import { wantsNigerian } from '@/lib/tastes';
 import { useMemo } from 'react';
 import { useStore } from '@/store/useStore';
 import { FoodVisual } from './FoodIcon';
@@ -10,7 +11,6 @@ const WORLD: { label: string; q: string; cuisine: string }[] = [
   { label: 'Spaghetti', q: 'spaghetti with meat sauce', cuisine: 'Italian' },
   { label: 'Beef curry', q: 'beef curry', cuisine: 'Indian' },
   { label: 'Tacos', q: 'taco', cuisine: 'Mexican' },
-  { label: 'Jollof rice', q: 'jollof', cuisine: 'West African' },
   { label: 'Salmon', q: 'salmon cooked', cuisine: 'Mediterranean' },
   { label: 'Pad Thai', q: 'pad thai', cuisine: 'Thai' },
   { label: 'Hummus', q: 'hummus', cuisine: 'Middle Eastern' },
@@ -41,7 +41,7 @@ export function WorldFoods({ onSearch }: { onSearch: (q: string) => void }) {
   // Cuisines the person likes come first, but the row always stays mixed.
   const items = useMemo(() => {
     if (!liked?.length) return WORLD;
-    const fav = WORLD.filter((w) => liked.includes(w.cuisine));
+    const fav = [...(wantsNigerian(liked) ? [{ label: 'Jollof rice', q: 'jollof', cuisine: 'West African' }] : []), ...WORLD.filter((w) => liked.includes(w.cuisine))];
     const rest = WORLD.filter((w) => !liked.includes(w.cuisine));
     // The row always opens with a couple of everyday picks, then mixes in their cuisines.
     const out: typeof WORLD = rest.splice(0, 2);

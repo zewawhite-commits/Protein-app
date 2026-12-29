@@ -1,3 +1,4 @@
+import { isNigerian } from '@/lib/tastes';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Check, CircleCheck, Minus, Plus, Repeat, Search, ShieldCheck, Trash2, X } from 'lucide-react';
@@ -134,13 +135,11 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
             : 8 - Math.abs(k - 550) / 80 + Math.min(p, 35) / 7;
       if (liked.some((re) => re.test(text))) s += 8;
       if (want.length && want.some((w) => ing.includes(w))) s += 10;
-      // International first: Nigerian dishes sit lower unless West African food is wanted.
-      if (r.country === 'Nigeria' && !westAfrica) s -= 4;
       return s;
     };
     const build = (filter: (r: IndexedRecipe, d: Dish) => boolean) => library
       .map((r) => ({ r, d: dishOf(r) }))
-      .filter(({ r, d }) => filter(r, d) && fits(d))
+      .filter(({ r, d }) => filter(r, d) && fits(d) && (westAfrica || !isNigerian(r.name, r.country, r.cuisine)))
       .map((x) => ({ ...x, s: score(x.d, x.r) }))
       .sort((a, b) => b.s - a.s)
       .map((x) => x.d);

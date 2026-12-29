@@ -1,3 +1,4 @@
+import { mayOffer } from '@/lib/tastes';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Clock, MessageCircle } from 'lucide-react';
@@ -43,7 +44,7 @@ export function Suggestions({ remaining }: { remaining: number }) {
     // Whole foods only, one of each kind ("Ground beef" once, not crumbles + patty), short names.
     const seen = new Set<string>();
     return db.quickPicks
-      .filter((f) => fitsPrefs(f, profile) && !foodAllergens(f, avoid).length && !eatenIds.has(f.id) && f.state !== 'raw' && f.state !== 'dry' && !/powder|supplement|isolate|bar\b/i.test(f.name))
+      .filter((f) => fitsPrefs(f, profile) && mayOffer(f.name, profile?.cuisines) && !foodAllergens(f, avoid).length && !eatenIds.has(f.id) && f.state !== 'raw' && f.state !== 'dry' && !/powder|supplement|isolate|bar\b/i.test(f.name))
       .sort((a, b) => b.per100.protein - a.per100.protein)
       .filter((f) => {
         const short = splitName(f.name).title.split(',')[0].trim().toLowerCase();

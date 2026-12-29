@@ -1,3 +1,4 @@
+import { isNigerian, mayOffer, wantsNigerian } from '@/lib/tastes';
 import { MealPrepSheet } from '@/components/MealPrep';
 import { makeItem } from '@/lib/grocery';
 import { useAddToGrocery } from '@/components/grocery/AddToGrocery';
@@ -231,21 +232,22 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
 }
 
 /** The world's best-known dishes, picked by name, so Discover opens on food people recognise. */
-const POPULAR = ['Margherita pizza', 'Spaghetti carbonara', 'Chicken tikka masala', 'Tofu pad thai', 'Sushi platter', 'Beef tacos', 'Jollof rice', 'Beef pho', 'Mixed paella',
+const POPULAR = ['Margherita pizza', 'Spaghetti carbonara', 'Chicken tikka masala', 'Tofu pad thai', 'Sushi platter', 'Beef tacos', 'Beef pho', 'Mixed paella',
   'Butter chicken with naan', 'Miso ramen', 'Fish and chips', 'Chicken biryani', 'Beef bibimbap', 'Falafel plate', 'Shakshuka', 'Lasagne verdi', 'Beef burrito', 'Chicken shawarma plate',
   'Egg fried rice', 'Moussaka', 'Feijoada', 'Peking duck', 'Gyoza'];
 
 function Shelves({ index, diet, onOpen }: { index: IndexedRecipe[]; diet?: string; onOpen: (r: IndexedRecipe) => void }) {
   const day = Math.floor(Date.now() / 864e5);
+  const cuisines = useStore((s) => s.profile?.cuisines);
   const { popular, forYou } = useMemo(() => {
     const byName = new Map<string, IndexedRecipe>();
     for (const r of index) { const k = r.name.toLowerCase(); if (!byName.has(k)) byName.set(k, r); }
     const popular = POPULAR.map((n) => byName.get(n.toLowerCase()) ?? index.filter((r) => r.name.toLowerCase().startsWith(n.toLowerCase()) && !/vegan|vegetarian/i.test(r.name)).sort((a, b) => a.name.length - b.name.length)[0]).filter((r): r is IndexedRecipe => !!r);
     // Recommended: high protein for one serving, fits the person's diet, a different set each day.
-    const fit = index.filter((r) => (r.food.per100.protein * (r.food.portions?.[0]?.grams ?? 300)) / 100 >= 25 && (!diet || diet === 'all' || fitsDiet(r.food, diet as never)));
+    const fit = index.filter((r) => mayOffer(r.food.name, cuisines, r.country, r.cuisine) && (r.food.per100.protein * (r.food.portions?.[0]?.grams ?? 300)) / 100 >= 25 && (!diet || diet === 'all' || fitsDiet(r.food, diet as never)));
     const forYou = Array.from({ length: 10 }, (_, i) => fit[(day * 53 + i * 211) % Math.max(1, fit.length)]).filter((r, i, a) => r && a.findIndex((x) => x?.food.id === r.food.id) === i);
     return { popular, forYou };
-  }, [index, diet, day]);
+  }, [index, diet, day, cuisines]);
   const Row = ({ title, items, id }: { title: string; items: IndexedRecipe[]; id: string }) => (items.length ? (
     <section className="mt-4" data-testid={id}>
       <h2 className="px-1 text-[17px] font-bold">{title}</h2>
@@ -276,7 +278,9 @@ function worldMix(list: IndexedRecipe[]): IndexedRecipe[] {
   const lanes = [...groups.entries()].sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)).map(([, v]) => v);
   const out: IndexedRecipe[] = [];
   for (let i = 0; out.length < list.length; i++) for (const lane of lanes) if (lane[i]) out.push(lane[i]);
-  return out;
+  // Nobody asked for Nigerian dishes here: they stay findable, after everything else.
+  const nigerian = out.filter((r) => isNigerian(r.name, r.country, r.cuisine));
+  return wantsNigerian(useStore.getState().profile?.cuisines) ? out : [...out.filter((r) => !nigerian.includes(r)), ...nigerian];
 }
 
 /** Saved recipes from the Recipes tab (the full recipes with steps), then the ones opened lately. */

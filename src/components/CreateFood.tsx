@@ -219,7 +219,7 @@ function Form({ from, onDone, initialName, initialBasis }: { from?: Food; onDone
 
   return (
     <div className="space-y-3 pb-2">
-      <input className="field" placeholder="Name, e.g. Mum’s moi moi or Brand protein bar" value={name} onChange={(e) => setName(e.target.value)} aria-label="Food name" maxLength={80} />
+      <input className="field" placeholder="Name, e.g. Mum’s lasagne or Brand protein bar" value={name} onChange={(e) => setName(e.target.value)} aria-label="Food name" maxLength={80} />
       <div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">Weighed</span><Segmented<PrepState> value={state} onChange={setState} options={[{ value: 'na', label: 'As is' }, { value: 'raw', label: 'Raw' }, { value: 'cooked', label: 'Cooked' }]} /></div>
       <div><span className="text-sm font-semibold">Numbers are</span>
         <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Numbers are">

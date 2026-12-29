@@ -1,3 +1,4 @@
+import { mayOffer } from '@/lib/tastes';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Dumbbell, Play } from 'lucide-react';
@@ -15,13 +16,14 @@ const n = (v: number | null | undefined) => v ?? 0;
 export function HomeRecipes() {
   const foods = useAllFoods();
   const diet = useStore((s) => s.profile?.diet);
+  const cuisines = useStore((s) => s.profile?.cuisines);
   const day = Math.floor(Date.now() / 864e5);
   const picks = useMemo(() => {
     if (!foods) return [];
-    const list = buildIndex(foods).filter((r) => (!diet || diet === 'all' || fitsDiet(r.food, diet)) && (r.food.per100.protein ?? 0) >= 5);
+    const list = buildIndex(foods).filter((r) => (!diet || diet === 'all' || fitsDiet(r.food, diet)) && (r.food.per100.protein ?? 0) >= 5 && mayOffer(r.food.name, cuisines, r.country, r.cuisine));
     // A different handful each day, spread across the world.
     return Array.from({ length: 8 }, (_, i) => list[(day * 37 + i * 389) % Math.max(1, list.length)]).filter((r, i, a) => r && a.findIndex((x) => x?.food.id === r.food.id) === i);
-  }, [foods, diet, day]);
+  }, [foods, diet, day, cuisines]);
   if (!picks.length) return null;
   return (
     <section className="mt-6" data-testid="home-recipes">

@@ -1,3 +1,4 @@
+import { mayOffer } from '@/lib/tastes';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Lightbulb, TriangleAlert } from 'lucide-react';
@@ -19,8 +20,9 @@ export function NutrientGaps() {
   const diet = useStore((s) => s.profile?.diet ?? 'all');
   const avoid = useAvoid();
   const { db } = useFoodDb();
+  const cuisines = useStore((s) => s.profile?.cuisines);
   const { gaps, loggedDays, unknown, checked } = useMemo(() => nutrientGaps(entries, todayKey()), [entries]);
-  const pool = useMemo(() => (db ? [...db.quickPicks, ...db.foods.filter((f) => f.source === 'recipe')].filter((f) => fitsDiet(f, diet) && !foodAllergens(f, avoid).length) : []), [db, diet, avoid]);
+  const pool = useMemo(() => (db ? [...db.quickPicks, ...db.foods.filter((f) => f.source === 'recipe')].filter((f) => fitsDiet(f, diet) && mayOffer(f.name, cuisines, undefined, f.sourceNote) && !foodAllergens(f, avoid).length) : []), [db, diet, avoid, cuisines]);
   if (loggedDays < 3) return null;
   return (
     <section className="card mt-4 p-5" aria-label="Nutrient gaps">

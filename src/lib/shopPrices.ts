@@ -1,14 +1,36 @@
 /**
- * Recent shop prices for a grocery list: what shoppers in the person's own country recorded (Open Prices).
- * A price the person typed always wins. No record means no price: nothing is guessed or converted.
+ * Shop prices for a grocery list, in the USA, Canada and the UAE only: the government's average price first,
+ * then what shoppers in that country recorded (Open Prices). A price the person typed always wins. No record means no price: nothing is guessed or converted.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { eachWeight, lineCost, toBuy, type GroceryItem } from './grocery';
 import { priceTag, type ShopPrice } from './priceTags';
+import { PRICED, SHOP_COUNTRIES } from './shopCountry';
+import { OFFICIAL_PRICES } from '@/data/officialPrices';
 
-const KEY = 'nutivili-shop-prices-1', WEEK = 7 * 864e5;
+const KEY = 'nutivili-shop-prices-3', WEEK = 7 * 864e5;
 type Kept = Record<string, { at: number; price: ShopPrice | null }>;
 const read = (): Kept => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } };
+
+const PUBLISHER: Record<string, string> = { US: 'U.S. Bureau of Labor Statistics', CA: 'Statistics Canada', AE: 'UAE Ministry of Economy and Tourism' };
+const YEAR = 366 * 864e5;
+/** A kind the published average doesn't cover: brown sugar isn't white sugar, and frozen isn't fresh. */
+const OTHER_KIND: [RegExp, RegExp][] = [
+  [/./, /\b(organic|frozen|smoked|cooked|roasted)\b/], [/^(?!canned)/, /\b(tin(ned)?|can(ned)?)\b/], [/^rices/, /\b(red|black|wild|sticky|sushi|risotto|arborio)\b/],
+  [/^(breads|wheat-flours|dry-pastas|spaghetti)$/, /\b(whole|wholemeal|wholewheat|brown|multigrain|granary|rye|sourdough|gluten)\b/], [/^sugars$/, /\b(brown|icing|powdered|coconut|cane|demerara|palm)\b/],
+];
+/** The government's average for this food in this country. Null when it isn't published, isn't quite this food, or is over a year old. */
+export function officialPrice(name: string, code: string, now = Date.now()): ShopPrice | null {
+  const tag = priceTag(name), n = name.toLowerCase(), table = OFFICIAL_PRICES[code], cur = SHOP_COUNTRIES.find((c) => c.code === code)?.cur;
+  if (!tag || !table || !cur || OTHER_KIND.some(([t, re]) => t.test(tag) && re.test(n))) return null;
+  // The USA publishes legs with the bone in, Canada thighs: neither stands in for the other.
+  if (tag === 'chicken-thighs' && !(code === 'US' ? /\blegs?\b/ : /\bthighs?\b/).test(n)) return null;
+  const hit = table[tag === 'rices' && /\bbrown\b/.test(n) ? 'rices:brown' : tag];
+  if (!hit) return null;
+  const [amount, per, month, basis] = hit, day = `${month}-01`;
+  if (now - Date.parse(day) > YEAR) return null;
+  return { amount, per, cur, count: 0, low: amount, high: amount, from: day, to: day, official: PUBLISHER[code], basis };
+}
 
 /** What the amount still to buy costs at a recent shop price. Null when the units can't be compared honestly. */
 export function estimate(x: Pick<GroceryItem, 'name' | 'qty' | 'pantryQty' | 'unit'>, p: ShopPrice): number | null {
@@ -39,11 +61,11 @@ export function costWith(items: GroceryItem[], cur: string, shop: Map<string, Sh
   return out;
 }
 
-/** Recent shop prices by item, asked for quietly (three at a time) and kept on the phone for a week. */
+/** Shop prices by item. Government averages come with the app; the rest are asked for quietly (three at a time) and kept on the phone for a week. */
 export function useShopPrices(items: GroceryItem[], country?: { code: string; cur: string }): Map<string, ShopPrice> {
   const [kept, setKept] = useState<Kept>(read);
-  const code = country?.code;
-  const need = useMemo(() => (code ? [...new Set(items.map((x) => priceTag(x.name)).filter((t): t is string => !!t))].sort().join('|') : ''), [items, code]);
+  const code = country && PRICED.has(country.code) ? country.code : undefined;
+  const need = useMemo(() => (code ? [...new Set(items.filter((x) => !officialPrice(x.name, code)).map((x) => priceTag(x.name)).filter((t): t is string => !!t))].sort().join('|') : ''), [items, code]);
   useEffect(() => {
     if (!need || !code || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
     const ctl = new AbortController();
@@ -69,7 +91,7 @@ export function useShopPrices(items: GroceryItem[], country?: { code: string; cu
   }, [need, code]);
   return useMemo(() => {
     const m = new Map<string, ShopPrice>();
-    if (code) for (const x of items) { const t = priceTag(x.name), p = t ? kept[`${code}|${t}`]?.price : null; if (p) m.set(x.id, p); }
+    if (code) for (const x of items) { const t = priceTag(x.name), p = officialPrice(x.name, code) ?? (t ? kept[`${code}|${t}`]?.price : null); if (p) m.set(x.id, p); }
     return m;
   }, [items, code, kept]);
 }

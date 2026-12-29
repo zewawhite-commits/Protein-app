@@ -1,3 +1,4 @@
+import { mayOffer } from '@/lib/tastes';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { goBack } from '@/lib/back';
@@ -75,7 +76,8 @@ export default function MealBuilder() {
   const { items, dish, size, cooked } = plate;
   const profile = plateFor(dish);
   const [allPlates, setAllPlates] = useState(false);
-  const readyMade = useMemo(() => [...PLATES, ...(db ? MORE_PLATES.flatMap((id) => plateFor(id) ?? []) : [])], [db]);
+  const cuisines = useStore((s) => s.profile?.cuisines);
+  const readyMade = useMemo(() => [...PLATES, ...(db ? MORE_PLATES.flatMap((id) => plateFor(id) ?? []) : [])].filter((p) => mayOffer(p.name, cuisines)), [db, cuisines]);
   const editing = !!editId;
   const patch = (p: Partial<Plate>) => setPlate((x) => ({ ...x, ...p }));
   const setItems = (f: (x: PlateItem[]) => PlateItem[]) => setPlate((x) => ({ ...x, items: f(x.items) }));

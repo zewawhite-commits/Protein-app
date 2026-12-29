@@ -148,7 +148,7 @@ export function ManualAdd({ list, draft, onList, onView }: {
               <select value={aisle || (name.trim() ? aisleOf(name) : 'Other')} onChange={(e) => setAisle(e.target.value as Aisle)} className="field mt-2" data-testid="manual-aisle">{AISLE_ORDER.map((a) => <option key={a} value={a}>{a}</option>)}</select>
             </label>
             <label className="block text-[15px] font-semibold text-silver">What’s it for?
-              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder="e.g. Sunday jollof" className="field mt-2" data-testid="manual-note" />
+              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder="e.g. Sunday dinner" className="field mt-2" data-testid="manual-note" />
             </label>
           </div>
         )}

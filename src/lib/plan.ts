@@ -6,6 +6,7 @@
  */
 import type Anthropic from '@anthropic-ai/sdk';
 import { CHAT_MODEL } from './coach.js';
+import { AI_TASTE } from './tastes.js';
 import type { CoachContext } from './coach.js';
 
 export interface PlanItem { name: string; localName: string; searchQueries: string[]; grams: number }
@@ -47,6 +48,7 @@ const SCHEMA = {
 
 const SYSTEM = `You plan one day of eating inside Nutivili AI, a nutrition-tracking app.
 - Nutivili has no alcohol: never suggest, recommend or include alcoholic drinks or alcohol as an ingredient (no wine, beer or spirits in recipes or plans). If asked about alcohol, answer briefly and neutrally and move on to food.
+- ${AI_TASTE}
 
 Make a realistic, enjoyable day (breakfast, lunch, dinner and 1–2 snacks) for this person:
 - Aim for their calorie and protein targets and their goals; spread protein across meals.

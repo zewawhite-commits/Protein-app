@@ -77,7 +77,7 @@ export function RecipeLibrary() {
       </div>
       <label className="relative mt-3 block">
         <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-silver" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search dishes or ingredients, e.g. jollof, chicken" className="field !pl-11" aria-label="Search recipes" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search dishes or ingredients, e.g. pasta, chicken" className="field !pl-11" aria-label="Search recipes" />
       </label>
       <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-0.5 no-scrollbar" role="group" aria-label="Regions">
         {['All', ...REGION.map(([r]) => r)].map((r) => <button key={r} onClick={() => { haptic(); setRegion(r); }} className={cx('chip !h-9 shrink-0 text-[14px]', region === r && 'chip-on')}>{r}</button>)}

@@ -96,7 +96,7 @@ export function RecipeView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
         <p className="mt-0.5 text-sm text-silver">Tell it what you have or fancy. It’s built around your targets and diet; nutrition comes from real food data.</p>
         <label className="relative mt-4 block">
           <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-silver" />
-          <input value={ask} onChange={(e) => setAsk(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ask.trim() && make()} maxLength={300} placeholder="e.g. chicken jollof rice" className="field !pl-11" aria-label="What do you want to cook?" />
+          <input value={ask} onChange={(e) => setAsk(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ask.trim() && make()} maxLength={300} placeholder="e.g. creamy chicken pasta" className="field !pl-11" aria-label="What do you want to cook?" />
         </label>
         <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-0.5 no-scrollbar">
           {ideas.map((i) => (

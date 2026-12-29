@@ -18,7 +18,7 @@ import { GroceryShell, outline } from '@/components/grocery/Shell';
 import { Amount } from '@/components/grocery/Amount';
 import { costWith, estimate, useShopPrices } from '@/lib/shopPrices';
 import type { ShopPrice } from '@/lib/priceTags';
-import { SHOP_COUNTRIES, inCountry, money, moneySign, shopCountry } from '@/lib/shopCountry';
+import { PRICED_COUNTRIES, inCountry, money, moneySign, perText, pricesFor } from '@/lib/shopCountry';
 import { Sheet, cx } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import type { CustomFood, Meal } from '@/lib/types';
@@ -214,7 +214,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
   const [dates, setDates] = useState(false);
   const [closed, setClosed] = useState<string[]>([]);
   const [by, setBy] = useState<'section' | 'meal' | 'az'>('section');
-  const country = shopCountry(useStore((s) => s.settings.shopCountry), useStore((s) => s.profile?.country));
+  const country = pricesFor(useStore((s) => s.settings.shopCountry), useStore((s) => s.profile?.country));
   const shop = useShopPrices(list.items, country);
   const cost = country ? costWith(list.items, country.cur, shop) : null;
   const [name, setName] = useState(list.name);
@@ -314,7 +314,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
 
       {!!cost && cost.mine + cost.shop > 0 && (
         <div className="card mt-3 flex items-baseline justify-between gap-3 px-4 py-3" data-testid="list-cost">
-          <span className="min-w-0"><span className="block text-[15px] font-semibold">Estimated total</span><span className="block text-[13px] text-silver">{[cost.mine && `${cost.mine} price${cost.mine === 1 ? '' : 's'} you added`, cost.shop && `${cost.shop} recent shop price${cost.shop === 1 ? '' : 's'}`, cost.of > cost.mine + cost.shop && `${cost.of - cost.mine - cost.shop} without a price`].filter(Boolean).join(' · ')}</span>{cost.shop > 0 && <span className="block text-[12px] text-dim">Shop prices were recorded by shoppers in {inCountry(country!)} (<a className="underline" href="https://prices.openfoodfacts.org" target="_blank" rel="noreferrer">Open Prices</a>). Yours may differ.</span>}</span>
+          <span className="min-w-0"><span className="block text-[15px] font-semibold">Estimated total</span><span className="block text-[13px] text-silver">{[cost.mine && `${cost.mine} price${cost.mine === 1 ? '' : 's'} you added`, cost.shop && `${cost.shop} average shop price${cost.shop === 1 ? '' : 's'}`, cost.of > cost.mine + cost.shop && `${cost.of - cost.mine - cost.shop} without a price`].filter(Boolean).join(' · ')}</span>{cost.shop > 0 && <span className="block text-[12px] text-dim">Averages for {inCountry(country!)}. Tap a food to see where its price comes from. Your shop may differ.</span>}</span>
           <b className="num shrink-0 text-[18px]">{cost.shop ? '≈ ' : ''}{money(cost.total, country!.cur)}</b>
         </div>
       )}
@@ -629,7 +629,7 @@ function ItemSheet({ list, id, shop, onClose, onPatch, onRemove }: { list: Groce
   const [note, setNote] = useState('');
   const chosen = useStore((s) => s.settings.shopCountry), home = useStore((s) => s.profile?.country);
   const updateSettings = useStore((s) => s.updateSettings);
-  const country = shopCountry(chosen, home);
+  const country = pricesFor(chosen, home);
   useEffect(() => { if (x) { setNm(x.name); setNote(x.note ?? ''); } }, [x?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const ev = x ? everyday(x) : null, sp = x ? shop.get(x.id) : undefined;
   const row = (k: string, v: ReactNode) => <div className="flex items-center justify-between gap-3 py-2.5"><span className="text-[14px] text-silver">{k}</span><span className="text-right text-[14px] font-semibold">{v}</span></div>;
@@ -646,23 +646,23 @@ function ItemSheet({ list, id, shop, onClose, onPatch, onRemove }: { list: Groce
                 <select value={x.unit} onChange={(e) => onPatch(x.id, { unit: e.target.value as GroceryUnit })} className="field !h-11 !w-auto !px-2 !py-0 text-[14px]" aria-label="Unit" data-testid="item-unit">{UNITS.map((u) => <option key={u} value={u}>{UNIT_PICK[u]}</option>)}</select></span>
             ))}
             {row('Category', <select value={x.aisle} onChange={(e) => onPatch(x.id, { aisle: e.target.value as Aisle })} className="field !h-11 !w-auto !px-2 !py-0 text-[14px]" aria-label="Category" data-testid="item-aisle">{AISLE_ORDER.map((a) => <option key={a} value={a}>{a}</option>)}</select>)}
-            {row('Price', country ? (
+            {country && row('Price', (
               <span className="flex items-center gap-1.5"><span className="text-silver">{moneySign(country.cur)}</span>
                 <Amount key={`${x.id}${country.cur}`} qty={x.price?.cur === country.cur ? Math.round((lineCost({ ...x, pantryQty: undefined }, country.cur) ?? 0) * 100) / 100 : 0} placeholder="None yet" onChange={(amount) => onPatch(x.id, { price: amount > 0 ? { amount, qty: x.qty, cur: country.cur, at: Date.now() } : undefined })} label={`Price of ${x.name}`} className="field !h-11 !w-24 !px-2 !py-0 text-center text-[14px]" testId="item-price" /></span>
-            ) : <span className="text-[13px] font-normal text-silver">Choose your country below</span>)}
+            ))}
             {ev && row('In the shop', ev)}
             {x.pantryQty ? row('At home', `${fmtQty({ qty: x.pantryQty, unit: x.unit })} · buy ${fmtQty({ qty: toBuy(x), unit: x.unit })}`) : null}
           </div>
-          <label className="mt-2 flex items-center justify-between gap-2 px-1 text-[13px] text-silver">
+          {country && <label className="mt-2 flex items-center justify-between gap-2 px-1 text-[13px] text-silver">
             <span>Price is what you paid or expect to pay for this amount.</span>
-            <select value={country?.code ?? ''} onChange={(e) => updateSettings({ shopCountry: e.target.value || undefined })} className="field !h-11 !w-32 shrink-0 !px-2 !py-0 text-[13px]" aria-label="Country you shop in" data-testid="shop-country">{!country && <option value="">Country</option>}{SHOP_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
-          </label>
+            <select value={country.code} onChange={(e) => updateSettings({ shopCountry: e.target.value })} className="field !h-11 !w-32 shrink-0 !px-2 !py-0 text-[13px]" aria-label="Country you shop in" data-testid="shop-country">{PRICED_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
+          </label>}
           {country && (sp && sp.cur === country.cur
-            ? <p className="mt-2 rounded-xl bg-raised px-3 py-2 text-[13px] text-silver" data-testid="shop-price">Recent shop price: about <b>{money(sp.amount, sp.cur)} {sp.per === 'each' ? 'each' : `per ${sp.per}`}</b>, most between {money(sp.low, sp.cur)} and {money(sp.high, sp.cur)}. From {sp.count} prices shoppers in {inCountry(country)} recorded ({monthOf(sp.from)} to {monthOf(sp.to)}, <a className="underline" href="https://prices.openfoodfacts.org" target="_blank" rel="noreferrer">Open Prices</a>). A price you type is used instead.</p>
-            : !x.price && <p className="mt-2 px-1 text-[13px] text-silver" data-testid="no-shop-price">No recent shop price for this in {inCountry(country)}, so we don’t guess one.</p>)}
+            ? <p className="mt-2 rounded-xl bg-raised px-3 py-2 text-[13px] text-silver" data-testid="shop-price">{sp.official ? <>Average price in {inCountry(country)}: about <b>{perText(sp)}</b> ({sp.basis}). {sp.official}, {monthOf(sp.to)}. A price you type is used instead.</> : <>Recent shop price: about <b>{perText(sp)}</b>, most between {money(sp.low, sp.cur)} and {money(sp.high, sp.cur)}. From {sp.count} prices shoppers in {inCountry(country)} recorded ({monthOf(sp.from)} to {monthOf(sp.to)}, <a className="underline" href="https://prices.openfoodfacts.org" target="_blank" rel="noreferrer">Open Prices</a>). A price you type is used instead.</>}</p>
+            : !x.price && <p className="mt-2 px-1 text-[13px] text-silver" data-testid="no-shop-price">No reliable shop price for this in {inCountry(country)} yet, so we don’t guess one.</p>)}
           {x.price && country && x.price.cur !== country.cur && <p className="mt-1 px-1 text-[13px] text-silver">You saved {money(x.price.amount, x.price.cur)} for this before. It isn’t converted.</p>}
           <label className="mt-4 block text-[13px] font-semibold text-silver">What’s it for?
-            <input value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== (x.note ?? '') && onPatch(x.id, { note: note.trim() || undefined })} maxLength={60} placeholder="e.g. Sunday jollof" className="field mt-1 !h-11" data-testid="item-note" />
+            <input value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== (x.note ?? '') && onPatch(x.id, { note: note.trim() || undefined })} maxLength={60} placeholder="e.g. Sunday dinner" className="field mt-1 !h-11" data-testid="item-note" />
           </label>
           <p className="mt-4 text-[14px] font-semibold">Where it’s from</p>
           <ul className="mt-1.5 space-y-1.5" data-testid="item-sources">{sourcesOf(x, list).map((s) => <li key={s} className="rounded-xl bg-raised px-3 py-2 text-[14px]">{s}</li>)}</ul>

@@ -8,6 +8,7 @@
  */
 import type Anthropic from '@anthropic-ai/sdk';
 import { CHAT_MODEL } from './coach.js';
+import { AI_TASTE } from './tastes.js';
 import type { CoachContext } from './coach.js';
 
 export const AI_SHELVES = ['Fruits', 'Vegetables', 'Meat', 'Fish and seafood', 'Dairy', 'Grains', 'Pantry', 'Snacks', 'Beverages', 'Other'] as const;
@@ -53,6 +54,7 @@ const SCHEMA = {
 
 const SYSTEM = `You help someone write a grocery shopping list inside Nutivili AI, a nutrition app used worldwide.
 - Nutivili has no alcohol: never include alcoholic drinks or alcohol as an ingredient.
+- ${AI_TASTE}
 - Follow what they asked for. Don't assume what they want to eat: build the list from their description, goal and preferences, not a generic list.
 - Never write prices, costs or any currency in the list or notes. If they give a budget, keep the list within it by choosing cheaper everyday staples (dried beans and lentils, eggs, oats, rice, seasonal or frozen vegetables, tinned fish, whole chickens) and sensible amounts; still never state a price.
 - Respect their diet strictly and never include anything they avoid or are allergic to (check what dishes and sauces contain).

@@ -174,7 +174,7 @@ function WorldDishes({ foods, onPick }: { foods: Food[]; onPick: (f: Food) => vo
       </div>
       <label className="mt-3 flex h-11 items-center gap-2 rounded-full bg-surface px-4" style={{ boxShadow: 'var(--shadow)' }}>
         <Search size={16} className="text-dim" />
-        <input value={q} onChange={(e) => { setQ(e.target.value); setShown(40); }} placeholder="Search dishes, e.g. jollof, dal, tofu" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" />
+        <input value={q} onChange={(e) => { setQ(e.target.value); setShown(40); }} placeholder="Search dishes, e.g. curry, dal, tofu" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" />
       </label>
       <div className="card mt-3 p-2">
         {list.length === 0 ? <p className="p-4 text-sm text-silver">No dishes match. Try another region or word.</p> : list.slice(0, shown).map(({ f }) => {

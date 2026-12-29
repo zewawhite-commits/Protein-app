@@ -2,7 +2,7 @@
  * Everyday groceries and the category shoppers' prices are recorded under, shared by the app and the server.
  * Only this category and the country are ever sent out, never what the person wrote on their list.
  */
-export interface ShopPrice { amount: number; per: 'kg' | 'L' | 'each'; cur: string; count: number; low: number; high: number; from: string; to: string }
+export interface ShopPrice { amount: number; per: 'kg' | 'L' | 'each'; cur: string; count: number; low: number; high: number; from: string; to: string; /** Who published it, when it's an official national average rather than shoppers' records. */ official?: string; /** What the official figure is for: "a 2 kg bag of white rice". */ basis?: string }
 
 /** Grocery names → Open Food Facts category. The first that fits wins, so particular foods come first. */
 export const PRICE_TAGS: [RegExp, string][] = ([

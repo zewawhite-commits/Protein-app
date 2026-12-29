@@ -1,3 +1,4 @@
+import { isNigerian, mayOffer } from '@/lib/tastes';
 import { makeItem } from '@/lib/grocery';
 import { doubtful } from '@/lib/foodCheck';
 import { useAddToGrocery } from './grocery/AddToGrocery';
@@ -160,11 +161,12 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   const avoidHits = useMemo(() => foodAllergens(food, avoid), [food, avoid]);
   const [planAnyway, setPlanAnyway] = useState(false);
   // "Don't have it?" swaps from everyday foods and world dishes that fit the person's diet and avoid list.
+  const cuisines = useStore((s) => s.profile?.cuisines);
   const similar = useMemo(() => {
     if (!db) return [];
-    const pool = [...db.quickPicks, ...db.foods.filter((f) => f.source === 'recipe')].filter((f) => fitsDiet(f, diet) && !foodAllergens(f, avoid).length);
+    const pool = [...db.quickPicks, ...db.foods.filter((f) => f.source === 'recipe')].filter((f) => fitsDiet(f, diet) && (isNigerian(food.name) || mayOffer(f.name, cuisines, undefined, f.sourceNote)) && !foodAllergens(f, avoid).length);
     return similarFoods(food, pool);
-  }, [db, food, diet, avoid]);
+  }, [db, food, diet, avoid, cuisines]);
   // Same dish in another version: vegan / vegetarian / other protein versions of a dish, and the original.
   const versions = useMemo(() => {
     if (!db || food.source !== 'recipe') return [];

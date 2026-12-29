@@ -48,7 +48,7 @@ const HELP: { id: Help; title: string; note: string; icon: typeof Utensils }[] =
 ];
 
 const GOALS = ['Lose body fat', 'Build muscle', 'Maintain my weight', 'Eat healthier', 'Improve my nutrition'] as const;
-const STYLES = ['High protein', 'Balanced meals', 'Budget-friendly', 'African & Nigerian dishes', 'Quick & easy meals'] as const;
+const STYLES = ['High protein', 'Balanced meals', 'Budget-friendly', 'Dishes from around the world', 'Quick & easy meals'] as const;
 const LENGTHS = [1, 3, 7, 14, 30] as const;
 
 /** "What would you like help with?" + "Let's personalise it" (the Coach prototype). */

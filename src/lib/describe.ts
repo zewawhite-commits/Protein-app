@@ -9,20 +9,21 @@
  */
 import type { Food } from './types';
 import type { RecognitionResult } from './recognition';
+import { OPEN, VAGUE, heardRight, keepDishes, numbers, openDishes } from './spokenText';
 
-export interface SaidFood { text: string; qty: number | null; unit: string | null; size?: Size | null; /** Set when it is an ingredient of a blended drink (smoothie). */ partOf?: string }
+export interface SaidFood { text: string; qty: number | null; unit: string | null; size?: Size | null; /** Set when it is an ingredient of a blended drink (smoothie). */ partOf?: string; /** Said about a dish, not as a food of its own ("the soup had palm oil"). */ inDish?: string }
 export type Size = 'small' | 'medium' | 'large';
 
 /** "big", "normal" → the size words our servings use. */
 const SIZE_WORD = '(small|little|medium|normal|regular|average|big|large)';
 export const toSize = (w?: string | null): Size | null => (!w ? null : /small|little/.test(w) ? 'small' : /big|large/.test(w) ? 'large' : 'medium');
 
-const WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, half: 0.5, quarter: 0.25, couple: 2, few: 3 };
+const WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, half: 0.5, quarter: 0.25, couple: 2 };
 const UNIT = '(g|grams?|gram|kg|kilos?|kilograms?|oz|ounces?|lbs?|pounds?|ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|cups?|tbsps?|tablespoons?|tsps?|teaspoons?|slices?|pieces?|pcs|wings?|drumsticks?|thighs?|legs?|breasts?|bowls?|plates?|servings?|portions?|scoops?|glass(?:es)?|cans?|bottles?|handfuls?|pots?|bars?|bags?|packs?|packets?|biscuits?|cookies?|crackers?|muffins?|cooking spoons?|serving spoons?|stew spoons?|milk tins?|tins?|spoons?|wraps?|balls?|fillets?|eggs?|sticks?|skewers?|ladles?|wraps?|handfuls?)';
 const LEAD = new RegExp(`^(?:about|around|roughly|like|maybe|some)?\\s*(\\d+(?:[.,]\\d+)?|${Object.keys(WORDS).join('|')})?\\s*(?:x\\s*)?(?:${SIZE_WORD}\\s+(?=${UNIT.replace('(', '(?:')}\\b))?${UNIT}?\\b\\s*(?:of\\s+)?(.*)$`, 'i');
 
 /** Split a sentence into foods with their amounts. */
-const FILLER = /\b(hey|hi|hello|um+|uh+|erm|okay|ok|so|well|like|just|basically|actually|please|nutivili|for (breakfast|lunch|dinner|supper|a snack|my \w+)|this (morning|afternoon|evening)|today|tonight|earlier|i (have |just )?(had|ate|eaten|drank|drunk|consumed)|i'?ve (had|eaten)|(can you |please )?(log|add|record)( that)?( i had)?|i want to log|some of)\b/g;
+const FILLER = /\b(hey|hi|hello|um+|uh+|erm|okay|ok|so|well|like|just|basically|actually|please|nutivili|for (breakfast|lunch|dinner|supper|a snack|my \w+)|this (morning|afternoon|evening)|today|tonight|earlier|i (have |just |also )?(had|ate|eaten|eat|drank|drunk|drink|consumed|took)|^(just |then )?(had|ate|eaten|drank|having|eating)\b|i'?ve (had|eaten)|(can you |please )?(log|add|record)( that)?( i had)?|i want to log|some of)\b/g;
 const NUM_WORD = `\\d+(?:[.,]\\d+)?|${Object.keys(WORDS).join('|')}`;
 // A quantity that starts a new food, even without "and": "two boiled eggs a cup of rice" → two items.
 const NEW_ITEM = new RegExp(`\\s(?=(?:${NUM_WORD})\\s+(?!of\\b)[a-z])`, 'g');
@@ -36,8 +37,13 @@ const BLEND_ITEMS = ['peanut butter', 'protein powder', 'greek yogurt', 'yogurt'
 const MADE = /\bi (?:just |also )?(?:made|cooked|prepared|fixed|whipped up|put together)(?: myself| some| me)?\b/g;
 const DID = /\bi (?:just |also )?(fried|grilled|roasted|baked|boiled|steamed|stewed|scrambled|poached)\b/g;
 
-export function parseSaid(text: string): SaidFood[] {
-  const blend = BLENDED.exec(text.toLowerCase().replace(/[.!?]/g, ' ').trim());
+/** "The soup had palm oil", "fried in butter": something in a dish, kept apart from the foods eaten. */
+const HAD = /[\s,;]*\b(?:and |but )?(?:the|my|that|it|there was)\s?(soup|stew|sauce|rice|beans|chicken|fish|beef|meat|eggs?|food|meal|salad|porridge|oatmeal|tea|coffee|plantain|yam)?\s?(?:also )?(?:had|has|contained|contains|included|came with|(?:was|were) (?:made|cooked|fried|prepared|done) (?:with|in))\s+([^;]+)/;
+const FRIED_IN = /\b(fried|deep fried|cooked|roasted|scrambled|sauteed) (?:in|with) (?:some |a little |a bit of )?((?:palm|olive|vegetable|groundnut|coconut|sunflower|peanut|red|canola)? ?(?:oil|butter|margarine|ghee|lard))\b/g;
+
+export function parseSaid(raw: string): SaidFood[] {
+  const text = numbers(heardRight(raw).replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(\d),(\d)/g, '$1.$2'));
+  const blend = BLENDED.exec(text.replace(/[!?]|\.(?!\d)/g, ' ').trim());
   if (blend) {
     const drink = blend[2].replace('milk shake', 'milkshake');
     // Split runs of known ingredients: "banana milk" → banana, milk ("almond milk" stays one).
@@ -45,27 +51,44 @@ export function parseSaid(text: string): SaidFood[] {
     const list = blend[3].replace(new RegExp(`\\b(${names})\\b(?=\\s+(?:${names})\\b)`, 'g'), '$1,');
     return parseSaid(list).map((f) => ({ ...f, partOf: drink }));
   }
-  const clean = text.toLowerCase().replace(/[.!?]/g, ' ').replace(MADE, ' ').replace(DID, ' $1').replace(FILLER, ' ').replace(/\b(half|quarter)( of)? an? /g, '$1 ').replace(/\s+/g, ' ').trim();
-  return clean
-    .split(/,|;|\band then\b|\band\b|\bwith\b|\bplus\b|\balso\b|\n/)
-    .flatMap((p) => p.trim().split(NEW_ITEM).map((x) => x.trim()).filter(Boolean)
+  const inside: SaidFood[] = [];
+  let t = ` ${text} `.replace(/[!?]|\.(?!\d)/g, ' ; ');
+  // "two eggs, no wait, three eggs": the correction replaces what came just before it.
+  t = t.replace(/(?:^|[,;]|\band\b)(?:(?!,|;|\band\b).)*?[\s,]+(?:no wait|no sorry|sorry i mean|i mean|make that|scratch that)[\s,]+/g, ' , ');
+  t = t.replace(HAD, (_, dish: string | undefined, what: string) => { inside.push(...parseSaid(what).map((f) => ({ ...f, inDish: dish ?? 'meal' }))); return ' '; });
+  t = t.replace(FRIED_IN, (_, how: string, oil: string) => { inside.push({ text: oil.trim(), qty: null, unit: null, inDish: 'pan' }); return how; });
+  // Skin changes the numbers of chicken; other "no …" / "without …" means it wasn't there, so it isn't added.
+  t = t.replace(/\b(?:with(?: the| its)? skin|skin on)\b/g, 'skin on').replace(/\b(?:without|no)(?: the| any)? skin\b/g, 'skinless');
+  t = t.replace(/\bwith (?:the )?bones?\b/g, 'bone in');
+  t = t.replace(/\b(?:without|with no|but no|and no|no) (?:any |added )?[a-z ]+?(?=\s*(?:,|;|\band\b|\bwith\b|\bor\b|$))/g, ' ');
+  const clean = keepDishes(t.replace(MADE, ' ').replace(DID, ' $1').replace(FILLER, ' ').replace(/\s+/g, ' ').trim().replace(FILLER, ' ').replace(VAGUE, ` ${OPEN} `)).replace(/\s+/g, ' ').trim();
+  const foods = clean
+    .split(/,|;|&|\band then\b|\bthen\b|\band\b|\b(?:along |together |served |topped )?with\b|\bplus\b|\balso\b|\bfollowed by\b|\balongside\b|\bon the side\b|\bas well as\b|\n/)
+    .flatMap((p) => p.trim().replace(/^(?:the|my)\s+/, '').split(NEW_ITEM).flatMap((x) => x.split(new RegExp(`\\s(?=${OPEN})`))).map((x) => x.trim()).filter(Boolean)
       // "a" / "an" only start a new item after a word that ends a food, not "half a cup".
-      .reduce<string[]>((acc, part) => { const prev = acc[acc.length - 1]; if (prev && /^(a|an)\s/.test(part) && /\b(half|quarter|about|around|roughly)$/.test(prev)) acc[acc.length - 1] = `${prev} ${part}`; else acc.push(part); return acc; }, []))
+      .reduce<string[]>((acc, part) => { const prev = acc[acc.length - 1]; if (prev && /^(a|an)\s/.test(part) && /\b(half|quarter|about|around|roughly)$/.test(prev)) acc[acc.length - 1] = `${prev} ${part}`; else if (prev === OPEN) acc[acc.length - 1] = `${OPEN} ${part}`; else acc.push(part); return acc; }, []))
     .map((p) => p.trim())
-    .filter((p) => p.length > 1)
-    .map((p) => {
+    .filter((p) => p.replace(OPEN, '').trim().length > 1)
+    .map((p0): SaidFood => {
+      const open = p0.startsWith(OPEN);
+      const p = openDishes(open ? p0.slice(1).trim() : p0);
       const m = LEAD.exec(p);
       if (!m) return { text: p, qty: null, unit: null };
       const [, n, sizeWord, unit, rest] = m;
-      const qty = n == null ? null : WORDS[n] ?? Number(n.replace(',', '.'));
+      const qty = n == null || open ? null : WORDS[n] ?? Number(n.replace(',', '.'));
       // "2 eggs": the unit word is the food itself.
       const foodText = (rest || (unit ?? '')).trim();
       const u = unit && rest ? sing(unit) : null;
       const size = u ? toSize(sizeWord) : null;
-      return { text: foodText || p, qty: Number.isFinite(qty as number) ? qty : size ? 1 : null, unit: u, ...(size && { size }) };
+      // "a bowl" is one; "cups of rice" and "slices of toast" don't say how many.
+      const one = size && !/s$/.test(unit ?? '') ? 1 : null;
+      return { text: foodText || p, qty: Number.isFinite(qty as number) ? qty : open ? null : one, unit: u, ...(size && { size }) };
     })
-    .filter((s) => s.text.length > 1);
+    .filter((x) => x.text.length > 1 && !NOT_FOOD.test(x.text));
+  return [...foods, ...inside];
 }
+/** What's left when a phrase had no food in it. */
+const NOT_FOOD = /^(?:it|them|that|this|my|the|and|too|as well|was|were|had|today|yesterday|now|there|food|meal|something|nothing|everything|stuff|on top|in it|really|very|nice|good|delicious|home|work|the side|me|one|yes|yeah|thanks|thank you|log|add|i|we)$/;
 
 /** "pieces" → "piece", "glasses" → "glass", "cups" → "cup". */
 const sing = (u: string) => (/(ss|sh|ch|x)es$/.test(u) ? u.slice(0, -2) : /ss$/.test(u) ? u : u.replace(/s$/, ''));
@@ -73,6 +96,8 @@ const sing = (u: string) => (/(ss|sh|ch|x)es$/.test(u) ? u.slice(0, -2) : /ss$/.
 /** Words for the same serving: a drink's "glass" is its cup if it has no glass size; packet = pack. */
 const SAME_AS: Record<string, string[]> = { stick: ['skewer'], skewer: ['stick'], glass: ['cup', '8 fl oz'], packet: ['pack', 'package'], pack: ['packet', 'package'], pot: ['container', 'carton'], biscuit: ['cookie', 'cracker'], cookie: ['biscuit'], cracker: ['biscuit'], bag: ['small single serving bag', 'single serving bag'], bowl: ['medium bowl', 'medium portion'] };
 
+/** Eaten in cut pieces: "two pieces" is never two whole ones. */
+const CUT_UP = /\b(plantain|dodo|yam|cassava|cocoyam|watermelon|pineapple|papaya|pawpaw|mango|cake|bread|pizza|pie|cheese)\b/;
 const PIECE = /^(piece|pc|wing|drumstick|thigh|leg|breast|egg|ball|fillet|wrap|slice|scoop|can|bottle|glass|bowl|plate|handful|serving|portion|spoon|pot|bar|bag|pack|biscuit|cookie|cracker|muffin)/;
 
 /** Grams for "qty unit" of this food, or null when we'd have to guess. */
@@ -90,21 +115,32 @@ export function gramsFor(food: Pick<Food, 'portions' | 'name'>, qty: number | nu
   const portions = food.portions ?? [];
   // "one" cheese is a slice, not a cracker-size slice; "one" chocolate is a bar, not a miniature.
   const MINI = /miniature|\bmini\b|fun size|cracker-size|cocktail|bite size|snack size|^1 (fry|chip|shoestring|crisp)\b|cubic inch/;
-  const find = (re: RegExp) => portions.find((p) => re.test(p.label.toLowerCase()) && !MINI.test(p.label.toLowerCase())) ?? portions.find((p) => re.test(p.label.toLowerCase()));
+  // What's in brackets describes the serving, it isn't the serving: "1 half pizza (4 slices)" is not a slice.
+  const bare = (l: string) => l.toLowerCase().replace(/\s*\([^)]*\)/g, '');
+  const find = (re: RegExp) => portions.find((p) => re.test(bare(p.label)) && !MINI.test(p.label.toLowerCase())) ?? portions.find((p) => re.test(bare(p.label)));
+  const holds = u && !portions.some((p) => new RegExp(`\\b${u}`).test(bare(p.label))) ? portions.map((p) => ({ p, n: Number(new RegExp(`\\((\\d+) ${u}(?:e?s)?\\)`).exec(p.label.toLowerCase())?.[1]) })).find((x) => x.n > 0) : undefined;
+  if (holds) return { grams: Math.round((holds.p.grams / holds.n) * n), how: `${n} × 1 ${u}` };
   let p;
   if (/^cup/.test(u)) p = find(/\bcup\b/);
-  else if (/^(tbsp|tablespoon)/.test(u)) p = find(/tbsp|tablespoon/);
-  else if (/^(tsp|teaspoon)/.test(u)) p = find(/tsp|teaspoon/);
+  else if (/^(tbsp|tablespoon|tsp|teaspoon)/.test(u)) {
+    // Spoons and cups are fixed volumes: three teaspoons to a tablespoon, sixteen tablespoons to a cup.
+    const big = /^t(bsp|able)/.test(u);
+    const one = (re: RegExp, size: number) => { const x = find(re); return x ? x.grams / (Number(/^(\d+(?:\.\d+)?)\s/.exec(x.label)?.[1]) || 1) / size : null; };
+    const own = big ? one(/tbsp|tablespoon/, 3) ?? one(/tsp|teaspoon/, 1) ?? one(/^[\d.]+ cup(?!s? (?:pieces|sliced|chopped))/, 48) : one(/tsp|teaspoon/, 1) ?? one(/tbsp|tablespoon/, 3) ?? one(/^[\d.]+ cup(?!s? (?:pieces|sliced|chopped))/, 48);
+    // Soups, stews and sauces pour like water: 15 ml in a tablespoon is about 15 g.
+    const tsp = own ?? (/\b(stew|soup|sauce|gravy|curry|dal|broth)\b/i.test(food.name) ? 5 : null);
+    return tsp ? { grams: Math.round(tsp * (big ? 3 : 1) * n) || 1, how: `${n} × 1 ${big ? 'tablespoon' : 'teaspoon'}` } : null;
+  }
   // West African household measures: cooking/serving/stew spoon, milk tin.
   else if (/^(cooking|serving|stew) spoon$|^spoon$/.test(u)) p = find(/cooking spoon/) ?? (u === 'spoon' ? find(/\bspoon\b/) : undefined);
   else if (/tin$/.test(u)) p = find(/\btin\b/);
   // A named unit ("2 slices", "a stick") only uses that unit's own size: never another serving (a slice isn't a wrap).
-  else if (/^(piece|pc)/.test(u)) p = find(/\b(piece|medium|whole|1 (?!cup|tbsp|tsp|oz|plate|bowl|wrap|ladle)\w+)\b/);
-  else if (PIECE.test(u) || /^(stick|skewer|ladle)/.test(u)) p = find(new RegExp(`\\b${u}`)) ?? SAME_AS[u]?.map((x) => find(new RegExp(`\\b${x}`))).find(Boolean);
+  else if (/^(piece|pc)/.test(u)) p = find(/\bpiece\b/) ?? find(CUT_UP.test(food.name.toLowerCase()) ? /\bslice\b/ : /\b(medium|whole|1 (?!cup|tbsp|tsp|oz|plate|bowl|wrap|ladle)\w+)\b/);
+  else if (PIECE.test(u) || /^(stick|skewer|ladle)/.test(u)) p = (u === 'slice' ? find(/\b(medium|regular)\b.*\bslice/) : undefined) ?? find(new RegExp(`\\b${u}`)) ?? SAME_AS[u]?.map((x) => find(new RegExp(`\\b${x}`))).find(Boolean);
   // A named piece comes in its medium size ("2" thighs → 2 medium thighs); plain sizes keep the record's own order (eggs: large).
   // Servings that say how many they hold ("1 serving (2)" of boiled eggs): count items, not servings.
   else if (!u && qty != null && portions.some((x) => /\(\d+\)/.test(x.label))) p = portions.find((x) => /\(\d+\)/.test(x.label) && !/small|large/i.test(x.label)) ?? portions.find((x) => /\(\d+\)/.test(x.label));
-  else if (!u && qty != null) p = find(new RegExp(`^1 ${food.name.toLowerCase().split(/[ ,]/).map((w) => w.replace(/[^a-z]/g, '')).filter(Boolean).pop()?.replace(/s$/, '') || '-'}s?$`)) ?? find(/^1 medium \w/) ?? portions.find((x) => /\b(piece|medium|whole|large|fruit)\b/.test(x.label.toLowerCase()) && !/^1 (cup|tbsp|tsp|oz)\b/.test(x.label.toLowerCase()) && !MINI.test(x.label.toLowerCase())) ?? find(/^1 (?!cup|tbsp|tsp|tablespoon|teaspoon|oz|fl|linear|cubic|slice|inch)\w+/);
+  else if (!u && qty != null) p = find(new RegExp(`^1 ${food.name.toLowerCase().split(/[ ,]/).map((w) => w.replace(/[^a-z]/g, '')).filter(Boolean).pop()?.replace(/s$/, '') || '-'}s?$`)) ?? find(/^1 medium \w/) ?? find(/^1 small\/regular$/) ?? portions.find((x) => /\b(piece|medium|whole|large|fruit)\b/.test(x.label.toLowerCase()) && !/^1 (cup|tbsp|tsp|oz)\b/.test(x.label.toLowerCase()) && !MINI.test(x.label.toLowerCase())) ?? find(/^1 (?!cup|tbsp|tsp|tablespoon|teaspoon|oz|fl|linear|cubic|slice|inch)\w+/);
   else if (!u) p = find(/serving|medium|piece/) ?? portions.find((x) => x.grams >= 25 && x.grams <= 400);
   if (!p) return null;
   // "2 tbsp = 32 g" means one tablespoon is 16 g; "0.5 fillet = 178 g" means a fillet is 356 g.
@@ -130,7 +166,7 @@ export function asRecognition(said: SaidFood[]): RecognitionResult {
 
 /** An answer like "three", "2 pieces", "150 grams" or "a cup" → number and unit. */
 export function parseAmount(answer: string): { qty: number | null; unit: string | null; size?: Size } {
-  const t = answer.toLowerCase();
+  const t = numbers(heardRight(answer)).replace(/(\d),(\d)/g, '$1.$2');
   const size = toSize(new RegExp(`\\b${SIZE_WORD}\\b`).exec(t)?.[1]);
   const m = new RegExp(`(?:^|\\s)(\\d+(?:[.,]\\d+)?|(?:${Object.keys(WORDS).join('|')})\\b)\\s*(?:${SIZE_WORD}\\s+)?(?:${UNIT}\\b)?`, 'i').exec(t);
   const unitOnly = new RegExp(`\\b${UNIT}\\b`).exec(t)?.[1];
@@ -298,9 +334,9 @@ const SMOOTHIE_ONLY = /^(?:(?:a|some|the|my|glass|cup|of)\s*)*(smoothie|shake|pr
 /** A question to ask before the amount, when a food was said without what changes its numbers. */
 export function detailQuestion(said: string): { kind: DetailKind; q: string } | null {
   const t = said.toLowerCase().trim();
-  if (RICE_ONLY.test(t)) return { kind: 'rice', q: 'Which rice: white, brown, jollof, fried or coconut rice?' };
+  if (RICE_ONLY.test(t)) return { kind: 'rice', q: 'Which rice: white, brown, basmati, fried or coconut rice?' };
   if (EGG_ONLY.test(t)) return { kind: 'egg', q: 'How were the eggs cooked: boiled, fried, scrambled or poached?' };
-  if (PASTA_ONLY.test(t)) return { kind: 'pasta', q: `Was it plain ${PASTA_ONLY.exec(t)![1]}, or a dish? Say for example “plain”, “bolognese” or “jollof spaghetti”.` };
+  if (PASTA_ONLY.test(t)) return { kind: 'pasta', q: `Was it plain ${PASTA_ONLY.exec(t)![1]}, or a dish? Say for example “plain”, “bolognese” or “with tomato sauce”.` };
   if (SMOOTHIE_ONLY.test(t)) return { kind: 'smoothie', q: 'What went in it? For example “banana, milk and oats”.' };
   if (/\bchicken\b/.test(t) && CHICKEN_ONLY.test(t)) {
     const need = [!PARTS.test(t) && 'which part (breast, thigh, drumstick or wing)', !methodOf(t) && 'how it was cooked (fried, grilled, roasted or boiled)', skinOf(t) === null && 'did you eat the skin'].filter(Boolean) as string[];

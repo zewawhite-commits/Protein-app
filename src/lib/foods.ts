@@ -249,7 +249,7 @@ const COOKED: [RegExp, string][] = [
   [/^(uncooked|raw|dry|dried) (beans|cowpeas|black[- ]eyed (beans|peas))$/, 'cowpeas common mature seeds raw'],
   // Plain "beans" means beans in general (international); the Nigerian brown/black-eyed beans when named.
   [/^(brown beans|black[- ]eyed (beans|peas)|ewa)$/, 'cowpeas common mature seeds cooked boiled'],
-  [/^(pap|akamu|ogi|koko)$/, 'ogi'],
+  [/^(pap|akamu|ogi|koko)$/, 'maize porridge fermented ogi'],
   [/^stockfish$|^panla$/, 'fish cod dried salted'],
   [/^titus( fish)?$/, 'mackerel'],
   // Everyday Nigerian names that otherwise land on a different food.
@@ -269,7 +269,14 @@ const COOKED: [RegExp, string][] = [
   [/^(sprite|7 ?up|seven up|lemon lime soda)$/, 'lemon lime soda'],
   [/^(fanta|orange soda|orange fizzy drink)$/, 'beverages carbonated orange'],
   [/^(pizza )?margherita( pizza)?$/, 'pizza cheese tomato'],
-  [/^(malt|maltina|malta|amstel malta|malt drink)$/, 'malt beverage non alcoholic'],
+  [/^(whole ?grain|whole ?wheat|whole ?meal|brown) toast$|^toasted (whole ?grain|whole ?wheat|whole ?meal|brown) bread$/, 'bread whole wheat toasted'],
+  [/^black beans$/, 'beans black mature seeds cooked boiled without salt'],
+  [/^(tea|black tea|cup of tea|hot tea)$/, 'tea hot leaf black'],
+  [/^(naan|nan|naan bread)$/, 'bread naan'], [/^(rotis?|chapp?att?is?)$/, 'bread chapati roti plain'], [/^paneer$/, 'cheese paneer'],
+  [/^basmati( rice)?$/, 'rice white basmati boiled unsalted water'], [/^mushy peas$/, 'peas mushy canned'],
+  [/^(coffee|black coffee|cup of coffee)$/, 'coffee brewed'], [/^quinoa$/, 'quinoa cooked'], [/^(mac|macaroni) (and|n|'n') cheese$/, 'macaroni noodles with cheese'],
+  [/^(gari|garri|dry gari|soaked gari)$/, 'white gari'], [/^kenkey$/, 'maize dough fermented kenkey'],
+  [/^(beef|cooked beef|boiled beef|stewed beef)$/, 'beef nfs'],
   [/^gala( sausage roll)?$/, 'sausage roll'],
   [/^(shaki|tripe|assorted|assorted meat|roundabout)$/, 'beef tripe cooked'],
   [/^chicken suya$/, 'chicken thigh grilled without sauce skin eaten'],
@@ -585,6 +592,9 @@ export function boneInFood(_food: Food, queries: string[] | null): Food | null {
   }
   return null;
 }
+
+/** A name we've mapped by hand to the right record. */
+export const isCurated = (said: string): boolean => { const q = said.trim().toLowerCase().replace(/\s+/g, ' '); const to = COOKED.find(([re]) => re.test(q))?.[1] ?? EXACT[q]; return !!to && searchWith(to, { limit: 1 }).length > 0; };
 
 const STOP = new Set(['a', 'an', 'the', 'of', 'some', 'my', 'with', 'and', 'plain', 'fresh', 'homemade', 'nigerian', 'style', 'piece', 'pieces', 'plate', 'bowl', 'cup', 'glass']);
 /**

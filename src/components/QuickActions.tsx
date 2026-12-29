@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BookOpen, Camera, Dumbbell, Mic, Search, ChefHat, Utensils } from 'lucide-react';
+import { BookOpen, Camera, ChefHat, Dumbbell, Mic, Pencil, ScanLine, Search, Soup, Utensils } from 'lucide-react';
 import { haptic } from './fx';
 
 /** Home's way in to logging: a search bar with the mic, then big shortcuts for the things people use most. */
@@ -27,6 +27,17 @@ export function QuickActions({ dateQuery = '' }: { dateQuery?: string }) {
             <span className="text-[13px] font-semibold leading-tight">{t.label}</span>
           </Link>
         ))}
+      </div>
+      <div className="mt-3 rounded-[24px] bg-primary/[0.09] p-4" role="group" aria-label="Log your food" data-testid="home-log">
+        <div className="flex items-center gap-3">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-surface text-accent" aria-hidden><Soup size={24} /></span>
+          <div className="min-w-0"><p className="text-[17px] font-bold leading-tight">Log your food</p><p className="mt-0.5 text-[14px] text-silver">Add what you ate in seconds.</p></div>
+        </div>
+        <div className="mt-3 grid grid-cols-[1.15fr_1.15fr_0.8fr] gap-1.5 text-[13px] min-[380px]:gap-2 min-[380px]:text-[14px] font-semibold">
+          <Link to={join('/add', 'voice=1')} onClick={() => haptic()} className="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-2 text-on-primary transition active:scale-95"><Mic size={16} className="hidden shrink-0 min-[360px]:block" /> Voice log</Link>
+          <Link to={`/add${dateQuery}`} onClick={() => haptic()} className="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-surface px-2 transition active:scale-95"><Pencil size={15} className="hidden shrink-0 min-[360px]:block" /> Manual log</Link>
+          <Link to={`/snap${dateQuery}`} onClick={() => haptic()} className="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-surface px-2 transition active:scale-95"><ScanLine size={16} className="hidden shrink-0 min-[360px]:block" /> Scan</Link>
+        </div>
       </div>
     </div>
   );

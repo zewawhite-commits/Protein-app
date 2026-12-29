@@ -140,6 +140,10 @@ button, a, [role='radio'], [role='switch'], label { touch-action: manipulation; 
 .chip-on, .chip[aria-pressed='true'], .chip[aria-checked='true'] { font-weight: 700; box-shadow: 0 0 0 2px rgb(var(--accent) / .6); }
 [role='radio'][aria-checked='true'], [role='tab'][aria-selected='true'], [aria-pressed='true'] { font-weight: 700; }
 
+/* Voice logging: the sound bars move while it listens. */
+@keyframes sound { 0%, 100% { transform: scaleY(.45); } 50% { transform: scaleY(1); } }
+.sound-on { animation: sound .9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .sound-on { animation: none; } }
 /* Bottom bar arch: soft upward shadow and the same faint edge as cards. */
 .nav-arch { filter: drop-shadow(0 -6px 10px rgb(30 40 30 / 0.06)); }
 .nav-arch-edge { stroke: rgb(30 40 30 / 0.05); }

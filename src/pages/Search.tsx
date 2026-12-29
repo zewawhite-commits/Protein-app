@@ -466,7 +466,7 @@ function EmptyState({ history, onPick, onForget, onClear, recentIds, favIds, byI
       )}
       {recent.length > 0 && <Section title="Recently logged">{recent.map((f) => <FoodRow key={f.id} food={f} badge={f.source === 'custom' ? 'My food' : 'Food'} onOpen={() => onFood(f)} />)}</Section>}
       {favs.length > 0 && <Section title="Favourites">{favs.map((f) => <FoodRow key={f.id} food={f} badge="Favourite" onOpen={() => onFood(f)} />)}</Section>}
-      <p className="px-1 text-[13px] text-silver">Try “jollof rice”, “100g boiled rice”, “high protein breakfast”, “ingredients for chicken soup”, “log two boiled eggs” or “add tomatoes to my grocery list”.</p>
+      <p className="px-1 text-[13px] text-silver">Try “chicken curry”, “100g boiled rice”, “high protein breakfast”, “ingredients for chicken soup”, “log two boiled eggs” or “add tomatoes to my grocery list”.</p>
     </div>
   );
 }
