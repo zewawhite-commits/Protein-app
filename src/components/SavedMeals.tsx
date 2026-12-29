@@ -118,7 +118,7 @@ export function SavedMealsList({ date, meal: preMeal, plan }: { date: string; me
               <p className="mt-2 line-clamp-2 text-xs text-silver">{m.items.map((i) => `${splitName(i.food.name).title} ${fmt(i.grams * mult)} g`).join(' · ')} · <button onClick={() => setEdit((x) => ({ ...x, [m.id]: m.items.map((_, k) => Math.round(m.items[k].grams * mult)) }))} className="font-semibold text-accent" data-testid="adjust-items">Change amounts</button></p>
             )}
             {m.plate && <Link to={`/meal?saved=${m.id}&date=${date}${meal ? `&meal=${meal}` : ''}`} className="chip mt-3 !h-10 text-[14px]" data-testid="saved-open"><Pencil size={14} /> Open this plate</Link>}
-            <button onClick={() => logAll(m)} disabled={!meal} className={cx('btn-primary mt-3 w-full !h-11')}><Plus size={17} /> {meal ? `Log to ${MEALS.find((x) => x.value === meal)?.label.toLowerCase()}` : 'Choose a meal above'}</button>
+            <button onClick={() => logAll(m)} disabled={!meal} className={cx('btn-primary mt-3 w-full !h-11')}><Plus size={17} /> {meal ? `${plan || date > todayKey() ? 'Plan for' : 'Log to'} ${MEALS.find((x) => x.value === meal)?.label.toLowerCase()}` : 'Choose a meal above'}</button>
           </div>
         );
       })}

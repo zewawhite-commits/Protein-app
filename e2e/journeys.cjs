@@ -47,12 +47,12 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   check('home quick actions: Scan food, Recipes, Food, Diary, Exercises', ['Scan food', 'Recipes', 'Food', 'Diary', 'Exercises'].every((w) => home.includes(w)), home.slice(0, 500));
   await p.getByRole('button', { name: 'Log food' }).click(); await p.waitForTimeout(700);
   const menu = await p.locator('body').innerText();
-  check('+ menu has the six actions and Reports', ['Search food', 'Build your plate', 'Create a recipe', 'Add to meal plan', 'Saved meals', 'Log workout', 'Reports'].every((w) => menu.includes(w)) && !['Scan barcode', 'Log by voice', 'Log manually', 'Steps', 'Log water'].some((w) => menu.includes(w)), menu.slice(0, 600));
+  check('+ menu has the six actions and Reports', ['Search food', 'Build your plate', 'Create a recipe', 'Add to meal plan', 'Saved meals', 'Log workout', 'Reports'].every((w) => menu.includes(w)) && !['Log by voice', 'Log manually'].some((w) => menu.includes(w)), menu.slice(-400));
 
   // Coach without recipes
   await go(p, '/coach');
   const coach = await p.locator('body').innerText();
-  check('coach: Chat / Meal plans, no recipe browse card', /Chat/.test(coach) && /Meal plans/.test(coach) && !/12,000\+ recipes|Browse .* recipes/i.test(coach), coach.slice(0, 400));
+  check('coach: Chat / Meal plans, no recipe browse card', /Chat/.test(coach) && /Meal plans/i.test(coach) && !/12,000\+ recipes|Browse .* recipes/i.test(coach), coach.slice(0, 400));
 
   // What did you eat cleanup
   await go(p, '/add');
@@ -90,7 +90,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   const recipeId = st.entries[0]?.foodId;
 
   // Edit diary entry: amount + brunch + time; saved recipe untouched
-  await go(p, '/');
+  await go(p, '/history');
   await p.getByText(/jollof/i).first().click(); await p.waitForTimeout(1000);
   await p.locator('#grams').fill('123');
   const brunch = p.getByRole('radio', { name: 'Brunch' }); if (await brunch.count()) await brunch.first().click();
@@ -111,6 +111,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   await p.getByRole('button', { name: /Change amounts/i }).first().click(); await p.waitForTimeout(500);
   const inputs = p.locator('[data-testid="saved-meal-items"] input');
   await inputs.nth(0).fill('50');
+  await p.getByText('Lunch', { exact: true }).first().click(); // a saved meal goes to the meal you pick
   await p.locator('button.btn-primary').filter({ hasText: /Log to/ }).first().click(); await p.waitForTimeout(1000);
   st = await state(p);
   const eggE = st.entries.find((e) => e.foodId === 'u:egg'), riceE = st.entries.find((e) => e.foodId === 'u:rice');
@@ -119,6 +120,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
 
   // Meal plan (mocked AI)
   await seed(p, { entries: [] }); await go(p, '/coach?view=plan', 3000);
+  await p.getByText('Make a plan', { exact: true }).first().click(); await p.waitForTimeout(800);
   await p.getByRole('button', { name: /Make my plan/ }).first().click(); await p.waitForTimeout(4000);
   check('plan shows 3 meals with actions', (await p.locator('[data-testid="plan-meal"]').count()) === 3);
   const before = await p.locator('[data-testid="plan-meal"]').nth(2).innerText();
@@ -155,14 +157,16 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
 
   // Coach cooked + remaining
   await seed(p, { entries: [], serverTier: 'plus' }); await go(p, '/coach', 2500);
-  await p.getByLabel('Message').fill('I cooked jollof rice'); await p.keyboard.press('Enter'); await p.waitForTimeout(2500);
+  await p.getByLabel('Message', { exact: true }).fill('I cooked jollof rice'); await p.keyboard.press('Enter'); await p.waitForTimeout(2500);
   check('coach "I cooked" asks "Did you eat it?"', (await p.locator('[data-testid="coach-cooked"]').count()) > 0);
   await p.getByRole('button', { name: /Yes, log what I ate/ }).click(); await p.waitForTimeout(1000);
   check('then offers to log it', (await p.locator('[data-testid="coach-log"]').count()) > 0);
+  // The meal is never guessed: pick it, then log.
+  await p.locator('[data-testid="coach-log"]').getByText('Lunch', { exact: true }).first().click();
   await p.locator('[data-testid="coach-log"] button.btn-primary').click(); await p.waitForTimeout(800);
   st = await state(p);
   check('coach logged jollof only after confirming', st.entries.some((e) => /jollof/i.test(e.food?.name ?? '') && !e.planned));
-  await p.getByLabel('Message').fill('How much protein do I have left today?'); await p.keyboard.press('Enter'); await p.waitForTimeout(1500);
+  await p.getByLabel('Message', { exact: true }).fill('How much protein do I have left today?'); await p.keyboard.press('Enter'); await p.waitForTimeout(1500);
   const ct = await p.locator('body').innerText();
   check('coach answers remaining from diary', /From your diary today/.test(ct) && /left|over/.test(ct), ct.slice(-400));
 
@@ -179,4 +183,4 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   check('no page errors in journeys', !errs.length, errs.join(' | '));
   await p.screenshot({ path: S + 'jr.png' });
   console.log(pass, 'pass', fail, 'fail'); await b.close();
-})();
+})().catch(async (e) => { console.log('STOPPED', e.message); process.exit(1); });

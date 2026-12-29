@@ -52,7 +52,7 @@ export function CoachLogCard({ text }: { text: string }) {
   }, [db, text, custom]);
   const [rows, setRows] = useState<Row[] | null>(null);
   const list = rows ?? initial;
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<'plan' | 'diary' | null>(null);
   if (!db || !list.length) return null;
   const ok = list.filter((r) => r.food && r.grams > 0);
   const kcal = ok.reduce((t, r) => t + ((r.food!.per100.kcal ?? 0) * r.grams) / 100, 0);
@@ -60,11 +60,13 @@ export function CoachLogCard({ text }: { text: string }) {
   const log = (asPlan: boolean) => {
     if (!meal || tappedTwice('coach')) return;
     haptic(15);
-    for (const r of ok) addEntry({ date, meal, food: r.food!, grams: r.grams, planned: asPlan || date > todayKey() });
-    setDone(true);
-    toast(asPlan || date > todayKey() ? `Planned for ${MEAL_LABELS[meal].toLowerCase()}` : `Logged to ${MEAL_LABELS[meal].toLowerCase()} · ${fmt(kcal)} kcal`);
+    // "I ate it now" on tomorrow's food means today.
+    const day = !asPlan && date > todayKey() ? todayKey() : date;
+    for (const r of ok) addEntry({ date: day, meal, food: r.food!, grams: r.grams, planned: asPlan });
+    setDone(asPlan ? 'plan' : 'diary');
+    toast(asPlan ? `Planned for ${MEAL_LABELS[meal].toLowerCase()}` : `Logged to ${MEAL_LABELS[meal].toLowerCase()} · ${fmt(kcal)} kcal`);
   };
-  if (done) return <p className="flex items-center gap-1.5 text-[13px] font-semibold text-good"><Check size={15} /> {plan || date > todayKey() ? 'Added to your plan' : 'Logged to your diary'}. Your totals are updated.</p>;
+  if (done) return <p className="flex items-center gap-1.5 text-[13px] font-semibold text-good"><Check size={15} /> {done === 'plan' ? 'Added to your plan. It isn’t counted as eaten.' : 'Logged to your diary. Your totals are updated.'}</p>;
   return (
     <div className="card w-full p-3 text-left text-ink" data-testid="coach-log">
       <p className="text-[14px] font-bold">{plan || date > todayKey() ? 'Add these to your meal plan?' : 'Log these to your diary?'}</p>
