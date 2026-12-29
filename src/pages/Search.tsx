@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, Camera, ChefHat, ChevronRight, Clock, Heart, Loader2, MessageCircle, Mic, Plus, Scale, Search as SearchIcon, ShoppingBasket, SlidersHorizontal, Utensils, X } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { useAllFoods, useFoodDb } from '@/lib/hooks';
-import { confidentMatch, searchFoods, splitName } from '@/lib/foods';
+import { confidentMatch, splitName } from '@/lib/foods';
+import { searchInOrder } from '@/lib/searchOrder';
 import { buildIndex, CUISINES, type IndexedRecipe } from '@/lib/recipeIndex';
 import { gramsFor } from '@/lib/describe';
 import { sumEntries } from '@/lib/nutrition';
@@ -121,7 +122,7 @@ export default function SearchPage() {
     };
     /** Everyday foods first when browsing a category. */
     const common = new Set(db.quickPicks.map((f) => f.id));
-    const found = p.query ? searchFoods(p.query, { custom, limit: 120 }) : dbMode && filters.group && all ? all.filter((f) => f.source !== 'recipe' && passFood(f)).sort((a, b) => Number(!common.has(a.id)) - Number(!common.has(b.id)) || a.name.localeCompare(b.name)).slice(0, 200) : [];
+    const found = p.query ? searchInOrder(p.query, { custom, limit: 120 }) : dbMode && filters.group && all ? all.filter((f) => f.source !== 'recipe' && passFood(f)).sort((a, b) => Number(!common.has(a.id)) - Number(!common.has(b.id)) || a.name.localeCompare(b.name)).slice(0, 200) : [];
     const seen = new Set<string>();
     const uniq = (f: Food) => { const k = `${f.name.toLowerCase()}|${f.per100.kcal}|${f.per100.protein}`; if (seen.has(k)) return false; seen.add(k); return true; };
     const foods = p.recipe || p.action?.kind === 'have' || p.action?.kind === 'pantry' ? [] : found.filter((f) => f.source !== 'recipe' && !('recipe' in f && (f as CustomFood).recipe)).filter(passFood).filter(uniq);

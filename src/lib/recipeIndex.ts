@@ -18,6 +18,12 @@ for (const [country, v] of Object.entries(COUNTRY_DISHES)) {
   for (const d of v.dishes) if (!DISH_PLACE.has(d.toLowerCase())) DISH_PLACE.set(d.toLowerCase(), { country, region: region ?? 'North America & Caribbean' });
 }
 
+/** The country a dish belongs to, or null when it's eaten everywhere ("Worldwide …" lists) or not placed. */
+export function dishPlace(name: string): { country: string; region: Region } | null {
+  const p = DISH_PLACE.get(name.split(' (')[0].toLowerCase());
+  return p && !/^Worldwide/.test(p.country) ? p : null;
+}
+
 const TYPE_RULES: [MealType, RegExp][] = [
   ['Drinks', /\b(juice|tea|coffee|latte|smoothie|shake|milkshake|drink|lemonade|lassi|chai|cocoa|horchata|kunu|zobo|sobolo|water)\b/i],
   ['Desserts', /\b(cake|pudding|ice cream|gelato|sorbet|pie, sweet|tart|cookie|biscuit|brownie|baklava|halwa|halva|kheer|flan|custard|cheesecake|doughnut|donut|churros?|mochi|dessert|sweet|candy|toffee|fudge|crumble|cobbler|trifle|mousse|tiramisu|cannoli|ladoo|jalebi|gulab)\b/i],

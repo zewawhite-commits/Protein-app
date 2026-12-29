@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowLeftRight, Check, ChevronDown, Layers, Minus, Plus, Search, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useFoodDb } from '@/lib/hooks';
-import { foodById, searchFoods, splitName } from '@/lib/foods';
+import { foodById, splitName } from '@/lib/foods';
+import { searchInOrder } from '@/lib/searchOrder';
 import { foodAllergens } from '@/lib/allergens';
 import { fitsDiet } from '@/lib/goals';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
@@ -399,7 +400,7 @@ function FoodSearch({ onPick, placeholder, empty, autoFocus }: { onPick: (f: Foo
   const { db } = useFoodDb();
   const custom = useStore((s) => s.customFoods);
   const [q, setQ] = useState('');
-  const results = useMemo(() => (db && q.trim().length > 1 ? searchFoods(q, { limit: 15, custom }) : []), [db, q, custom]);
+  const results = useMemo(() => (db && q.trim().length > 1 ? searchInOrder(q, { limit: 15, custom }) : []), [db, q, custom]);
   return (
     <>
       <label className="relative block">

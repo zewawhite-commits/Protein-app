@@ -5,14 +5,14 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 import { AllergyTag, useAvoid } from '@/components/Allergy';
 import { foodAllergens } from '@/lib/allergens';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Camera, Globe2, Heart, Layers, Loader2, Mic, ScanBarcode, ScanText, Search, Share2, X, Plus } from 'lucide-react';
+import { ArrowLeft, BookOpen, Camera, ChevronDown, Globe2, Heart, Layers, Loader2, Mic, ScanBarcode, ScanText, Search, Share2, X, Plus } from 'lucide-react';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { haptic, tappedTwice, toast } from '@/components/fx';
 import { useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks';
-import { searchFoods, splitName, groupDuplicates, hasCoreNutrition, productName } from '@/lib/foods';
+import { splitName, groupDuplicates, hasCoreNutrition, productName } from '@/lib/foods';
 import { searchExternal } from '@/lib/foodSearch';
 import { plateParts } from '@/lib/plate';
-import { varietiesFor } from '@/lib/varieties';
+import { TIER_TITLE, searchInOrder, searchSections, type OrderedRow, type Tier } from '@/lib/searchOrder';
 import { deletePhoto } from '@/lib/photos';
 import { dietLabel, fitsDiet, plantLevel } from '@/lib/goals';
 import { addDays, relativeDay, todayKey } from '@/lib/dates';
@@ -73,17 +73,22 @@ export default function AddFood() {
     if (photoId && !useStore.getState().entries.some((e) => e.photoId === photoId)) void deletePhoto(photoId);
   }, [photoId]);
 
-  // Foods you've starred or logged before come first among the matches (never a food that doesn't match the words).
+  // A broad search ("rice") is laid out basic food → varieties → popular dishes → dishes from around the world.
+  const sections = useMemo(() => (db && searching ? searchSections(dq, { custom }) : null), [db, dq, searching, custom]);
+  // A particular food or dish: foods you've starred or logged before come first among the matches (never a food that doesn't match the words).
   const results = useMemo(() => {
     if (!db || !searching) return [];
+    if (sections) return [...new Map(sections.flatMap((x) => x.rows.map((r) => [r.food.id, r.food] as const))).values()];
     // A wider net when filters are on, so filtering never hides foods that were just past the first page.
-    const r = searchFoods(dq, { custom, ...(filterCount(filters) ? { limit: 400 } : {}) });
+    const r = searchInOrder(dq, { custom, ...(filterCount(filters) ? { limit: 400 } : {}) });
     const terms = dq.toLowerCase().split(/[^a-z0-9\u00c0-\u024f]+/).filter((t) => t.length > 1);
     const words = (n: string) => n.toLowerCase().split(/[^a-z0-9\u00c0-\u024f]+/);
     const mine = [...new Set([...favIds, ...recentIds])].map((id) => lookup(id)).filter((f): f is Food => !!f && terms.length > 0 && terms.every((t) => words(f.name).some((w) => w.startsWith(t))));
     const ids = new Set(mine.map((f) => f.id));
-    return [...mine, ...r.filter((f) => !ids.has(f.id))];
-  }, [db, dq, searching, custom, favIds, recentIds, lookup, filters]);
+    // The exact dish stays first; your own versions of it follow.
+    const exact = r[0] && r[0].name.toLowerCase() === dq.trim().toLowerCase() && !ids.has(r[0].id) ? [r[0]] : [];
+    return [...exact, ...mine, ...r.filter((f) => !ids.has(f.id) && f !== exact[0])];
+  }, [db, dq, searching, sections, custom, favIds, recentIds, lookup, filters]);
   const browse = useMemo(() => {
     const ids = tab === 'recent' ? recentIds : tab === 'favs' ? favIds : [];
     const list =
@@ -228,15 +233,8 @@ export default function AddFood() {
             : <><b className="text-ink">Allergy guard:</b> {hiddenByAllergy.length} {hiddenByAllergy.length === 1 ? 'match' : 'matches'} may contain {[...new Set(hiddenByAllergy.flatMap((f) => foodAllergens(f, avoid)))].join(', ').toLowerCase()}, on your avoid list, so {hiddenByAllergy.length === 1 ? 'it’s' : 'they’re'} hidden. <button onClick={() => setShowAllergens(true)} className="font-semibold text-accent" data-testid="show-allergens">Show anyway</button></>}
         </p>
       )}
-      {searching && varietiesFor(dq) && (
-        <div className="mb-2 mt-1" role="group" aria-label={`Types of ${varietiesFor(dq)!.group}`}>
-          <p className="mb-1.5 px-1 text-[13px] font-semibold text-silver">Which {varietiesFor(dq)!.group}? Tap the one you had</p>
-          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 no-scrollbar">
-            {varietiesFor(dq)!.options.map((v) => <button key={v.label} title={v.note} onClick={() => { haptic(); setQ(v.q); }} className="chip !h-10 shrink-0 text-[14px]">{v.label}</button>)}
-          </div>
-        </div>
-      )}
-      {db && list.length > 0 && !(tab === 'saved' && !searching) && (
+      {db && sections && sortBy === 'relevance' && list.length > 0 && <SearchSections key={dq} sections={sections} allowed={list} onPick={setSelected} />}
+      {db && list.length > 0 && !(tab === 'saved' && !searching) && !(sections && sortBy === 'relevance') && (
         <>
         <p className="mb-1 mt-1 px-1 text-right text-[12.5px] text-silver" data-testid="plus-hint">Tap <Plus size={12} className="inline -translate-y-px text-accent" strokeWidth={3} /> to choose your portion</p>
         <div className="card p-2">
@@ -385,6 +383,39 @@ export function WorldProducts({ query, onPick, localCount, localMatch }: { query
   );
 }
 
+/** How many of each kind show before "Show all". */
+const FIRST: Record<Tier, number> = { basic: 3, varieties: 8, dishes: 6, world: 10, more: 0 };
+
+/**
+ * Results for a broad search under four headings, always in the same order. Long lists open on request;
+ * the other database entries (raw and cooked figures, other plates of the same dish) are last.
+ */
+function SearchSections({ sections, allowed, onPick }: { sections: { tier: Tier; rows: OrderedRow[] }[]; /** What the diet, allergy and other filters left. */ allowed: Food[]; onPick: (f: Food) => void }) {
+  const [shown, setShown] = useState<Partial<Record<Tier, number>>>({});
+  const ok = useMemo(() => new Set(allowed.map((f) => f.id)), [allowed]);
+  return (
+    <div className="space-y-4" data-testid="search-sections">
+      {sections.map(({ tier, rows }) => {
+        const mine = rows.filter((r) => ok.has(r.food.id));
+        if (!mine.length) return null;
+        const n = shown[tier] ?? FIRST[tier];
+        const left = mine.length - n;
+        return (
+          <section key={tier} data-testid={`tier-${tier}`}>
+            <h2 className="mb-1.5 px-1 text-[15px] font-bold">{TIER_TITLE[tier]}</h2>
+            {n > 0 && <div className="card p-2">{mine.slice(0, n).map((r) => <FoodRow key={`${r.food.id}${r.label ?? ''}`} food={r.food} label={r.label} sub={r.near ?? r.country} onClick={() => onPick(r.food)} />)}</div>}
+            {left > 0 && (
+              <button onClick={() => setShown((x) => ({ ...x, [tier]: n + (n ? 30 : 20) }))} className="mt-1 flex h-11 w-full items-center justify-center gap-1.5 text-[14px] font-semibold text-accent" data-testid={`more-${tier}`}>
+                {tier === 'more' && !n ? `Show ${left} more detailed entries` : `Show more (${left})`} <ChevronDown size={16} />
+              </button>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 /** A normal serving to show and quick-log: "1 medium", "1 cup", "1 serving" — not "1 linear inch" or a pinch. */
 function typicalPortion(food: Food): { label: string; grams: number } {
   const ok = (food.portions ?? []).filter((p) => p.grams >= 25 && p.grams <= 500 && !/inch|tbsp|tsp|tablespoon|teaspoon|\boz\b|fl oz|nlea|pat\b|\bdash|pinch/i.test(p.label));
@@ -392,8 +423,9 @@ function typicalPortion(food: Food): { label: string; grams: number } {
   return ok.sort((a, b) => score(a.label) - score(b.label))[0] ?? { label: '100 g', grams: 100 };
 }
 
-function FoodRow({ food, onClick }: { food: Food; onClick: () => void }) {
-  const { title, detail } = food.source === 'off' || food.source === 'usda-branded' ? { title: productName(food), detail: '' } : splitName(food.name);
+function FoodRow({ food, onClick, label, sub }: { food: Food; onClick: () => void; /** The everyday name, when the record's own is a table entry ("Rice, white, basmati, boiled…"). */ label?: string; /** Where a dish is from, or that the closest record is used. */ sub?: string }) {
+  const named = food.source === 'off' || food.source === 'usda-branded' ? { title: productName(food), detail: '' } : splitName(food.name);
+  const title = label ?? named.title, detail = [sub && `${sub.charAt(0).toUpperCase()}${sub.slice(1)}`, label ? splitName(food.name).title.toLowerCase() === label.toLowerCase() ? named.detail : [named.title, named.detail].filter(Boolean).join(', ') : named.detail].filter(Boolean).join(' · ');
   const isFav = useStore((s) => s.favoriteFoodIds.includes(food.id));
   const toggleFavorite = useStore((s) => s.toggleFavorite);
   const rememberFood = useStore((s) => s.rememberFood);

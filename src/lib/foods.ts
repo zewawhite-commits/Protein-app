@@ -105,6 +105,8 @@ let loadedById: Map<string, Food> | undefined;
 /** Records merged into an identical twin keep working through this (old id → kept id). */
 let redirectIds: Map<string, string> | null = null;
 /** Every database food (after load). */
+/** The searchable foods. A new array each time more are loaded, so it can be used to notice that. */
+export const searchPool = (): readonly { food: Food }[] => index;
 export const allFoods = (): Food[] => (loadedById ? [...loadedById.values()] : []);
 export const foodById = (id: string): Food | undefined => loadedById?.get(id) ?? (redirectIds?.get(id) ? loadedById?.get(redirectIds.get(id)!) : undefined);
 
@@ -214,7 +216,7 @@ const PHRASES: [RegExp, string][] = [
 ];
 
 /** One-word everyday names that mean a specific food. */
-const EXACT: Record<string, string> = { dodo: 'plantain cooked with oil', 'garden egg': 'eggplant fruit raw', 'garden eggs': 'eggplant fruit raw', toast: 'bread white toasted', steak: 'beef steak lean', mash: 'potato mashed', chips: 'french fries', eggs: 'egg whole cooked', rice: 'rice white cooked', pasta: 'pasta cooked', chicken: 'chicken breast', 'pepper soup': 'goat pepper soup', 'boiled rice': 'rice white cooked', 'white rice': 'rice white cooked', 'plain rice': 'rice white cooked', 'ofada rice': 'rice brown cooked', 'ofada': 'rice brown cooked', 'plantain': 'plantain cooked', 'boiled plantain': 'plantain boiled', 'fried plantain': 'plantain cooked with oil' };
+const EXACT: Record<string, string> = { jollof: 'jollof rice', dodo: 'plantain cooked with oil', 'garden egg': 'eggplant fruit raw', 'garden eggs': 'eggplant fruit raw', toast: 'bread white toasted', steak: 'beef steak lean', mash: 'potato mashed', chips: 'french fries', eggs: 'egg whole cooked', rice: 'rice white cooked', pasta: 'pasta cooked', chicken: 'chicken breast', 'pepper soup': 'goat pepper soup', 'boiled rice': 'rice white cooked', 'white rice': 'rice white cooked', 'plain rice': 'rice white cooked', 'ofada rice': 'rice brown cooked', 'ofada': 'rice brown cooked', 'plantain': 'plantain cooked', 'boiled plantain': 'plantain boiled', 'fried plantain': 'plantain cooked with oil' };
 
 /**
  * How it was cooked changes the numbers, so these phrases go straight to the matching record

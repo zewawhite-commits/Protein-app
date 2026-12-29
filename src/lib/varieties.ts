@@ -64,6 +64,9 @@ const ALIAS: Record<string, string> = {
   potatoes: 'potato', swallows: 'swallow', juices: 'juice', plantains: 'plantain', okro: 'okra', 'sea food': 'seafood', vegetable: 'vegetables', 'plant based': 'vegan', 'plant-based': 'vegan', veggie: 'vegetarian', 'vegan food': 'vegan', 'vegetarian food': 'vegetarian', veg: 'vegetables', veggies: 'vegetables', cereals: 'cereal', snacks: 'snack', desserts: 'dessert', sweets: 'dessert', cakes: 'cake', sauces: 'sauce', spreads: 'spread', 'protein powder': 'protein', sandwiches: 'sandwich', pizzas: 'pizza', burgers: 'burger', smoothies: 'smoothie', seed: 'seeds', dumpling: 'dumplings', wraps: 'wrap', goat: 'goat', 'goat meat': 'goat', 'pork meat': 'pork',
 };
 
+/** The group a broad search is about ("eggs" → "egg"), or null for a specific food or dish. */
+export const groupOf = (query: string): string | null => { const k = query.trim().toLowerCase().replace(/\s+/g, ' '); const key = ALIAS[k] ?? k; return Object.hasOwn(V, key) ? key : null; };
+
 /** "Label|search" lets a choice use the closest real record (e.g. jasmine rice → long-grain white rice). */
 export function varietiesFor(query: string): { group: string; options: { label: string; q: string; note?: string }[] } | null {
   const k = query.trim().toLowerCase();
