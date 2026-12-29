@@ -295,6 +295,17 @@ export function frequentItems(lists: GroceryList[], limit = 12): string[] {
   return [...n.values()].sort((a, b) => b.c - a.c || a.name.localeCompare(b.name)).slice(0, limit).map((x) => x.name);
 }
 
+/** Items to buy again: the newest things from the person's lists, then what they buy most often. Leaves out what's already on `current`. */
+export function buyAgain(lists: GroceryList[], current?: GroceryList, limit = 8): string[] {
+  const seen = new Set((current?.items ?? []).map((x) => clean(x.name).toLowerCase()));
+  const newest = [...lists].filter((l) => l.id !== current?.id).sort((a, b) => b.updatedAt - a.updatedAt).flatMap((l) => l.items.map((x) => x.name));
+  const out: string[] = [];
+  const take = (names: string[], max: number) => { for (const n of names) { const k = clean(n).toLowerCase(); if (out.length >= max) return; if (!seen.has(k)) { seen.add(k); out.push(n); } } };
+  const often = frequentItems(lists, 50);
+  take(newest, Math.ceil(limit * 0.6)); take(often, limit); take(newest, limit);
+  return out;
+}
+
 /** A copy of a list under a new name, with nothing ticked (shop from it again, or change it). */
 export function copyList(l: GroceryList, name = `${l.name} (copy)`): GroceryList {
   return newList(name, l.source, l.items.map((x) => ({ ...x, id: uid(), bought: false })), { madeFrom: l.madeFrom, meals: l.meals, people: l.people, days: l.days, goal: l.goal, period: l.period, from: l.from, to: l.to });

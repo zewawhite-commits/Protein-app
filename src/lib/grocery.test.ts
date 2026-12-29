@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPantry, copyList, fmtQty, frequentItems, makeItem, mergeItems, needsFromPlanned, newList, periodRange, periodText, refreshFromNeeds } from './grocery';
+import { applyPantry, buyAgain, copyList, fmtQty, frequentItems, makeItem, mergeItems, needsFromPlanned, newList, periodRange, periodText, refreshFromNeeds } from './grocery';
 import { sanitizeGroceryAi } from './groceryAi';
 import type { LogEntry } from './types';
 
@@ -93,6 +93,13 @@ describe('grocery lists: periods, units and copies', () => {
     const [b] = applyPantry([makeItem('Rice', 2, 'kg')], [{ id: 'p', name: 'Rice', updatedAt: 0, qty: 500, unit: 'g' }]);
     expect(b.atHome).toBe(false);
     expect(b.pantryQty).toBe(0.5);
+  });
+  it('offers the newest items to buy again, then the usual ones, without what is on the list already', () => {
+    const at = (name: string, updatedAt: number, items: string[]) => ({ ...newList(name, 'manual', items.map((n) => makeItem(n, 1, 'pcs'))), updatedAt });
+    const old = at('Old', 1, ['Eggs', 'Candles']), mid = at('Mid', 2, ['Eggs', 'Foil']), last = at('Last', 3, ['Tofu', 'Milk']), now = at('Now', 4, ['Milk']);
+    expect(buyAgain([old, mid, last, now], now, 3)).toEqual(['Tofu', 'Eggs', 'Candles']);
+    expect(buyAgain([old, mid, last, now], now)).not.toContain('Milk');
+    expect(buyAgain([])).toEqual([]);
   });
   it('suggests what you buy often and copies lists with nothing ticked', () => {
     const a = newList('A', 'manual', [makeItem('Eggs', 12, 'pcs', { bought: true }), makeItem('Rice', 1, 'kg')], { period: 'week', from: '2026-12-07', to: '2026-12-13' });

@@ -25,7 +25,14 @@ export interface Post {
 }
 /** A recipe as shared with others: per-100 g values from the sharer's food database. */
 export interface SharedRecipe { name: string; servings: number; cookedGrams: number; steps?: string[]; ingredients: { name: string; grams: number; per100: Record<string, number | null> }[]; per100: Record<string, number | null>; by?: string }
-export interface Comment { id: string; post_id: string; user_id: string; body: string; created_at: string; author?: PublicProfile }
+export interface Comment {
+  id: string; post_id: string; user_id: string; body: string; created_at: string; author?: PublicProfile;
+  /** The comment this one answers (after supabase/comment-replies.sql has been run). */
+  parent_id?: string | null;
+  likes: number; liked: boolean;
+}
+/** A comment with the replies under it. Replies to replies sit in the same list, oldest first. */
+export interface CommentThread { top: Comment; replies: Comment[] }
 
 function db() {
   if (!supabase) throw new Error('Accounts aren’t set up on this server yet.');
@@ -201,19 +208,63 @@ export async function toggleReaction(postId: string, emoji: Reaction, on: boolea
   fail(error);
 }
 
-export async function comments(postId: string): Promise<Comment[]> {
+/** A post's comments, oldest first. `canLike` is false until supabase/comment-replies.sql has been run. */
+export async function comments(postId: string): Promise<{ list: Comment[]; canLike: boolean }> {
   const { data, error } = await db().from('comments').select('*').eq('post_id', postId).order('created_at');
   fail(error);
   const list = (data ?? []) as Comment[];
-  const profiles = await profilesFor(list.map((c) => c.user_id));
-  return list.map((c) => ({ ...c, author: profiles.get(c.user_id) ?? { display_name: 'Member', avatar: '', streak: 0 } }));
+  const [profiles, likes, uid] = await Promise.all([
+    profilesFor(list.map((c) => c.user_id)),
+    db().from('comment_likes').select('comment_id, user_id').in('comment_id', list.map((c) => c.id)),
+    myUserId(),
+  ]);
+  const rows = (likes.data ?? []) as { comment_id: string; user_id: string }[];
+  return {
+    canLike: !likes.error,
+    list: list.map((c) => {
+      const mine = rows.filter((l) => l.comment_id === c.id);
+      return { ...c, likes: mine.length, liked: mine.some((l) => l.user_id === uid), author: profiles.get(c.user_id) ?? { display_name: 'Member', avatar: '', streak: 0 } };
+    }),
+  };
 }
 
-export async function addComment(postId: string, body: string) {
+/** Puts each reply under the comment that started the conversation. A reply whose comment can't be seen stands on its own. */
+export function threads(list: Comment[]): CommentThread[] {
+  const byId = new Map(list.map((c) => [c.id, c]));
+  const rootOf = (c: Comment) => {
+    const seen = new Set<string>();
+    while (c.parent_id && byId.has(c.parent_id) && !seen.has(c.id)) { seen.add(c.id); c = byId.get(c.parent_id)!; }
+    return c.id;
+  };
+  const out = new Map<string, CommentThread>();
+  for (const c of list) if (rootOf(c) === c.id) out.set(c.id, { top: c, replies: [] });
+  for (const c of list) { const r = rootOf(c); if (r !== c.id) out.get(r)?.replies.push(c); }
+  return [...out.values()];
+}
+
+export async function addComment(postId: string, body: string, parentId?: string) {
   const uid = await myUserId();
   if (!uid) throw new Error('Sign in first.');
-  const { error } = await db().from('comments').insert({ post_id: postId, user_id: uid, body: body.trim().slice(0, 500) });
+  const row: { post_id: string; user_id: string; body: string; parent_id?: string } = { post_id: postId, user_id: uid, body: body.trim().slice(0, 500) };
+  let { error } = await db().from('comments').insert(parentId ? { ...row, parent_id: parentId } : row);
+  // Replies aren't set up in the database yet: save it as an ordinary comment.
+  if (error && parentId && /parent_id.*(column|schema)|column.*parent_id/i.test(error.message)) ({ error } = await db().from('comments').insert(row));
+  if (error && parentId && /comments_parent_same_post/.test(error.message)) throw new Error('That comment was deleted.');
   fail(error);
+}
+
+export async function deleteComment(id: string) {
+  const { error } = await db().from('comments').delete().eq('id', id);
+  fail(error);
+}
+
+export async function likeComment(id: string, on: boolean) {
+  const uid = await myUserId();
+  if (!uid) throw new Error('Sign in first.');
+  const { error } = on
+    ? await db().from('comment_likes').insert({ comment_id: id, user_id: uid })
+    : await db().from('comment_likes').delete().eq('comment_id', id).eq('user_id', uid);
+  if (error && !/duplicate/i.test(error.message)) fail(error);
 }
 
 /** Friendly relative time ("5m", "3h", "2d"). */

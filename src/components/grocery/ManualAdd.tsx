@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Plus } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { searchFoods, splitName } from '@/lib/foods';
-import { UNITS, applyPantry, fmtQty, frequentItems, makeItem, mergeItems, newList, sameItem, unitWord, type GroceryList, type GroceryUnit } from '@/lib/grocery';
+import { UNITS, applyPantry, buyAgain, fmtQty, frequentItems, makeItem, mergeItems, newList, sameItem, unitWord, type GroceryList, type GroceryUnit } from '@/lib/grocery';
 import { haptic, toast } from '@/components/fx';
 import { AISLE_ORDER, aisleOf, type Aisle } from '@/lib/mealPlan';
 import { GroceryShell, outline } from './Shell';
@@ -59,14 +59,15 @@ export function ManualAdd({ list, draft, onList, onView }: {
   const [aisle, setAisle] = useState<Aisle | ''>('');
   const [note, setNote] = useState('');
   const input = useRef<HTMLInputElement>(null);
-  /** Focus moved back to the field after adding: keep the keyboard up without opening "You often buy" again. */
+  /** Focus moved back to the field after adding: keep the keyboard up without opening the suggestions again. */
   const quiet = useRef(false);
   const q = name.trim().toLowerCase();
   const often = useMemo(() => frequentItems(lists, 6), [lists]);
+  const again = useMemo(() => buyAgain(lists, list), [lists, list]);
   const all = useAllFoods(); // more dishes arrive just after the app opens: search again then
   const results = useMemo(() => (db && q.length > 1 ? searchFoods(q, { limit: 8, custom: custom.filter((c) => !c.archived) }) : []), [db, all, q, custom]); // eslint-disable-line react-hooks/exhaustive-deps
   const suggestions = useMemo(() => {
-    if (!q) return often;
+    if (!q) return [];
     const starts = (n: string) => n.toLowerCase().startsWith(q);
     const has = (n: string) => n.toLowerCase().includes(q);
     const names = [...often.filter(has), ...COMMON.filter(starts), ...COMMON.filter((n) => has(n) && !starts(n)), ...results.map((f) => splitName(f.name).title)];
@@ -74,16 +75,18 @@ export function ManualAdd({ list, draft, onList, onView }: {
     return names.filter((n) => { const k = n.toLowerCase(); if (seen.has(k) || k === q) return false; seen.add(k); return true; }).slice(0, 6);
   }, [q, often, results]);
 
+  const usualUnit = (n: string): GroceryUnit => BY_UNIT.find(([re]) => re.test(n))?.[1] ?? 'pcs';
   const rename = () => { const t = title.trim(); if (list && t && t !== list.name) save({ ...list, name: t }); if (!t) setTitle(list?.name ?? 'My grocery list'); };
   const pick = (n: string) => {
     setName(n); setVia('db'); setFocus(false);
-    if (!unitSet) setUnit(BY_UNIT.find(([re]) => re.test(n))?.[1] ?? 'pcs');
+    if (!unitSet) setUnit(usualUnit(n));
   };
-  const add = () => {
-    const n = name.trim();
+  /** Adds what's typed, or `quick`: a "Buy again" item, one of it in its usual unit. */
+  const add = (quick?: string) => {
+    const n = (quick ?? name).trim();
     if (!n) return;
-    const amount = Number(qty) > 0 ? Number(qty) : 1;
-    const item = makeItem(n.charAt(0).toUpperCase() + n.slice(1), amount, unit, { manual: true, via, ...(aisle && { aisle }), ...(note.trim() && { note: note.trim() }) });
+    const amount = !quick && Number(qty) > 0 ? Number(qty) : 1;
+    const item = makeItem(n.charAt(0).toUpperCase() + n.slice(1), amount, quick ? usualUnit(n) : unit, { manual: true, via: quick ? 'db' : via, ...(!quick && aisle && { aisle }), ...(!quick && note.trim() && { note: note.trim() }) });
     const pantry = useStore.getState().pantry;
     // Already on the list: the amounts are added up, and it says so.
     const had = list && sameItem(list.items, item);
@@ -94,6 +97,7 @@ export function ManualAdd({ list, draft, onList, onView }: {
     haptic();
     const now = had && useStore.getState().groceryLists.find((x) => x.id === id)?.items.find((x) => x.id === had.id);
     toast(now ? `${had.name} was already on your list. Now ${now.unit === 'pcs' ? `${fmtQty(now)} ${unitWord('pcs', now.qty)}` : fmtQty(now)}` : `${item.name} added`, { action: { label: 'Undo', run: () => { const cur = useStore.getState().groceryLists.find((x) => x.id === id); if (cur) save({ ...cur, items: before }); } } });
+    if (quick) return;
     setName(''); setQty('1'); setVia('typed'); setUnitSet(false); setUnit('pcs'); setAisle(''); setNote('');
     quiet.current = true; setFocus(false);
     input.current?.focus();
@@ -121,11 +125,18 @@ export function ManualAdd({ list, draft, onList, onView }: {
           </label>
           {focus && suggestions.length > 0 && (
             <ul role="listbox" className="mt-2 overflow-hidden rounded-2xl border border-line bg-surface py-1" data-testid="manual-suggestions">
-              {!q && <li className="px-4 pb-1 pt-2 text-[13px] font-semibold text-dim">You often buy</li>}
               {suggestions.map((s) => (
                 <li key={s}><button type="button" role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(s)} className="block w-full px-4 py-2.5 text-left text-[15px] active:bg-raised" data-testid="manual-suggestion">{s}</button></li>
               ))}
             </ul>
+          )}
+          {!q && again.length > 0 && (
+            <div className="mt-3" data-testid="buy-again">
+              <p className="text-[13px] font-semibold text-silver" id="buy-again">Buy again</p>
+              <div role="group" aria-labelledby="buy-again" className="mt-2 flex flex-wrap gap-2">
+                {again.map((n) => <button key={n} type="button" onClick={() => add(n)} className="chip !h-11 max-w-full" aria-label={`Add ${n}`}><Plus size={15} className="shrink-0" /><span className="truncate">{n}</span></button>)}
+              </div>
+            </div>
           )}
         </div>
         <div className="grid grid-cols-2 gap-3">

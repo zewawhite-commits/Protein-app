@@ -45,10 +45,10 @@ function useNudges(): Nudge[] {
       const name = (n: Notice) => n.who?.display_name ?? 'Someone';
       setSocial(list.slice(0, 20).map((n) => ({
         id: `n-${n.id}`, kind: 'win' as const, at: new Date(n.created_at).getTime(), read: !!n.read_at,
-        icon: n.kind === 'like' ? 'like' as const : n.kind === 'comment' ? 'comment' as const : n.kind === 'follow' ? 'follow' as const : 'message' as const,
-        title: n.kind === 'message' ? `${name(n)} sent you a message` : n.kind === 'request' ? `${name(n)} wants to message you` : n.kind === 'request_accepted' ? `${name(n)} accepted your message request` : n.kind === 'follow' ? `${name(n)} started following you` : n.kind === 'like' ? `${name(n)} reacted to your post` : n.kind === 'comment' ? `${name(n)} commented on your post` : n.body ?? 'Account notice',
-        body: n.kind === 'comment' && n.body ? `“${n.body}”` : n.kind === 'like' ? 'Tap to see your post.' : n.kind === 'follow' ? 'Tap to see their profile.' : n.kind === 'message' ? 'Open the conversation.' : '',
-        link: n.kind === 'message' || n.kind === 'request_accepted' ? `/messages?with=${n.actor}` : n.kind === 'request' ? '/messages?tab=requests' : n.kind === 'follow' && n.actor ? `/feed?user=${n.actor}` : (n.kind === 'like' || n.kind === 'comment') && n.ref ? `/feed?open=${n.ref}` : '/feed',
+        icon: n.kind === 'like' ? 'like' as const : n.kind === 'comment' || n.kind === 'reply' ? 'comment' as const : n.kind === 'follow' ? 'follow' as const : 'message' as const,
+        title: n.kind === 'message' ? `${name(n)} sent you a message` : n.kind === 'request' ? `${name(n)} wants to message you` : n.kind === 'request_accepted' ? `${name(n)} accepted your message request` : n.kind === 'follow' ? `${name(n)} started following you` : n.kind === 'like' ? `${name(n)} ${n.ref?.includes('#') ? 'liked your comment' : 'reacted to your post'}` : n.kind === 'reply' ? `${name(n)} replied to your comment` : n.kind === 'comment' ? `${name(n)} commented on your post` : n.body ?? 'Account notice',
+        body: (n.kind === 'comment' || n.kind === 'reply') && n.body ? `“${n.body}”` : n.kind === 'like' ? (n.ref?.includes('#') ? 'Tap to see the comments.' : 'Tap to see your post.') : n.kind === 'follow' ? 'Tap to see their profile.' : n.kind === 'message' ? 'Open the conversation.' : '',
+        link: n.kind === 'message' || n.kind === 'request_accepted' ? `/messages?with=${n.actor}` : n.kind === 'request' ? '/messages?tab=requests' : n.kind === 'follow' && n.actor ? `/feed?user=${n.actor}` : (n.kind === 'like' || n.kind === 'comment' || n.kind === 'reply') && n.ref ? `/feed?open=${n.ref.split('#')[0]}` : '/feed',
       })));
     }, () => undefined);
     void pull();
