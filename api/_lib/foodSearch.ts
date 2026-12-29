@@ -1,6 +1,7 @@
 /**
  * GET /api/foods?q=…&page=1&size=20      → packaged, branded, restaurant and generic foods from USDA + Open Food Facts
  * GET /api/foods?barcode=5000159407236     → one product by barcode (Open Food Facts, then USDA Branded)
+ * GET /api/foods?price=tomatoes&country=GB → recent shop price in that country (shopPrices.ts)
  *
  * The app searches its own curated database on the phone first (offline, instant). This endpoint
  * adds the millions of products held by the external sources, without copying them all:
@@ -11,6 +12,7 @@
  */
 import { admin } from './accounts.js';
 import { barcodeFoodDb, foodDb, searchFoodDb } from './foodDb.js';
+import { priceHandler } from './shopPrices.js';
 import { dedupe, interleave, offByBarcode, offSearch, usdaByBarcode, usdaKeyCheck, usdaSearch, type ExtFood } from './foodSources.js';
 
 const DAY = 86400;
@@ -48,6 +50,7 @@ async function fromStore(db: Db | null, q: string, page: number, size: number): 
 
 export async function foodsHandler(request: Request, f: typeof fetch = fetch): Promise<Response> {
   const params = new URL(request.url).searchParams;
+  if (params.has('price')) return priceHandler(params, f);
   const db = admin();
 
   const barcode = (params.get('barcode') ?? '').replace(/\D/g, '');

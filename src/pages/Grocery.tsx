@@ -9,14 +9,16 @@ import { addDays, formatDay, todayKey, weekOf } from '@/lib/dates';
 import { mealTypeOf } from '@/lib/recipeIndex';
 import { useMealOptions } from '@/lib/meals';
 import { AISLE_ORDER, type Aisle } from '@/lib/mealPlan';
-import { PERIOD_LABEL, SOURCE_LABEL, UNITS, costOf, groupedByMeal, lineCost, applyDiff, applyPantry, planDiff, planKey, type PlanDiff, copyList, everyday, fmtQty, grouped, listText, mergeItems, needsFromPlanned, newList, outstanding, periodRange, periodText, purchased, reuseList, sourcesOf, toBuy, type GroceryItem, type GroceryList, type GroceryUnit, type ListPeriod } from '@/lib/grocery';
+import { PERIOD_LABEL, SOURCE_LABEL, UNITS, groupedByMeal, lineCost, applyDiff, applyPantry, planDiff, planKey, type PlanDiff, copyList, everyday, fmtQty, grouped, listText, mergeItems, needsFromPlanned, newList, outstanding, periodRange, periodText, purchased, reuseList, sourcesOf, toBuy, type GroceryItem, type GroceryList, type GroceryUnit, type ListPeriod } from '@/lib/grocery';
 import { HelpPlan } from '@/components/grocery/HelpPlan';
 import { AiList } from '@/components/grocery/AiList';
 import { ManualAdd, UNIT_PICK } from '@/components/grocery/ManualAdd';
 import { WeekPlanList, listNeeds, plannerList } from '@/components/grocery/WeekPlanList';
 import { GroceryShell, outline } from '@/components/grocery/Shell';
 import { Amount } from '@/components/grocery/Amount';
-import { SHOP_COUNTRIES, money, moneySign, shopCountry } from '@/lib/shopCountry';
+import { costWith, estimate, useShopPrices } from '@/lib/shopPrices';
+import type { ShopPrice } from '@/lib/priceTags';
+import { SHOP_COUNTRIES, inCountry, money, moneySign, shopCountry } from '@/lib/shopCountry';
 import { Sheet, cx } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import type { CustomFood, Meal } from '@/lib/types';
@@ -213,7 +215,8 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
   const [closed, setClosed] = useState<string[]>([]);
   const [by, setBy] = useState<'section' | 'meal' | 'az'>('section');
   const country = shopCountry(useStore((s) => s.settings.shopCountry), useStore((s) => s.profile?.country));
-  const cost = country ? costOf(list.items, country.cur) : null;
+  const shop = useShopPrices(list.items, country);
+  const cost = country ? costWith(list.items, country.cur, shop) : null;
   const [name, setName] = useState(list.name);
   const [detail, setDetail] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
@@ -309,10 +312,10 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
         {list.status === 'active' && <button onClick={complete} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-line" aria-label="Complete list" data-testid="grocery-complete"><Check size={18} /></button>}
       </section>
 
-      {!!cost?.priced && (
+      {!!cost && cost.mine + cost.shop > 0 && (
         <div className="card mt-3 flex items-baseline justify-between gap-3 px-4 py-3" data-testid="list-cost">
-          <span className="min-w-0"><span className="block text-[15px] font-semibold">Estimated total</span><span className="block text-[13px] text-silver">From the prices you added{cost.priced < cost.of ? ` · ${cost.of - cost.priced} item${cost.of - cost.priced === 1 ? '' : 's'} without a price` : ''}</span></span>
-          <b className="num shrink-0 text-[18px]">{money(cost.total, country!.cur)}</b>
+          <span className="min-w-0"><span className="block text-[15px] font-semibold">Estimated total</span><span className="block text-[13px] text-silver">{[cost.mine && `${cost.mine} price${cost.mine === 1 ? '' : 's'} you added`, cost.shop && `${cost.shop} recent shop price${cost.shop === 1 ? '' : 's'}`, cost.of > cost.mine + cost.shop && `${cost.of - cost.mine - cost.shop} without a price`].filter(Boolean).join(' · ')}</span>{cost.shop > 0 && <span className="block text-[12px] text-dim">Shop prices were recorded by shoppers in {inCountry(country!)} (<a className="underline" href="https://prices.openfoodfacts.org" target="_blank" rel="noreferrer">Open Prices</a>). Yours may differ.</span>}</span>
+          <b className="num shrink-0 text-[18px]">{cost.shop ? '≈ ' : ''}{money(cost.total, country!.cur)}</b>
         </div>
       )}
       {n > 0 && left === 0 && list.status === 'active' && (
@@ -348,19 +351,20 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
       ) : groups.map((g) => {
         const Icon = g.icon;
         const isClosed = closed.includes(g.key);
-        const sum = country ? costOf(g.items, country.cur) : null;
+        const sum = country ? costWith(g.items, country.cur, shop) : null;
         return (
           <section key={g.key} className="card mt-3 px-3" data-testid="grocery-shelf">
             <button onClick={() => setClosed((c) => (isClosed ? c.filter((x) => x !== g.key) : [...c, g.key]))} aria-expanded={!isClosed} className="flex min-h-12 w-full items-center gap-2.5 py-3 text-left">
               <Icon size={18} className="shrink-0 text-accent" /><span className="min-w-0 flex-1 text-[15px] font-bold" data-testid="grocery-shelf-name">{g.key} ({g.items.length})</span>
-              <span className="num shrink-0 text-[13px] text-silver">{sum?.priced ? `${money(sum.total, country!.cur)} · ` : ''}{g.items.filter((x) => x.bought || x.atHome).length} done</span>
+              <span className="num shrink-0 text-[13px] text-silver">{sum?.total ? `${sum.shop ? '≈ ' : ''}${money(sum.total, country!.cur)} · ` : ''}{g.items.filter((x) => x.bought || x.atHome).length} done</span>
               <ChevronDown size={18} className={cx('shrink-0 text-dim transition', !isClosed && 'rotate-180')} />
             </button>
             {!isClosed && (
               <ul className="divide-y divide-line border-t border-line">
                 {g.items.map((x) => {
                   const ev = everyday(x);
-                  const c = country ? lineCost(x, country.cur) : null;
+                  const own = country ? lineCost(x, country.cur) : null, sp = shop.get(x.id);
+                  const c = own ?? (sp ? estimate(x, sp) : null);
                   return (
                     <li key={x.id} className="flex items-center gap-1 py-1" data-testid="grocery-item">
                       <button onClick={() => { haptic(); patch(x.id, { bought: !x.bought }); }} role="checkbox" aria-checked={!!x.bought} aria-label={`Bought ${x.name}`} className="-ml-2 grid h-11 w-11 shrink-0 place-items-center" data-testid="grocery-tick"><span className={cx('grid h-7 w-7 place-items-center rounded-md border-2', x.bought ? 'border-accent bg-accent text-black' : 'border-line')}>{x.bought && <Check size={15} strokeWidth={3} />}</span></button>
@@ -370,7 +374,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
                       </button>
                       {editing ? <QtyEdit item={x} onChange={(qty) => patch(x.id, { qty })} />
                         : x.atHome ? <span className="shrink-0 rounded-full bg-accent/15 px-2.5 py-1 text-[12px] font-semibold text-accent" data-testid="in-pantry">Have it ✓</span>
-                          : <span className="num shrink-0 pl-2 text-right text-[14px]" data-testid="grocery-qty"><span className="block font-semibold">{ev ? ev.replace(/^about /, '') : fmtQty({ qty: toBuy(x), unit: x.unit })}{x.unit === 'pcs' && x.qty > 0 && !ev ? ` ${x.qty === 1 ? 'item' : 'items'}` : ''}</span><span className="block text-[12px] text-silver">{[x.pantryQty ? `have ${fmtQty({ qty: x.pantryQty, unit: x.unit })}` : ev ? fmtQty({ qty: toBuy(x), unit: x.unit }) : '', c != null && money(c, country!.cur)].filter(Boolean).join(' · ')}</span></span>}
+                          : <span className="num shrink-0 pl-2 text-right text-[14px]" data-testid="grocery-qty"><span className="block font-semibold">{ev ? ev.replace(/^about /, '') : fmtQty({ qty: toBuy(x), unit: x.unit })}{x.unit === 'pcs' && x.qty > 0 && !ev ? ` ${x.qty === 1 ? 'item' : 'items'}` : ''}</span><span className="block text-[12px] text-silver">{[x.pantryQty ? `have ${fmtQty({ qty: x.pantryQty, unit: x.unit })}` : ev ? fmtQty({ qty: toBuy(x), unit: x.unit }) : '', c != null && `${own == null ? '≈ ' : ''}${money(c, country!.cur)}`].filter(Boolean).join(' · ')}</span></span>}
                     </li>
                   );
                 })}
@@ -419,7 +423,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
         save({ ...list, period: v.period, from: v.from, to: v.to });
         toast(v.from ? `Dates set: ${periodText(v)}` : 'Dates removed');
       }} />
-      <ItemSheet list={list} id={detail} onClose={() => setDetail(null)} onPatch={patch} onRemove={(id) => { const before = list.items; set(list.items.filter((y) => y.id !== id)); setDetail(null); toast('Item removed', { action: { label: 'Undo', run: () => save({ ...useStore.getState().groceryLists.find((x) => x.id === list.id)!, items: before }) } }); }} />
+      <ItemSheet list={list} shop={shop} id={detail} onClose={() => setDetail(null)} onPatch={patch} onRemove={(id) => { const before = list.items; set(list.items.filter((y) => y.id !== id)); setDetail(null); toast('Item removed', { action: { label: 'Undo', run: () => save({ ...useStore.getState().groceryLists.find((x) => x.id === list.id)!, items: before }) } }); }} />
       <PantrySheet open={pantryOpen} onClose={() => { setPantryOpen(false); set(applyPantry(list.items, useStore.getState().pantry)); }} />
       {diff && <PlanDiffSheet open={reviewing} list={list} diff={diff} onClose={() => setReviewing(false)} />}
     </div>
@@ -616,8 +620,9 @@ function PantrySheet({ open, onClose }: { open: boolean; onClose: () => void }) 
   );
 }
 
+const monthOf = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 /** One item: rename it, change amount, unit and shelf, see where it's from, mark it, or remove it. */
-function ItemSheet({ list, id, onClose, onPatch, onRemove }: { list: GroceryList; id: string | null; onClose: () => void; onPatch: (id: string, p: Partial<GroceryItem>) => void; onRemove: (id: string) => void }) {
+function ItemSheet({ list, id, shop, onClose, onPatch, onRemove }: { list: GroceryList; id: string | null; shop: Map<string, ShopPrice>; onClose: () => void; onPatch: (id: string, p: Partial<GroceryItem>) => void; onRemove: (id: string) => void }) {
   const x = list.items.find((i) => i.id === id);
   const setPantry = useStore((s) => s.setPantry);
   const [nm, setNm] = useState('');
@@ -626,7 +631,7 @@ function ItemSheet({ list, id, onClose, onPatch, onRemove }: { list: GroceryList
   const updateSettings = useStore((s) => s.updateSettings);
   const country = shopCountry(chosen, home);
   useEffect(() => { if (x) { setNm(x.name); setNote(x.note ?? ''); } }, [x?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ev = x ? everyday(x) : null;
+  const ev = x ? everyday(x) : null, sp = x ? shop.get(x.id) : undefined;
   const row = (k: string, v: ReactNode) => <div className="flex items-center justify-between gap-3 py-2.5"><span className="text-[14px] text-silver">{k}</span><span className="text-right text-[14px] font-semibold">{v}</span></div>;
   return (
     <Sheet open={!!x} onClose={() => { if (x) { const p = { ...(nm.trim() && nm.trim() !== x.name && { name: nm.trim() }), ...(note.trim() !== (x.note ?? '') && { note: note.trim() || undefined }) }; if (Object.keys(p).length) onPatch(x.id, p); } onClose(); }} title={x?.name ?? ''}>
@@ -637,7 +642,7 @@ function ItemSheet({ list, id, onClose, onPatch, onRemove }: { list: GroceryList
           </label>
           <div className="mt-3 divide-y divide-line rounded-2xl bg-raised px-4">
             {row('Amount', (
-              <span className="flex items-center gap-2"><QtyEdit typed item={x} onChange={(qty) => onPatch(x.id, { qty })} />
+              <span className="flex flex-wrap items-center justify-end gap-2"><QtyEdit typed item={x} onChange={(qty) => onPatch(x.id, { qty })} />
                 <select value={x.unit} onChange={(e) => onPatch(x.id, { unit: e.target.value as GroceryUnit })} className="field !h-11 !w-auto !px-2 !py-0 text-[14px]" aria-label="Unit" data-testid="item-unit">{UNITS.map((u) => <option key={u} value={u}>{UNIT_PICK[u]}</option>)}</select></span>
             ))}
             {row('Category', <select value={x.aisle} onChange={(e) => onPatch(x.id, { aisle: e.target.value as Aisle })} className="field !h-11 !w-auto !px-2 !py-0 text-[14px]" aria-label="Category" data-testid="item-aisle">{AISLE_ORDER.map((a) => <option key={a} value={a}>{a}</option>)}</select>)}
@@ -649,9 +654,12 @@ function ItemSheet({ list, id, onClose, onPatch, onRemove }: { list: GroceryList
             {x.pantryQty ? row('At home', `${fmtQty({ qty: x.pantryQty, unit: x.unit })} · buy ${fmtQty({ qty: toBuy(x), unit: x.unit })}`) : null}
           </div>
           <label className="mt-2 flex items-center justify-between gap-2 px-1 text-[13px] text-silver">
-            <span>Price is what you paid or expect to pay for this amount. We don’t have shop prices, so we never guess.</span>
+            <span>Price is what you paid or expect to pay for this amount.</span>
             <select value={country?.code ?? ''} onChange={(e) => updateSettings({ shopCountry: e.target.value || undefined })} className="field !h-11 !w-32 shrink-0 !px-2 !py-0 text-[13px]" aria-label="Country you shop in" data-testid="shop-country">{!country && <option value="">Country</option>}{SHOP_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
           </label>
+          {country && (sp && sp.cur === country.cur
+            ? <p className="mt-2 rounded-xl bg-raised px-3 py-2 text-[13px] text-silver" data-testid="shop-price">Recent shop price: about <b>{money(sp.amount, sp.cur)} {sp.per === 'each' ? 'each' : `per ${sp.per}`}</b>, most between {money(sp.low, sp.cur)} and {money(sp.high, sp.cur)}. From {sp.count} prices shoppers in {inCountry(country)} recorded ({monthOf(sp.from)} to {monthOf(sp.to)}, <a className="underline" href="https://prices.openfoodfacts.org" target="_blank" rel="noreferrer">Open Prices</a>). A price you type is used instead.</p>
+            : !x.price && <p className="mt-2 px-1 text-[13px] text-silver" data-testid="no-shop-price">No recent shop price for this in {inCountry(country)}, so we don’t guess one.</p>)}
           {x.price && country && x.price.cur !== country.cur && <p className="mt-1 px-1 text-[13px] text-silver">You saved {money(x.price.amount, x.price.cur)} for this before. It isn’t converted.</p>}
           <label className="mt-4 block text-[13px] font-semibold text-silver">What’s it for?
             <input value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== (x.note ?? '') && onPatch(x.id, { note: note.trim() || undefined })} maxLength={60} placeholder="e.g. Sunday jollof" className="field mt-1 !h-11" data-testid="item-note" />

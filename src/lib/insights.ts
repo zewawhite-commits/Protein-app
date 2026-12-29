@@ -47,7 +47,7 @@ export function foodsRichIn(key: GapKey, pool: Food[], n = 3): Food[] {
   const per100 = (f: Food) => (key === 'fiber' ? f.per100.fiber : f.per100[key]) ?? 0;
   const worth = new Map(pool.filter((f) => per100(f) > 0).map((f) => [f, (per100(f) * Math.min(250, startMeasure(f).grams)) / 100]));
   const v = (f: Food) => worth.get(f) ?? 0;
-  const useful = 0.1 * (key === 'fiber' ? 28 : NUTRIENTS[key].dv ?? Infinity);
+  const useful = 0.2 * (key === 'fiber' ? 28 : NUTRIENTS[key].dv ?? Infinity);
   const plainFood = (f: Food) => f.source !== 'recipe' && v(f) >= useful;
   const seen = new Set<string>();
   return pool

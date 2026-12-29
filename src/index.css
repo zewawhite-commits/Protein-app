@@ -145,3 +145,10 @@ button, a, [role='radio'], [role='switch'], label { touch-action: manipulation; 
 .nav-arch-edge { stroke: rgb(30 40 30 / 0.05); }
 [data-theme='dark'] .nav-arch { filter: drop-shadow(0 -8px 14px rgb(0 0 0 / 0.35)); }
 [data-theme='dark'] .nav-arch-edge { stroke: rgb(255 255 255 / 0.05); }
+
+/* iPhones zoom the whole page when a text box under 16px is tapped, so on iPhones none is smaller. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type='range'])[class*="text-[12px]"], input:not([type='range'])[class*="text-[13px]"], input:not([type='range'])[class*="text-[14px]"], input:not([type='range'])[class*="text-[15px]"], input:not([type='range'])[class*="text-sm"], input:not([type='range'])[class*="text-xs"],
+  textarea[class*="text-[12px]"], textarea[class*="text-[13px]"], textarea[class*="text-[14px]"], textarea[class*="text-[15px]"], textarea[class*="text-sm"], textarea[class*="text-xs"],
+  select[class*="text-[12px]"], select[class*="text-[13px]"], select[class*="text-[14px]"], select[class*="text-[15px]"], select[class*="text-sm"], select[class*="text-xs"] { font-size: 16px; }
+}

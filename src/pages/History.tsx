@@ -292,7 +292,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
         </div>
         <button onClick={() => setSources(tiles[0] ?? 'protein')} className="mt-2 px-1 text-[13px] font-semibold text-accent" data-testid="diary-sources">Where it came from · choose what you see</button>
         {planned.length > 0 && <p className="mt-2 px-1 text-[13px] text-silver" data-testid="planned-note">Planned, not counted yet: <span className="num font-semibold text-ink">{fmt(plannedKcal)} kcal</span> in {planned.length} item{planned.length === 1 ? '' : 's'}. See Planned below.</p>}
-        <div className="mt-2 flex items-center gap-1.5">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <StatusPill status={status} />
           {date <= today && eaten.length > 0 && <button onClick={toggleDone} aria-pressed={done} className={cx('chip !h-8 !px-2.5 text-[13px]', done && 'chip-on')} data-testid="day-done"><CheckCircle2 size={14} /> {done ? 'Complete' : 'Mark complete'}</button>}
           <span className="ml-auto flex gap-1.5">

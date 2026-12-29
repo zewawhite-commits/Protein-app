@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PLAN_OPTS, costOf, groupedByMeal, lineCost, makeItem, planNeeds, sameItem, sourcesOf, newList } from './grocery';
+import { PLAN_OPTS, groupedByMeal, lineCost, makeItem, planNeeds, sameItem, sourcesOf, newList } from './grocery';
+import { costWith } from './shopPrices';
 import { shopCountry } from './shopCountry';
 import type { LogEntry } from './types';
 
@@ -22,8 +23,8 @@ describe('grocery list extras', () => {
     const egg = { ...makeItem('Eggs', 6, 'pcs'), price: { amount: 3, qty: 6, cur: 'GBP', at: 1 } };
     expect(lineCost(rice, 'GHS')).toBe(80);
     expect(lineCost(egg, 'GHS')).toBeNull();
-    expect(costOf([rice, egg, makeItem('Yam', 1, 'pcs')], 'GHS')).toEqual({ total: 80, priced: 1, of: 3 });
-    expect(costOf([{ ...rice, atHome: true }], 'GHS')).toEqual({ total: 0, priced: 0, of: 0 });
+    expect(costWith([rice, egg, makeItem('Yam', 1, 'pcs')], 'GHS', new Map())).toEqual({ total: 80, mine: 1, shop: 0, of: 3 });
+    expect(costWith([{ ...rice, atHome: true }], 'GHS', new Map())).toEqual({ total: 0, mine: 0, shop: 0, of: 0 });
   });
   it('finds the item a new one is added to, and shows a note as what it is for', () => {
     const onion = makeItem('Onion', 2, 'pcs');

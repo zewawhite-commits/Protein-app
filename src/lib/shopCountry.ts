@@ -1,7 +1,8 @@
 /**
- * Where the person shops, and the currency that goes with it. Nutivili has no shop-price data, so
- * prices are only ever the ones a person types in. They are never guessed, and never converted from
- * another country's money: a price in pounds is simply not part of a total in cedis.
+ * Where the person shops, and the currency that goes with it. Prices are
+ * the ones a person types in, or recent ones shoppers recorded in that country (shopPrices.ts). They are
+ * never guessed, and never converted from another country's money: a price in pounds is simply not part
+ * of a total in cedis.
  */
 export interface ShopCountry { code: string; name: string; cur: string }
 export const SHOP_COUNTRIES: ShopCountry[] = ([
@@ -17,6 +18,9 @@ export function shopCountry(chosen: string | undefined, profileCountry: string |
   const p = profileCountry?.trim().toLowerCase();
   return SHOP_COUNTRIES.find((c) => c.code === chosen) ?? (p ? SHOP_COUNTRIES.find((c) => c.name.toLowerCase() === p || c.code.toLowerCase() === p || (p === 'uk' && c.code === 'GB') || (p === 'usa' && c.code === 'US')) : undefined);
 }
+
+/** "the United Kingdom", "Ghana": the name as it reads in a sentence. */
+export const inCountry = (c: ShopCountry): string => (['GB', 'US', 'NL', 'PH', 'GM'].includes(c.code) ? `the ${c.name}` : c.name);
 
 export const money = (n: number, cur: string): string => {
   try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' }).format(n); } catch { return `${n.toFixed(2)} ${cur}`; }

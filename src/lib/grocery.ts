@@ -187,6 +187,8 @@ const EACH: [RegExp, number, string][] = [
   [/^avocados?\b/i, 201, ''], [/^cucumbers?\b/i, 301, ''], [/^plantains?\b/i, 179, ''], [/^(courgettes?|zucchini)\b/i, 196, ''], [/^(eggplant|aubergine)/i, 458, ''],
   [/^mangoe?s?\b/i, 207, ''], [/^shallots?\b/i, 40, ''], [/^(spring onions?|scallions?|onions, (young|spring))/i, 15, ''], [/stock cubes?|bouillon cubes?/i, 10, 'cube'],
 ];
+/** What one of it weighs in grams, for foods sold by the piece. */
+export const eachWeight = (name: string): number | null => EACH.find(([re]) => re.test(clean(name)))?.[1] ?? null;
 /** Grams in a teaspoon of common spices and seasonings. */
 const TSP: [RegExp, number][] = [
   [/\bsalt\b/i, 6], [/\bsugar\b/i, 4.2], [/black pepper|pepper, black|white pepper/i, 2.3], [/curry powder/i, 2], [/paprika/i, 2.3], [/cumin/i, 2.1], [/turmeric/i, 3],
@@ -248,13 +250,6 @@ export function lineCost(x: Pick<GroceryItem, 'qty' | 'pantryQty' | 'price'>, cu
   if (!p || p.cur !== cur) return null;
   return p.qty > 0 && x.qty > 0 ? (p.amount * toBuy(x)) / p.qty : p.amount;
 }
-/** Total of the priced items; things already at home cost nothing and aren't counted as missing a price. */
-export function costOf(items: GroceryItem[], cur: string): { total: number; priced: number; of: number } {
-  const buy = items.filter((x) => !x.atHome);
-  const costs = buy.map((x) => lineCost(x, cur)).filter((c): c is number => c != null);
-  return { total: costs.reduce((a, c) => a + c, 0), priced: costs.length, of: buy.length };
-}
-
 /**
  * The same items by what they're for. Each item appears once: one that several meals share goes under
  * "For several meals" (its own line lists them all).

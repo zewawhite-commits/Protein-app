@@ -148,7 +148,7 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
           </Group>
           {/* Period tracker: its own heading on Profile (women only). */}
           {profile.sex !== 'male' && <Group title="Period tracker">
-            <Link to="/wellness/cycle" className="block" data-testid="wellness-cycle"><Row icon={<CalendarHeart size={18} />} label="Period tracker" chevron><span className="text-sm text-silver">{settings.cycle?.on ? 'On' : 'Off'}</span></Row></Link>
+            <Link to="/wellness/cycle" className="block" data-testid="wellness-cycle"><Row icon={<CalendarHeart size={18} />} label="Dates and predictions" chevron><span className="text-sm text-silver">{settings.cycle?.on ? 'On' : 'Off'}</span></Row></Link>
           </Group>}
           <PersonalDetails profile={profile} unit={settings.bodyUnit} dailyKcal={dailyKcal} onEdit={() => setEditing(true)} />
           <PreferencesCard onEdit={() => setEditing(true)} />
@@ -292,7 +292,7 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
         <div className="px-3.5 py-3 text-sm font-medium leading-relaxed text-silver">
           <p className="flex items-center gap-2 font-semibold text-ink"><Database size={16} className="text-accent" /> Nutrition data</p>
           <p className="mt-1.5">
-            USDA FoodData Central — SR Legacy (2018) and FNDDS (2024). UK: McCance and Widdowson’s CoFID 2021 (Open Government Licence v3.0). Australia: FSANZ Australian Food Composition Database Release 3 (CC BY 4.0). FAO/INFOODS Food Composition Table for Western Africa (2019), © FAO, used with acknowledgement for non-commercial use. Packaged products: Open Food Facts (ODbL), label data contributed by its community. Values are per 100 g and are copied from these tables; world dishes not in any table are calculated from their listed ingredient records.
+            USDA FoodData Central — SR Legacy (2018) and FNDDS (2024). UK: McCance and Widdowson’s CoFID 2021 (Open Government Licence v3.0). Australia: FSANZ Australian Food Composition Database Release 3 (CC BY 4.0). FAO/INFOODS Food Composition Table for Western Africa (2019), © FAO, used with acknowledgement for non-commercial use. Packaged products: Open Food Facts (ODbL), label data contributed by its community. Shop prices: Open Prices (ODbL), recorded by shoppers. Values are per 100 g and are copied from these tables; world dishes not in any table are calculated from their listed ingredient records.
           </p>
           <p className="mt-3">Food photos: <Link to="/credits" className="font-semibold text-accent">photographer credits</Link>.</p>
         </div>
