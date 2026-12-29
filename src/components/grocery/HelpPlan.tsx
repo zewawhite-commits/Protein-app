@@ -398,7 +398,7 @@ function DishPicker({ open, onClose, library, mine, fits, onPick }: { open: bool
   return (
     <Sheet open={open} onClose={onClose} title="Choose a recipe">
       <div className="px-5" data-testid="dish-picker">
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search 12,000+ recipes" className="field" aria-label="Search recipes" />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search recipes from around the world" className="field" aria-label="Search recipes" />
         <ul className="mt-3 space-y-1">
           {own.map((d) => row(d, 'Your recipe'))}
           {found.map((d) => row(d))}

@@ -323,7 +323,7 @@ export default function MealBuilder() {
             ))}
           </ul>
           {!allPlates && readyMade.length > 7 && <button onClick={() => setAllPlates(true)} className="mt-1 flex h-12 w-full items-center justify-center text-[14px] font-semibold text-accent" data-testid="more-plates">Show {readyMade.length - 7} more plates</button>}
-          <p className="mt-2 px-1 text-[13px] text-silver">Over 12,000 other dishes open the same way: search for one above.</p>
+          <p className="mt-2 px-1 text-[13px] text-silver">Thousands more dishes from around the world open the same way: search for one above.</p>
         </section>
       )}
 
