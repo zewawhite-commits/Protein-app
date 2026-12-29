@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, Home as HomeIcon, Pencil, Plus, ShoppingBasket } from 'lucide-react';
 import { cx } from '@/components/ui';
@@ -12,13 +12,32 @@ export type GroceryTab = 'lists' | 'new' | 'manual' | 'ai' | 'plan';
 /**
  * Every grocery screen: the "Your groceries, your way." card with the three ways to make a list
  * (Manual, AI assisted, Week Plan), the screen title with a Home link, and Lists / New list / Manual
- * at the bottom. All of them use the same saved lists.
+ * at the bottom. All of them use the same saved lists. `action` is the screen's main button: it stays
+ * just above that bar. The space both take is measured, so nothing can end up hidden behind them.
  */
-export function GroceryShell({ title, tab, children, testId, hero = true }: { title: string; tab: GroceryTab; children: ReactNode; testId: string; hero?: boolean }) {
+export function GroceryShell({ title, tab, children, testId, hero = true, action }: { title: string; tab: GroceryTab; children: ReactNode; testId: string; hero?: boolean; action?: ReactNode }) {
   const nav = useNavigate();
+  const dock = useRef<HTMLDivElement>(null);
+  const [dockH, setDockH] = useState(100);
+  useLayoutEffect(() => {
+    const el = dock.current;
+    if (!el) return;
+    const measure = () => setDockH(Math.ceil(el.getBoundingClientRect().height));
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // A field scrolled into view (keyboard, Tab) stops above the bar too.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.style.scrollPaddingBottom = `${dockH + 16}px`;
+    return () => { root.style.scrollPaddingBottom = ''; };
+  }, [dockH]);
   const go = (to: string) => { haptic(); nav(to); };
   return (
-    <div className="mx-auto max-w-lg animate-fade-up pb-36" data-testid={testId}>
+    <div className="mx-auto max-w-lg animate-fade-up" style={{ paddingBottom: dockH + 32 }} data-testid={testId}>
       {hero && (
         <section className="pt-safe rounded-b-[30px] bg-gradient-to-br from-accent/20 via-surface to-surface px-5 pb-5" style={{ boxShadow: 'var(--shadow)' }} data-testid="grocery-hero">
           <p className="flex items-center gap-2 pt-3 text-[17px] font-extrabold lowercase tracking-tight"><ShoppingBasket size={22} className="text-accent" /> nutivili</p>
@@ -41,7 +60,9 @@ export function GroceryShell({ title, tab, children, testId, hero = true }: { ti
         </header>
         {children}
       </div>
-      <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg border-t border-line bg-bg/95 px-3 pb-[calc(env(safe-area-inset-bottom)+8px)] pt-2 backdrop-blur" data-testid="grocery-bar">
+      <div ref={dock} className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg border-t border-line bg-bg" data-testid="grocery-dock">
+      {action && <div className="px-5 pt-2.5 [@media(max-height:430px)]:pb-2.5" data-testid="grocery-action">{action}</div>}
+      <nav className={cx('px-3 pb-[calc(env(safe-area-inset-bottom)+8px)] pt-2', !!action && '[@media(max-height:430px)]:hidden')} aria-label="Grocery" data-testid="grocery-bar">
         <div className="grid grid-cols-3">
           {([['lists', 'Lists', HomeIcon, '/grocery'], ['new', 'New list', Plus, '/grocery?new=1'], ['manual', 'Manual', Pencil, '/grocery?add=1']] as const).map(([k, label, Icon, to]) => (
             <button key={k} onClick={() => go(to)} aria-current={tab === k ? 'page' : undefined} className={cx('flex h-12 items-center justify-center gap-2 rounded-full text-[15px] font-semibold', tab === k ? 'text-accent' : 'text-silver')} data-testid={`bar-${k}`}>
@@ -50,6 +71,7 @@ export function GroceryShell({ title, tab, children, testId, hero = true }: { ti
           ))}
         </div>
       </nav>
+      </div>
     </div>
   );
 }

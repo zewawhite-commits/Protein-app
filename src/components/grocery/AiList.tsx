@@ -1,20 +1,49 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronDown, Loader2, Minus, Plus, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useCoachContext } from '@/pages/Coach';
 import { aiHeaders } from '@/lib/premium';
-import { applyPantry, makeItem, mergeItems, newList, type GroceryItem, type GroceryList, type GroceryUnit, type ListPeriod } from '@/lib/grocery';
+import { applyPantry, makeItem, mergeItems, newList, unitWord, type GroceryItem, type GroceryList, type GroceryUnit, type ListPeriod } from '@/lib/grocery';
 import { AISLE_ORDER, aisleOf, type Aisle } from '@/lib/mealPlan';
-import { AI_GOALS, type AiGoal, type GroceryAiItem, type GroceryAiResult } from '@/lib/groceryAi';
-import { cx } from '@/components/ui';
+import { AI_GOALS, dishName, mealGroups, type AiGoal, type GroceryAiItem, type GroceryAiResult } from '@/lib/groceryAi';
+import { Sheet, cx } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import { GroceryShell, Radio, outline } from './Shell';
-import { UNIT_PICK } from './ManualAdd';
 
 const DIETS = ['Vegetarian', 'Vegan', 'Pescatarian', 'Halal', 'Kosher', 'Gluten-free', 'Dairy-free', 'Lactose-free', 'Nut-free', 'Low carb'];
 const UNIT_ORDER: GroceryUnit[] = ['pcs', 'g', 'kg', 'ml', 'L', 'dozen', 'tsp', 'tbsp', 'cup', 'pack', 'tin', 'jar', 'bottle', 'bag', 'bunch'];
-type Row = Omit<GroceryAiItem, 'unit' | 'shelf'> & { unit: GroceryUnit; shelf: Aisle; on: boolean; key: number; mine?: boolean };
+type Row = Omit<GroceryAiItem, 'unit' | 'shelf'> & { unit: GroceryUnit; shelf: Aisle; on: boolean; key: number; mine?: boolean; /** Changed by the person: kept when suggestions are regenerated. */ touched?: boolean };
+type Result = GroceryAiResult & { allergens?: string[] };
+
+/** Suggestions not saved yet, kept while the app is open so leaving the screen doesn't lose them. */
+const DRAFT = 'nutivili-ai-grocery';
+interface Draft { listId?: string; name: string; text: string; res: Result; rows: Row[] }
+function readDraft(listId?: string): Draft | null {
+  try { const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null') as Draft | null; return d && d.listId === listId && d.res && Array.isArray(d.rows) ? d : null; } catch { return null; }
+}
+const writeDraft = (d: Draft | null) => { try { if (d) sessionStorage.setItem(DRAFT, JSON.stringify(d)); else sessionStorage.removeItem(DRAFT); } catch { /* storage blocked: the list still works */ } };
+
+/** New suggestions, with the person's own and changed items kept and anything they unticked left unticked. */
+export function mergeSuggestions(old: Row[], next: Row[]): { rows: Row[]; added: number; removed: number; kept: number } {
+  const id = (r: Row) => r.name.trim().toLowerCase();
+  const keep = old.filter((r) => r.mine || r.touched);
+  const kept = new Set(keep.map(id));
+  const off = new Set(old.filter((r) => !r.on).map(id));
+  const before = new Set(old.map(id));
+  const fresh = next.filter((r) => !kept.has(id(r))).map((r) => (off.has(id(r)) ? { ...r, on: false } : r));
+  const now = new Set([...keep, ...fresh].map(id));
+  return { rows: [...keep, ...fresh], added: fresh.filter((r) => !before.has(id(r))).length, removed: [...before].filter((n) => !now.has(n)).length, kept: keep.length };
+}
+
+/** Amount box that accepts decimals while typing ("0." on the way to 0.5). */
+function Amount({ qty, label, onChange }: { qty: number; label: string; onChange: (n: number) => void }) {
+  const [text, setText] = useState(String(qty));
+  useEffect(() => { setText((t) => (Number(t) === qty ? t : String(qty))); }, [qty]);
+  return <input inputMode="decimal" value={text} onFocus={(e) => e.target.select()} onBlur={() => setText(String(qty))}
+    onChange={(e) => { const t = e.target.value.replace(',', '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1'); setText(t); onChange(Number(t) || 0); }}
+    className="field !h-10 !w-16 !px-2 !py-0 text-center text-[14px]" aria-label={label} data-testid="ai-qty" />;
+}
 
 /**
  * AI grocery assistant (optional). Describe what you want; choose a goal, diet and (if you like) a
@@ -35,7 +64,8 @@ export function AiList({ list, draft, onSkip, onDone }: {
   const save = useStore((s) => s.saveGroceryList);
   const organise = !!list;
   const span = (f?: string, t?: string) => (f && t ? Math.round((Date.parse(t) - Date.parse(f)) / 864e5) + 1 : undefined);
-  const [text, setText] = useState('');
+  const [saved] = useState(() => readDraft(list?.id));
+  const [text, setText] = useState(saved?.text ?? '');
   const [goal, setGoal] = useState<AiGoal>('balanced');
   const [diet, setDiet] = useState(() => DIETS.find((d) => d.toLowerCase() === String(profile?.diet ?? '').toLowerCase()) ?? '');
   const [budget, setBudget] = useState('');
@@ -45,13 +75,25 @@ export function AiList({ list, draft, onSkip, onDone }: {
   const [exclude, setExclude] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ msg: string; plus?: boolean } | null>(null);
-  const [res, setRes] = useState<(GroceryAiResult & { allergens?: string[] }) | null>(null);
-  const [rows, setRows] = useState<Row[]>([]);
-  const [name, setName] = useState(draft?.name ?? '');
+  const [res, setRes] = useState<Result | null>(saved?.res ?? null);
+  const [rows, setRows] = useState<Row[]>(saved?.rows ?? []);
+  const [name, setName] = useState(saved?.name ?? draft?.name ?? '');
   const [extra, setExtra] = useState('');
+  const [asking, setAsking] = useState(!saved);
+  const [confirm, setConfirm] = useState(false);
+  const [changed, setChanged] = useState('');
+  const [mealsOpen, setMealsOpen] = useState(true);
+  const [closed, setClosed] = useState<string[]>([]);
+  const top = useRef<HTMLDivElement>(null);
+  const showing = !!res && !asking;
+  useEffect(() => { if (res) writeDraft({ listId: list?.id, name, text, res, rows }); }, [res, rows, name, text, list?.id]);
+  // Start at the top of the suggestions (or the request), not wherever the last screen was scrolled to.
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } top.current?.scrollIntoView({ block: 'start' }); }, [showing]);
 
-  const ask = async () => {
-    setBusy(true); setErr(null); haptic();
+  const ask = async (fresh = false) => {
+    if (busy) return;
+    setConfirm(false); setBusy(true); setErr(null); haptic();
     try {
       const r = await fetch('/api/plan', {
         method: 'POST', headers: await aiHeaders(), signal: AbortSignal.timeout(90_000),
@@ -64,7 +106,12 @@ export function AiList({ list, draft, onSkip, onDone }: {
       if (r.status === 402) throw Object.assign(new Error(data.error || 'AI suggestions come with Plus.'), { plus: true });
       if (!r.ok) throw new Error(data.error || 'Couldn’t get suggestions. Try again.');
       setRes(data);
-      setRows(data.items.map((x, key) => ({ ...x, unit: x.unit as GroceryUnit, shelf: x.shelf as Aisle, on: true, key })));
+      const stamp = Date.now();
+      const next: Row[] = data.items.map((x, i) => ({ ...x, unit: x.unit as GroceryUnit, shelf: x.shelf as Aisle, on: true, key: stamp + i }));
+      const m = mergeSuggestions(fresh ? [] : rows, next);
+      setRows(m.rows);
+      setChanged(res && !fresh ? [`${m.added} new`, `${m.removed} removed`, m.kept ? `${m.kept} of yours kept` : ''].filter(Boolean).join(' · ') : '');
+      setAsking(false);
       if (!name || name === 'My grocery list') setName(data.title);
     } catch (e) {
       setErr({ msg: (e as Error).name === 'TimeoutError' ? 'That took too long. Try again.' : (e as Error).message, plus: !!(e as { plus?: boolean }).plus });
@@ -72,13 +119,15 @@ export function AiList({ list, draft, onSkip, onDone }: {
   };
 
   const edit = (key: number, p: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...p } : r)));
+  const change = (key: number, p: Partial<Row>) => edit(key, { ...p, touched: true });
+  const yours = rows.filter((r) => r.mine || r.touched).length;
   const picked = rows.filter((r) => r.on && r.name.trim());
   const shelves = AISLE_ORDER.map((a) => ({ a, rows: rows.filter((r) => r.shelf === a) })).filter((g) => g.rows.length);
   const fresh = rows.filter((r) => !r.onList);
   const addRow = () => {
     const n = extra.trim(); if (!n) return;
     const nm = n.charAt(0).toUpperCase() + n.slice(1);
-    setRows((rs) => [...rs, { name: nm, qty: 1, unit: 'pcs', shelf: aisleOf(nm), why: '', onList: false, on: true, key: Date.now(), mine: true }]);
+    setRows((rs) => [...rs, { name: nm, qty: 1, unit: 'pcs', shelf: aisleOf(nm), why: '', onList: false, on: true, key: Date.now() + Math.random(), mine: true }]);
     setExtra(''); haptic();
   };
 
@@ -92,13 +141,14 @@ export function AiList({ list, draft, onSkip, onDone }: {
       const add = picked.filter((r) => !r.onList).map(toItem);
       save({ ...list, items: applyPantry(mergeItems(items, add), st.pantry) });
       toast(add.length ? `List organised · ${add.length} item${add.length === 1 ? '' : 's'} added` : 'List organised');
+      writeDraft(null);
       onDone(list.id);
       return;
     }
     const l = newList(name.trim() || 'My grocery list', 'ai', applyPantry(mergeItems([], picked.map(toItem)), st.pantry), {
-      ...(draft?.period && { period: draft.period }), ...(draft?.from && { from: draft.from, to: draft.to }), people, days, goal: AI_GOALS[goal], madeFrom: res?.meals.length ? res.meals : undefined,
+      ...(draft?.period && { period: draft.period }), ...(draft?.from && { from: draft.from, to: draft.to }), people, days, goal: AI_GOALS[goal], madeFrom: res?.meals.length ? res.meals.map(dishName) : undefined,
     });
-    save(l); haptic([10, 30, 10]); toast('Shopping list saved');
+    save(l); writeDraft(null); haptic([10, 30, 10]); toast('Shopping list saved');
     onDone(l.id);
   };
 
@@ -113,10 +163,24 @@ export function AiList({ list, draft, onSkip, onDone }: {
     </div>
   );
 
+  const problem = err && (
+    <div className="mt-4 rounded-2xl bg-raised p-4" role="alert" data-testid="ai-error">
+      <p className="text-[15px] font-semibold">{err.msg}</p>
+      <p className="mt-1 text-[14px] text-silver">{showing ? 'Your list below hasn’t changed.' : err.plus ? 'Everything else in Grocery is free: add items yourself or use your Week Plan.' : 'You can still make the list yourself.'}</p>
+      {(err.plus || !showing) && <div className="mt-3 flex flex-wrap gap-2">
+        {err.plus && <Link to="/premium" className="btn-primary !h-11 !px-4 text-[14px]">Explore Plus</Link>}
+        {!showing && <button onClick={onSkip} className={`${outline} !h-11 !px-4 text-[14px]`}>Add items myself</button>}
+      </div>}
+    </div>
+  );
+  const saveButton = <button disabled={!picked.length || busy} onClick={apply} className="btn-primary !h-12 w-full" data-testid="ai-save">{organise ? `Apply to my list (${picked.length})` : picked.length ? `Save list (${picked.length} item${picked.length === 1 ? '' : 's'})` : 'Tick items to keep'}</button>;
+
   return (
-    <GroceryShell title={organise ? 'Organise with AI' : 'AI grocery assistant'} tab="ai" testId="ai-list">
-      {!res ? (
+    <GroceryShell title={organise ? 'Organise with AI' : 'AI grocery assistant'} tab="ai" testId="ai-list" hero={!showing} action={showing ? saveButton : undefined}>
+      <div ref={top} className="scroll-mt-24" />
+      {!res || asking ? (
         <>
+          {res && <button onClick={() => { setErr(null); setAsking(false); }} className="mb-3 text-[15px] font-semibold text-accent" data-testid="ai-back">← Back to my suggestions</button>}
           <span className="inline-block rounded-full bg-accent/15 px-3 py-1 text-[14px] font-semibold text-accent" data-testid="ai-optional">Optional AI assistance</span>
           <p className="mt-3 text-[22px] font-extrabold leading-tight">{organise ? `Organise “${list!.name}”` : 'What would you like to shop for?'}</p>
           <p className="mt-2 text-[16px] text-silver">{organise ? 'AI sorts your items into categories and suggests anything missing. You decide what changes.' : 'Tell Nutivili what you want. You decide what goes into your list.'}</p>
@@ -155,17 +219,9 @@ export function AiList({ list, draft, onSkip, onDone }: {
             </div>
           )}
 
-          {err && (
-            <div className="mt-4 rounded-2xl bg-raised p-4" data-testid="ai-error">
-              <p className="text-[15px] font-semibold">{err.msg}</p>
-              <p className="mt-1 text-[14px] text-silver">{err.plus ? 'Everything else in Grocery is free: add items yourself or use your Week Plan.' : 'You can still make the list yourself.'}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {err.plus && <Link to="/premium" className="btn-primary !h-11 !px-4 text-[14px]">Explore Plus</Link>}
-                <button onClick={onSkip} className={`${outline} !h-11 !px-4 text-[14px]`}>Add items myself</button>
-              </div>
-            </div>
-          )}
-          <button disabled={busy || (!organise && !text.trim())} onClick={ask} className="btn-primary mt-5 w-full" data-testid="ai-suggest">
+          {problem}
+          {res && yours > 0 && <p className="mt-4 text-[14px] text-silver">Items you added or changed stay on the list.</p>}
+          <button disabled={busy || (!organise && !text.trim())} onClick={() => void ask()} className="btn-primary mt-5 w-full" data-testid="ai-suggest">
             {busy ? <><Loader2 size={18} className="animate-spin" /> Thinking…</> : organise ? 'Organise my list' : 'Generate suggestions'}
           </button>
           <button onClick={onSkip} className="mt-3 w-full py-2 text-center text-[16px] font-semibold text-silver" data-testid="ai-skip">Skip AI and add manually</button>
@@ -177,36 +233,54 @@ export function AiList({ list, draft, onSkip, onDone }: {
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="field mt-2" data-testid="ai-name" />
             </label>
           )}
-          <p className="mt-3 text-[14px] text-silver">These are suggestions. Untick what you don’t want, change names and amounts, add or remove items. Nothing is saved until you tap Save.</p>
-          {res.meals.length > 0 && <p className="mt-2 text-[14px]"><b>For:</b> <span className="text-silver">{res.meals.join(', ')}</span></p>}
+          {res.meals.length > 0 && (
+            <section className="card mt-3 px-4 py-1" data-testid="ai-meals">
+              <button onClick={() => setMealsOpen((o) => !o)} aria-expanded={mealsOpen} className="flex min-h-11 w-full items-center gap-2 text-left text-[15px] font-bold" data-testid="ai-meals-toggle">
+                <span className="flex-1">Meals this list is for</span><ChevronDown size={18} className={cx('text-silver transition', mealsOpen && 'rotate-180')} />
+              </button>
+              {mealsOpen && <dl className="pb-3">{mealGroups(res.meals).map((g) => (
+                <div key={g.meal} className="flex gap-3 py-1 text-[14px]" data-testid="ai-meal-group">
+                  <dt className="w-20 shrink-0 font-semibold text-silver">{g.meal}</dt>
+                  <dd className="min-w-0 flex-1">{g.dishes.map((d) => <span key={d} className="block">{d}</span>)}</dd>
+                </div>
+              ))}</dl>}
+            </section>
+          )}
+          {problem}
           {!!res.allergens?.length && <p className="mt-2 flex items-start gap-2 rounded-2xl bg-warn/10 px-3 py-2 text-[14px] text-warn"><TriangleAlert size={15} className="mt-0.5 shrink-0" />Contains {res.allergens.join(', ')}, which you avoid. Check those items.</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <button onClick={() => setRows((r) => r.map((x) => ({ ...x, on: true })))} className="chip !h-10 text-[14px]" data-testid="ai-accept-all"><Check size={14} /> Accept all</button>
             <button onClick={() => setRows((r) => r.map((x) => ({ ...x, on: false })))} className="chip !h-10 text-[14px]" data-testid="ai-reject-all"><X size={14} /> Reject all</button>
-            <button disabled={busy} onClick={ask} className="chip !h-10 text-[14px]" data-testid="ai-regenerate">{busy ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Regenerate</button>
-            <button onClick={() => setRes(null)} className="chip !h-10 text-[14px]" data-testid="ai-change">Change request</button>
+            <button disabled={busy} onClick={() => (yours ? setConfirm(true) : void ask())} className="chip !h-10 text-[14px]" data-testid="ai-regenerate">{busy ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} Regenerate</button>
+            <button disabled={busy} onClick={() => { setErr(null); setAsking(true); }} className="chip !h-10 text-[14px]" data-testid="ai-change">Change request</button>
           </div>
+          <p className="mt-3 text-[14px] text-silver" data-testid="ai-summary"><b className="text-ink">{picked.length} of {rows.length} selected.</b> Nothing is saved until you tap {organise ? 'Apply' : 'Save'}.</p>
+          {changed && <p className="mt-1 text-[14px] font-semibold text-accent" role="status" data-testid="ai-changed">Updated: {changed}</p>}
           {organise && <p className="mt-3 text-[14px] text-silver">{rows.length - fresh.length} of your items sorted into categories{fresh.length ? ` · ${fresh.length} suggested additions (marked New)` : ''}.</p>}
           {shelves.map(({ a, rows: rs }) => (
             <section key={a} className="card mt-3 px-3 py-1">
-              <p className="py-2 text-[15px] font-bold">{a}</p>
-              <ul className="divide-y divide-line">
+              <button onClick={() => setClosed((c) => (c.includes(a) ? c.filter((x) => x !== a) : [...c, a]))} aria-expanded={!closed.includes(a)} className="flex min-h-11 w-full items-center gap-2 text-left" data-testid="ai-shelf">
+                <span className="flex-1 text-[15px] font-bold">{a}</span>
+                <span className="num text-[13px] text-silver">{rs.filter((r) => r.on).length} of {rs.length}</span>
+                <ChevronDown size={18} className={cx('text-silver transition', !closed.includes(a) && 'rotate-180')} />
+              </button>
+              <ul className={cx('divide-y divide-line', closed.includes(a) && 'hidden')}>
                 {rs.map((r) => (
                   <li key={r.key} className={cx('py-2.5', !r.on && 'opacity-50')} data-testid="ai-row">
                     <div className="flex items-center gap-2">
                       <button onClick={() => edit(r.key, { on: !r.on })} role="checkbox" aria-checked={r.on} aria-label={`Keep ${r.name}`} className={cx('grid h-7 w-7 shrink-0 place-items-center rounded-md border-2', r.on ? 'border-accent bg-accent text-black' : 'border-line')} data-testid="ai-keep">{r.on && <Check size={15} strokeWidth={3} />}</button>
-                      <input value={r.name} disabled={organise && r.onList} onChange={(e) => edit(r.key, { name: e.target.value })} className="min-w-0 flex-1 bg-transparent text-[15px] font-semibold outline-none" aria-label="Item name" data-testid="ai-row-name" />
+                      <input value={r.name} disabled={organise && r.onList} onChange={(e) => change(r.key, { name: e.target.value })} className="min-w-0 flex-1 bg-transparent text-[15px] font-semibold outline-none" aria-label="Item name" data-testid="ai-row-name" />
                       {organise && !r.onList && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[12px] font-semibold text-accent">New</span>}
-                      {!(organise && r.onList) && <button onClick={() => setRows((rs2) => rs2.filter((x) => x.key !== r.key))} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-dim" aria-label={`Remove ${r.name}`} data-testid="ai-remove"><Trash2 size={15} /></button>}
+                      {!(organise && r.onList) && <button onClick={() => { const before = rows; setRows((rs2) => rs2.filter((x) => x.key !== r.key)); toast(`${r.name} removed`, { action: { label: 'Undo', run: () => setRows(before) } }); }} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-dim" aria-label={`Remove ${r.name}`} data-testid="ai-remove"><Trash2 size={15} /></button>}
                     </div>
                     <div className="mt-1.5 flex items-center gap-2 pl-9">
                       {!(organise && r.onList) && <>
-                        <input inputMode="decimal" value={r.qty} onChange={(e) => edit(r.key, { qty: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} className="field !h-9 !w-16 !py-0 text-center text-[14px]" aria-label={`Amount of ${r.name}`} data-testid="ai-qty" />
-                        <select value={r.unit} onChange={(e) => edit(r.key, { unit: e.target.value as GroceryUnit })} className="field !h-9 !w-auto !px-2 !py-0 text-[14px]" aria-label={`Unit for ${r.name}`}>{UNIT_ORDER.map((u) => <option key={u} value={u}>{UNIT_PICK[u]}</option>)}</select>
+                        <Amount qty={r.qty} label={`Amount of ${r.name}`} onChange={(qty) => change(r.key, { qty })} />
+                        <select value={r.unit} onChange={(e) => change(r.key, { unit: e.target.value as GroceryUnit })} className="field !h-10 !w-auto !px-2 !py-0 text-[14px]" aria-label={`Unit for ${r.name}`}>{UNIT_ORDER.map((u) => <option key={u} value={u}>{unitWord(u, r.qty)}</option>)}</select>
                       </>}
-                      <select value={r.shelf} onChange={(e) => edit(r.key, { shelf: e.target.value as Aisle })} className="field !h-9 !w-auto min-w-0 !px-2 !py-0 text-[13px]" aria-label={`Category for ${r.name}`}>{AISLE_ORDER.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+                      <select value={r.shelf} onChange={(e) => change(r.key, { shelf: e.target.value as Aisle })} className="field !h-10 !w-auto min-w-0 !px-2 !py-0 text-[13px]" aria-label={`Category for ${r.name}`}>{AISLE_ORDER.map((s) => <option key={s} value={s}>{s}</option>)}</select>
                     </div>
-                    {r.why && <p className="mt-1 pl-9 text-[13px] text-dim">{r.why}</p>}
+                    {r.why && <p className="mt-1 pl-9 text-[13px] text-dim" data-testid="ai-why">Used for: {r.why}</p>}
                   </li>
                 ))}
               </ul>
@@ -217,7 +291,13 @@ export function AiList({ list, draft, onSkip, onDone }: {
             <button disabled={!extra.trim()} className={`${outline} !h-12 shrink-0 !px-4`} data-testid="ai-add"><Plus size={16} /> Add</button>
           </form>
           {res.notes.length > 0 && <ul className="mt-3 space-y-1 text-[14px] text-silver">{res.notes.map((n) => <li key={n}>• {n}</li>)}</ul>}
-          <button disabled={!picked.length} onClick={apply} className="btn-primary mt-5 w-full" data-testid="ai-save">{organise ? `Apply to my list (${picked.length})` : picked.length ? `Save list (${picked.length} item${picked.length === 1 ? '' : 's'})` : 'Tick items to keep'}</button>
+          <Sheet open={confirm} onClose={() => setConfirm(false)} title="Regenerate suggestions?">
+            <div data-testid="ai-confirm">
+              <p className="text-[15px] text-silver">New suggestions replace the current ones. You’ve added or changed {yours} item{yours === 1 ? '' : 's'}.</p>
+              <button onClick={() => void ask()} className="btn-primary mt-4 w-full" data-testid="ai-regen-keep">Keep my items</button>
+              <button onClick={() => void ask(true)} className={`${outline} mt-2 w-full`} data-testid="ai-regen-fresh">Replace everything</button>
+            </div>
+          </Sheet>
         </div>
       )}
     </GroceryShell>

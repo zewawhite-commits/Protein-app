@@ -11,6 +11,12 @@ import { addDays, fromKey } from './dates.js';
 export type GroceryUnit = 'g' | 'kg' | 'ml' | 'L' | 'pcs' | 'dozen' | 'tsp' | 'tbsp' | 'cup' | 'pack' | 'tin' | 'jar' | 'bottle' | 'bag' | 'bunch';
 export const UNIT_LABEL: Record<GroceryUnit, string> = { g: 'g', kg: 'kg', ml: 'ml', L: 'L', pcs: 'pieces', dozen: 'dozen', tsp: 'tsp', tbsp: 'tbsp', cup: 'cups', pack: 'packs', tin: 'tins', jar: 'jars', bottle: 'bottles', bag: 'bags', bunch: 'bunches' };
 export const UNITS: GroceryUnit[] = ['g', 'kg', 'ml', 'L', 'pcs', 'dozen', 'tsp', 'tbsp', 'cup', 'pack', 'tin', 'jar', 'bottle', 'bag', 'bunch'];
+/** Unit as a word that fits the amount: "3 items", "1 item", "2 tins", "500 g". */
+export function unitWord(unit: GroceryUnit, qty: number): string {
+  if (unit === 'pcs') return qty === 1 ? 'item' : 'items';
+  const many = UNIT_LABEL[unit];
+  return qty === 1 ? many.replace(/ches$/, 'ch').replace(/(?<=[a-z]{2})s$/, '') : many;
+}
 /** Units that are the same thing at a different size (kg = 1000 g), so they can be added together. */
 const BASE: Partial<Record<GroceryUnit, [GroceryUnit, number]>> = { kg: ['g', 1000], L: ['ml', 1000], dozen: ['pcs', 12] };
 const unitBase = (u: GroceryUnit): [GroceryUnit, number] => BASE[u] ?? [u, 1];
