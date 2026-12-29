@@ -12,6 +12,7 @@
 import { foodById } from './foods';
 import { productByBarcode, searchProducts } from './openFoodFacts';
 import { isAlcoholic } from './alcohol';
+import { impossible, saneServings } from './foodCheck';
 import type { Food, FoodSource, PrepState } from './types';
 
 interface ExtFood {
@@ -25,14 +26,14 @@ export const KIND_LABEL: Record<ExtFood['kind'], string> = { generic: 'Ingredien
 
 const toFood = (x: ExtFood): Food => ({
   id: x.id, ...(x.fdcId && { fdcId: x.fdcId }), ...((x.ref ?? x.barcode) && { ref: x.ref ?? x.barcode }), name: x.name,
-  category: x.kind === 'restaurant' ? 'Restaurant food' : x.category, state: x.state, per100: x.per100, portions: x.portions, source: x.source,
+  category: x.kind === 'restaurant' ? 'Restaurant food' : x.category, state: x.state, per100: x.per100, portions: saneServings(x), source: x.source,
   ...(x.sourceNote && { sourceNote: x.sourceNote }),
   ...(x.label && { label: x.label }),
   ...(x.brand && { brand: x.brand }),
 });
 
 // ---------- small on-phone cache ----------
-const LS_KEY = 'nutivili-ext-search-3';
+const LS_KEY = 'nutivili-ext-search-4';
 const TTL = 3 * 24 * 3600 * 1000;
 const MAX = 40;
 const mem = new Map<string, { at: number; page: ExternalPage }>();
@@ -55,8 +56,8 @@ function putCached(key: string, page: ExternalPage) {
   } catch { /* storage full or blocked: memory cache still works */ }
 }
 
-/** External foods the curated database already has (same USDA record) are left out. */
-const notLocal = (f: Food) => !foodById(f.id) && !isAlcoholic(f.name);
+/** External foods the curated database already has (same USDA record), and ones with impossible numbers, are left out. */
+const notLocal = (f: Food) => !foodById(f.id) && !isAlcoholic(f.name) && !impossible(f);
 
 async function viaServer(path: string, signal?: AbortSignal): Promise<unknown | null> {
   const res = await fetch(path, { signal });

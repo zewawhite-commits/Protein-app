@@ -11,6 +11,16 @@ describe('merging two devices', () => {
     const m = mergeSnapshots(phone, tablet, now - 3000, now - 2000, now);
     expect(m.entries!.map((x) => x.id).sort()).toEqual(['lunch', 'snack']);
   });
+  it('day notes: both devices’ notes are kept, the later edit wins, a cleared note stays cleared', () => {
+    const phone = { dayNotes: { '2026-11-16': { text: 'Felt great', updatedAt: now - 1000 }, '2026-11-15|lunch': { text: '', updatedAt: now - 100 } } };
+    const tablet = { dayNotes: { '2026-11-16': { text: 'old', updatedAt: now - 9000 }, '2026-11-15|lunch': { text: 'too salty', updatedAt: now - 9000 }, '2026-11-14': { text: 'trip', updatedAt: now - 9000 } } };
+    const m = mergeSnapshots(phone, tablet, now - 9000, now - 10, now);
+    expect(Object.fromEntries(Object.entries(m.dayNotes!).map(([k, v]) => [k, v.text]))).toEqual({ '2026-11-16': 'Felt great', '2026-11-15|lunch': '', '2026-11-14': 'trip' });
+  });
+  it('saved posts: kept from both devices, and an unsaved one does not come back', () => {
+    const m = mergeSnapshots({ savedPosts: [{ id: 'a', createdAt: now - 5000 }], deleted: { b: now - 100 } }, { savedPosts: [{ id: 'b', createdAt: now - 9000 }, { id: 'c', createdAt: now - 2000 }] }, now, now - 50, now);
+    expect(m.savedPosts!.map((x) => x.id).sort()).toEqual(['a', 'c']);
+  });
   it('a newer edit wins, a delete stays deleted', () => {
     const a = { entries: [e('x', now - 9000, { grams: 100, updatedAt: now - 1000 }), e('y', now - 9000)] };
     const b = { entries: [e('x', now - 9000, { grams: 150, updatedAt: now - 5000 }), e('y', now - 9000)], deleted: { y: now - 500 } };

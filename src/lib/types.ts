@@ -356,6 +356,8 @@ export interface GoalSetting { on: boolean; paused?: boolean; done?: boolean; ta
 export type GoalSettings = Partial<Record<GoalKind, GoalSetting>>;
 
 /** A night's sleep, logged for the day you woke up. */
+/** A note about a whole day or one of its meals. */
+export interface DayNote { text: string; updatedAt: number }
 export interface SleepEntry { hours: number; quality?: 'poor' | 'ok' | 'good'; /** Bed and wake times (HH:MM) when entered that way. */ bed?: string; wake?: string; updatedAt: number }
 
 /** Nutrients that can show on Home. Protein and carbs always show; the rest are picked. */

@@ -73,3 +73,6 @@ export const PROTEINS: PlatePart[] = [
 ];
 /** Shown first under "Add a side or food". */
 export const SIDES: PlatePart[] = [STEW, SHITO(15), SALAD, PLANTAIN, AVOCADO, SPAGHETTI, GARI];
+
+/** More dishes offered on the start screen, from many cuisines. Their parts come from each dish's stored recipe (dishParts). */
+export const MORE_PLATES = ['r267', 'r271', 'r276', 'r281', 'r283', 'r324', 'r295', 'r11127', 'r330', 'r8697', 'r677', 'r711', 'r13851', 'r299', 'r2422'].map((id) => `recipe:${id}`);

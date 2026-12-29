@@ -22,8 +22,6 @@ export interface Post {
   photoUrl?: string;
   reactions: { emoji: Reaction; user_id: string }[];
   commentCount: number;
-  /** Up to two latest comments, shown under the post. */
-  latestComments?: Comment[];
 }
 /** A recipe as shared with others: per-100 g values from the sharer's food database. */
 export interface SharedRecipe { name: string; servings: number; cookedGrams: number; steps?: string[]; ingredients: { name: string; grams: number; per100: Record<string, number | null> }[]; per100: Record<string, number | null>; by?: string }
@@ -125,26 +123,35 @@ export async function feed(groupId: string, limit = 30, userId?: string): Promis
   if (userId) q = q.eq('user_id', userId);
   const { data, error } = await q.order('created_at', { ascending: false }).limit(limit);
   fail(error);
-  const posts = (data ?? []) as Post[];
+  return withDetails((data ?? []) as Post[]);
+}
+
+/** Posts the person saved, newest saved first. Ones that were deleted, or that they may no longer see, are left out. */
+export async function postsById(ids: string[]): Promise<Post[]> {
+  if (!ids.length) return [];
+  const { data, error } = await db().from('posts').select('*').in('id', ids.slice(0, 100));
+  fail(error);
+  const at = new Map(ids.map((id, i) => [id, i]));
+  return (await withDetails((data ?? []) as Post[])).sort((a, b) => at.get(a.id)! - at.get(b.id)!);
+}
+
+async function withDetails(posts: Post[]): Promise<Post[]> {
   if (!posts.length) return [];
   const ids = posts.map((p) => p.id);
   const [profiles, reacts, comments, urls] = await Promise.all([
     profilesFor(posts.map((p) => p.user_id)),
     db().from('reactions').select('post_id, emoji, user_id').in('post_id', ids),
-    db().from('comments').select('id, post_id, user_id, body, created_at').in('post_id', ids).order('created_at', { ascending: false }),
+    db().from('comments').select('id, post_id').in('post_id', ids),
     signedUrls(posts.map((p) => p.photo_path).filter(Boolean) as string[]),
   ]);
   fail(reacts.error); fail(comments.error);
-  const allComments = (comments.data ?? []) as Comment[];
-  const commenters = await profilesFor(allComments.map((c) => c.user_id));
+  const allComments = (comments.data ?? []) as { post_id: string }[];
   return posts.map((p) => ({
     ...p,
     author: profiles.get(p.user_id) ?? { display_name: 'Member', avatar: '', streak: 0 },
     photoUrl: p.photo_path ? urls.get(p.photo_path) : undefined,
     reactions: (reacts.data ?? []).filter((r) => r.post_id === p.id) as Post['reactions'],
     commentCount: allComments.filter((c) => c.post_id === p.id).length,
-    latestComments: allComments.filter((c) => c.post_id === p.id).slice(0, 2).reverse()
-      .map((c) => ({ ...c, author: commenters.get(c.user_id) ?? { display_name: 'Member', avatar: '', streak: 0 } })),
   }));
 }
 

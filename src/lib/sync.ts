@@ -36,6 +36,8 @@ export interface SyncSnapshot {
   workoutPlan?: unknown;
   water?: Record<string, number>;
   sleep?: Record<string, { hours: number; updatedAt?: number }>;
+  dayNotes?: Record<string, { text: string; updatedAt?: number }>;
+  savedPosts?: (Stamped & { createdAt?: number })[];
   /** id (or "w:<date>" for a weigh-in) → when it was deleted. */
   deleted?: Record<string, number>;
   [k: string]: unknown;
@@ -102,6 +104,8 @@ export function mergeSnapshots(local: SyncSnapshot, remote: SyncSnapshot, localT
     remoteFoods: { ...(older.remoteFoods ?? {}), ...(newer.remoteFoods ?? {}) },
     water: { ...(older.water ?? {}), ...(newer.water ?? {}) },
     sleep: mergeByDay(local.sleep, remote.sleep),
+    dayNotes: mergeByDay(local.dayNotes, remote.dayNotes),
+    savedPosts: mergeList(local.savedPosts, remote.savedPosts, deleted),
     recentFoodIds: [...new Set([...(newer.recentFoodIds ?? []), ...(older.recentFoodIds ?? [])])].slice(0, 24),
     profile: newer.profile ?? older.profile,
     // Settings (colour, theme, units…): the copy where a setting was changed last wins, whichever copy is newer overall.

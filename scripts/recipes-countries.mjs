@@ -8925,6 +8925,7 @@ Dak-kkochi | chicken_thigh:120 spring_onion:20 soy:8 sugar:8 garlic:2 | korean c
 X('Japan', 'Japanese', AS, `
 Korokke | potato:100 beef_mince:25 onion:15 flour:8 egg:10 breadcrumbs:15 oil:15 | japanese croquette; croquettes | serving (2)
 Yaki-imo | sweet_potato:200 | japanese roasted sweet potato; yakiimo | piece
+Japanese fried rice | rice_short:250 egg:50 pork_shoulder:40 spring_onion:15 soy:10 oil:12 garlic:3 | chahan; yakimeshi | plate
 `);
 X('China', 'Chinese', AS, `
 Seitan (homemade) | seitan:100 veg_broth:150 soy:10 | wheat gluten; mian jin; wheat meat | serving

@@ -34,7 +34,7 @@ const G: Record<string, Group> = {
     basic: ['Rice (plain, cooked)=Rice, white, cooked, no added fat'],
     varieties: ['White rice=Rice, white, long-grain, regular, enriched, cooked', 'Coconut rice', 'Jasmine rice~Rice, white, long-grain, regular, enriched, cooked', 'Basmati rice=Rice, white, basmati, boiled in unsalted water', 'Brown rice=Rice, brown, cooked, no added fat', 'Brown basmati rice=Rice, brown, basmati, boiled in unsalted water', 'Parboiled rice=Rice, white, long-grain, parboiled, enriched, cooked', 'Sticky rice=Rice, white, cooked, glutinous', 'Wild rice=Wild rice, cooked', 'Short-grain rice=Rice, white, short-grain, enriched, cooked'],
     dishes: ['Egg fried rice', 'Vegetable fried rice', 'Chicken fried rice', 'Jollof rice', 'Rice and beans', 'Rice and stew with chicken', 'Rice with fried egg', 'Rice pudding'],
-    world: ['Nigerian fried rice', 'Jollof rice, Ghanaian style', 'Egg fried rice with shrimp, Yangzhou', 'Nasi goreng', 'Chicken biryani', 'Paella valenciana', 'Waakye', 'Rice and peas', 'Sierra Leone jollof rice', 'Thai fried rice with prawn', 'Kimchi fried rice', 'Risotto alla milanese', 'Arroz con pollo', 'Kabsa', 'Kacchi biryani', 'Pilau', 'Bibimbap'],
+    world: ['Nigerian fried rice', 'Jollof rice, Ghanaian style', 'Egg fried rice with shrimp, Yangzhou', 'Nasi goreng', 'Japanese fried rice', 'Chicken biryani', 'Paella valenciana', 'Waakye', 'Rice and peas', 'Sierra Leone jollof rice', 'Thai fried rice with prawn', 'Kimchi fried rice', 'Risotto alla milanese', 'Arroz con pollo', 'Kabsa', 'Kacchi biryani', 'Pilau', 'Bibimbap'],
     main: /^rice\b/i,
   },
   chicken: {

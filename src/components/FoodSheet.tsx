@@ -1,4 +1,5 @@
 import { makeItem } from '@/lib/grocery';
+import { doubtful } from '@/lib/foodCheck';
 import { useAddToGrocery } from './grocery/AddToGrocery';
 import { densityOf, measuresFor, groupOf, unitName, GROUP_NAMES, WEIGHT_BY_GROUP, parseQty, fmtQty } from '@/lib/units';
 import { VeganCheck } from './VeganCheck';
@@ -544,7 +545,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         </button>
         {food.source === 'custom' && !entry && <LibraryActions food={food} onEdit={() => setFixing(true)} onClose={onClose} />}
         {food.source !== 'custom' && !entry && (
-          <button onClick={() => setFixing(true)} className="mt-1 flex w-full items-center justify-center gap-1 text-xs font-semibold text-silver">Numbers don’t match your pack? <span className="text-accent underline">Fix them</span></button>
+          <button onClick={() => setFixing(true)} className="mt-1 flex w-full items-center justify-center gap-1 text-xs font-semibold text-silver">{doubtful(food) ? 'These calories don’t fit the protein, carbs and fat. Check your pack.' : 'Numbers don’t match your pack?'} <span className="text-accent underline">Fix them</span></button>
         )}
         <CreateFood open={fixing} onClose={() => setFixing(false)} from={food} onSaved={(f) => onSwitchFood?.(f)} />
         {showMore && (
@@ -555,9 +556,11 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         )}
       </div>
 
-      {!entry && plateFor(food.id) && (
-        <Link to={`/meal?dish=${food.id}&date=${date}${meal ? `&meal=${meal}` : ''}`} onClick={onClose} className="flex min-h-12 items-center gap-3 rounded-2xl bg-accent/10 px-4 py-3 text-[14px]" data-testid="open-as-plate">
-          <Layers size={18} className="shrink-0 text-accent" /><span className="min-w-0 flex-1"><b>Had it with sides?</b> Open it as a plate with {plateFor(food.id)!.parts.slice(1).map((p) => p.name.toLowerCase()).join(', ')}.</span>
+      {!entry && plateFor(food.id) && [...plateFor(food.id)!.parts.slice(1), ...plateFor(food.id)!.sides].length > 0 && (
+        <Link to={`/meal?dish=${food.id}&date=${date}${meal ? `&meal=${meal}` : ''}${preset?.plan ? '&from=planner' : ''}`} onClick={onClose} className="flex min-h-12 items-center gap-3 rounded-2xl bg-accent/10 px-4 py-3 text-[14px]" data-testid="open-as-plate">
+          <Layers size={18} className="shrink-0 text-accent" /><span className="min-w-0 flex-1">{plateFor(food.id)!.parts.length > 1
+            ? <><b>Change what’s in it?</b> Open it as a plate: {plateFor(food.id)!.parts.map((p) => p.name.toLowerCase()).join(', ')}.</>
+            : <><b>Had it with sides?</b> Open it as a plate and add {plateFor(food.id)!.sides.slice(0, 3).map((p) => p.name.toLowerCase()).join(', ')} or anything else.</>}</span>
         </Link>
       )}
       {/* Meal */}

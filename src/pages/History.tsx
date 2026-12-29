@@ -20,6 +20,7 @@ import { EntryRow } from '@/components/EntryRow';
 import { MealDateSheet } from '@/components/MealDateSheet';
 import { dailyTargets } from '@/lib/energy';
 import { adjustTargets } from '@/lib/dayTargets';
+import { DayNote } from '@/components/DayNote';
 import { NutrientSources } from '@/components/NutrientSources';
 import { MealSectionsSheet } from '@/components/MealSections';
 import { PlateRow } from '@/components/PlateRow';
@@ -144,7 +145,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const navigate = useNavigate();
   const [mealNutrients, setMealNutrients] = useState<{ label: string; list: LogEntry[] } | null>(null);
   const priority = usePriorityNutrients();
-  const homeExtras = (settings.homeNutrients ?? ['fiber', 'iron']).filter((k) => !['protein', 'carbs', 'fat'].includes(k)).slice(0, 2);
+  const homeExtras = (settings.homeNutrients ?? ['iron', 'fiber']).filter((k) => !['protein', 'carbs', 'fat'].includes(k)).slice(0, 4);
   // Only the person's own picks are marked; protein, carbs and fat are always there anyway.
   const mine = [...new Set([...homeExtras, ...priority])].filter((k) => !['protein', 'carbs', 'fat'].includes(k));
   const waterMl = useStore((s) => s.water?.[date] ?? 0);
@@ -342,6 +343,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
                     <PlateRow plate={b.plate} entries={b.entries} compact={compact} open={selecting}>{b.entries.map((e) => foodRow(e, m.value))}</PlateRow>
                   </div>
                 ))))}
+              {!isClosed && list.length > 0 && !selecting && !drag && <div className="px-2 pb-1 pt-1.5"><DayNote noteKey={`${date}|${m.value}`} label="Add a note" placeholder={`How was ${m.label.toLowerCase()}?`} /></div>}
               {!isClosed && list.length > 0 && drag?.over?.meal === m.value && !drag.over.before && <span className="mx-2 block h-0.5 rounded bg-accent" />}
             </section>
           );
@@ -382,6 +384,8 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
         </section>
       )}
       <button onClick={() => setSectionsOpen(true)} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line py-3 text-[14px] font-semibold text-silver" data-testid="edit-sections"><Plus size={16} /> Add a meal · edit names, times and order</button>
+
+      <section className="card mt-3 p-3"><DayNote noteKey={date} label="Add a note for this day" placeholder="How you felt, what you’d change, anything to remember…" /></section>
 
       {(photos.length > 0 || progress.length > 0) && (
         <section className="mt-4" data-testid="day-photos">

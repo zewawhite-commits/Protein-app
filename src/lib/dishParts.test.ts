@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { MORE_PLATES } from '@/data/plates';
 import { DISH_PLATES } from '@/data/dishPlates';
 import { PART_NAMES } from '@/data/partNames';
 import { foodAllergens } from './allergens';
@@ -18,6 +19,9 @@ const byName = (n: string) => dishes.find((f) => f.name === n)!;
 const parts = (n: string) => dishProfile(byName(n).id)?.parts.map((p) => `${p.name} ${p.grams}`);
 
 describe('dish parts', () => {
+  it('every plate offered on the start screen opens as two or more parts', () => {
+    for (const id of MORE_PLATES) expect(dishProfile(id)?.parts.length ?? 0, id).toBeGreaterThan(1);
+  });
   it('opens dishes from every part of the world as their stored parts', () => {
     expect(parts('Rice and stew with fish')).toEqual(['Rice 300', 'Nigerian stew 120', 'Fish (catfish) 120']);
     expect(parts('Pounded yam and egusi soup')).toEqual(['Pounded yam 250', 'Egusi soup 250']);
@@ -53,7 +57,6 @@ describe('dish parts', () => {
       const want = ((f.per100.kcal ?? 0) * g) / 100, wantP = (f.per100.protein * g) / 100;
       if (Math.abs(kcal - want) > Math.max(12, want * 0.04) || Math.abs(protein - wantP) > Math.max(1.5, wantP * 0.05)) off.push(`${f.name}: ${Math.round(kcal)} vs ${Math.round(want)} kcal, ${protein.toFixed(1)} vs ${wantP.toFixed(1)} g`);
     }
-    console.log('plates', plates, 'off', off.length, off.slice(0, 40), 'bad', bad.length, bad.slice(0, 15));
     expect(bad).toEqual([]);
     expect(off).toEqual([]);
     expect(plates).toBeGreaterThan(4000);

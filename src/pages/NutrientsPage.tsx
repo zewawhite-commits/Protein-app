@@ -34,9 +34,8 @@ export default function NutrientsPage() {
   const list = usePriorityNutrients();
   const updateSettings = useStore((s) => s.updateSettings);
   const save = (next: HomeNutrient[]) => {
-    const extras = next.filter((k) => k !== 'protein' && k !== 'carbs' && k !== 'fat').slice(0, 2);
-    // Home always shows protein, carbs and fat, plus your top two other priorities.
-    updateSettings({ priorityNutrients: next, homeNutrients: ['protein', 'carbs', 'fat', ...extras] });
+    // Home shows your first four.
+    updateSettings({ priorityNutrients: next, ...(next.length ? { homeNutrients: next.slice(0, 4) } : {}) });
   };
   const toggle = (k: HomeNutrient) => { haptic(); save(list.includes(k) ? list.filter((x) => x !== k) : [...list, k]); };
   const move = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= list.length) return; haptic(); const next = [...list]; [next[i], next[j]] = [next[j], next[i]]; save(next); };
@@ -47,7 +46,7 @@ export default function NutrientsPage() {
         <button onClick={() => (window.history.length > 1 ? nav(-1) : nav('/profile'))} className="-ml-2 grid h-11 w-11 place-items-center rounded-full" aria-label="Back"><ArrowLeft size={22} /></button>
         <h1 className="text-[28px] font-extrabold tracking-tight">Nutrients I track</h1>
       </header>
-      <p className="text-[15px] text-silver">Pick what matters to you and put it in order. Protein, carbs and fat are always on Home, with your top two others next to them. Your nutrients also show first on every food and are marked in the Diary’s “All nutrients”.</p>
+      <p className="text-[15px] text-silver">Pick what matters to you and put it in order. Your first four show on Home. Your nutrients also show first on every food and are marked in the Diary’s “All nutrients”.</p>
 
       <h2 className="mb-2 mt-6 px-1 text-[13px] font-semibold uppercase tracking-wider text-silver">Start from a profile</h2>
       <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 no-scrollbar" data-testid="nutrient-profiles">

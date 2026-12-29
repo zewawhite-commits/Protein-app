@@ -351,19 +351,16 @@ export function useGoalStats(date = todayKey()) {
 export const useStreak = () => useGoalStats().streak;
 
 
-/** Protein, carbs and fat as three bars in one card (grams left). */
-/** Always on Home: protein, carbs and fat. The person picks exactly two more. */
-const CORE: HomeNutrient[] = ['protein', 'carbs', 'fat'];
-const DEFAULT_HOME: HomeNutrient[] = ['protein', 'carbs', 'fat', 'fiber', 'iron'];
+/** Home shows calories and four nutrients: these to start with, or any four the person picks. */
+const HOME_MAX = 4;
+const DEFAULT_HOME: HomeNutrient[] = ['protein', 'carbs', 'iron', 'fiber'];
 /** Nutrients the user asked for that no food table we use reports yet (shown honestly, never guessed). */
 const NOT_IN_DATA = 'Soluble and insoluble fibre, chromium, molybdenum, fluoride, chloride, choline and caffeine aren’t in our food tables yet, so they can’t be tracked without guessing.';
 
 function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; goal: number; targets: Targets | null; simple?: boolean; date: string }) {
   const eatenView = useStore((s) => s.settings.dashView) === 'eaten';
   const profile = useStore((s) => s.profile);
-  // Protein, carbs and fat always show; the person picks exactly two more (any nutrient we track).
   const saved = useStore((s) => s.settings.homeNutrients) ?? DEFAULT_HOME;
-  const extras: HomeNutrient[] = saved.filter((k) => !CORE.includes(k)).slice(0, 2);
   const waterMl = useStore((s) => s.water?.[date] ?? 0);
   const dayEntries = useStore((s) => s.entries);
   const noData = useMemo(() => missingAll(dayEntries.filter((e) => e.date === date)), [dayEntries, date]);
@@ -393,30 +390,29 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
     return c as Record<HomeNutrient, NonNullable<(typeof c)['protein']>>;
   }, [totals, goal, targets, profile, waterMl, waterTarget]);
   const PICK_GROUPS: { title: string; keys: HomeNutrient[] }[] = [
-    { title: 'Macronutrient-related', keys: ['fiber', 'netCarbs', 'sugar', 'addedSugar', 'starch', 'satFat', 'transFat', 'monoFat', 'polyFat', 'omega3', 'omega6', 'cholesterol'] },
+    { title: 'Protein, carbs and fats', keys: ['protein', 'carbs', 'fat', 'fiber', 'netCarbs', 'sugar', 'addedSugar', 'starch', 'satFat', 'transFat', 'monoFat', 'polyFat', 'omega3', 'omega6', 'cholesterol'] },
     { title: 'Vitamins', keys: ['vitA', 'vitC', 'vitD', 'vitE', 'vitK', 'thiamin', 'riboflavin', 'niacin', 'pantothenic', 'vitB6', 'biotin', 'folate', 'vitB12'] },
     { title: 'Minerals', keys: ['calcium', 'iron', 'magnesium', 'phosphorus', 'potassium', 'sodium', 'zinc', 'copper', 'manganese', 'selenium', 'iodine'] },
     { title: 'Other', keys: ['water'] },
   ];
-  // Exactly two extras: picking a third swaps out the one chosen first.
+  // Up to four: picking one more swaps out the one chosen first.
   const toggle = (k: HomeNutrient) => {
     haptic();
-    const on = extras.includes(k);
-    let next: HomeNutrient[];
-    if (on) next = extras.filter((x) => x !== k);
-    else if (extras.length >= 2) { next = [extras[1], k]; toast(`Swapped ${catalogue[extras[0]].label} for ${catalogue[k].label}`); }
-    else next = [...extras, k];
+    const on = saved.includes(k);
+    if (on && saved.length === 1) { toast('Keep at least one nutrient on Home'); return; }
+    const kept = saved.slice(-(HOME_MAX - 1));
+    const next = on ? saved.filter((x) => x !== k) : [...kept, k];
+    if (!on && saved.length >= HOME_MAX) toast(`Swapped ${saved.filter((x) => !kept.includes(x)).map((x) => catalogue[x]?.label ?? x).join(' and ')} for ${catalogue[k].label}`);
     const pri = useStore.getState().settings.priorityNutrients;
-    // Keep "Nutrients I track" in step: the two Home picks lead the person's own list.
-    updateSettings({ homeNutrients: [...CORE, ...next], ...(pri?.length ? { priorityNutrients: [...next, ...pri.filter((x) => !next.includes(x) && x !== k)] } : {}) });
+    // Keep "Nutrients I track" in step: the Home picks lead the person's own list.
+    updateSettings({ homeNutrients: next, ...(pri?.length ? { priorityNutrients: [...next, ...pri.filter((x) => !next.includes(x) && x !== k)] } : {}) });
   };
   const needle = search.trim().toLowerCase();
-  // Calories first and on their own, then a "Macros" group, then the two the person picked.
+  // Calories first and on their own, then the person's four.
   const kcalItem = { label: 'Calories', eaten: totals.kcal, target: targets?.kcal ?? 0, color: 'rgb(var(--accent))', icon: Flame, unit: ' kcal', limit: false, incomplete: totals.incomplete.kcal };
   const groups: { title: string; rows: [string, typeof kcalItem][] }[] = [
     { title: 'Calories', rows: [['kcal', kcalItem]] },
-    { title: 'Macros', rows: (simple ? (['protein'] as HomeNutrient[]) : CORE).filter((k) => catalogue[k]).map((k) => [k, catalogue[k] as typeof kcalItem]) },
-    ...(simple || !extras.length ? [] : [{ title: 'Other nutrients', rows: extras.filter((k) => catalogue[k]).map((k) => [k, catalogue[k] as typeof kcalItem] as [string, typeof kcalItem]) }]),
+    { title: 'Nutrients', rows: (simple ? (['protein'] as HomeNutrient[]) : saved).filter((k) => catalogue[k]).map((k) => [k, catalogue[k] as typeof kcalItem]) },
   ];
   return (
     <div className="card mt-3 p-4" data-testid="nutrition-overview">
@@ -460,10 +456,7 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
         <>
           <Sheet open={picking} onClose={() => { setPicking(false); setSearch(''); }} title="Nutrients on Home">
             <div data-testid="nutrient-picker">
-              <p className="text-sm text-silver">Calories, protein, carbs and fat always show. Pick any <b className="text-ink">two</b> more ({extras.length} of 2). Everything stays in the Diary under “All nutrients”.</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {CORE.map((k) => <span key={k} className="chip chip-on !h-10 opacity-70" aria-disabled="true"><Check size={14} strokeWidth={3} />{catalogue[k].label} · always</span>)}
-              </div>
+              <p className="text-sm text-silver">Calories always show. Pick any <b className="text-ink">four</b> nutrients ({Math.min(saved.length, HOME_MAX)} of 4). Everything stays in the Diary under “All nutrients”.</p>
               <label className="mt-3 flex h-11 items-center gap-2 rounded-2xl bg-raised px-3">
                 <SearchIcon size={16} className="text-silver" />
                 <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search nutrients (iron, B12, omega-3…)" aria-label="Search nutrients" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" data-testid="nutrient-search" />
@@ -476,7 +469,7 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
                     <p className="text-[13px] font-semibold text-silver">{g.title}</p>
                     <div className="mt-1.5 flex flex-wrap gap-2">
                       {keys.map((k) => {
-                        const on = extras.includes(k);
+                        const on = saved.includes(k);
                         return <button key={k} aria-pressed={on} onClick={() => toggle(k)} className={cx('chip !h-10', on && 'chip-on')} data-testid={`pick-${k}`}>{on && <Check size={14} strokeWidth={3} />}{catalogue[k].label}</button>;
                       })}
                     </div>
@@ -586,11 +579,11 @@ function Greeting({ name }: { name?: string }) {
 
 /** Green or pink, right on Home. */
 function ColourSwitch() {
-  const accent = useStore((s) => s.settings.accent ?? 'green');
+  const accent = useStore((s) => s.settings.accent ?? 'pink');
   const update = useStore((s) => s.updateSettings);
   return (
     <div className="mt-1 flex shrink-0 items-center gap-1.5 rounded-full bg-surface p-1" style={{ boxShadow: 'var(--shadow)' }} role="radiogroup" aria-label="App colour">
-      {([['green', '#16a34a'], ['pink', '#db2777']] as const).map(([c, hex]) => (
+      {([['pink', '#db2777'], ['green', '#16a34a']] as const).map(([c, hex]) => (
         <button key={c} role="radio" aria-checked={accent === c} aria-label={c === 'green' ? 'Green' : 'Pink'} onClick={() => update({ accent: c })} className={cx('h-7 w-7 rounded-full transition', accent === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : 'opacity-70')} style={{ background: hex }} />
       ))}
     </div>

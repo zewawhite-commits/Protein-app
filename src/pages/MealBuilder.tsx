@@ -11,13 +11,14 @@ import { addDays, fromKey, todayKey } from '@/lib/dates';
 import { MEAL_LABELS, isMeal, mealLabel, useMealOptions } from '@/lib/meals';
 import { EXTRA_KEYS } from '@/lib/nutrients';
 import { addOnce, amountText, foodItem, nudge, partFood, partItem, plateFor, plateTotals, resize, unitFor, versionsOf, type PlateItem, type PlateSize } from '@/lib/plates';
-import { PLATES, PROTEINS, SIDES, type PlatePart, type PlateProfile } from '@/data/plates';
+import { MORE_PLATES, PLATES, PROTEINS, SIDES, type PlatePart, type PlateProfile } from '@/data/plates';
 import type { Food, LogEntry, Meal } from '@/lib/types';
 import { AllergyTag, useAvoid } from '@/components/Allergy';
 import { IngredientAmount } from '@/components/IngredientAmount';
 import { GroupedNutrientList, usePriorityNutrients } from '@/components/Nutrients';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, tappedTwice, toast } from '@/components/fx';
+import { WorldProducts, closeMatch } from './AddFood';
 
 /** The plate being built, kept while the app is open so leaving the screen doesn't lose it. */
 const DRAFT = 'nutivili-plate';
@@ -72,6 +73,8 @@ export default function MealBuilder() {
   const mealOptions = useMealOptions(meal);
   const { items, dish, size, cooked } = plate;
   const profile = plateFor(dish);
+  const [allPlates, setAllPlates] = useState(false);
+  const readyMade = useMemo(() => [...PLATES, ...(db ? MORE_PLATES.flatMap((id) => plateFor(id) ?? []) : [])], [db]);
   const editing = !!editId;
   const patch = (p: Partial<Plate>) => setPlate((x) => ({ ...x, ...p }));
   const setItems = (f: (x: PlateItem[]) => PlateItem[]) => setPlate((x) => ({ ...x, items: f(x.items) }));
@@ -229,7 +232,7 @@ export default function MealBuilder() {
           <div className="mt-3"><FoodSearch autoFocus={!editing} onPick={pick} placeholder="Search a dish or food, e.g. waakye" /></div>
           <h2 className="mt-5 px-1 text-[17px] font-bold">Ready-made plates</h2>
           <ul className="mt-2 space-y-2">
-            {PLATES.map((p) => (
+            {(allPlates ? readyMade : readyMade.slice(0, 7)).map((p) => (
               <li key={p.dish}><button disabled={!db} onClick={() => { haptic(); openDish(p); }} className="card flex w-full items-center gap-3 p-4 text-left" data-testid={`dish-${p.dish}`}>
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent/12 text-accent"><Layers size={20} /></span>
                 <span className="min-w-0 flex-1"><span className="block font-semibold">{p.name}</span><span className="block text-[14px] text-silver">{p.parts.map((x) => x.name).join(', ')}</span></span>
@@ -237,6 +240,8 @@ export default function MealBuilder() {
               </button></li>
             ))}
           </ul>
+          {!allPlates && readyMade.length > 7 && <button onClick={() => setAllPlates(true)} className="mt-1 flex h-12 w-full items-center justify-center text-[14px] font-semibold text-accent" data-testid="more-plates">Show {readyMade.length - 7} more plates</button>}
+          <p className="mt-2 px-1 text-[13px] text-silver">Thousands of other dishes open the same way: search for one above.</p>
         </section>
       )}
 
@@ -356,8 +361,8 @@ export default function MealBuilder() {
             Also save it to use again
           </label>
           <div className="grid gap-2">
-            {future
-              ? <button onClick={() => finish('plan')} className="btn-primary w-full">Plan it for {fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}</button>
+            {future || fromPlanner
+              ? <button onClick={() => finish('plan')} className="btn-primary w-full">Plan it for {date === today ? 'today' : fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}</button>
               : <><button onClick={() => finish('diary')} className="btn-primary w-full" data-testid="plate-log"><Check size={18} /> Add to diary</button>
                 <button onClick={() => finish('plan')} className="btn-ghost w-full">Plan it, I haven’t eaten it yet</button></>}
             {savedId
@@ -413,14 +418,15 @@ function FoodSearch({ onPick, placeholder, empty, autoFocus }: { onPick: (f: Foo
             const s = splitName(f.name), p = plateFor(f.id);
             return (
               <li key={f.id}><button onClick={() => { onPick(f, s.title); setQ(''); }} className="flex min-h-12 w-full items-center gap-3 px-3 py-2.5 text-left">
-                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{s.title}</span><span className="block truncate text-[13px] text-silver">{p ? `Full plate: ${p.parts.map((x) => x.name).join(', ')}` : `${s.detail || f.category} · ${f.per100.kcal == null ? 'calories unknown' : `${fmt(f.per100.kcal)} kcal`} per 100 g`}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{s.title}</span><span className="block truncate text-[13px] text-silver">{p && p.parts.length > 1 ? `Full plate: ${p.parts.map((x) => x.name).join(', ')}` : `${s.detail || f.category} · ${f.per100.kcal == null ? 'calories unknown' : `${fmt(f.per100.kcal)} kcal`} per 100 g`}</span></span>
                 <AllergyTag food={f} />
-                {p ? <Layers size={18} className="shrink-0 text-accent" /> : <Plus size={18} className="shrink-0 text-accent" />}
+                {p && p.parts.length > 1 ? <Layers size={18} className="shrink-0 text-accent" /> : <Plus size={18} className="shrink-0 text-accent" />}
               </button></li>
             );
           })}
         </ul>
-      ) : db ? <p className="mt-3 px-1 text-[14px] text-silver">Nothing found. Try another word.</p> : <p className="mt-3 px-1 text-[14px] text-silver">Loading foods…</p>}
+      ) : db ? <p className="mt-3 px-1 text-[14px] text-silver">Nothing in the app’s own foods.{q.trim().length < 3 ? ' Keep typing to search online too.' : ''}</p> : <p className="mt-3 px-1 text-[14px] text-silver">Loading foods…</p>}
+      {db && <WorldProducts query={q.trim()} onPick={(f) => { onPick(f, splitName(f.name).title); setQ(''); }} localCount={results.length} localMatch={closeMatch(q, results.slice(0, 12).map((r) => r.name))} />}
     </>
   );
 }

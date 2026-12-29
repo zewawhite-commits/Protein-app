@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Lock, Plus, Repeat, ShoppingBasket, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Copy, Layers, Lock, Plus, Repeat, ShoppingBasket, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
 import { addDays, fromKey, todayKey, weekOf } from '@/lib/dates';
@@ -133,9 +133,11 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
         const open = items.filter((e) => e.planned && !e.skipped);
         return (
           <section key={s.meal} id={`plan-${s.meal}`} className="mt-4">
-            <div className="flex items-center justify-between px-1">
-              <p className="text-[17px] font-bold">{s.label}</p>
-              <Link to={`/add?date=${day}&meal=${s.meal}&plan=1&from=planner`} className="chip !h-9 !px-3 text-[13px]"><Plus size={14} /> Add food</Link>
+            <p className="px-1 text-[17px] font-bold">{s.label}</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5 px-1" data-testid={`plan-add-${s.meal}`}>
+              <Link to={`/add?date=${day}&meal=${s.meal}&plan=1&from=planner`} className="chip !h-10 !px-3 text-[13px]"><Plus size={14} /> Add food</Link>
+              <Link to={`/add?date=${day}&meal=${s.meal}&plan=1&from=planner&recipe=1`} className="chip !h-10 !px-3 text-[13px]"><BookOpen size={14} /> Recipe</Link>
+              <Link to={`/meal?date=${day}&meal=${s.meal}&from=planner`} className="chip !h-10 !px-3 text-[13px]"><Layers size={14} /> Build a plate</Link>
             </div>
             {open.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5 px-1">

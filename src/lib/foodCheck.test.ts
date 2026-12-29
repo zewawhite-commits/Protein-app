@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { doubtful, impossible, saneServings } from './foodCheck';
+import { startMeasure } from './units';
+import type { Food } from './types';
+const f = (kcal: number | null, protein: number, carbs: number | null, fat: number | null, fiber: number | null = null) => ({ per100: { kcal, protein, carbs, fat, fiber } });
+describe('food numbers', () => {
+  it('leaves out only what no food can have', () => {
+    expect(impossible(f(2400, 10, 60, 20))).toBe(true); // kJ typed as kcal
+    expect(impossible(f(400, 90, 60, 20))).toBe(true);
+    expect(impossible(f(884, 0, 0, 100))).toBe(false); // oil
+    expect(impossible(f(null, 20, null, null))).toBe(false);
+  });
+  it('flags calories that do not fit', () => {
+    expect(doubtful(f(800, 5, 20, 5))).toBe(true);
+    expect(doubtful(f(20, 20, 60, 10))).toBe(true);
+    expect(doubtful(f(240, 0, 100, 0))).toBe(false); // sweetener
+    expect(doubtful(f(130, 2.7, 28, 0.3))).toBe(false);
+  });
+  it('drops servings nobody could mean', () => {
+    expect(saneServings({ portions: [{ label: 'a', grams: 0.1 }, { label: 'b', grams: 30 }, { label: 'c', grams: 9000 }] }).map((p) => p.label)).toEqual(['b']);
+  });
+  it('finds nothing impossible in the app’s own foods', () => {
+    const rows = (p: string) => JSON.parse(readFileSync(p, 'utf8')).foods as unknown[][];
+    const bad = rows('public/data/foods.json').filter((r) => impossible(f(r[5] as number, r[4] as number, r[7] as number, r[6] as number)));
+    expect(bad.map((r) => r[1])).toEqual([]);
+  });
+});
+
+describe('packaged products', () => {
+  const p = (portions: { label: string; grams: number }[]) => ({ id: 'off:1', name: 'Golden Penny Noodles', category: 'Packaged product', state: 'na', source: 'off', per100: { kcal: 450, protein: 10, carbs: 62, fat: 18, fiber: 2 }, portions }) as unknown as Food;
+  it('start at the serving on the label, or 100 g when there is none', () => {
+    expect(startMeasure(p([{ label: '1 serving', grams: 70 }])).grams).toBe(70);
+    expect(startMeasure(p([]))).toEqual({ unit: 'g', qty: '100', grams: 100 });
+  });
+});

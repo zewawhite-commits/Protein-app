@@ -240,6 +240,9 @@ function referenceFor(group: FoodGroup, name: string): [string, number][] {
  * (estimated) where the record has none of that kind, then volume units for liquids.
  * Units a group doesn't use (a cup of chicken) are left out; grams always remain.
  */
+/** A shop product: its label's serving is the only measure we know for it. */
+const packaged = (f: Food) => f.source === 'off' || f.source === 'usda-branded';
+
 export function measuresFor(food: Food): Measure[] {
   const group = groupOf(food);
   const allowed = ALLOWED[group];
@@ -257,7 +260,8 @@ export function measuresFor(food: Food): Measure[] {
     if (many && q !== 1 && q > 0 && q <= 12 && !/^(oz|g|fl|ml|lb)$/i.test(many[2])) own.push({ label: `1 ${many[2].replace(/s$/, '')}${many[3]}`, grams: Math.round((p.grams / q) * 10) / 10, verified: !isEstimated(food, p.label) });
   }
   const fits = (label: string) => !allowed || allowed.includes(kindOf(label)) || (allowed.includes('portion') && /\b(portion|serving)\b/i.test(label));
-  for (const m of own) if (fits(m.label)) push(m);
+  // A packet's own serving always counts, whatever kind of food it is.
+  for (const m of own) if (packaged(food) || fits(m.label)) push(m);
   // Nothing in the record fits this group's units? Keep the record's own measures rather than none.
   if (!out.length) for (const m of own) push(m);
   // Spoon sizes from the food's own cup (1 cup = 16 tbsp = 48 tsp), for groups measured that way.
@@ -375,6 +379,11 @@ export function unitOptions(f: Food): { key: string; label: string; grams: numbe
 /** A sensible first amount: one whole item (1 banana, 1 egg), a medium serving or 1 tbsp of honey/oil, else 100 g. */
 export function startMeasure(f: Food): { unit: string; qty: string; grams: number } {
   const ms = measuresFor(f).filter((m) => m.grams > 0 && m.grams <= 500);
+  if (packaged(f)) {
+    // The serving on the label, or a plain 100 g: never a bowl or plate size guessed for a packet.
+    const own = ms.find((m) => m.verified && /serving|portion|pack|bar|bottle|can|piece/i.test(m.label));
+    return own ? { unit: own.label, qty: '1', grams: Math.round(own.grams) } : { unit: 'g', qty: '100', grams: 100 };
+  }
   const head = f.name.toLowerCase().split(/[ ,(]/)[0].replace(/(es|s)$/, '').replace(/[^a-z]/g, '');
   // Foods measured by the teaspoon first (spice blends) start at 1 teaspoon.
   const pick = (/^1 (teaspoon|tsp)$/.test(f.portions?.[0]?.label ?? '') ? ms.find((m) => /^1 (teaspoon|tsp)$/.test(m.label)) : undefined)

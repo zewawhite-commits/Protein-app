@@ -4,7 +4,7 @@ import { MessagesButton } from '@/components/MessagesButton';
 import { MEAL_LABELS, MEAL_ORDER, feedMeal } from '@/lib/meals';
 import { SharedRecipeCard, toShared } from '@/components/SharedRecipeCard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, Copy, Crown, Droplet, Drumstick, Dumbbell, Flame, Globe2, Heart, ImagePlus, Link2, Loader2, Lock, LogOut, MessageCircle, Plus, RefreshCw, Reply, Send, Share2, Smile, SmilePlus, ThumbsUp, Trash2, UserRound, Users, Utensils, Wheat, X, MoreHorizontal, Flag, ShieldOff } from 'lucide-react';
+import { ArrowLeft, Bookmark, Check, ChevronDown, Copy, Crown, Droplet, Drumstick, Dumbbell, Flame, Globe2, Heart, ImagePlus, Link2, Loader2, Lock, LogOut, MessageCircle, Plus, RefreshCw, Reply, Send, Share2, Smile, SmilePlus, ThumbsUp, Trash2, UserRound, Users, Utensils, Wheat, X, MoreHorizontal, Flag, ShieldOff } from 'lucide-react';
 import { AVATAR_COLORS, Avatar } from '@/components/Avatar';
 import { GroupChat } from '@/components/GroupChat';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -21,6 +21,7 @@ import {
   COMMUNITY_ID, inviteUrl, joinCommunity, joinPublicGroup, myGroups, myProfile, pendingJoin, publicGroups, myUserId, sharePost, toggleReaction, uploadAvatar, upsertMyProfile, usernameAvailable,
   type Comment, type Group, type Member, type MyProfile, type Post, type PublicGroup, type PublicProfile, type Reaction,
   following, setFollow, profilesFor,
+  postsById,
 } from '@/lib/social';
 import { SignInButtons } from '@/components/SignIn';
 import { FoodVisual } from '@/components/FoodIcon';
@@ -67,7 +68,7 @@ const STEPS = [
 ];
 
 const EXAMPLES: Post[] = [
-  { id: 'x1', group_id: '', user_id: 'a', title: 'Grilled chicken, rice and greens', caption: 'Post-gym dinner', meal: 'dinner', kcal: 612, protein: 48, carbs: 55, fat: 19, photo_path: null, created_at: new Date(Date.now() - 3600e3).toISOString(), author: { display_name: 'Maya', avatar: 'violet', streak: 21, username: 'maya_moves' }, reactions: [{ emoji: '🔥', user_id: 'b' }, { emoji: '💪', user_id: 'c' }], commentCount: 3, latestComments: [{ id: 'c1', post_id: 'x1', user_id: 'b', body: 'That looks so good!', created_at: '', author: { display_name: 'Leo', avatar: 'teal', streak: 9 } }, { id: 'c2', post_id: 'x1', user_id: 'c', body: 'Recipe please', created_at: '', author: { display_name: 'Kemi', avatar: 'amber', streak: 4 } }] },
+  { id: 'x1', group_id: '', user_id: 'a', title: 'Grilled chicken, rice and greens', caption: 'Post-gym dinner', meal: 'dinner', kcal: 612, protein: 48, carbs: 55, fat: 19, photo_path: null, created_at: new Date(Date.now() - 3600e3).toISOString(), author: { display_name: 'Maya', avatar: 'violet', streak: 21, username: 'maya_moves' }, reactions: [{ emoji: '🔥', user_id: 'b' }, { emoji: '💪', user_id: 'c' }], commentCount: 3 },
   { id: 'x2', group_id: '', user_id: 'b', title: 'Down 4 kg this month!', caption: 'Logging every meal really works.', meal: null, kcal: null, protein: null, carbs: null, fat: null, photo_path: null, created_at: new Date(Date.now() - 5 * 3600e3).toISOString(), author: { display_name: 'Leo', avatar: 'teal', streak: 9, username: 'leo_lifts' }, reactions: [{ emoji: '❤️', user_id: 'a' }, { emoji: '👏', user_id: 'c' }, { emoji: '👏', user_id: 'd' }], commentCount: 5 },
 ];
 
@@ -437,6 +438,12 @@ function GroupView({ group, groups, avatar, onAvatar, onSwitch, onChanged, onEdi
   );
 }
 
+/** Keep a post to read again (stored with the person's own data, private to them). */
+function SaveButton({ id }: { id: string }) {
+  const on = useStore((s) => (s.savedPosts ?? []).some((p) => p.id === id));
+  return <button onClick={() => { haptic(); toast(useStore.getState().toggleSavedPost(id) ? 'Saved. Find it under Saved.' : 'Removed from Saved'); }} aria-pressed={on} aria-label={on ? 'Remove from Saved' : 'Save post'} className={cx('grid h-11 w-11 place-items-center rounded-full', on ? 'text-accent' : 'text-dim')} data-testid="save-post"><Bookmark size={18} fill={on ? 'currentColor' : 'none'} /></button>;
+}
+
 function PostCard({ post, me, onReact, onOpen, onDelete, onAuthor }: { post: Post; me?: string; onReact: (e: Reaction) => void; onOpen: () => void; onDelete: () => void; onAuthor?: () => void }) {
   const [picker, setPicker] = useState(false);
   const counts = useMemo(() => REACTIONS.map((e) => ({ e, n: post.reactions.filter((r) => r.emoji === e).length, mine: post.reactions.some((r) => r.emoji === e && r.user_id === me) })), [post.reactions, me]);
@@ -455,6 +462,7 @@ function PostCard({ post, me, onReact, onOpen, onDelete, onAuthor }: { post: Pos
           </div>
         </button>
         {post.user_id === me && <button onClick={() => { if (confirm('Delete this post? This can’t be undone.')) onDelete(); }} className="grid h-9 w-9 place-items-center rounded-full text-dim" aria-label="Delete post"><Trash2 size={16} /></button>}
+        {me && <SaveButton id={post.id} />}
         {me && <PostMenu post={post} mine={post.user_id === me} />}
       </div>
       <p className="mt-3 px-4 text-[17px] font-semibold leading-snug">{post.title}</p>
@@ -481,16 +489,8 @@ function PostCard({ post, me, onReact, onOpen, onDelete, onAuthor }: { post: Pos
               </button>
             );
           })}
-          {post.commentCount > 0 && <button onClick={onOpen} className="ml-auto flex items-center gap-1 text-xs font-semibold text-silver"><MessageCircle size={13} /> {post.commentCount}</button>}
+          {post.commentCount > 0 && <button onClick={onOpen} className="ml-auto flex h-8 items-center gap-1.5 text-[13px] font-semibold text-silver" data-testid="view-comments"><MessageCircle size={14} /> View {post.commentCount} comment{post.commentCount === 1 ? '' : 's'}</button>}
         </div>
-      )}
-      {!!post.latestComments?.length && (
-        <button onClick={onOpen} className="mt-3 block w-full space-y-1.5 px-4 text-left">
-          {post.latestComments.map((c) => (
-            <p key={c.id} className="line-clamp-2 text-sm"><b className="font-semibold">{c.author?.display_name}</b> <span className="text-ink/80">{c.body}</span></p>
-          ))}
-          {post.commentCount > 2 && <p className="text-sm font-medium text-silver">View all {post.commentCount} comments</p>}
-        </button>
       )}
       {picker && (
         <div className="mx-4 mt-3 flex justify-around rounded-full bg-raised p-1.5">
@@ -834,10 +834,16 @@ function CommunityFeed() {
   const [openPost, setOpenPost] = useState<Post | null>(null);
   const [person, setPerson] = useState<{ id: string; profile: PublicProfile } | null>(null);
   const [error, setError] = useState('');
-  const [show, setShow] = useState<'all' | 'following'>('all');
+  const [show, setShow] = useState<'all' | 'following' | 'saved'>('all');
   const [follows, setFollows] = useState<Set<string>>(new Set());
   useEffect(() => { void following().then(setFollows); }, [person]);
-  const shown = useMemo(() => (posts ?? []).filter((p) => show === 'all' || follows.has(p.user_id)), [posts, show, follows]);
+  const savedIds = useStore((s) => s.savedPosts);
+  const [savedList, setSavedList] = useState<Post[] | null>(null);
+  const loadSaved = useCallback(() => {
+    postsById((useStore.getState().savedPosts ?? []).map((p) => p.id)).then(setSavedList, (e: Error) => { toast(e.message); setSavedList([]); });
+  }, []);
+  useEffect(() => { if (show === 'saved') loadSaved(); }, [show, loadSaved]);
+  const shown = useMemo(() => (show === 'saved' ? (savedList ?? []).filter((p) => (savedIds ?? []).some((s) => s.id === p.id)) : (posts ?? []).filter((p) => show === 'all' || follows.has(p.user_id))), [posts, show, follows, savedList, savedIds]);
   // From a notification: /feed?user=<id> opens that person, /feed?open=<postId> opens that post.
   useEffect(() => {
     const uid = params.get('user');
@@ -868,7 +874,8 @@ function CommunityFeed() {
     if (!me) return;
     haptic();
     const on = !post.reactions.some((r) => r.emoji === emoji && r.user_id === me);
-    setPosts((ps) => ps?.map((p) => (p.id !== post.id ? p : { ...p, reactions: on ? [...p.reactions, { emoji, user_id: me }] : p.reactions.filter((r) => !(r.emoji === emoji && r.user_id === me)) })) ?? null);
+    const apply = (ps: Post[] | null) => ps?.map((p) => (p.id !== post.id ? p : { ...p, reactions: on ? [...p.reactions, { emoji, user_id: me }] : p.reactions.filter((r) => !(r.emoji === emoji && r.user_id === me)) })) ?? null;
+    setPosts(apply); setSavedList(apply);
     try { await toggleReaction(post.id, emoji, on); } catch (e) { toast((e as Error).message); void load(); }
   }
 
@@ -887,15 +894,16 @@ function CommunityFeed() {
         <span className="flex-1 text-[15px] text-dim">Share a meal, a win or your progress…</span>
         <span className="grid h-10 w-10 place-items-center rounded-full bg-primary text-on-primary"><Plus size={18} /></span>
       </button>
-      <div className="mb-4"><Segmented full value={show} onChange={setShow} options={[{ value: 'all', label: 'Everyone' }, { value: 'following', label: 'Following' }]} /></div>
-      {posts === null ? <Loading /> : posts.length === 0 ? null : (
+      <div className="mb-4"><Segmented full value={show} onChange={setShow} options={[{ value: 'all', label: 'Everyone' }, { value: 'following', label: 'Following' }, { value: 'saved', label: 'Saved' }]} /></div>
+      {posts === null || (show === 'saved' && savedList === null) ? <Loading /> : posts.length === 0 && show !== 'saved' ? null : (
         <div className="space-y-4">
           {shown.length === 0 && show === 'following' && <p className="card p-5 text-sm text-silver">Posts from people you follow show here. Tap someone’s name on a post, then Follow.</p>}
+          {shown.length === 0 && show === 'saved' && <p className="card p-5 text-sm text-silver" data-testid="saved-empty">Tap the bookmark on a post to keep it here. Only you can see what you save.</p>}
           {shown.map((p) => <PostCard key={p.id} post={p} me={me} onAuthor={() => setPerson({ id: p.user_id, profile: p.author! })} onReact={(e) => react(p, e)} onOpen={() => setOpenPost(p)} onDelete={async () => { await deletePost(p); toast('Post deleted'); void load(); }} />)}
         </div>
       )}
       <ShareSheet open={sharing} groupId={COMMUNITY_ID} initialTitle={draft.title || draftRecipe?.name || ''} initialText={draft.text} initialRecipe={draft.recipe} onClose={() => setSharing(false)} onShared={() => { setSharing(false); void load(); }} />
-      <CommentsSheet post={openPost} onClose={() => { setOpenPost(null); void load(); }} />
+      <CommentsSheet post={openPost} onClose={() => { setOpenPost(null); void load(); if (show === 'saved') loadSaved(); }} />
       <PersonSheet groupId={COMMUNITY_ID} person={person} me={me} onClose={() => setPerson(null)} onEdit={() => { setPerson(null); setEditing(true); }} />
     </>
   );
