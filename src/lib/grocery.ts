@@ -216,7 +216,7 @@ export function everyday(x: Pick<GroceryItem, 'name' | 'qty' | 'unit' | 'aisle'>
 export function sourcesOf(x: GroceryItem, l: Pick<GroceryList, 'source'>): string[] {
   const kind = l.source === 'planner' ? 'Meal Planner' : 'Recipe';
   const out = (x.from ?? []).map((f) => `${kind} – ${f}`);
-  if (x.manual || !out.length) out.push(x.via === 'db' ? 'Nutivili food database' : x.via === 'ai' ? `AI suggestion you accepted${x.note ? ` – ${x.note}` : ''}` : 'Added by you');
+  if (x.manual || !out.length) out.push(x.via === 'db' ? 'Nutivili food database' : x.via === 'ai' ? (x.note ? `For: ${x.note}` : 'AI suggestion') : 'Added by you');
   return out;
 }
 
