@@ -24,7 +24,7 @@ A premium, mobile-first protein tracker. Weigh your food, pick it from the USDA 
 - **Food photos** — camera or gallery, downscaled and stored in IndexedDB.
 - **Profile** — dark, light or auto theme, JSON backup export and restore, delete all data.
 - **Onboarding** — goal, activity level and diet questions; suggests a protein target (0.8–2.0 g/kg, with sources) and tailors food suggestions to the diet.
-- **Accounts** — optional sign-in with Google or email (Supabase), with cloud sync across phones.
+- **Accounts** — optional sign-in with Apple, Google or an email code (Supabase; the Apple button appears once Apple is switched on there), with cloud sync across phones.
 - **Plans** — Free, Plus and Pro (monthly or yearly) via Paystack; Plus/Pro unlock AI photo recognition with monthly scan allowances; prices come live from the Paystack plans.
 - **Admin** — browse USDA records (read-only, linked to FDC), and create, edit or archive custom records. Custom records require a cited source and pass sanity checks.
 

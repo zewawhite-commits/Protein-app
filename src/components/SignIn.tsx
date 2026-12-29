@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2, Mail } from 'lucide-react';
-import { cleanPhone, validPhone, sendEmailCode, signInWithGoogle, signInWithPassword, verifyEmailCode } from '@/lib/account';
-import { GoogleIcon } from './BrandIcons';
+import { cleanPhone, validPhone, sendEmailCode, signInWithApple, signInWithGoogle, signInWithPassword, takeReturnError, useSignInOptions, verifyEmailCode } from '@/lib/account';
+import { AppleIcon, GoogleIcon } from './BrandIcons';
 import { cx } from './ui';
 import { getAuthDraft, setAuthDraft, setPending } from '@/lib/gate';
 import { cleanInviteCode, saveInviteCode } from '@/lib/perks';
@@ -27,11 +27,27 @@ function useCooldown(email: string): [number, (secs?: number) => void] {
 
 type Step = 'email' | 'code';
 
+/** Apple and Google, the same size and side by side in importance. Each shows only while it's switched on. */
+export function QuickSignIn({ onError, disabled }: { onError: (message: string) => void; disabled?: boolean }) {
+  const on = useSignInOptions();
+  const [going, setGoing] = useState<'apple' | 'google' | null>(null);
+  useEffect(() => { const e = takeReturnError(); if (e) onError(e); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Coming back with the Back button shows this same page again: the buttons must work then.
+  useEffect(() => { const back = (e: PageTransitionEvent) => { if (e.persisted) setGoing(null); }; window.addEventListener('pageshow', back); return () => window.removeEventListener('pageshow', back); }, []);
+  const go = (who: 'apple' | 'google', start: () => Promise<void>) => { onError(''); setGoing(who); start().catch((e) => { setGoing(null); onError((e as Error).message); }); };
+  return (
+    <div className="grid gap-2.5" data-testid="quick-sign-in">
+      {on.apple && <button type="button" disabled={disabled || !!going} onClick={() => go('apple', signInWithApple)} className="btn w-full border border-line bg-black text-white" data-testid="sign-in-apple">{going === 'apple' ? <Loader2 size={18} className="animate-spin" /> : <AppleIcon />} Continue with Apple</button>}
+      {on.google && <button type="button" disabled={disabled || !!going} onClick={() => go('google', signInWithGoogle)} className="btn w-full bg-surface text-ink" style={{ boxShadow: 'var(--shadow)' }} data-testid="sign-in-google">{going === 'google' ? <Loader2 size={18} className="animate-spin" /> : <GoogleIcon />} Continue with Google</button>}
+    </div>
+  );
+}
+
 /**
  * Email accounts use a 6-digit code — no passwords and no links to open in another tab.
  * New people agree to the terms first; whoever is new then goes through the setup questions.
  */
-export function EmailAuth({ start = 'signup', onBack, onPreview }: { start?: 'signup' | 'login'; onBack?: () => void; onPreview?: () => void }) {
+export function EmailAuth({ start = 'signup', quick = true, onBack, onPreview }: { start?: 'signup' | 'login'; /** Show Apple and Google above the email box. */ quick?: boolean; onBack?: () => void; onPreview?: () => void }) {
   const saved = getAuthDraft();
   const [signup, setSignup] = useState(saved?.step === 'code' ? saved.signup : start === 'signup');
   const [step, setStep] = useState<Step>(saved?.step === 'code' ? 'code' : 'email');
@@ -109,8 +125,12 @@ export function EmailAuth({ start = 'signup', onBack, onPreview }: { start?: 'si
   return (
     <form className="grid gap-2.5" onSubmit={(e) => { e.preventDefault(); if (!ready) return; if (pwLogin) { if (pw) void passwordLogin(); } else void send(); }}>
       <p className="text-[19px] font-bold tracking-tight">{signup ? 'Create your account' : 'Welcome back'}</p>
-      <button type="button" onClick={() => { setErr(''); signInWithGoogle().catch((e) => setErr((e as Error).message)); }} className="btn w-full bg-surface text-ink" style={{ boxShadow: 'var(--shadow)' }}><GoogleIcon /> {signup ? 'Sign up with Google' : 'Continue with Google'}</button>
-      <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-dim"><span className="h-px flex-1 bg-line" />or with email<span className="h-px flex-1 bg-line" /></div>
+      {quick && (
+        <>
+          <QuickSignIn onError={setErr} disabled={busy} />
+          <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-dim"><span className="h-px flex-1 bg-line" />or with email<span className="h-px flex-1 bg-line" /></div>
+        </>
+      )}
       <input type="email" inputMode="email" autoComplete="email" aria-label="Email" className="field" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
       {pwLogin && (
         <div className="relative">
@@ -150,16 +170,16 @@ export function EmailAuth({ start = 'signup', onBack, onPreview }: { start?: 'si
   );
 }
 
-/** Google, or an email account (sign up / log in), reusable anywhere an account is needed. */
+/** Apple, Google, or a code by email (sign up / log in), reusable anywhere an account is needed. */
 export function SignInButtons() {
   const [err, setErr] = useState('');
   return (
     <div className="grid gap-3">
-      <button onClick={() => signInWithGoogle().catch((e) => setErr((e as Error).message))} className="btn w-full bg-surface text-ink" style={{ boxShadow: 'var(--shadow)' }}><GoogleIcon /> Continue with Google</button>
-      <p className="-mt-1 text-center text-[12px] text-dim">By continuing with Google you agree to the <a href="/terms" target="_blank" className="font-semibold underline">Terms</a> and <a href="/privacy" target="_blank" className="font-semibold underline">Privacy Policy</a>.</p>
-      {err && <p className="text-sm text-danger">{err}</p>}
-      <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-dim"><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></div>
-      <EmailAuth start="signup" />
+      <QuickSignIn onError={setErr} />
+      <p className="-mt-1 text-center text-[12px] text-dim">By continuing you agree to the <a href="/terms" target="_blank" className="font-semibold underline">Terms</a> and <a href="/privacy" target="_blank" className="font-semibold underline">Privacy Policy</a>.</p>
+      {err && <p className="text-sm text-danger" role="alert">{err}</p>}
+      <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-dim"><span className="h-px flex-1 bg-line" />or with email<span className="h-px flex-1 bg-line" /></div>
+      <EmailAuth start="signup" quick={false} />
     </div>
   );
 }

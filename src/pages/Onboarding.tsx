@@ -8,12 +8,11 @@ import { useState, type ReactNode, useEffect, useRef } from 'react';
 import { Apple, BarChart3, CalendarClock, HandHeart, Lightbulb, Smile, Sun, ArrowLeft, Check, Bike, Coffee, Droplet, Drumstick, Dumbbell, Flame, HeartPulse, Leaf, Loader2, Mail, Pencil, Phone, Rabbit, Scale, Sofa, Soup, ThumbsDown, ThumbsUp, Trophy, Turtle, Fish, Salad, Utensils, Wheat, Zap, Footprints } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useFirstSyncDone } from '@/lib/account';
-import { accountsEnabled, sendPhoneCode, signInWithGoogle, toE164, useSession, verifyPhoneCode } from '@/lib/account';
-import { EmailAuth } from '@/components/SignIn';
+import { accountsEnabled, sendPhoneCode, toE164, useSession, verifyPhoneCode } from '@/lib/account';
+import { EmailAuth, QuickSignIn } from '@/components/SignIn';
 import { getAuthDraft, pendingEmail, setAuthDraft, setPending } from '@/lib/gate';
 import { DIAL_CODES } from '@/lib/dialCodes';
 import { COUNTRY_DATA } from '@/lib/countries';
-import { GoogleIcon } from '@/components/BrandIcons';
 import { primaryGoal, suggestGramsPerKg, suggestionReason } from '@/lib/goals';
 import { COUNTRIES } from '@/lib/countries';
 import { AVOIDS, CUISINES } from '@/lib/cuisines';
@@ -668,10 +667,8 @@ function Welcome({ signedIn, email, onStart }: { signedIn: boolean; email?: stri
         </div>
       ) : (
         <div className="grid gap-2.5">
-          <button disabled={busy} onClick={() => run(signInWithGoogle)} className="btn bg-surface text-ink" style={{ boxShadow: 'var(--shadow)' }}>
-            <GoogleIcon /> Continue with Google
-          </button>
-          <p className="-mt-1 text-center text-[12px] text-dim">By continuing with Google you agree to the <a href="/terms" target="_blank" className="font-semibold underline">Terms</a> and <a href="/privacy" target="_blank" className="font-semibold underline">Privacy Policy</a>. General wellness guidance, not medical advice.</p>
+          <QuickSignIn onError={setErr} disabled={busy} />
+          <p className="-mt-1 text-center text-[12px] text-dim">By continuing you agree to the <a href="/terms" target="_blank" className="font-semibold underline">Terms</a> and <a href="/privacy" target="_blank" className="font-semibold underline">Privacy Policy</a>. General wellness guidance, not medical advice.</p>
           {import.meta.env.VITE_PHONE_SIGNIN === 'on' && (
             <button onClick={() => setMode('phone')} className="btn bg-surface text-ink" style={{ boxShadow: 'var(--shadow)' }}>
               <Phone size={18} /> Continue with phone

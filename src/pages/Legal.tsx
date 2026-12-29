@@ -59,7 +59,7 @@ export function Privacy() {
       <H>What we collect</H>
       <ul className="list-disc space-y-2 pl-5">
         <li><b>What you enter:</b> your food log, weights, workouts and activities, steps, water, sleep, goals, body details (age, height, weight, sex), and preferences such as cuisines, diet, allergies and foods you avoid.</li>
-        <li><b>Account:</b> if you sign in, your email address and, with Google, your name and profile picture.</li>
+        <li><b>Account:</b> if you sign in, your email address and, with Google, your name and profile picture. With Apple you can hide your email; Apple then gives us a private address that forwards to you.</li>
         <li><b>Photos:</b> meal photos you scan and progress photos. They’re stored on your phone, not on our servers, unless you post one to the feed. Before a photo is stored or sent anywhere, the app re-saves it, which removes hidden details such as the location it was taken.</li>
         <li><b>Community:</b> posts, comments, reactions, your username and profile photo, who you follow, and direct messages (including photos or files you send in them). Posts are visible according to your privacy settings; direct messages are visible only to the people in that conversation.</li>
         <li><b>Safety:</b> people you block or restrict, and reports you make or that are made about content you posted, so we can review them and keep the community safe. The person you report is not told who reported them.</li>

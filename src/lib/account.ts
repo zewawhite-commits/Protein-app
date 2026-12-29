@@ -15,6 +15,15 @@ export { toE164 } from './dialCodes';
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
+/** Read before Supabase tidies the address, then taken off it so a refresh doesn't say it again. */
+let cameBack: string | null = typeof window === 'undefined' ? null : returnError(window.location.href);
+if (cameBack) {
+  const u = new URL(window.location.href);
+  for (const k of ['error', 'error_code', 'error_description']) u.searchParams.delete(k);
+  window.history.replaceState(window.history.state, '', u.pathname + u.search);
+}
+export const takeReturnError = (): string | null => { const e = cameBack; cameBack = null; return e; };
+
 export const accountsEnabled = !!(url && anon);
 export const supabase: SupabaseClient | null = accountsEnabled ? createClient(url!, anon!, { auth: { persistSession: true, detectSessionInUrl: true } }) : null;
 
@@ -37,7 +46,45 @@ const returnUrl = () => `${window.location.origin}${window.location.pathname}${w
 export async function signInWithGoogle() {
   if (!supabase) return;
   const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnUrl() } });
-  if (error) throw error;
+  if (error) throw new Error(friendly(error.message));
+}
+
+/** Apple's own sign-in page. People can hide their real email there; Apple then passes our emails on. */
+export async function signInWithApple() {
+  if (!supabase) return;
+  const { error } = await supabase.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: returnUrl() } });
+  if (error) throw new Error(friendly(error.message));
+}
+
+/** Which buttons to show. Read from Supabase itself, so a button appears once that sign-in is switched on there, and never before. */
+export interface SignInOptions { google: boolean; apple: boolean }
+let options: SignInOptions = { google: true, apple: false };
+let asked: Promise<SignInOptions> | null = null;
+export function signInOptions(): Promise<SignInOptions> {
+  if (!accountsEnabled) return Promise.resolve(options);
+  return (asked ??= fetch(`${url}/auth/v1/settings`, { headers: { apikey: anon! } })
+    .then(async (r) => {
+      const on = r.ok ? ((await r.json()) as { external?: Record<string, boolean> }).external : undefined;
+      if (!on) { asked = null; return options; }
+      return (options = { google: on.google !== false, apple: on.apple === true });
+    })
+    .catch(() => { asked = null; return options; }));
+}
+export function useSignInOptions(): SignInOptions {
+  const [on, setOn] = useState(options);
+  useEffect(() => { let live = true; void signInOptions().then((o) => live && setOn(o)); return () => { live = false; }; }, []);
+  return on;
+}
+
+/** Coming back from Apple or Google without signing in: say what happened, in plain words. */
+export function returnError(href: string): string | null {
+  const u = new URL(href);
+  const from = [u.searchParams, new URLSearchParams(u.hash.replace(/^#/, ''))].find((q) => q.get('error') || q.get('error_code'));
+  if (!from) return null;
+  const said = `${from.get('error')} ${from.get('error_code') ?? ''} ${from.get('error_description') ?? ''}`;
+  if (/access_denied|cancel/i.test(said) && !/expired|otp/i.test(said)) return 'Sign-in was cancelled. You can try again, or use an email code.';
+  if (/expired|otp/i.test(said)) return 'That email link has expired. Ask for a new code.';
+  return 'Sign-in didn’t finish. Please try again, or use an email code.';
 }
 
 /**
@@ -324,6 +371,7 @@ export async function setPassword(password: string) {
 /** Plain-English versions of the auth errors people actually hit. */
 function friendly(message: string): string {
   if (/rate limit|too many/i.test(message)) return 'Too many emails were sent in the last hour. Please try again a bit later, or continue with Google.';
+  if (/provider is not enabled|unsupported provider/i.test(message)) return 'This sign-in isn’t switched on yet. Please use an email code.';
   if (/invalid login/i.test(message)) return 'Wrong email or password. Forgot it? Tap “Forgot password” to get a login link by email.';
   if (/email not confirmed/i.test(message)) return 'Please confirm your email first: tap the link in the email we sent you.';
   if (/already registered|already been registered|already exists/i.test(message)) return 'An account with this email already exists. Log in instead.';
