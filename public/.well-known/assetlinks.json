@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.nutivili.app",
+      "sha256_cert_fingerprints": ["9F:2F:63:94:06:91:83:FB:FB:30:6D:95:39:CC:F1:C2:70:FA:E8:C7:7A:0B:40:DE:E1:EF:EB:24:B8:65:28:33"]
+    }
+  }
+]
