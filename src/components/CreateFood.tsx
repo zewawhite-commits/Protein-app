@@ -38,7 +38,7 @@ const HOWS: { value: How; title: string; text: string; Icon: typeof PenLine }[] 
  * Add your own food, or your own corrected version of one: the numbers from a pack label
  * (per serving or per 100 g) or from anywhere you trust. Saved to My foods; nothing else changes.
  */
-export function CreateFood({ open, onClose, from, onSaved, initialName, onQuick }: { open: boolean; onClose: () => void; from?: Food | null; onSaved?: (f: Food) => void; initialName?: string; /** Manual entry without saving a food: just the calories and macros. */ onQuick?: () => void }) {
+export function CreateFood({ open, onClose, from, onSaved, initialName, onQuick, barcode }: { /** The pack's barcode, kept with the food so scanning it again finds it. */ barcode?: string; open: boolean; onClose: () => void; from?: Food | null; onSaved?: (f: Food) => void; initialName?: string; /** Manual entry without saving a food: just the calories and macros. */ onQuick?: () => void }) {
   const nav = useNavigate();
   const [step, setStep] = useState<'choose' | How>('choose');
   const [how, setHow] = useState<How>('numbers');
@@ -47,10 +47,14 @@ export function CreateFood({ open, onClose, from, onSaved, initialName, onQuick 
   const [lastOpen, setLastOpen] = useState(false);
   // Every time the sheet opens it starts from the choice, with the name it was opened with.
   if (open !== lastOpen) { setLastOpen(open); if (open) { setStep('choose'); setName(initialName ?? ''); } }
-  const done = (f?: Food) => { onClose(); if (f) onSaved?.(f); };
+  const upsert = useStore((s) => s.upsertCustomFood);
+  const done = (f?: Food) => {
+    onClose();
+    if (f) onSaved?.(barcode ? upsert({ ...(f as CustomFood), ref: barcode }) : f);
+  };
   function go() {
     haptic();
-    if (how === 'label') { onClose(); nav('/snap?mode=label'); return; }
+    if (how === 'label') { onClose(); nav(`/snap?mode=label${barcode ? `&barcode=${barcode}` : ''}`); return; }
     setStep(how);
   }
   const editing = !!from;

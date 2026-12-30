@@ -8,6 +8,7 @@
  * Without DATABASE_URL (or if the database is slow or down) this returns null and search falls back to the
  * live USDA and Open Food Facts lookups.
  */
+import { barcodeForms } from '../../src/lib/barcodes.js';
 import type { ExtFood, ExtSource, Kind } from './foodSources.js';
 import { correctSearch } from './spelling.js';
 
@@ -168,7 +169,8 @@ export async function searchFoodDb(q: string, page: number, size: number, run: Q
 
 export async function barcodeFoodDb(code: string, run: Query | null): Promise<ExtFood | null> {
   if (!run) return null;
-  const rows = await run(`SELECT ${COLS} FROM foods WHERE barcode = $1 AND ${ONLY} ORDER BY is_verified DESC LIMIT 1`, [code]);
+  // The same product can be stored as 13, 12 or 11 digits, so every form is tried and the closest one wins.
+  const rows = await run(`SELECT ${COLS} FROM foods WHERE barcode = ANY($1::text[]) AND ${ONLY} ORDER BY array_position($1::text[], barcode::text), is_verified DESC LIMIT 1`, [`{${barcodeForms(code).join(',')}}`]);
   return rows[0] ? rowToFood(rows[0]) : null;
 }
 

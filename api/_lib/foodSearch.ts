@@ -11,6 +11,7 @@
  *     food returned is kept in an indexed table, so popular foods are found even when a source is down.
  * Pages are 1-based; `hasMore` says whether to offer "Load more".
  */
+import { barcodeForms } from '../../src/lib/barcodes.js';
 import { admin } from './accounts.js';
 import { barcodeFoodDb, foodDb, searchFoodDb } from './foodDb.js';
 import { priceHandler } from './shopPrices.js';
@@ -60,12 +61,26 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
     const key = `barcode:${barcode}`;
     const hit = await cached(db, key).catch(() => null);
     if (hit) return reply(hit);
-    // The live label has more nutrients and the ingredient list, so it wins; our database covers it when a source is down.
-    const food = (await offByBarcode(barcode, f).catch(() => null)) ?? (await usdaByBarcode(barcode, f).catch(() => null)) ?? (await barcodeFoodDb(barcode, foodDb(f)).catch(() => null))
-      ?? (db ? (((await db.from('external_foods').select('data').eq('barcode', barcode).limit(1)).data ?? [])[0] as { data: ExtFood } | undefined)?.data ?? null : null);
-    const body = { food, attribution: ATTRIBUTION };
-    if (food) await remember(db, key, body, [food]).catch(() => undefined);
-    return reply(body, 200, food ? undefined : 'public, s-maxage=3600');
+    // Our own copy and the live sources are asked together, so one slow source can't hold up the scan.
+    const within = (ms: number): typeof fetch => ((u: RequestInfo | URL, i?: RequestInit) => f(u as string, { ...i, signal: AbortSignal.timeout(ms) })) as typeof fetch;
+    const down: string[] = [];
+    const tried = <T>(name: string, p: Promise<T>) => p.catch((e: unknown) => { down.push(name); console.error(`[barcode] ${name} did not answer:`, String((e as Error)?.message ?? e).slice(0, 80)); return null; });
+    const ourDb = () => barcodeFoodDb(barcode, foodDb(f));
+    const live = tried('Open Food Facts', offByBarcode(barcode, within(6000)));
+    const usda = tried('USDA', usdaByBarcode(barcode, within(6000)));
+    const mine = await tried('Nutivili food database', ourDb().catch(ourDb));
+    // The live label has more nutrients and the ingredient list, so it wins if it comes soon after ours.
+    const off = await (mine ? Promise.race([live, new Promise<null>((r) => setTimeout(() => r(null), 1500))]) : live);
+    const stored = async () => (db ? (((await db.from('external_foods').select('data').in('barcode', barcodeForms(barcode)).limit(1)).data ?? [])[0] as { data: ExtFood } | undefined)?.data ?? null : null);
+    const food = off?.food ?? mine ?? (await usda) ?? (await stored().catch(() => null));
+    if (food) {
+      const body = { food, attribution: ATTRIBUTION };
+      if (off?.food) await remember(db, key, body, [food]).catch(() => undefined);
+      // Without the live label, ask again sooner: it may add the missing nutrients.
+      return reply(body, 200, off?.food ? undefined : 'public, s-maxage=3600');
+    }
+    // "Not found" is only true when everyone answered. It's never kept when a source was down.
+    return reply({ food: null, ...(off?.known && { known: off.known }), ...(down.length && { unavailable: down }), attribution: ATTRIBUTION }, 200, down.length ? 'no-store' : 'public, s-maxage=3600');
   }
 
   const q = (params.get('q') ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);

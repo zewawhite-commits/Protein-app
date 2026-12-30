@@ -89,15 +89,19 @@ export async function searchExternal(query: string, page = 1, signal?: AbortSign
   return out;
 }
 
-/** A packaged product by barcode: our server (Open Food Facts, then USDA Branded), else Open Food Facts directly. */
-export async function lookupBarcode(code: string): Promise<Food | null> {
+/** What a barcode lookup found. `known`: we know the product, but nobody has listed its nutrition. `unsure`: a source was down, so it may still exist. */
+export interface BarcodeResult { food: Food | null; known?: string; unsure?: boolean }
+
+/** A packaged product by barcode: our server (our database, Open Food Facts, USDA Branded), else Open Food Facts directly. */
+export async function lookupBarcode(code: string): Promise<BarcodeResult> {
   const c = code.replace(/\D/g, '');
+  const usable = (f: Food | null): BarcodeResult => (f && impossible(f) ? { food: null, known: f.name } : { food: f });
   try {
-    const d = (await viaServer(`/api/foods?barcode=${c}`)) as { food: ExtFood | null } | null;
-    if (d) return d.food ? toFood(d.food) : null;
+    const d = (await viaServer(`/api/foods?barcode=${c}`)) as { food: ExtFood | null; known?: { name: string }; unavailable?: string[] } | null;
+    if (d) return d.food ? usable(toFood(d.food)) : { food: null, ...(d.known && { known: d.known.name }), ...(d.unavailable?.length && { unsure: true }) };
   } catch { /* fall back below */ }
   const direct = await productByBarcode(c);
-  return direct && mended(direct);
+  return usable(direct && mended(direct));
 }
 
 /** Plain-words source line used under external results (and its licence, for attribution). */

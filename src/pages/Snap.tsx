@@ -576,7 +576,7 @@ export default function Snap() {
               </div>
             ); })()}
             {(() => {
-              const keep = () => upsertCustomFood({ name: label.name.trim(), category: 'My foods', state: 'na', per100: label.per100, portions: label.servingGrams > 0 ? [{ label: '1 serving', grams: Math.round(label.servingGrams) }] : [], sourceNote: 'Read from a photo of the nutrition label, checked by you' });
+              const keep = () => upsertCustomFood({ ...(params.get('barcode') && { ref: params.get('barcode')! }), name: label.name.trim(), category: 'My foods', state: 'na', per100: label.per100, portions: label.servingGrams > 0 ? [{ label: '1 serving', grams: Math.round(label.servingGrams) }] : [], sourceNote: 'Read from a photo of the nutrition label, checked by you' });
               const off = label.name.trim().length < 2;
               return (
                 <div className="mt-4 grid gap-2">

@@ -1,4 +1,5 @@
 import { isAlcoholic } from './alcohol';
+import { barcodeForms, labelEnergy } from './barcodes';
 /**
  * Open Food Facts — open, worldwide database of packaged products (label data,
  * community-contributed, ODbL licence). Used live for branded products not in the
@@ -45,7 +46,7 @@ const lbl = (p: Pick<OffProduct, 'ingredients_text_en' | 'ingredients_text' | 'l
 };
 export function offToFood(p: OffProduct): Food | null {
   const nu = p.nutriments ?? {};
-  const protein = n(nu.proteins_100g);
+  const { kcal, protein } = labelEnergy({ kcal: n(nu['energy-kcal_100g']), kj: n(nu.energy_100g), protein: n(nu.proteins_100g), carbs: n(nu.carbohydrates_100g), fat: n(nu.fat_100g) });
   const name = (p.product_name || p.generic_name || '').trim();
   if (protein == null || protein > 100 || !name) return null;
   // No alcohol at all in Nutivili: alcoholic drinks, drinks that imitate them, and anything with alcohol listed.
@@ -59,7 +60,7 @@ export function offToFood(p: OffProduct): Food | null {
     category: 'Packaged product',
     state: 'na',
     per100: {
-      protein, kcal: n(nu['energy-kcal_100g']), fat: n(nu.fat_100g), carbs: n(nu.carbohydrates_100g), fiber: n(nu.fiber_100g),
+      protein, kcal, fat: n(nu.fat_100g), carbs: n(nu.carbohydrates_100g), fiber: n(nu.fiber_100g),
       // Label values: grams in Open Food Facts; minerals/vitamins converted to mg / µg.
       sugar: n(nu.sugars_100g), addedSugar: n(nu['added-sugars_100g']), satFat: n(nu['saturated-fat_100g']),
       cholesterol: mg(nu.cholesterol_100g), sodium: mg(nu.sodium_100g), potassium: mg(nu.potassium_100g),
@@ -86,8 +87,9 @@ export async function searchProducts(query: string, signal?: AbortSignal): Promi
 }
 
 export async function productByBarcode(code: string): Promise<Food | null> {
-  const res = await fetch(`${BASE}/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}`);
-  if (!res.ok) return null;
+  const res = await fetch(`${BASE}/api/v2/product/${encodeURIComponent(barcodeForms(code).find((x) => x.length === 13) ?? code)}.json?fields=${FIELDS}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Product lookup failed (${res.status}).`);
   const data = (await res.json()) as { product?: OffProduct };
   return data.product ? offToFood({ ...data.product, code }) : null;
 }

@@ -1,3 +1,4 @@
+import { barcodeForms, labelEnergy } from '../../src/lib/barcodes.js';
 /**
  * External food sources for the unified search (GET /api/foods, routed to api/photos.ts because the
  * Vercel plan allows 12 functions). Results are normalised to the app's Food shape, labelled with
@@ -129,9 +130,9 @@ export async function usdaSearch(query: string, page: number, pageSize: number, 
 }
 
 export async function usdaByBarcode(code: string, f: typeof fetch = fetch): Promise<ExtFood | null> {
-  const { foods } = await usdaSearch(code, 1, 10, f).catch(() => ({ foods: [] as ExtFood[] }));
-  const want = code.replace(/^0+/, '');
-  return foods.find((x) => x.barcode && x.barcode.replace(/^0+/, '') === want) ?? null;
+  const forms = barcodeForms(code);
+  const { foods } = await usdaSearch(forms.slice(0, 4).join(' '), 1, 10, f);
+  return foods.find((x) => x.barcode && forms.includes(x.barcode)) ?? null;
 }
 
 // ---------- Open Food Facts ----------
@@ -139,6 +140,7 @@ const OFF = 'https://world.openfoodfacts.org';
 const OFF_FIELDS = 'code,product_name,generic_name,brands,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags';
 interface OffProduct { ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[]; code: string; last_modified_t?: number; product_name?: string; generic_name?: string; brands?: string; serving_size?: string; serving_quantity?: number | string; categories_tags?: string[]; nutriments?: Record<string, number | string | undefined> }
 const ALCOHOL_TAG = /alcoholic-beverages|beers|wines|spirits|ciders|liqueurs/;
+const isDrinkWithAlcohol = (p: OffProduct) => (p.categories_tags ?? []).some((t) => ALCOHOL_TAG.test(t) && !/non-alcoholic|alcohol-free/.test(t));
 
 /** Ingredient list and diet labels from the pack, for the "Is this vegan?" check. */
 const lbl = (p: { ingredients_text_en?: string; ingredients_text?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[] }) => {
@@ -148,10 +150,10 @@ const lbl = (p: { ingredients_text_en?: string; ingredients_text?: string; label
 };
 export function offToFood(p: OffProduct): ExtFood | null {
   const nu = p.nutriments ?? {};
-  const protein = r2(nu.proteins_100g);
+  const { kcal, protein } = labelEnergy({ kcal: r2(nu['energy-kcal_100g']), kj: r2(nu.energy_100g), protein: r2(nu.proteins_100g), carbs: r2(nu.carbohydrates_100g), fat: r2(nu.fat_100g) });
   const name = (p.product_name || p.generic_name || '').trim();
   if (protein == null || protein > 100 || !name) return null;
-  if ((p.categories_tags ?? []).some((t) => ALCOHOL_TAG.test(t) && !/non-alcoholic|alcohol-free/.test(t))) return null;
+  if (isDrinkWithAlcohol(p)) return null;
   const mg = (v: unknown) => { const x = r2(v); return x == null ? null : Math.round(Number(v) * 1e5) / 100; };
   const ug = (v: unknown) => { const x = r2(v); return x == null ? null : Math.round(Number(v) * 1e8) / 100; };
   const brand = (p.brands ?? '').split(',')[0].trim();
@@ -160,7 +162,7 @@ export function offToFood(p: OffProduct): ExtFood | null {
     id: `off:${p.code}`, ref: p.code, barcode: p.code, name: brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${name}, ${brand}` : name, ...(brand && { brand }),
     category: 'Packaged product', ...preparation(name), kind: RESTAURANT.test(`${brand} ${name}`) ? 'restaurant' : 'branded',
     per100: {
-      protein, kcal: r2(nu['energy-kcal_100g']), fat: r2(nu.fat_100g), carbs: r2(nu.carbohydrates_100g), fiber: r2(nu.fiber_100g),
+      protein, kcal, fat: r2(nu.fat_100g), carbs: r2(nu.carbohydrates_100g), fiber: r2(nu.fiber_100g),
       sugar: r2(nu.sugars_100g), addedSugar: r2(nu['added-sugars_100g']), satFat: r2(nu['saturated-fat_100g']),
       cholesterol: mg(nu.cholesterol_100g), sodium: mg(nu.sodium_100g), potassium: mg(nu.potassium_100g), calcium: mg(nu.calcium_100g), iron: mg(nu.iron_100g),
       magnesium: mg(nu.magnesium_100g), zinc: mg(nu.zinc_100g), vitA: ug(nu['vitamin-a_100g']), vitC: mg(nu['vitamin-c_100g']), vitD: ug(nu['vitamin-d_100g']),
@@ -181,11 +183,22 @@ export async function offSearch(query: string, page: number, pageSize: number, f
   return { foods: (d.products ?? []).map(offToFood).filter((x): x is ExtFood => !!x), total: d.count ?? 0 };
 }
 
-export async function offByBarcode(code: string, f: typeof fetch = fetch): Promise<ExtFood | null> {
-  const res = await f(`${OFF}/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`, { headers: { 'user-agent': USER_AGENT } });
-  if (!res.ok) return null;
-  const d = (await res.json()) as { product?: OffProduct };
-  return d.product ? offToFood({ ...d.product, code }) : null;
+/** A product by barcode. `known` names a product whose nutrition nobody has added yet. Throws when the source is down. */
+export async function offByBarcode(code: string, f: typeof fetch = fetch): Promise<{ food: ExtFood | null; known?: { name: string } }> {
+  const forms = barcodeForms(code);
+  // Their server pads codes itself; the short US code also needs its long form.
+  for (const c of new Set([forms.find((x) => x.length === 13) ?? code, code])) {
+    const res = await f(`${OFF}/api/v2/product/${encodeURIComponent(c)}.json?fields=${OFF_FIELDS}`, { headers: { 'user-agent': USER_AGENT } });
+    if (res.status === 404) continue;
+    if (!res.ok) throw new Error(`Open Food Facts ${res.status}`);
+    const p = ((await res.json()) as { product?: OffProduct }).product;
+    if (!p) continue;
+    const food = offToFood({ ...p, code: p.code || c });
+    if (food) return { food };
+    const name = (p.product_name || p.generic_name || '').trim(), brand = (p.brands ?? '').split(',')[0].trim();
+    if (name && !isDrinkWithAlcohol(p)) return { food: null, known: { name: brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${name}, ${brand}` : name } };
+  }
+  return { food: null };
 }
 
 // ---------- merging ----------

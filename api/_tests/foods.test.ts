@@ -94,6 +94,28 @@ describe('GET /api/foods', () => {
     expect((await res.json()).food).toMatchObject({ id: 'usda:2345678', source: 'usda-branded' });
   });
 
+  const only = (r: (u: string) => Response) => (async (u: string | URL) => r(String(u))) as unknown as typeof fetch;
+  const scan = async (code: string, f: typeof fetch) => { const res = await foodsHandler(new Request(`https://x.test/api/foods?barcode=${code}`), f); return { d: await res.json(), cache: res.headers.get('cache-control') }; };
+
+  it('says when a source was down instead of "not found", and never keeps that answer', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { d, cache } = await scan('028400090865', only(() => new Response('busy', { status: 503 })));
+    expect(d).toMatchObject({ food: null, unavailable: expect.arrayContaining(['Open Food Facts', 'USDA']) });
+    expect(cache).toBe('no-store');
+    log.mockRestore();
+  });
+
+  it('names a product whose nutrition nobody has listed', async () => {
+    const { d } = await scan('6281007035002', only((u) => (u.includes('nal.usda.gov') ? new Response('{"foods":[]}') : new Response(JSON.stringify({ product: { code: '6281007035002', product_name: 'Laban', brands: 'Almarai', nutriments: {} } })))));
+    expect(d).toMatchObject({ food: null, known: { name: 'Laban, Almarai' } });
+    expect(d.unavailable).toBeUndefined();
+  });
+
+  it('finds a drink whose label leaves protein out', async () => {
+    const { d } = await scan('5449000000996', only((u) => (u.includes('nal.usda.gov') ? new Response('{"foods":[]}') : new Response(JSON.stringify({ product: { code: '5449000000996', product_name: 'Cola', nutriments: { energy_100g: 180, carbohydrates_100g: 10.6, fat_100g: 0 } } })))));
+    expect(d.food.per100).toMatchObject({ kcal: 43, protein: 0, carbs: 10.6 });
+  });
+
   it('rejects bad input', async () => {
     expect((await foodsHandler(new Request('https://x.test/api/foods?q=a'), fakeFetch)).status).toBe(400);
     expect((await foodsHandler(new Request('https://x.test/api/foods?barcode=12'), fakeFetch)).status).toBe(400);
