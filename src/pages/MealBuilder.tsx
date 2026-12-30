@@ -388,7 +388,7 @@ export default function MealBuilder() {
                 <li key={i.food.id} className="px-1 py-3" data-testid="plate-part">
                   <div className="flex items-start gap-2">
                     <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-x-2 text-[17px] font-semibold">{i.name}<AllergyTag food={i.food} />{i.ai && <span className="rounded-full border border-dashed border-silver/60 px-2 text-[11px] font-semibold text-silver">AI estimate</span>}</span>
+                      <span className="flex flex-wrap items-center gap-x-2 text-[17px] font-semibold">{i.name}<AllergyTag food={i.food} />{i.ai && <span className="rounded-full border border-dashed border-silver/60 px-2 text-[12px] font-semibold text-silver">AI estimate</span>}</span>
                       <span className="num block text-[13px] text-silver">{i.food.per100.kcal == null ? 'Calories unknown' : `${fmt((i.food.per100.kcal * i.grams) / 100)} kcal`} · {fmt((i.food.per100.protein * i.grams) / 100, 1)} g protein</span>
                     </span>
                     <button onClick={() => setPicker({ kind: 'swap', swap: i.food.id })} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-silver active:bg-raised" aria-label={`Swap ${i.name}`}><ArrowLeftRight size={17} /></button>

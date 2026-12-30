@@ -1415,7 +1415,7 @@ function ScanHistorySheet({ open, onClose, onAdd, onPlan, onSave }: { open: bool
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15px] font-semibold">{r.dish}</p>
                       <p className="text-[13px] text-silver">{relativeDay(todayKeyOf(r.at))} · {new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ~{fmt(kcal)} kcal · {r.items.length} food{r.items.length > 1 ? 's' : ''}</p>
-                      <span className={cx('mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold', r.status ? 'bg-accent/15 text-accent' : 'bg-raised text-silver')} data-testid="history-status">{scanStatusLabel(r.status)}</span>
+                      <span className={cx('mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold', r.status ? 'bg-accent/15 text-accent' : 'bg-raised text-silver')} data-testid="history-status">{scanStatusLabel(r.status)}</span>
                     </div>
                     <button onClick={() => { removeScan(r.id); setList(scanHistory()); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-dim" aria-label={`Remove ${r.dish} from scan history`}><Trash2 size={15} /></button>
                   </div>

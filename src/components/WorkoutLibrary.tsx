@@ -96,7 +96,7 @@ export function WorkoutLibrary({ extra = [], onOffline }: { extra?: FilterGroup[
             <button onClick={() => { haptic(); setOpen(w.id); }} className="card flex w-full items-center gap-3 p-3 text-left transition active:scale-[.99]">
               <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent"><Dumbbell size={22} /></span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5"><span className="min-w-0 truncate text-[17px] font-bold">{w.name}</span>{w.is_plus && <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent">{plus ? 'PLUS' : <span className="flex items-center gap-1"><Lock size={10} /> PLUS</span>}</span>}</span>
+                <span className="flex items-center gap-1.5"><span className="min-w-0 truncate text-[17px] font-bold">{w.name}</span>{w.is_plus && <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[12px] font-bold text-accent">{plus ? 'PLUS' : <span className="flex items-center gap-1"><Lock size={10} /> PLUS</span>}</span>}</span>
                 <span className="block text-[13px] text-silver">{w.duration_minutes} min · {LEVEL_NAME[w.level]} · {label(PLACES, w.place)}</span>
                 <span className="block text-[13px] text-silver">{label(GOALS, w.goal)} · about {fmt(w.est_kcal)} kcal</span>
               </span>
@@ -377,7 +377,7 @@ export function ExerciseSearchAll({ extra = [] }: { extra?: FilterGroup[] }) {
             <button onClick={() => { haptic(); setOpen(e.id); }} className="flex w-full items-center gap-3 py-2.5 text-left">
               <span className="grid h-[60px] w-[60px] shrink-0 place-items-center overflow-hidden rounded-2xl bg-raised">{e.image_url || e.photo_urls[0] ? <Img src={(e.image_url || e.photo_urls[0])!} className="h-full w-full object-cover" /> : <Dumbbell size={20} className="text-dim" />}</span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5"><span className="min-w-0 truncate font-semibold">{e.name}</span>{e.is_plus && <span className="shrink-0 rounded-full bg-accent/10 px-1.5 text-[11px] font-bold text-accent">PLUS</span>}</span>
+                <span className="flex items-center gap-1.5"><span className="min-w-0 truncate font-semibold">{e.name}</span>{e.is_plus && <span className="shrink-0 rounded-full bg-accent/10 px-1.5 text-[12px] font-bold text-accent">PLUS</span>}</span>
                 <span className="block truncate text-[13px] text-silver">{e.variation ?? (e.primary_muscles.map(cap).join(', ') || cap(e.category))} · {e.equipment ? cap(e.equipment) : 'No equipment'} · {LEVEL_NAME[e.level]}</span>
               </span>
               <ChevronRight size={16} className="shrink-0 text-dim" />

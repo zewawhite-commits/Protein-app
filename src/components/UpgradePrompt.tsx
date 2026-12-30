@@ -66,17 +66,17 @@ export function UpgradePrompt() {
             <div className="pointer-events-none absolute -right-10 bottom-0 h-48 w-48 rounded-full bg-black/20 blur-3xl" />
             <button onClick={close} className="absolute right-4 z-10 grid h-10 w-10 place-items-center rounded-full bg-white/20 text-white backdrop-blur-md" style={{ top: 'max(env(safe-area-inset-top), 1rem)' }} aria-label="Close"><X size={20} /></button>
             <div className="relative flex h-full flex-col items-center justify-end gap-4 px-7 pb-7" style={{ paddingTop: 'calc(max(env(safe-area-inset-top), 1rem) + 3.5rem)' }}>
-              <span className="rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold uppercase tracking-[.16em] text-white backdrop-blur-md">Nutivili Plus</span>
+              <span className="rounded-full bg-white/20 px-3 py-1 text-[12px] font-bold uppercase tracking-[.16em] text-white backdrop-blur-md">Nutivili Plus</span>
               <div className="w-full max-w-[300px] space-y-3">
                 <div className="ml-auto w-[88%] -rotate-[1.5deg] rounded-3xl bg-white px-3.5 py-3 shadow-[0_14px_34px_rgb(0_0_0/.28)]">
-                  <p className="text-[11px] font-bold uppercase tracking-[.12em] text-[#13996B]">Your coach</p>
+                  <p className="text-[12px] font-bold uppercase tracking-[.12em] text-[#13996B]">Your coach</p>
                   <p className="mt-1 text-[13px] leading-snug text-[#18201C]">Protein dipped midweek. Add eggs at breakfast to stay on track.</p>
                 </div>
                 <div className="w-[92%] rotate-1 rounded-3xl bg-white px-3.5 py-3 shadow-[0_14px_34px_rgb(0_0_0/.28)]">
                   <div className="flex items-center gap-3">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#13996B]/10 text-[#13996B]"><Camera size={18} /></span>
                     <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold text-[#18201C]">Plate scanned</span><span className="block text-[13px] leading-tight text-[#6B746F]">640 kcal · 42 g protein</span></span>
-                    <span className="shrink-0 rounded-full bg-[#13996B] px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-white">Unlimited</span>
+                    <span className="shrink-0 rounded-full bg-[#13996B] px-2 py-1 text-[12px] font-bold uppercase tracking-wide text-white">Unlimited</span>
                   </div>
                 </div>
               </div>

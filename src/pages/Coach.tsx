@@ -185,7 +185,7 @@ export default function Coach() {
   return (
     <div className="animate-fade-up">
       <header className="pt-safe flex items-center gap-2 pb-4">
-        <h1 className="tab-title min-w-0 flex-1">Coach {!(paid || freePro) && <span className="ml-1 inline-block rounded-full bg-accent/15 px-2 py-0.5 align-middle text-[11px] font-bold tracking-wide text-accent">PLUS</span>}</h1>
+        <h1 className="tab-title min-w-0 flex-1">Coach {!(paid || freePro) && <span className="ml-1 inline-block rounded-full bg-accent/15 px-2 py-0.5 align-middle text-[12px] font-bold tracking-wide text-accent">PLUS</span>}</h1>
         <span ref={setSlot} className="flex items-center gap-2" />
         <button onClick={() => { haptic(); setCreations(true); }} className="chip !h-11 shrink-0 !bg-surface !px-3.5" data-testid="my-creations-btn" aria-label="My Creations"><FolderOpen size={16} /> Saved</button>
       </header>

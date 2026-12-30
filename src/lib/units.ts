@@ -103,6 +103,8 @@ const GROUP_RULES: [FoodGroup, RegExp][] = [
 ];
 /** Dish words that decide the group wherever they appear ("Chicken curry" is a stew, "Apple juice" a drink). */
 const DISH_FIRST: [FoodGroup, RegExp][] = [
+  // Bread words, but a bag of snacks.
+  ['snacks', /\b(tortilla|pita|bagel|naan) (chips|crisps)\b/i],
   // Spice blends and pastes are measured by the spoon, whatever word comes first ("Suya spice").
   ['sauces', /^(?:(?!\bwith\b)[^,])*?(?:\b(spice blend|spice mix|seasoning|curry powder|curry paste|dry rub|(garam|chaat|tandoori|biryani|sambar) masala|panch phoron|herbes de provence|five-spice|dukkah|harissa paste|ginger garlic paste|chimichurri|niter kibbeh|pepper mix)\b|\bspice\b(?! (cake|bun|bread|cookies?|biscuits?|latte)))/i], // only in the name's head: not "Chicken, rotisserie, original seasoning"
   ['protein_powder', /\b(protein powder|whey|casein|mass gainer|protein isolate)\b/i],

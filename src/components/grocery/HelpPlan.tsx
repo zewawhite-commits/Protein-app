@@ -311,7 +311,7 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
                     <li key={x.id} className="flex items-center gap-2 py-2 text-[14px]">
                       <span className="min-w-0 flex-1"><span className={cx('block truncate font-semibold', x.atHome && 'text-silver line-through')}>{x.name}</span>{x.from && x.from.length > 1 && <span className="block truncate text-[13px] text-dim">For {x.from.length} meals</span>}</span>
                       {x.atHome ? <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[13px] font-semibold text-accent">In pantry ✓</span>
-                        : <span className="num shrink-0 text-right text-[13px]"><span className="block font-semibold">{everyday(x) ?? fmtQty({ qty: toBuy(x), unit: x.unit })}</span>{everyday(x) && <span className="block text-[11px] text-dim">{fmtQty({ qty: toBuy(x), unit: x.unit })}</span>}</span>}
+                        : <span className="num shrink-0 text-right text-[13px]"><span className="block font-semibold">{everyday(x) ?? fmtQty({ qty: toBuy(x), unit: x.unit })}</span>{everyday(x) && <span className="block text-[12px] text-dim">{fmtQty({ qty: toBuy(x), unit: x.unit })}</span>}</span>}
                       <button onClick={() => setRemoved((r) => [...r, x.name])} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-dim" aria-label={`Leave ${x.name} off the list`}><Trash2 size={14} /></button>
                     </li>
                   ))}

@@ -120,7 +120,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
         <p className="text-[13px] font-semibold text-silver">{fromKey(day).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} · planned</p>
         <div className="mt-2 grid grid-cols-4 gap-2 text-center">
           {([['kcal', t.kcal, targets?.kcal], ['Protein', t.protein, goal], ['Carbs', t.carbs, targets?.carbs], ['Fat', t.fat, targets?.fat]] as const).map(([l, v, tg]) => (
-            <div key={l} className="rounded-2xl bg-raised py-2"><p className="num text-[17px] font-extrabold">{fmt(v)}{l === 'kcal' ? '' : 'g'}</p><p className="text-[11px] text-silver">{l}{tg ? ` / ${fmt(tg)}` : ''}</p></div>
+            <div key={l} className="rounded-2xl bg-raised py-2"><p className="num text-[17px] font-extrabold">{fmt(v)}{l === 'kcal' ? '' : 'g'}</p><p className="text-[12px] text-silver">{l}{tg ? ` / ${fmt(tg)}` : ''}</p></div>
           ))}
         </div>
         {pva.hasPlan && (

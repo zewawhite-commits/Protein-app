@@ -1,5 +1,6 @@
 /**
  * GET /api/foods?q=…&page=1&size=20      → packaged, branded, restaurant and generic foods from USDA + Open Food Facts
+ * GET /api/foods?q=…&kind=packaged        → packaged products only
  * GET /api/foods?barcode=5000159407236     → one product by barcode (Open Food Facts, then USDA Branded)
  * GET /api/foods?price=tomatoes&country=GB → recent shop price in that country (shopPrices.ts)
  *
@@ -72,14 +73,17 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
   const page = Math.max(1, Math.min(50, Number(params.get('page')) || 1));
   const size = Math.max(5, Math.min(50, Number(params.get('size')) || 20));
   const want = new Set((params.get('sources') ?? 'usda,off').split(','));
-  const key = `q6:${q.toLowerCase()}|${page}|${size}|${[...want].sort().join(',')}`;
+  const packaged = params.get('kind') === 'packaged';
+  const key = `q6:${q.toLowerCase()}|${page}|${size}|${[...want].sort().join(',')}${packaged ? '|packaged' : ''}`;
   const hit = await cached(db, key).catch(() => null);
   if (hit) return reply(hit);
 
   // Each source gives half a page so both are represented; they run side by side.
   const half = Math.ceil(size / 2);
+  // Waking the sleeping database can use up the first try, so it gets a second one.
+  const ours = () => searchFoodDb(q, page, size, foodDb(f), packaged);
   const [mine, usda, off] = await Promise.allSettled([
-    want.has('db') || want.has('usda') ? searchFoodDb(q, page, size, foodDb(f)) : Promise.resolve(null),
+    want.has('db') || want.has('usda') ? ours().catch(ours) : Promise.resolve(null),
     want.has('usda') ? usdaSearch(q, page, half, f) : Promise.resolve({ foods: [], total: 0 }),
     want.has('off') ? offSearch(q, page, half, f) : Promise.resolve({ foods: [], total: 0 }),
   ]);
@@ -88,20 +92,20 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
   // Our own database (3.6 million foods) first, then anything extra the live sources found.
   const m = mine.status === 'fulfilled' ? mine.value : null;
   // When a live source returns the same food, its copy is used: it carries more nutrients.
-  const live = interleave(u?.foods ?? [], o?.foods ?? []);
+  const live = interleave(u?.foods ?? [], o?.foods ?? []).filter((x) => !packaged || x.kind === 'branded');
   const liveById = new Map(live.map((x) => [x.id, x]));
   let foods = dedupe([...(m?.foods ?? []).map((x) => liveById.get(x.id) ?? x), ...live]);
   // Our database didn't answer (too slow or down): log it and don't save this page as complete.
   const dbFailed = mine.status === 'rejected';
   if (dbFailed) console.error('[foods] our food database did not answer:', String((mine.reason as Error)?.message ?? mine.reason).slice(0, 120));
   const failed = [dbFailed && 'Nutivili food database', !u && want.has('usda') && 'USDA', !o && want.has('off') && 'Open Food Facts'].filter(Boolean) as string[];
-  if (!u && !o && !m?.foods.length) foods = await fromStore(db, q, page, size).catch(() => []);
+  if (!u && !o && !m?.foods.length) foods = (await fromStore(db, q, page, size).catch(() => [])).filter((x) => !packaged || x.kind === 'branded');
   const total = (u?.total ?? 0) + (o?.total ?? 0);
   // Why a source failed (status only, never the key) and whether a USDA key is configured: lets the owner check setup.
   const why = (x: PromiseSettledResult<unknown>) => (x.status === 'rejected' ? String((x.reason as Error)?.message ?? x.reason).slice(0, 60) : undefined);
   const diagnostics = failed.length ? { usdaKey: usdaKeyCheck(), database: why(mine), usda: why(usda), openFoodFacts: why(off) } : undefined;
   const body = { foods, page, size, hasMore: !!m?.hasMore || page * half < Math.max(u?.total ?? 0, o?.total ?? 0), total, unavailable: failed, ...(diagnostics && { diagnostics }), attribution: ATTRIBUTION };
-  // Don't keep a page cached for long if a source was down: try it again soon.
+  // Don't keep a page cached for long if a source was down: try it again soon. Without our own database it isn't kept at all.
   if (!failed.length) await remember(db, key, body, foods).catch(() => undefined);
-  return reply(body, 200, failed.length ? 'public, s-maxage=300' : undefined);
+  return reply(body, 200, dbFailed ? 'no-store' : failed.length ? 'public, s-maxage=300' : undefined);
 }

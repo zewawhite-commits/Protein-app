@@ -42,7 +42,7 @@ export function QuickActions({ dateQuery = '' }: { dateQuery?: string }) {
           <Link key={t.label} to={t.to} onClick={() => haptic()} className="flex flex-col items-center gap-1.5 rounded-2xl py-1.5 text-center transition active:scale-95" data-testid={`shortcut-${t.label.toLowerCase()}`} aria-label={t.count ? `${t.label}, ${t.count} to buy` : t.label}>
             <span className="relative grid h-12 w-12 place-items-center rounded-full bg-surface text-ink" style={{ boxShadow: 'var(--shadow)' }}>
               <t.icon size={20} />
-              {!!t.count && <span className="num absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-bold text-on-primary">{t.count}</span>}
+              {!!t.count && <span className="num absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[12px] font-bold text-on-primary">{t.count}</span>}
             </span>
             <span className="text-[13px] font-semibold leading-tight">{t.label}</span>
           </Link>

@@ -147,7 +147,7 @@ export function NotificationBell() {
           {tabs.map((t) => (
             <button key={t.value} role="tab" aria-selected={view === t.value} onClick={() => { haptic(); setView(t.value); }} className={cx('flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition', view === t.value ? 'bg-accent text-on-primary' : 'bg-raised text-silver')}>
               {t.label}
-              {t.count > 0 && <span className={cx('num grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold', view === t.value ? 'bg-white/25 text-on-primary' : 'bg-primary text-white')}>{t.count}</span>}
+              {t.count > 0 && <span className={cx('num grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] font-bold', view === t.value ? 'bg-white/25 text-on-primary' : 'bg-primary text-white')}>{t.count}</span>}
             </button>
           ))}
         </div>
@@ -171,7 +171,7 @@ export function NotificationBell() {
                       {n.body && <p className="mt-0.5 text-sm text-silver">{n.body}</p>}
                       {n.at && <p className="mt-1 text-xs text-dim">{ago(n.at)}</p>}
                     </div>
-                    {fresh && <span className="mt-0.5 h-fit shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold text-accent" data-testid="notif-new">New</span>}
+                    {fresh && <span className="mt-0.5 h-fit shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[12px] font-bold text-accent" data-testid="notif-new">New</span>}
                   </div>
                 );
                 return (

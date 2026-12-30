@@ -225,7 +225,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
           {r.image && (
             <figure className="-mx-1 mb-3">
               <img src={r.image} alt={r.name} className="max-h-64 w-full rounded-2xl object-cover" />
-              {r.imageCredit && <figcaption className="mt-1 text-[11px] text-dim">Photo: {r.imageCredit}</figcaption>}
+              {r.imageCredit && <figcaption className="mt-1 text-[12px] text-dim">Photo: {r.imageCredit}</figcaption>}
             </figure>
           )}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-silver">
@@ -234,7 +234,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
           </div>
           <div className="mt-4 grid grid-cols-4 gap-2 text-center">
             {([['Calories', per(r.per100.kcal), ''], ['Protein', per(r.per100.protein), 'g'], ['Carbs', per(r.per100.carbs), 'g'], ['Fat', per(r.per100.fat), 'g']] as const).map(([l, v, u]) => (
-              <div key={l} className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{v == null ? '–' : `${fmt(v)}${u}`}</p><p className="text-[11px] text-silver">{l}</p></div>
+              <div key={l} className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{v == null ? '–' : `${fmt(v)}${u}`}</p><p className="text-[12px] text-silver">{l}</p></div>
             ))}
           </div>
           <div className="mt-1.5 flex items-center justify-center gap-3 text-xs text-silver">

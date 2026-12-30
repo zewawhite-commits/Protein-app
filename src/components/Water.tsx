@@ -142,7 +142,7 @@ function WaterTrend({ date }: { date: string }) {
         <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#4AA3DF]/60" style={{ bottom: `${(goal / top) * 100}%` }} />
         {vals.map((v, i) => <div key={days[i]} title={`${fromKey(days[i]).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}: ${fmtMl(v)}`} className={cx('flex-1 rounded-t', v >= goal ? 'bg-[#4AA3DF]' : 'bg-[#4AA3DF]/45')} style={{ height: `${Math.max(v ? 3 : 1, (v / top) * 100)}%` }} />)}
       </div>
-      {span === 7 && <div className="mt-1 flex gap-[3px] text-center text-[11px] text-dim">{days.map((d) => <span key={d} className="flex-1">{fromKey(d).toLocaleDateString(undefined, { weekday: 'narrow' })}</span>)}</div>}
+      {span === 7 && <div className="mt-1 flex gap-[3px] text-center text-[12px] text-dim">{days.map((d) => <span key={d} className="flex-1">{fromKey(d).toLocaleDateString(undefined, { weekday: 'narrow' })}</span>)}</div>}
       <p className="mt-2 text-[13px] text-silver">Average <b className="num text-ink">{fmt(avg / 1000, 1)} L</b> on days you logged · goal reached on <b className="num text-ink">{hit}</b> of {span} days</p>
     </section>
   );

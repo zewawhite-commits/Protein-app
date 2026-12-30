@@ -62,7 +62,7 @@ export default function Recipes() {
         <div className="card divide-y divide-line px-4" data-testid="recipe-tools">
           <Link to="/recipe" className="flex min-h-14 items-center gap-3 font-semibold"><Plus size={19} className="text-accent" /> Create recipe</Link>
           <Link to="/recipe?import=1" className="flex min-h-14 items-center gap-3 font-semibold"><Download size={19} className="text-accent" /> Import from a link</Link>
-          <button onClick={() => { setAdding(false); setParams({ tab: 'ai' }, { replace: true }); }} className="flex min-h-14 w-full items-center gap-3 text-left font-semibold"><ChefHat size={19} className="text-accent" /> Create with AI <span className="ml-auto text-[11px] font-bold text-accent">PLUS</span></button>
+          <button onClick={() => { setAdding(false); setParams({ tab: 'ai' }, { replace: true }); }} className="flex min-h-14 w-full items-center gap-3 text-left font-semibold"><ChefHat size={19} className="text-accent" /> Create with AI <span className="ml-auto text-[12px] font-bold text-accent">PLUS</span></button>
         </div>
       </Sheet>
       <div><Segmented<Tab> full value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[{ value: 'cook', label: 'Recipes' }, { value: 'discover', label: 'Dishes' }, { value: 'mine', label: `My recipes${custom.length + aiSaved.length ? ` (${custom.length + aiSaved.length})` : ''}` }, { value: 'saved', label: `Saved${saved.length + savedCook.length ? ` (${saved.length + savedCook.length})` : ''}` }]} /></div>
@@ -198,7 +198,7 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
       </div>
       <div className="mt-4 grid grid-cols-4 gap-2 text-center">
         {([['Calories', fmt(per(r.food.per100.kcal))], ['Protein', `${fmt(per(r.food.per100.protein))}g`], ['Carbs', `${fmt(per(r.food.per100.carbs))}g`], ['Fat', `${fmt(per(r.food.per100.fat))}g`]] as const).map(([l, v]) => (
-          <div key={l} className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{v}</p><p className="text-[11px] text-silver">{l}</p></div>
+          <div key={l} className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{v}</p><p className="text-[12px] text-silver">{l}</p></div>
         ))}
       </div>
       <div className="mt-3 flex items-center justify-center gap-3" aria-label="Servings">

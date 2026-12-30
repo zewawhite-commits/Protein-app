@@ -31,7 +31,7 @@ export function CoachSnapshot() {
         <div key={c.label} className="min-w-0 px-1.5 text-center">
           <p className="text-[13px] text-silver">{c.label}</p>
           <p className="num truncate text-[17px] font-bold leading-tight">{c.value}</p>
-          {c.sub && <p className="truncate text-[11px] text-dim">{c.sub}</p>}
+          {c.sub && <p className="truncate text-[12px] text-dim">{c.sub}</p>}
         </div>
       ))}
     </section>
@@ -84,7 +84,10 @@ export function CoachHelp({ onAsk, onStart, onPhoto }: { onAsk: (q: string) => v
   return (
     <div className="space-y-5">
       <section>
-        <h2 className="mb-2 text-[17px] font-bold">What would you like help with?</h2>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h2 className="text-[17px] font-bold">What would you like help with?</h2>
+          <button onClick={() => { haptic(); setMore(!more); if (!more) setTimeout(() => document.getElementById('coach-more')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }} aria-expanded={more} className="hit flex shrink-0 items-center gap-1 text-[15px] font-semibold text-accent" data-testid="coach-more-open">{more ? 'Less' : 'More'} <ChevronDown size={17} className={cx('transition', more && 'rotate-180')} /></button>
+        </div>
         <div className="grid grid-cols-2 gap-2.5" data-testid="coach-help">
           {HELP.map((h, i) => (
             <button key={h.id} onClick={() => pick(h.id)} data-testid={`help-${h.id}`}
@@ -96,8 +99,8 @@ export function CoachHelp({ onAsk, onStart, onPhoto }: { onAsk: (q: string) => v
         </div>
       </section>
 
-      {more ? (
-        <section data-testid="coach-more">
+      {more && (
+        <section id="coach-more" className="scroll-mt-6" data-testid="coach-more">
           <h2 className="section-title mb-2">More ideas</h2>
           <div className="flex flex-wrap gap-2">
             {canEditPlan && <button onClick={() => onStart('Change my meal plan: ')} className="chip !bg-surface" data-testid="starter-plan-edit">Change my meal plan</button>}
@@ -105,7 +108,7 @@ export function CoachHelp({ onAsk, onStart, onPhoto }: { onAsk: (q: string) => v
             {MORE.map((m) => <button key={m.title} onClick={() => { haptic(); (m.ask.endsWith(' ') ? onStart : onAsk)(m.ask); }} className="chip !bg-surface"><m.icon size={16} className="text-accent" /> {m.title}</button>)}
           </div>
         </section>
-      ) : <button onClick={() => { haptic(); setMore(true); }} className="flex min-h-11 w-full items-center justify-center gap-1.5 text-[15px] font-semibold text-accent" data-testid="coach-more-open">More ideas <ChevronDown size={17} /></button>}
+      )}
 
       <Sheet open={planning} onClose={() => setPlanning(false)} title="Your meal plan">
       <section data-testid="coach-personalise">

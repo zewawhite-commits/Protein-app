@@ -116,7 +116,7 @@ export default function Messages() {
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
                 <span className={cx('text-[13px]', c.unread && !c.muted ? 'font-semibold text-accent' : 'text-dim')}>{ago(c.last.created_at)}</span>
-                {c.unread > 0 && !c.muted ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-on-primary" data-testid="chat-unread">{c.unread}</span> : <span className="h-5" />}
+                {c.unread > 0 && !c.muted ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[12px] font-bold text-on-primary" data-testid="chat-unread">{c.unread}</span> : <span className="h-5" />}
               </span>
             </button>
           ))}
@@ -262,7 +262,7 @@ function Thread({ other, chat, profile, onBack, preRecipe, prePost }: { other: s
               </button>
               {m.recipe && <div className="w-full max-w-[92%] [&>div]:mx-0"><SharedRecipeCard recipe={m.recipe} /></div>}
               {rs.length > 0 && <span className="mt-0.5 rounded-full bg-surface px-2 py-0.5 text-[13px]" style={{ boxShadow: 'var(--shadow)' }}>{rs.map((r) => r.emoji).join(' ')}</span>}
-              <span className="mt-0.5 px-2 text-[11px] text-dim">
+              <span className="mt-0.5 px-2 text-[12px] text-dim">
                 {m.edited_at ? 'Edited · ' : ''}{new Date(m.created_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
                 {mine && (lastMine || m.pending) && ` · ${status(m)}`}
                 {m.pending === 'failed' && <button onClick={() => { setMsgs((cur) => (cur ?? []).filter((x) => x.id !== m.id)); setText(m.body ?? ''); }} className="ml-1 font-semibold text-accent">Retry</button>}

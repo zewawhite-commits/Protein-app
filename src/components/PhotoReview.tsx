@@ -60,7 +60,7 @@ export function PhotoReview() {
             {items?.map((c) => (
               <button key={c.id} onClick={() => void pick(c)} className="overflow-hidden rounded-2xl bg-raised text-left" title={c.alt ?? ''}>
                 <img src={c.thumb} alt={c.alt ?? ''} loading="lazy" className="aspect-square w-full object-cover" />
-                <span className="line-clamp-2 block px-1.5 py-1 text-[11px] text-silver">{c.source && <b className="uppercase">{c.source} · </b>}{c.alt ?? 'No description'}</span>
+                <span className="line-clamp-2 block px-1.5 py-1 text-[12px] text-silver">{c.source && <b className="uppercase">{c.source} · </b>}{c.alt ?? 'No description'}</span>
               </button>
             ))}
           </div>

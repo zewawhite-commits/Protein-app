@@ -322,7 +322,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           <p className="num text-[28px] font-extrabold leading-none">{n.kcal == null ? '—' : fmt(n.kcal)}<span className="ml-1 text-[15px] font-semibold text-silver">kcal</span></p>
           <p className="num text-[13px] font-medium text-silver">for {fmt(g)} g</p>
         </div>
-        <p className="mt-2 text-[11px] font-bold uppercase tracking-wide text-silver">Macros</p>
+        <p className="mt-2 text-[12px] font-bold uppercase tracking-wide text-silver">Macros</p>
         <div className="mt-1 flex gap-3 text-[14px]">
           {([['Protein', n.protein, 'protein'], ['Carbs', n.carbs, 'carbs'], ['Fat', n.fat, 'fat']] as const).map(([l, v, c]) => (
             <span key={l} className="flex items-center gap-1.5"><span className={cx('h-2 w-2 rounded-full', MACRO_COLOR[c])} /><b className="num">{v == null ? '—' : fmt(v, v < 10 ? 1 : 0)} g</b><span className="text-silver">{l.toLowerCase()}</span></span>
@@ -363,9 +363,9 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           </div>
         )}
         {/* 1. Pick a unit: only the ones that fit this kind of food, then weight. */}
-        <div className="mb-1 flex items-center justify-between px-1">
-          <span className="text-[14px] font-semibold">How would you like to measure it?</span>
-          <span className="text-[13px] text-dim">{GROUP_NAMES[groupOf(food)]}</span>
+        <div className="mb-1 flex items-center justify-between gap-3 px-1">
+          <span className="text-[14px] font-semibold">Measure in</span>
+          <span className="text-right text-[13px] text-dim">{GROUP_NAMES[groupOf(food)]}</span>
         </div>
         <div className="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 no-scrollbar" role="radiogroup" aria-label="Unit">
           {weightChip(weightUnits[0])}

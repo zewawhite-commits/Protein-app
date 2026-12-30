@@ -788,14 +788,14 @@ function ScanPreview() {
         <div className="flex -space-x-3">{['Chicken breast, grilled', 'Rice, white, cooked', 'Salad, mixed'].map((n) => <FoodVisual key={n} name={n} size={76} className="!rounded-full ring-4 ring-raised" />)}</div>
       </div>
       <div className="px-1.5 pb-2 pt-3">
-        <p className="text-[11px] font-semibold text-silver">Example</p>
+        <p className="text-[12px] font-semibold text-silver">Example</p>
         <p className="text-[14px] font-extrabold leading-tight">Grilled chicken with rice and salad</p>
         <div className="mt-2 grid grid-cols-2 gap-1.5">
           {([['Calories', fmt(t.kcal), Flame], ['Carbs', `${fmt(t.carbs)}g`, Wheat], ['Protein', `${fmt(t.protein)}g`, Drumstick], ['Fat', `${fmt(t.fat)}g`, Droplet]] as const).map(([l, v, Icon]) => (
-            <div key={l} className="flex items-center gap-1.5 rounded-xl bg-raised px-2 py-1.5"><Icon size={13} className="text-silver" /><span><span className="block text-[11px] text-silver">{l}</span><span className="num block text-[13px] font-bold">{db ? v : '…'}</span></span></div>
+            <div key={l} className="flex items-center gap-1.5 rounded-xl bg-raised px-2 py-1.5"><Icon size={13} className="text-silver" /><span><span className="block text-[12px] text-silver">{l}</span><span className="num block text-[13px] font-bold">{db ? v : '…'}</span></span></div>
           ))}
         </div>
-        <div className="mt-2 flex gap-1.5"><span className="flex-1 rounded-full border border-line py-1.5 text-center text-[11px] font-semibold">Fix results</span><span className="flex-1 rounded-full bg-ink py-1.5 text-center text-[11px] font-semibold text-bg">Done</span></div>
+        <div className="mt-2 flex gap-1.5"><span className="flex-1 rounded-full border border-line py-1.5 text-center text-[12px] font-semibold">Fix results</span><span className="flex-1 rounded-full bg-ink py-1.5 text-center text-[12px] font-semibold text-bg">Done</span></div>
       </div>
     </div>
   );

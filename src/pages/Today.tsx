@@ -209,7 +209,7 @@ function HeroCard({ totals, goal, targets, burned = 0, addBurned }: { totals: To
         <Gauge pct={pct} over={over} hasGoal={!!targets} />
         <div className="absolute inset-x-0 bottom-0 text-center">
           <CountUp value={showLeft ? Math.abs(Math.round(kcalLeft)) : Math.round(totals.kcal)} className={cx('num font-extrabold leading-none', Math.abs(kcalLeft) >= 10000 ? 'text-[22px]' : 'text-[28px]')} />
-          <p className="text-[11px] font-semibold opacity-90">{showLeft ? (over ? `${unitWord} over` : `${unitWord} left`) : `${unitWord} eaten`}</p>
+          <p className="text-[12px] font-semibold opacity-90">{showLeft ? (over ? `${unitWord} over` : `${unitWord} left`) : `${unitWord} eaten`}</p>
         </div>
       </div>
       {targets ? (
@@ -546,8 +546,8 @@ function Greeting({ name }: { name?: string }) {
   return (
     <div className="mt-4 flex items-center justify-between gap-3" data-testid="home-greeting">
       <div className="min-w-0">
-        <p className="page-title">{hello}{first ? `, ${first}` : ''}</p>
-              </div>
+        <h1 className="page-title">{hello}{first ? `, ${first}` : ''}</h1>
+      </div>
       <ColourDots />
     </div>
   );

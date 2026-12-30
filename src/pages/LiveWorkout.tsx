@@ -252,7 +252,7 @@ function Active({ w }: { w: ActiveWorkout }) {
               <div className="flex items-start gap-2">
                 {e.group && <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-bold text-white" title="Superset">{e.group}</span>}
                 <button onClick={() => setGuideFor({ name: e.name, key: e.key })} className="min-w-0 flex-1 text-left">
-                  {e.block && e.block !== 'main' && <p className="text-[11px] font-bold uppercase tracking-wide text-silver">{e.block === 'warm_up' ? 'Warm-up' : 'Cool-down'}</p>}
+                  {e.block && e.block !== 'main' && <p className="text-[12px] font-bold uppercase tracking-wide text-silver">{e.block === 'warm_up' ? 'Warm-up' : 'Cool-down'}</p>}
                   <p className="truncate text-[17px] font-bold text-accent">{e.name}</p>
                   <p className="text-xs text-silver">{[e.muscle, CATEGORY_LABEL[e.kind], e.tempo && `tempo ${e.tempo}`, e.rest != null && (e.rest ? `rest ${e.rest} s` : e.group ? 'no rest — next exercise' : '')].filter(Boolean).join(' · ')} · tap for how-to</p>
                 </button>
@@ -280,7 +280,7 @@ function Active({ w }: { w: ActiveWorkout }) {
                 </div>
               ) : (
                 <div className="mt-3">
-                  <div className="grid grid-cols-[2rem_1fr_4.2rem_4.2rem_2.5rem] gap-2 px-1 text-[11px] font-bold uppercase tracking-wide text-dim">
+                  <div className="grid grid-cols-[2rem_1fr_4.2rem_4.2rem_2.5rem] gap-2 px-1 text-[12px] font-bold uppercase tracking-wide text-dim">
                     <span>Set</span><span>Previous</span><span>{e.kind === 'time' ? 'Kg' : 'Kg'}</span><span>{e.kind === 'time' ? 'Secs' : 'Reps'}</span><span />
                   </div>
                   {e.sets.map((s, j) => {
@@ -292,7 +292,7 @@ function Active({ w }: { w: ActiveWorkout }) {
                       <div key={j}>
                       <div className={cx('mt-1.5 grid grid-cols-[2rem_1fr_4.2rem_4.2rem_2.5rem] items-center gap-2 rounded-xl px-1 py-1', s.done && 'bg-accent/10', on && !s.done && 'ring-2 ring-accent')}>
                         <button onClick={() => { haptic(); setFor({ type: nextSetType(s.type) }); }} aria-label={`Set ${j + 1} type: ${SET_TYPES[s.type ?? 'working'].label}. Tap to change`} title="Tap: warm-up, drop set, to failure"
-                          className={cx('num h-8 rounded-lg text-sm font-bold', s.type && s.type !== 'working' ? 'bg-accent/15 text-accent' : '')}>{s.type && s.type !== 'working' ? SET_TYPES[s.type].short : n}{s.side ? <span className="text-[11px]">{s.side === 'left' ? 'L' : 'R'}</span> : null}</button>
+                          className={cx('num h-8 rounded-lg text-sm font-bold', s.type && s.type !== 'working' ? 'bg-accent/15 text-accent' : '')}>{s.type && s.type !== 'working' ? SET_TYPES[s.type].short : n}{s.side ? <span className="text-[12px]">{s.side === 'left' ? 'L' : 'R'}</span> : null}</button>
                         <span className="num truncate text-xs text-silver">{p ? (p.seconds ? `${p.seconds}s` : `${p.weightKg ? `${p.weightKg}×` : ''}${p.reps ?? '–'}`) : '—'}</span>
                         <input inputMode="decimal" aria-label={`Set ${j + 1} kg`} value={s.weightKg ?? ''} placeholder={p?.weightKg ? String(p.weightKg) : '–'} onChange={(x) => update(e.key, (y) => ({ ...y, sets: y.sets.map((z, k) => (k === j ? { ...z, weightKg: Number(x.target.value.replace(',', '.')) || undefined } : z)) }))} className="field !h-9 !px-2 text-center" />
                         {e.kind === 'time'
@@ -302,13 +302,13 @@ function Active({ w }: { w: ActiveWorkout }) {
                       </div>
                       {details[e.key] && (
                         <div className="ml-[2.5rem] mt-1 grid grid-cols-3 gap-1.5" data-testid="set-details">
-                          <label className="rounded-lg bg-raised px-2 py-1 text-[11px] font-semibold text-silver">RPE
+                          <label className="rounded-lg bg-raised px-2 py-1 text-[12px] font-semibold text-silver">RPE
                             <select value={s.rpe ?? ''} onChange={(x) => setFor({ rpe: Number(x.target.value) || undefined })} aria-label={`Set ${j + 1} RPE`} className="block w-full bg-transparent text-[14px] font-bold text-ink outline-none"><option value="">–</option>{[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => <option key={v} value={v}>{v}</option>)}</select>
                           </label>
-                          <label className="rounded-lg bg-raised px-2 py-1 text-[11px] font-semibold text-silver">Reps left
+                          <label className="rounded-lg bg-raised px-2 py-1 text-[12px] font-semibold text-silver">Reps left
                             <select value={s.rir ?? ''} onChange={(x) => setFor({ rir: x.target.value === '' ? undefined : Number(x.target.value) })} aria-label={`Set ${j + 1} reps in reserve`} className="block w-full bg-transparent text-[14px] font-bold text-ink outline-none"><option value="">–</option>{[0, 1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}</select>
                           </label>
-                          <label className="rounded-lg bg-raised px-2 py-1 text-[11px] font-semibold text-silver">Assist kg
+                          <label className="rounded-lg bg-raised px-2 py-1 text-[12px] font-semibold text-silver">Assist kg
                             <input inputMode="decimal" value={s.assistKg ?? ''} placeholder="–" onChange={(x) => setFor({ assistKg: Number(x.target.value.replace(',', '.')) || undefined })} aria-label={`Set ${j + 1} assistance kg`} className="block w-full bg-transparent text-[14px] font-bold text-ink outline-none" />
                           </label>
                           <input value={s.note ?? ''} onChange={(x) => setFor({ note: x.target.value.slice(0, 100) || undefined })} placeholder="Set note" aria-label={`Set ${j + 1} note`} className="col-span-3 rounded-lg bg-raised px-2 py-1.5 text-[13px] outline-none" />

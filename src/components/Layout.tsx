@@ -27,6 +27,21 @@ export function Layout() {
   const day = new URLSearchParams(loc.search).get('date');
   const q = day ? `?date=${day}` : '';
   const [menu, setMenu] = useState(false);
+  // The + tucks away while you scroll down, so it isn't in the way, and comes back when you stop or scroll up.
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    setTucked(false);
+    let last = window.scrollY;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const on = () => {
+      const y = window.scrollY;
+      clearTimeout(idle);
+      idle = setTimeout(() => setTucked(false), 700);
+      if (y < 24) { setTucked(false); last = y; } else if (Math.abs(y - last) > 10) { setTucked(y > last); last = y; }
+    };
+    window.addEventListener('scroll', on, { passive: true });
+    return () => { clearTimeout(idle); window.removeEventListener('scroll', on); };
+  }, [loc.pathname]);
   // A new screen starts at the top (going back still restores where you were, via the browser).
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   return (
@@ -68,13 +83,14 @@ export function Layout() {
       >
         <div className="card relative flex h-[68px] flex-1 items-center justify-around !rounded-full px-1">
           {/* Raised arch in the bar's own colour, holding the + above Coach. */}
-          <svg aria-hidden width="140" height="68" viewBox="0 0 140 68" className="nav-arch pointer-events-none absolute left-1/2 -translate-x-1/2" style={{ bottom: 'calc(100% - 1px)' }}>
+          <svg aria-hidden width="140" height="68" viewBox="0 0 140 68" className={cx('nav-arch pointer-events-none absolute left-1/2 -translate-x-1/2 transition duration-200', tucked && 'translate-y-6 opacity-0')} style={{ bottom: 'calc(100% - 1px)' }}>
             <path d="M0 68 L24.8 68 A12 12 0 0 0 35.9 51.35 A37 37 0 1 1 104.1 51.35 A12 12 0 0 0 115.2 68 L140 68 Z" fill="rgb(var(--surface))" />
             <path d="M24.8 68 A12 12 0 0 0 35.9 51.35 A37 37 0 1 1 104.1 51.35 A12 12 0 0 0 115.2 68" fill="none" className="nav-arch-edge" strokeWidth="1" />
           </svg>
           <button
             onClick={() => setMenu(true)}
-            className="absolute left-1/2 grid h-[58px] w-[58px] -translate-x-1/2 place-items-center rounded-full bg-primary text-on-primary transition active:scale-95"
+            onFocus={() => setTucked(false)}
+            className={cx('absolute left-1/2 grid h-[58px] w-[58px] -translate-x-1/2 place-items-center rounded-full bg-primary text-on-primary transition duration-200 active:scale-95', tucked && 'pointer-events-none translate-y-10 scale-50 opacity-0')}
             style={{ bottom: 'calc(100% + 2px)', boxShadow: '0 10px 26px -8px rgb(var(--primary) / 0.55)' }}
             aria-label="Log food"
             data-testid="nav-plus"
@@ -88,7 +104,7 @@ export function Layout() {
               end={t.to === '/'}
               data-testid={`nav-${t.label.toLowerCase()}`}
               // Coach sits under the raised +: nudged lower so it has room to breathe.
-              className={({ isActive }) => cx('flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition min-[380px]:text-[13px]', t.to === '/coach' && 'translate-y-[6px]', isActive ? 'text-ink' : 'text-dim')}
+              className={({ isActive }) => cx('flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[12px] font-semibold transition min-[380px]:text-[13px]', t.to === '/coach' && 'translate-y-[6px]', isActive ? 'text-ink' : 'text-dim')}
             >
               {({ isActive }) => (
                 <>

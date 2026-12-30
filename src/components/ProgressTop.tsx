@@ -63,7 +63,7 @@ export function WeightAndStreak() {
           <div className="mt-2 grid grid-cols-7 gap-1">
             {week.map((d) => (
               <div key={d} className="flex flex-col items-center gap-1">
-                <span className="text-[11px] font-semibold text-dim">{fromKey(d).toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
+                <span className="text-[12px] font-semibold text-dim">{fromKey(d).toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
                 <span className={cx('h-3.5 w-3.5 rounded-full', days.has(d) ? 'bg-[rgb(var(--carbs))]' : 'bg-raised')} />
               </div>
             ))}
@@ -185,7 +185,7 @@ export function WeightChart() {
         <div className="relative mt-3">
           {a && (
             <div className="num pointer-events-none absolute z-10 -translate-x-1/2 rounded-xl bg-primary px-2.5 py-1.5 text-center text-xs font-bold text-on-primary" style={{ left: `${(x(a.date) / W) * 100}%`, top: 0 }}>
-              {fmt(fromKg(a.kg, unit), 1)} {unit}<span className="block text-[11px] font-medium opacity-70">{formatDay(a.date, { day: 'numeric', month: 'short' })}</span>
+              {fmt(fromKg(a.kg, unit), 1)} {unit}<span className="block text-[12px] font-medium opacity-70">{formatDay(a.date, { day: 'numeric', month: 'short' })}</span>
             </div>
           )}
           <svg viewBox={`0 0 ${W} ${H}`} className="w-full" onMouseLeave={() => setActive(null)}>

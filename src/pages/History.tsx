@@ -515,7 +515,7 @@ function DayPhoto({ photoId, label, onClick }: { photoId: string; label: string;
   const inner = (
     <span className="relative block h-24 w-20 overflow-hidden rounded-2xl bg-raised">
       {url && <img src={url} alt="" className="h-full w-full object-cover" />}
-      <span className="absolute inset-x-1 bottom-1 truncate rounded-full bg-black/50 px-1.5 text-center text-[11px] font-semibold text-white">{label}</span>
+      <span className="absolute inset-x-1 bottom-1 truncate rounded-full bg-black/50 px-1.5 text-center text-[12px] font-semibold text-white">{label}</span>
     </span>
   );
   return onClick ? <button onClick={onClick} className="shrink-0" aria-label={`${label} photo`}>{inner}</button> : inner;
@@ -674,8 +674,8 @@ function Days({ query, onOpen }: { query: string; onOpen: (d: string) => void })
                           <p className="num text-[13px] text-dim">{mealsN} meal{mealsN === 1 ? '' : 's'} · {STATUS_LABEL[d.status]}{d.photos ? ` · ${d.photos} photo${d.photos === 1 ? '' : 's'}` : ''}</p>
                         </div>
                         <div className="shrink-0 text-right">
-                          <p className="num text-[17px] font-bold leading-none">{fmt(d.t.kcal)}<span className="text-[11px] text-silver"> kcal</span></p>
-                          <p className="num mt-1 text-[11px] font-semibold leading-snug text-silver"><span className="text-accent">{fmt(d.t.protein)}g protein</span><br />{fmt(d.t.carbs)}g carbs · {fmt(d.t.fat)}g fat</p>
+                          <p className="num text-[17px] font-bold leading-none">{fmt(d.t.kcal)}<span className="text-[12px] text-silver"> kcal</span></p>
+                          <p className="num mt-1 text-[12px] font-semibold leading-snug text-silver"><span className="text-accent">{fmt(d.t.protein)}g protein</span><br />{fmt(d.t.carbs)}g carbs · {fmt(d.t.fat)}g fat</p>
                         </div>
                       </button>
                     );
@@ -787,7 +787,7 @@ function ProgressTile({ photoId, date, kg }: { photoId: string; date: string; kg
   return (
     <span className="relative block aspect-[3/4] overflow-hidden rounded-2xl bg-raised">
       {url && <img src={url} alt={`Progress photo, ${date}`} className="h-full w-full object-cover" />}
-      <span className="absolute inset-x-1 bottom-1 truncate rounded-full bg-black/50 px-1.5 text-center text-[11px] font-semibold text-white">{formatDay(date, { day: 'numeric', month: 'short' })}{kg ? ` · ${kg} kg` : ''}</span>
+      <span className="absolute inset-x-1 bottom-1 truncate rounded-full bg-black/50 px-1.5 text-center text-[12px] font-semibold text-white">{formatDay(date, { day: 'numeric', month: 'short' })}{kg ? ` · ${kg} kg` : ''}</span>
     </span>
   );
 }
@@ -799,7 +799,7 @@ function PhotoTile({ entry, onClick }: { entry: LogEntry; onClick: () => void })
   return (
     <button onClick={onClick} className="group relative aspect-[4/5] overflow-hidden rounded-3xl bg-raised" data-testid="photo-tile">
       {url && <img src={url} alt={entry.food.name} className="h-full w-full object-cover transition group-hover:scale-105" />}
-      <span className="absolute left-2 top-2 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-md">{mealLabel(entry.meal)}{entry.time ? ` · ${entry.time}` : ''}</span>
+      <span className="absolute left-2 top-2 rounded-full bg-black/45 px-2 py-0.5 text-[12px] font-semibold text-white backdrop-blur-md">{mealLabel(entry.meal)}{entry.time ? ` · ${entry.time}` : ''}</span>
       <div className="absolute inset-x-2 bottom-2 rounded-2xl bg-black/45 p-2.5 text-left text-white backdrop-blur-md">
         <p className="truncate text-xs font-semibold">{only ? (entry.note && entry.note !== 'Photo diary' ? entry.note : 'Meal photo') : splitName(entry.food.name).title}</p>
         <p className="num mt-0.5 text-[13px] font-semibold opacity-80">{only ? 'Photo only · not counted' : `${n.kcal == null ? '—' : fmt(n.kcal)} kcal · ${fmt(n.protein, 1)}g protein`}</p>
@@ -885,7 +885,7 @@ function RepeatSheet({ open, onClose, title, from, count, onConfirm }: { open: b
           {days.map((d) => (
             <button key={d} onClick={() => toggle(d)} aria-pressed={picked.includes(d)} className={cx('chip !h-12 flex-col !gap-0 !px-2 text-[13px]', picked.includes(d) && 'chip-on')} data-testid={`repeat-${d}`}>
               <span className="font-semibold">{d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : d === addDays(today, -1) ? 'Yesterday' : fromKey(d).toLocaleDateString(undefined, { weekday: 'short' })}</span>
-              <span className="text-[11px] opacity-80">{fromKey(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
+              <span className="text-[12px] opacity-80">{fromKey(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
             </button>
           ))}
         </div>

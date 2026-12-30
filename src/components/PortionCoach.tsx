@@ -106,7 +106,7 @@ export function PortionCoach({ plan, onApply, applied }: { plan: PortionPlan; on
                 return (
                   <div key={l} className="rounded-2xl bg-raised py-2.5">
                     <p className="num text-[17px] font-extrabold">{fmt(plan.after[k])}{u}</p>
-                    <p className="text-[11px] text-silver">{l} {Math.abs(d) >= 1 && <span className="num">({d > 0 ? '+' : '−'}{fmt(Math.abs(d))})</span>}</p>
+                    <p className="text-[12px] text-silver">{l} {Math.abs(d) >= 1 && <span className="num">({d > 0 ? '+' : '−'}{fmt(Math.abs(d))})</span>}</p>
                   </div>
                 );
               })}

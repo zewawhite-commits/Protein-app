@@ -54,7 +54,7 @@ export function GroupChat({ groupId, me }: { groupId: string; me?: string }) {
                   <p className={cx('inline-block whitespace-pre-wrap rounded-3xl px-4 py-2.5 text-left text-[15px]', mine ? 'rounded-br-md bg-primary text-on-primary' : 'rounded-bl-md bg-surface')} style={mine ? undefined : { boxShadow: 'var(--shadow)' }}>
                     {m.body}
                   </p>
-                  <p className="mt-0.5 px-1 text-[11px] font-medium text-dim">{time(m.created_at)}</p>
+                  <p className="mt-0.5 px-1 text-[12px] font-medium text-dim">{time(m.created_at)}</p>
                 </div>
               </div>
             );

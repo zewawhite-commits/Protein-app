@@ -112,7 +112,7 @@ function Line({ pts, label, invert = false }: { pts: { date: string; v: number }
   const a = active != null ? pts[active] : null;
   return (
     <div className="relative">
-      {a && <div className="num pointer-events-none absolute z-10 -translate-x-1/2 rounded-xl bg-primary px-2.5 py-1.5 text-center text-xs font-bold text-on-primary" style={{ left: `${(x(active!) / W) * 100}%`, top: 0 }}>{label(a.v)}<span className="block text-[11px] font-medium opacity-70">{formatDay(a.date, { day: 'numeric', month: 'short' })}</span></div>}
+      {a && <div className="num pointer-events-none absolute z-10 -translate-x-1/2 rounded-xl bg-primary px-2.5 py-1.5 text-center text-xs font-bold text-on-primary" style={{ left: `${(x(active!) / W) * 100}%`, top: 0 }}>{label(a.v)}<span className="block text-[12px] font-medium opacity-70">{formatDay(a.date, { day: 'numeric', month: 'short' })}</span></div>}
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" onMouseLeave={() => setActive(null)} role="img" aria-label="Progress chart">
         {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={P} x2={W - P} y1={P + f * (H - 2 * P)} y2={P + f * (H - 2 * P)} stroke="rgb(var(--line))" strokeDasharray="3 4" />)}
         <path d={d} fill="none" stroke="rgb(var(--accent))" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
@@ -153,9 +153,9 @@ export function ExerciseProgress() {
               <div className="mt-3">
                 <Line pts={strength.map((p) => ({ date: p.date, v: p.e1rm }))} label={(v) => `~${fmt(v, 1)} kg 1RM`} />
                 <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-2xl bg-raised py-2"><p className="num font-extrabold">{fmt(Math.max(...strength.map((p) => p.e1rm)), 1)} kg</p><p className="text-[11px] text-silver">best est. 1RM</p></div>
-                  <div className="rounded-2xl bg-raised py-2"><p className="num font-extrabold">{strength.at(-1)!.kg} × {strength.at(-1)!.reps}</p><p className="text-[11px] text-silver">last best set</p></div>
-                  <div className="rounded-2xl bg-raised py-2"><p className="num font-extrabold">{fmt(strength.at(-1)!.volume)} kg</p><p className="text-[11px] text-silver">last volume</p></div>
+                  <div className="rounded-2xl bg-raised py-2"><p className="num font-extrabold">{fmt(Math.max(...strength.map((p) => p.e1rm)), 1)} kg</p><p className="text-[12px] text-silver">best est. 1RM</p></div>
+                  <div className="rounded-2xl bg-raised py-2"><p className="num font-extrabold">{strength.at(-1)!.kg} × {strength.at(-1)!.reps}</p><p className="text-[12px] text-silver">last best set</p></div>
+                  <div className="rounded-2xl bg-raised py-2"><p className="num font-extrabold">{fmt(strength.at(-1)!.volume)} kg</p><p className="text-[12px] text-silver">last volume</p></div>
                 </div>
                 <p className="mt-2 text-xs text-dim">1RM is estimated from your best set each time (Epley formula). Warm-up and assisted sets aren’t counted.</p>
               </div>
@@ -172,12 +172,12 @@ export function ExerciseProgress() {
         <div className="mt-3">
           <p className="text-[13px] font-semibold">Workouts per week</p>
           <div className="mt-1 flex h-16 items-end gap-1.5" role="img" aria-label={`Workouts per week, last 8 weeks: ${weeks.join(', ')}`}>
-            {weeks.map((n, i) => <div key={i} className="flex flex-1 flex-col items-center gap-1"><div className={cx('w-full rounded-md', n ? 'bg-accent' : 'bg-raised')} style={{ height: `${Math.max(6, (n / Math.max(1, ...weeks)) * 48)}px` }} /><span className="num text-[11px] text-silver">{n}</span></div>)}
+            {weeks.map((n, i) => <div key={i} className="flex flex-1 flex-col items-center gap-1"><div className={cx('w-full rounded-md', n ? 'bg-accent' : 'bg-raised')} style={{ height: `${Math.max(6, (n / Math.max(1, ...weeks)) * 48)}px` }} /><span className="num text-[12px] text-silver">{n}</span></div>)}
           </div>
           <p className="mt-3 text-[13px] font-semibold">Working sets per muscle group (last 6 weeks)</p>
           {muscles.rows.length === 0 ? <p className="text-sm text-silver">Nothing logged in the last 6 weeks.</p> : (
             <table className="mt-1 w-full text-[13px]">
-              <thead><tr className="text-left text-[11px] text-dim"><th className="font-semibold">Muscle</th>{muscles.weeks.map((w) => <th key={w} className="text-center font-semibold">{formatDay(w, { day: 'numeric', month: 'numeric' })}</th>)}</tr></thead>
+              <thead><tr className="text-left text-[12px] text-dim"><th className="font-semibold">Muscle</th>{muscles.weeks.map((w) => <th key={w} className="text-center font-semibold">{formatDay(w, { day: 'numeric', month: 'numeric' })}</th>)}</tr></thead>
               <tbody>{muscles.rows.slice(0, 12).map((r) => (
                 <tr key={r.muscle}><td className="py-0.5 pr-2">{r.muscle}</td>{r.sets.map((n, i) => <td key={i} className="py-0.5 text-center"><span className="num inline-block min-w-[1.6rem] rounded-md px-1" style={{ background: n ? `rgb(var(--accent) / ${0.12 + 0.6 * (n / maxSets)})` : undefined, color: n / maxSets > 0.6 ? 'white' : undefined }}>{n || '·'}</span></td>)}</tr>
               ))}</tbody>

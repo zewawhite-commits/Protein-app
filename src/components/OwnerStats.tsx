@@ -98,7 +98,7 @@ export function OwnerStats() {
                 <div key={l}>
                   <p className="num text-[22px] font-extrabold leading-none">{pct(r.rate)}</p>
                   <p className="mt-1 text-[13px] font-semibold">{l}</p>
-                  <p className="text-[11px] text-silver">{r.eligible ? `${r.returned} of ${r.eligible} · ${w}` : 'not enough time yet'}</p>
+                  <p className="text-[12px] text-silver">{r.eligible ? `${r.returned} of ${r.eligible} · ${w}` : 'not enough time yet'}</p>
                 </div>
               ))}
             </div>

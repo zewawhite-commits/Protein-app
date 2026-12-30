@@ -6,7 +6,7 @@ import { AllergyTag, useAvoid } from '@/components/Allergy';
 import { foodAllergens } from '@/lib/allergens';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
-import { Bookmark, BookOpen, Camera, ChevronDown, Globe2, Heart, Layers, Loader2, Mic, Pencil, ScanBarcode, ScanText, Search, Share2, X, Plus } from 'lucide-react';
+import { Bookmark, BookOpen, Camera, ChevronDown, Globe2, Heart, Layers, Loader2, Mic, Package, Pencil, ScanBarcode, ScanText, Search, Share2, X, Plus } from 'lucide-react';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { haptic, tappedTwice, toast } from '@/components/fx';
 import { useAllFoods, useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks';
@@ -25,14 +25,14 @@ import { WorldFoods } from '@/components/WorldFoods';
 import { VoiceSheet, canUseVoice } from '@/components/VoiceSheet';
 import { SavedMealsList } from '@/components/SavedMeals';
 import { QuickCalories } from '@/components/QuickCalories';
-import { Sheet, StateBadge, cx, fmt } from '@/components/ui';
+import { Segmented, Sheet, StateBadge, cx, fmt } from '@/components/ui';
 import { CookBook } from '@/components/CookBook';
 import { AboutFoodData, FilterBar, NO_FILTERS, applyFilters, applySort, filterCount, type Filters, type SortBy } from '@/components/SearchFilters';
 
 type Sort = 'recent' | 'az' | 'used';
 
-type Tab = 'picks' | 'recent' | 'favs' | 'saved' | 'myfoods' | 'custom';
-const TABS: [Tab, string][] = [['recent', 'Recent'], ['picks', 'Popular'], ['favs', 'Favourites'], ['myfoods', 'My foods'], ['custom', 'My recipes'], ['saved', 'Saved meals']];
+type Tab = 'picks' | 'packaged' | 'recent' | 'favs' | 'saved' | 'myfoods' | 'custom';
+const TABS: [Tab, string][] = [['recent', 'Recent'], ['picks', 'Popular'], ['packaged', 'Packaged'], ['favs', 'Favourites'], ['myfoods', 'My foods'], ['custom', 'My recipes'], ['saved', 'Saved meals']];
 
 export default function AddFood() {
   const [quickAdd, setQuickAdd] = useState(false);
@@ -66,6 +66,7 @@ export default function AddFood() {
   // Several foods for one meal: stay here after adding, with a Done bar, instead of jumping back each time.
   const [added, setAdded] = useState<{ count: number; meal?: Meal }>({ count: 0 });
   const searching = !!dq.trim();
+  const packaged = tab === 'packaged';
 
   // Start at the top, not where the screen before was scrolled to.
   useEffect(() => { window.scrollTo(0, 0); }, []);
@@ -171,8 +172,9 @@ export default function AddFood() {
           )}
         </div>
         {searching ? (
-          <div className="mt-3">
-            <FilterBar pool={results} filters={filters} setFilters={setFilters} diet={plantOnly} setDiet={setPlantOnly} sort={sortBy} setSort={setSortBy} />
+          <div className="mt-3 space-y-3">
+            <Segmented full value={packaged ? 'packaged' : 'foods'} onChange={(v) => setTab(v === 'packaged' ? 'packaged' : 'picks')} options={[{ value: 'foods', label: 'Foods and dishes' }, { value: 'packaged', label: 'Packaged' }]} />
+            {!packaged && <FilterBar pool={results} filters={filters} setFilters={setFilters} diet={plantOnly} setDiet={setPlantOnly} sort={sortBy} setSort={setSortBy} />}
           </div>
         ) : null}
       </div>
@@ -198,6 +200,8 @@ export default function AddFood() {
 
       {!searching && !photoId && tab === 'recent' && <Usuals date={date} onDone={back} />}
 
+      {!searching && packaged && <PackagedPicks date={date} onSearch={(v) => { setQ(v); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
+
       {!searching && !photoId && tab === 'picks' && <WorldFoods onSearch={(v) => { setQ(v); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
 
       {error && <p className="card p-4 text-sm font-medium text-danger">{error}</p>}
@@ -216,7 +220,7 @@ export default function AddFood() {
           <button onClick={() => setCreating(true)} className="chip" data-testid="create-food-card"><Plus size={15} /> Create a food</button>
         </div>
       )}
-      {searching && plantOnly !== 'all' && (
+      {searching && !packaged && plantOnly !== 'all' && (
         <p className="mb-2 px-1 text-[13px] text-silver" data-testid="diet-note">
           {searching && hiddenByDiet.length > 0
             ? showHidden
@@ -225,14 +229,14 @@ export default function AddFood() {
             : <>Showing {plantOnly} foods only. <Link to="/settings?s=diet" className="font-semibold text-accent">Change your dietary preference in Settings.</Link></>}
         </p>
       )}
-      {searching && hiddenByAllergy.length > 0 && (
+      {searching && !packaged && hiddenByAllergy.length > 0 && (
         <p className={cx('mb-2 rounded-2xl px-3.5 py-2.5 text-[13px]', showAllergens ? 'bg-danger/10 text-danger' : 'bg-raised text-silver')} data-testid="allergy-hidden">
           {showAllergens
             ? <>Showing {hiddenByAllergy.length} {hiddenByAllergy.length === 1 ? 'match' : 'matches'} that may contain {[...new Set(hiddenByAllergy.flatMap((f) => foodAllergens(f, avoid)))].join(', ').toLowerCase()}, on your avoid list. <button onClick={() => setShowAllergens(false)} className="font-semibold underline">Hide them</button></>
             : <><b className="text-ink">Allergy guard:</b> {hiddenByAllergy.length} {hiddenByAllergy.length === 1 ? 'match' : 'matches'} may contain {[...new Set(hiddenByAllergy.flatMap((f) => foodAllergens(f, avoid)))].join(', ').toLowerCase()}, on your avoid list, so {hiddenByAllergy.length === 1 ? 'it’s' : 'they’re'} hidden. <button onClick={() => setShowAllergens(true)} className="font-semibold text-accent" data-testid="show-allergens">Show anyway</button></>}
         </p>
       )}
-      {savedHits.length > 0 && (
+      {!packaged && savedHits.length > 0 && (
         <div className="card mb-3 p-2" data-testid="saved-hits">
           <p className="px-2 pb-1 pt-1.5 text-[13px] font-semibold text-silver">Saved by you</p>
           {savedHits.map((m) => (
@@ -244,8 +248,8 @@ export default function AddFood() {
           ))}
         </div>
       )}
-      {db && sections && sortBy === 'relevance' && list.length > 0 && <SearchSections key={dq} sections={sections} allowed={list} onPick={setSelected} />}
-      {db && list.length > 0 && !(tab === 'saved' && !searching) && !(sections && sortBy === 'relevance') && (
+      {db && !packaged && sections && sortBy === 'relevance' && list.length > 0 && <SearchSections key={dq} sections={sections} allowed={list} onPick={setSelected} />}
+      {db && !packaged && list.length > 0 && !(tab === 'saved' && !searching) && !(sections && sortBy === 'relevance') && (
         <>
         <div className="card p-2">
           {groups.map((g) => (
@@ -262,19 +266,19 @@ export default function AddFood() {
         </div>
         </>
       )}
-      {db && list.length === 0 && !searching && tab !== 'saved' && (
+      {db && list.length === 0 && !searching && !packaged && tab !== 'saved' && (
         <p className="py-12 text-center text-sm font-medium text-silver">
           {tab === 'recent' ? 'Foods you log show up here.' : tab === 'favs' ? 'Tap the heart on any food to keep it here for quick logging.' : tab === 'custom' ? <>Your created and imported recipes appear here, ready to log. <Link to="/recipes" className="font-semibold text-accent">Explore recipes</Link></> : tab === 'myfoods' ? 'Foods you create appear here. Tap one to log it, or to edit, duplicate or delete it.' : 'Nothing here.'}
         </p>
       )}
 
-      {searching && plateParts(dq).length > 1 && (
+      {searching && !packaged && plateParts(dq).length > 1 && (
         <Link to={`/recipe?plate=${encodeURIComponent(dq)}`} className="card mt-4 flex items-center gap-3 p-4 transition active:scale-[.99]">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary"><Plus size={20} /></span>
           <span className="min-w-0 flex-1"><span className="block font-bold">Build this plate</span><span className="block truncate text-sm text-silver">{plateParts(dq).join(' + ')}: each item with its own amount, then the total</span></span>
         </Link>
       )}
-      {searching && <WorldProducts query={dq} onPick={setSelected} localCount={results.length} localMatch={closeMatch(dq, results.slice(0, 12).map((r) => r.name))} />}
+      {searching && <WorldProducts key={packaged ? 'packaged' : 'all'} packaged={packaged} query={dq} onPick={setSelected} localCount={results.length} localMatch={closeMatch(dq, results.slice(0, 12).map((r) => r.name))} />}
       {searching && (
         <div className="card mt-6 p-5">
           <p className="text-[17px] font-bold">Can’t find it?</p>
@@ -331,12 +335,12 @@ export function closeMatch(query: string, names: string[]): boolean {
   return names.some((n) => { const t = norm(n); return words.every((w) => t.includes(w.replace(/s$/, ''))); });
 }
 
-export function WorldProducts({ query, onPick, localCount, localMatch }: { query: string; onPick: (f: Food) => void; localCount: number; localMatch: boolean }) {
+export function WorldProducts({ query, onPick, localCount, localMatch, packaged = false }: { /** Packaged products only, searched straight away. */ packaged?: boolean; query: string; onPick: (f: Food) => void; localCount: number; localMatch: boolean }) {
   const [requested, setRequested] = useState(false);
   const [retry, setRetry] = useState(0);
   const [state, setState] = useState<{ q: string; foods: Food[]; page: number; hasMore: boolean; error?: boolean; loading: boolean } | null>(null);
   // Search online by itself when the app has few results, or none that really match what was typed.
-  const auto = localCount < 6 || !localMatch;
+  const auto = packaged || localCount < 6 || !localMatch;
   const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   useEffect(() => { const up = () => setOnline(true), down = () => setOnline(false); addEventListener('online', up); addEventListener('offline', down); return () => { removeEventListener('online', up); removeEventListener('offline', down); }; }, []);
   const active = requested || auto;
@@ -347,19 +351,19 @@ export function WorldProducts({ query, onPick, localCount, localMatch }: { query
     const ctrl = new AbortController();
     const t = setTimeout(() => {
       setState({ q: query, foods: [], page: 1, hasMore: false, loading: true });
-      searchExternal(query, 1, ctrl.signal)
+      searchExternal(query, 1, ctrl.signal, packaged)
         .then((r) => setState({ q: query, foods: r.foods, page: 1, hasMore: r.hasMore, loading: false }))
         .catch((e: Error) => { if (e.name === 'AbortError') return; console.warn('online food search failed', e); setState({ q: query, foods: [], page: 1, hasMore: false, loading: false, error: true }); });
     }, 650);
     return () => { clearTimeout(t); ctrl.abort(); };
-  }, [query, active, retry]);
+  }, [query, active, retry, packaged]);
 
   async function more() {
     if (!state || state.loading) return;
     const next = state.page + 1;
     setState({ ...state, loading: true });
     try {
-      const r = await searchExternal(state.q, next);
+      const r = await searchExternal(state.q, next, undefined, packaged);
       const have = new Set(state.foods.map((f) => f.id));
       setState({ ...state, foods: [...state.foods, ...r.foods.filter((f) => !have.has(f.id))], page: next, hasMore: r.hasMore, loading: false });
     } catch {
@@ -382,13 +386,13 @@ export function WorldProducts({ query, onPick, localCount, localMatch }: { query
   const first = !state || (state.loading && !state.foods.length);
   return (
     <section className="mt-6" data-testid="world-results">
-      <p className="mb-2 flex items-center gap-1.5 px-1 text-sm font-semibold text-silver"><Globe2 size={15} /> More from online: dishes, products, brands and restaurants</p>
+      <p className="mb-2 flex items-center gap-1.5 px-1 text-sm font-semibold text-silver">{packaged ? <Package size={15} /> : <Globe2 size={15} />} {packaged ? 'Packaged foods' : 'More from online: dishes, products, brands and restaurants'}</p>
       {first ? (
-        <p className="flex items-center gap-2 px-1 py-4 text-sm text-silver"><Loader2 size={15} className="animate-spin" /> Searching USDA and Open Food Facts…</p>
+        <p className="flex items-center gap-2 px-1 py-4 text-sm text-silver"><Loader2 size={15} className="animate-spin" /> {packaged ? 'Searching packaged foods…' : 'Searching USDA and Open Food Facts…'}</p>
       ) : state.error ? (
         <p className="px-1 py-3 text-sm text-silver">More foods aren’t available right now. <button onClick={() => setRetry((n) => n + 1)} className="font-semibold text-accent">Try again</button></p>
       ) : state.foods.length === 0 ? (
-        <p className="px-1 py-3 text-sm text-silver">Nothing found online either. Try another spelling, or create it below.</p>
+        <p className="px-1 py-3 text-sm text-silver">{packaged ? 'No packaged food found. Try the brand name, or scan the barcode.' : 'Nothing found online either. Try another spelling, or create it below.'}</p>
       ) : (
         <>
           <div className="card p-2">{state.foods.map((f) => <FoodRow key={f.id} food={f} onClick={() => onPick(f)} />)}</div>
@@ -400,6 +404,22 @@ export function WorldProducts({ query, onPick, localCount, localMatch }: { query
           <p className="mt-2 px-1 text-[13px] text-dim">Products from <a className="underline" href="https://fdc.nal.usda.gov/" target="_blank" rel="noreferrer">USDA</a> and <a className="underline" href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a> (ODbL). Check the values match your pack.</p>
         </>
       )}
+    </section>
+  );
+}
+
+/** Packaged foods before anything is typed: scan the pack, or start from a kind of product. */
+const PACKS: [string, string][] = [['Cereal', 'cereal'], ['Crisps and chips', 'potato chips'], ['Chocolate', 'chocolate'], ['Yogurt', 'yogurt'], ['Bread', 'bread'], ['Instant noodles', 'instant noodles'], ['Biscuits and cookies', 'cookies'], ['Protein bars', 'protein bar'], ['Soft drinks', 'soda'], ['Juice', 'juice'], ['Frozen pizza', 'frozen pizza'], ['Ice cream', 'ice cream'], ['Soup', 'soup'], ['Sauces', 'sauce'], ['Cheese', 'cheese'], ['Plant milk', 'oat milk']];
+function PackagedPicks({ date, onSearch }: { date: string; onSearch: (q: string) => void }) {
+  return (
+    <section data-testid="packaged-picks">
+      <Link to={`/barcode${date !== todayKey() ? `?date=${date}` : ''}`} onClick={() => haptic()} className="card flex items-center gap-4 p-4 transition active:scale-[.99]">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary text-on-primary"><ScanBarcode size={22} /></span>
+        <span className="min-w-0 flex-1"><span className="block text-[17px] font-bold">Scan the barcode</span><span className="block text-sm text-silver">Or type a brand or product above</span></span>
+      </Link>
+      <div className="mt-4 grid grid-cols-2 gap-2.5">
+        {PACKS.map(([label, q]) => <button key={q} onClick={() => { haptic(); onSearch(q); }} className="card min-h-12 px-4 py-3.5 text-left text-[15px] font-semibold transition active:scale-[.98]">{label}</button>)}
+      </div>
     </section>
   );
 }
@@ -466,7 +486,7 @@ function FoodRow({ food, onClick, label, sub }: { food: Food; onClick: () => voi
         <p className="num truncate text-[13px] text-silver">{portion.label}{portion.label.includes(' g') ? '' : ` (${fmt(portion.grams)} g)`}</p>
         {/* Labels wrap onto a second line rather than spill into the buttons. */}
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden">
-          {(() => { const l = dietLabel(food); return l ? <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent">{l}</span> : null; })()}
+          {(() => { const l = dietLabel(food); return l ? <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[12px] font-semibold text-accent">{l}</span> : null; })()}
           <StateBadge state={food.state} className="shrink-0" />
           <AllergyTag food={food} />
           {/* No country or database tags on ordinary cards: only what kind of food it is when that matters. */}

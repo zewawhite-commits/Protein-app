@@ -51,7 +51,7 @@ export function NutrientList({ values, incomplete, keys = EXTRA_KEYS as readonly
         return (
           <li key={k} className={cx('py-2', highlight?.includes(k) && '-mx-2 rounded-xl bg-accent/5 px-2')} data-mine={highlight?.includes(k) ? '1' : undefined}>
             <div className="flex items-baseline justify-between gap-3">
-              <span className="font-medium">{info.label}{info.limit && <span className="ml-1 text-[13px] text-dim">limit</span>}{highlight?.includes(k) && <span className="ml-1.5 rounded-full bg-accent/15 px-1.5 py-0.5 text-[11px] font-bold text-accent">Yours</span>}</span>
+              <span className="font-medium">{info.label}{info.limit && <span className="ml-1 text-[13px] text-dim">limit</span>}{highlight?.includes(k) && <span className="ml-1.5 rounded-full bg-accent/15 px-1.5 py-0.5 text-[12px] font-bold text-accent">Yours</span>}</span>
               <span className="num">
                 {v == null ? <span className="text-dim">no data</span> : <b>{fmtAmount(v, info.unit)}{incomplete?.[k] && '*'}</b>}
                 {pct != null && <span className={cx('ml-2 inline-block w-11 text-right text-xs', over ? 'font-semibold text-warn' : 'text-silver')}>{fmt(pct * 100)}%</span>}
@@ -151,7 +151,7 @@ export function NutrientBreakdown({ values, incomplete, macros, water, highlight
   const mineIn = (keys: readonly string[]) => keys.filter((k) => highlight.includes(k)).length;
   const Row = ({ label, value, target, unit, star, mine }: { label: string; value: number; target?: number; unit: string; star?: boolean; mine?: boolean }) => (
     <li className={cx('flex items-baseline justify-between gap-3 py-2', mine && '-mx-2 rounded-xl bg-accent/5 px-2')} data-mine={mine ? '1' : undefined}>
-      <span className="font-medium">{label}{mine && <span className="ml-1.5 rounded-full bg-accent/15 px-1.5 py-0.5 text-[11px] font-bold text-accent">Yours</span>}</span>
+      <span className="font-medium">{label}{mine && <span className="ml-1.5 rounded-full bg-accent/15 px-1.5 py-0.5 text-[12px] font-bold text-accent">Yours</span>}</span>
       <span className="num"><b>{fmt(value, value < 10 && value % 1 ? 1 : 0)}{star && '*'}</b><span className="text-silver">{target ? ` / ${fmt(target)} ${unit}` : ` ${unit}`}</span></span>
     </li>
   );

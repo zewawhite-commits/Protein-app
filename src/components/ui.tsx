@@ -122,7 +122,7 @@ export function StateBadge({ state, className }: { state: PrepState; className?:
   return (
     <span
       className={cx(
-        'inline-flex h-5 items-center rounded-full bg-raised px-2 text-[11px] font-semibold text-silver',
+        'inline-flex h-5 items-center rounded-full bg-raised px-2 text-[12px] font-semibold text-silver',
         className,
       )}
     >

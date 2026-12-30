@@ -97,6 +97,9 @@ const COLS = 'name, brand, barcode, category, food_form::text AS food_form, kcal
 // Recipes and the regional tables are already in the app itself; this adds everything else.
 const ONLY = `(source IN ('off', 'usda_sr', 'usda_foundation', 'usda_fndds', 'usda_branded'))`;
 
+/** Packaged products only: everything with a pack, a brand and usually a barcode. */
+const PACKAGED = `(source IN ('off', 'usda_branded'))`;
+
 const OFFICIAL = `(source IN ('usda_sr', 'usda_foundation', 'usda_fndds'))`;
 /** How many "starts with" and "contains" matches are ranked. Fixed, so every page ranks the same set. */
 const PREFIX_POOL = 300;
@@ -109,24 +112,27 @@ const CONTAINS_POOL = 600;
  * A common word ("milk") matches tens of thousands of products, and reading them all to sort them takes
  * seconds. So only a pool is ranked: every official match, the first names starting with the search, and
  * a capped number of other matches. Searches with fewer matches than the caps still rank all of them.
+ * That last part has no ORDER BY on purpose: with one, Postgres walks the table in id order (1.6 million
+ * rows for "doritos") instead of using the name index.
  *
  * The same product is often stored many times (one record per pack size, shop or person who added it), and
  * nobody can tell twenty "Cheddar cheese" rows apart. Each name and brand shows once: the official record,
  * else the one with the most typical calories. The others stay stored, because each has its own barcode.
  * Records with only a number for a name can't be recognised in a list, so only a barcode scan finds them.
  */
-async function matches(key: string, offset: number, limit: number, run: Query): Promise<Record<string, string | null>[]> {
+async function matches(key: string, offset: number, limit: number, run: Query, packaged: boolean): Promise<Record<string, string | null>[]> {
   const words = key.split(' ').filter((w) => w.length > 1).slice(0, 5);
   if (!words.length) return [];
   const where = words.map((_, i) => `search_name LIKE $${i + 1}`).join(' AND ');
   const params: unknown[] = words.map((w) => `%${w}%`);
   const n = params.length;
+  const only = packaged ? PACKAGED : ONLY;
   return run(
     `WITH hits AS (
-       (SELECT id FROM foods WHERE ${where} AND ${OFFICIAL})
-       UNION (SELECT id FROM (SELECT DISTINCT ON (search_name, round(kcal_100g)) id FROM foods WHERE search_name LIKE $${n + 1} AND ${ONLY}
+       ${packaged ? '' : `(SELECT id FROM foods WHERE ${where} AND ${OFFICIAL})
+       UNION `}(SELECT id FROM (SELECT DISTINCT ON (search_name, round(kcal_100g)) id FROM foods WHERE search_name LIKE $${n + 1} AND ${only}
               ORDER BY search_name USING ~<~, round(kcal_100g), id LIMIT ${PREFIX_POOL}) starts)
-       UNION (SELECT id FROM foods WHERE ${where} AND ${ONLY} ORDER BY id LIMIT ${CONTAINS_POOL})
+       UNION (SELECT id FROM foods WHERE ${where} AND ${only} LIMIT ${CONTAINS_POOL})
      ), pool AS (
        SELECT foods.* FROM foods JOIN hits USING (id) WHERE search_name ~ '[^0-9 .%]'
      ), usual AS (
@@ -136,7 +142,7 @@ async function matches(key: string, offset: number, limit: number, run: Query): 
        FROM pool JOIN usual USING (search_name)
      )
      SELECT ${COLS} FROM ranked WHERE copy = 1
-     ORDER BY (search_name LIKE $${n + 1}) DESC, is_verified DESC, length(search_name), id
+     ORDER BY (search_name LIKE $${n + 1}) DESC, is_verified DESC, ${packaged ? '(brand IS NULL), (serving_size_g IS NULL), ' : ''}length(search_name), id
      LIMIT $${n + 2} OFFSET $${n + 3}`,
     [...params, `${key}%`, limit, offset],
   );
@@ -147,13 +153,13 @@ async function matches(key: string, offset: number, limit: number, run: Query): 
  * words. Both are always shown, taking turns: some products really are spelled that way, and they must not
  * hide the food that was meant.
  */
-export async function searchFoodDb(q: string, page: number, size: number, run: Query | null): Promise<{ foods: ExtFood[]; hasMore: boolean } | null> {
+export async function searchFoodDb(q: string, page: number, size: number, run: Query | null, packaged = false): Promise<{ foods: ExtFood[]; hasMore: boolean } | null> {
   if (!run) return null;
   const key = searchKey(q);
   const offset = (page - 1) * size;
   const fixed = correctSearch(key);
   // Side by side, so a typo costs no extra waiting.
-  const lists = await Promise.all([key, ...(fixed ? [fixed] : [])].map((k) => matches(k, offset, size + 1, run)));
+  const lists = await Promise.all([key, ...(fixed ? [fixed] : [])].map((k) => matches(k, offset, size + 1, run, packaged)));
   const seen = new Set<string>();
   const foods = Array.from({ length: size }, (_, i) => lists.map((l) => l[i]).filter(Boolean)).flat().map(rowToFood)
     .filter((x): x is ExtFood => !!x && !seen.has(x.id) && !!seen.add(x.id));

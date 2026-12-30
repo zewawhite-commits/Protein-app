@@ -42,7 +42,7 @@ export function SearchAndFilter({ q, setQ, placeholder, label, groups, title = '
         {setQ && <SearchField value={q ?? ''} onChange={setQ} placeholder={placeholder ?? 'Search'} label={label ?? 'Search'} />}
         <button type="button" onClick={() => { haptic(); setOpen(true); }} className={cx('flex h-12 shrink-0 items-center gap-1.5 rounded-2xl px-4 text-[15px] font-semibold transition active:scale-95', active.length ? 'bg-accent/10 text-accent' : 'bg-raised')} aria-label={active.length ? `Filter, ${active.length} on` : 'Filter'} data-testid="filter-menu">
           <SlidersHorizontal size={17} /> Filter
-          {active.length > 0 && <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-bold text-on-primary">{active.length}</span>}
+          {active.length > 0 && <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[12px] font-bold text-on-primary">{active.length}</span>}
         </button>
       </div>
       {active.length > 0 && (

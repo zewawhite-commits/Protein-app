@@ -122,14 +122,29 @@ describe('USDA key setup', () => {
   });
 });
 
+describe('packaged foods only', () => {
+  it('leaves out dishes and ingredients', async () => {
+    const f = (async (url: string | URL) => {
+      if (String(url).includes('api.nal.usda.gov')) return new Response(JSON.stringify({ foods: [usdaBranded, { ...usdaBranded, fdcId: 9, description: 'Yogurt, plain', dataType: 'SR Legacy', brandOwner: undefined, brandName: undefined, gtinUpc: undefined }], totalHits: 2 }), { status: 200 });
+      return new Response(JSON.stringify({ products: [offProduct], count: 1, hits: [offProduct] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const kinds = async (extra: string) => ((await (await foodsHandler(new Request(`https://x.test/api/foods?q=yogurt${extra}`), f)).json()) as { foods: { kind: string }[] }).foods.map((x) => x.kind);
+    expect(await kinds('')).toContain('generic');
+    const packs = await kinds('&kind=packaged');
+    expect(packs.length).toBeGreaterThan(0);
+    expect(new Set(packs)).toEqual(new Set(['branded']));
+  });
+});
+
 describe('when our own food database does not answer', () => {
-  it('still shows the live results, reports it, and only caches the page briefly', async () => {
+  it('tries again, still shows the live results, reports it, and never keeps the incomplete page', async () => {
     vi.stubEnv('DATABASE_URL', 'postgresql://u:p@ep-test-123.us-east-2.aws.neon.tech/db');
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let tries = 0;
     try {
       const f = (async (url: string | URL) => {
         const u = String(url);
-        if (u.includes('neon.tech')) throw new Error('This operation was aborted');
+        if (u.includes('neon.tech')) { tries++; throw new Error('This operation was aborted'); }
         if (u.includes('api.nal.usda.gov')) return new Response(JSON.stringify({ foods: [usdaBranded], totalHits: 1 }), { status: 200 });
         return new Response(JSON.stringify({ products: [offProduct], count: 1, hits: [offProduct] }), { status: 200 });
       }) as unknown as typeof fetch;
@@ -137,7 +152,8 @@ describe('when our own food database does not answer', () => {
       const d = await res.json();
       expect(d.foods.length).toBeGreaterThan(0);
       expect(d.unavailable).toEqual(['Nutivili food database']);
-      expect(res.headers.get('cache-control')).toBe('public, s-maxage=300');
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(tries).toBe(2);
       expect(log).toHaveBeenCalledOnce();
       expect(JSON.stringify(log.mock.calls)).not.toContain('postgresql');
     } finally { log.mockRestore(); vi.unstubAllEnvs(); }

@@ -53,7 +53,7 @@ export function ExerciseVisual({ ex, size = 'card' }: { ex: LibExercise; size?: 
   return photo ? (
     <figure className="overflow-hidden rounded-3xl bg-raised">
       <img src={sizedPhoto(photo.url, 720)} alt={`${ex.name}`} className="aspect-[4/3] w-full object-cover" loading="lazy" />
-      <figcaption className="px-3 py-1.5 text-[11px] text-dim">Photo{photo.author ? ` by ${photo.author}` : ''}. A photo can’t fully teach technique — follow the steps below.</figcaption>
+      <figcaption className="px-3 py-1.5 text-[12px] text-dim">Photo{photo.author ? ` by ${photo.author}` : ''}. A photo can’t fully teach technique — follow the steps below.</figcaption>
     </figure>
   ) : (
     <div className="flex items-center gap-3 rounded-3xl bg-raised px-4 py-3.5">
@@ -129,7 +129,7 @@ function GuideBody({ ex, alts, onAlt, onUse, isAlt, onBack }: { ex: LibExercise;
 }
 
 const Fact = ({ label, value, sub }: { label: string; value: string; sub?: string }) => (
-  <div className="rounded-2xl bg-raised px-3 py-2"><p className="text-[11px] font-bold uppercase tracking-wide text-dim">{label}</p><p className="font-semibold">{value}</p>{sub && <p className="text-xs text-silver">{sub}</p>}</div>
+  <div className="rounded-2xl bg-raised px-3 py-2"><p className="text-[12px] font-bold uppercase tracking-wide text-dim">{label}</p><p className="font-semibold">{value}</p>{sub && <p className="text-xs text-silver">{sub}</p>}</div>
 );
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => <section><h3 className="mb-1 text-[15px] font-bold">{title}</h3>{children}</section>;
 

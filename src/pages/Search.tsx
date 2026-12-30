@@ -318,7 +318,7 @@ function Section({ title, more, children }: { title: string; more?: () => void; 
 }
 
 function Badge({ children }: { children: React.ReactNode }) {
-  return <span className="shrink-0 rounded-full bg-raised px-2 py-0.5 text-[11px] font-semibold text-silver">{children}</span>;
+  return <span className="shrink-0 rounded-full bg-raised px-2 py-0.5 text-[12px] font-semibold text-silver">{children}</span>;
 }
 
 function FoodRow({ food, badge, onOpen, fav, onFav, extra, pick }: { food: Food; badge: string; onOpen: () => void; fav?: boolean; onFav?: () => void; extra?: React.ReactNode; pick?: { on: boolean; toggle: () => void } }) {

@@ -314,7 +314,7 @@ function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey()
           {m.rows.map(({ it, food }, j) => <PlanRow key={j} item={it} food={food} onOpen={(f) => setOpen({ food: f, grams: it.grams })} />)}
           <div className="flex flex-wrap items-center gap-1.5 px-2 pb-2 pt-1">
             {[0.5, 1, 1.5].map((k) => <button key={k} onClick={() => setScale((x) => ({ ...x, [i]: k }))} aria-pressed={(scale[i] ?? 1) === k} className={cx('chip !h-8 !px-2.5 text-[13px]', (scale[i] ?? 1) === k && 'chip-on')}>{k === 0.5 ? '½' : k === 1.5 ? '1½' : '1'}×</button>)}
-            <button onClick={() => void newIdea(i)} disabled={renewing !== null} className="chip !h-8 !px-2.5 text-[13px]" data-testid="plan-new-idea">{renewing === i ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} New idea{!plus && <span className="text-[11px] font-bold text-accent">PLUS</span>}</button>
+            <button onClick={() => void newIdea(i)} disabled={renewing !== null} className="chip !h-8 !px-2.5 text-[13px]" data-testid="plan-new-idea">{renewing === i ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} New idea{!plus && <span className="text-[12px] font-bold text-accent">PLUS</span>}</button>
             <button onClick={() => swapMeal(i)} className="chip !h-8 !px-2.5 text-[13px]">Swap</button>
             <button onClick={() => { setPq(''); setPicking(i); }} className="chip !h-8 !px-2.5 text-[13px]">Choose a recipe</button>
             <button onClick={() => { const rows = m.rows.filter((r) => r.food); saveMeal(m.title, rows.map((r) => ({ foodId: r.food!.id, food: r.food!, grams: r.it.grams })) as never); toast('Saved to Saved meals'); }} className="chip !h-8 !px-2.5 text-[13px]">Save meal</button>

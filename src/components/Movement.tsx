@@ -121,14 +121,14 @@ export function MovementWeek({ end }: { end: string }) {
             <div className="relative w-full flex-1 rounded-xl bg-raised">
               <div className={cx('absolute inset-x-0 bottom-0 rounded-xl', (a.steps ?? 0) >= goal ? 'bg-primary' : 'bg-primary/55')} style={{ height: `${((a.steps ?? 0) / max) * 100}%` }} title={`${fmt(a.steps ?? 0)} steps`} />
             </div>
-            <span className="text-[11px] text-silver">{fromKey(d).toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
+            <span className="text-[12px] text-silver">{fromKey(d).toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
           </div>
         ))}
       </div>
       <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{fmt(total.steps)}</p><p className="text-[11px] text-silver">steps</p></div>
-        <div className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{fmt(total.min)}</p><p className="text-[11px] text-silver">active minutes</p></div>
-        <div className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">~{fmt(total.kcal)}</p><p className="text-[11px] text-silver">active kcal</p></div>
+        <div className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{fmt(total.steps)}</p><p className="text-[12px] text-silver">steps</p></div>
+        <div className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{fmt(total.min)}</p><p className="text-[12px] text-silver">active minutes</p></div>
+        <div className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">~{fmt(total.kcal)}</p><p className="text-[12px] text-silver">active kcal</p></div>
       </div>
       {week.length > 0 && (
         <ul className="mt-3 divide-y divide-line">
@@ -167,7 +167,7 @@ export function ActivitySummary({ date, title = 'Today’s activity' }: { date: 
         <button onClick={() => { haptic(); setOpen(true); }} className="hit text-[14px] font-semibold text-accent">View details</button>
       </div>
       <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-        {stats.map(([v, l]) => <div key={l} className="rounded-2xl bg-raised px-2 py-2.5"><p className="num text-[17px] font-extrabold leading-tight">{v}</p><p className="text-[11px] text-silver">{l}</p></div>)}
+        {stats.map(([v, l]) => <div key={l} className="rounded-2xl bg-raised px-2 py-2.5"><p className="num text-[17px] font-extrabold leading-tight">{v}</p><p className="text-[12px] text-silver">{l}</p></div>)}
       </div>
       <div className="mt-3 flex items-center gap-2 text-[13px] text-silver">
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-raised"><span className="block h-full rounded-full bg-primary" style={{ width: `${pct * 100}%` }} /></span>

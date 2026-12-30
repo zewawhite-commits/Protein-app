@@ -52,7 +52,7 @@ function Thumb({ p, onClick, selected }: { p: ProgressPhoto; onClick: () => void
   return (
     <button onClick={onClick} className={cx('relative h-28 w-20 shrink-0 overflow-hidden rounded-2xl bg-raised', selected && 'ring-[3px] ring-accent')}>
       {url && <img src={url} alt="" className="h-full w-full object-cover" />}
-      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 pb-1 pt-4 text-[11px] font-bold text-white">{formatDay(p.date, { day: 'numeric', month: 'short' })}</span>
+      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 pb-1 pt-4 text-[12px] font-bold text-white">{formatDay(p.date, { day: 'numeric', month: 'short' })}</span>
     </button>
   );
 }

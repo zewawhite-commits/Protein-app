@@ -92,7 +92,7 @@ function Pic({ photos, className, figClass = 'm-0', caption, eager = false, test
 /** Small photo credit: author and licence, linked, as the licences ask. */
 function Credit({ p, className = '' }: { p: Photo; className?: string }) {
   return (
-    <p className={`text-[11px] leading-snug text-dim ${className}`}>
+    <p className={`text-[12px] leading-snug text-dim ${className}`}>
       Photo: <a href={p.byUrl} target="_blank" rel="noopener noreferrer" className="underline">{p.by}</a>, <a href={p.licUrl} target="_blank" rel="noopener noreferrer" className="underline">{p.lic}</a>
     </p>
   );

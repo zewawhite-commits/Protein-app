@@ -67,14 +67,14 @@ async function viaServer(path: string, signal?: AbortSignal): Promise<unknown | 
 }
 
 /** One page of external results for a query. Page 1 is cached on the phone for 3 days. */
-export async function searchExternal(query: string, page = 1, signal?: AbortSignal): Promise<ExternalPage> {
+export async function searchExternal(query: string, page = 1, signal?: AbortSignal, packaged = false): Promise<ExternalPage> {
   const q = query.trim().replace(/\s+/g, ' ');
-  const key = `${q.toLowerCase()}|${page}`;
+  const key = `${q.toLowerCase()}|${page}${packaged ? '|packaged' : ''}`;
   const hit = getCached(key);
   if (hit) return hit;
   let out: ExternalPage | null = null;
   try {
-    const d = (await viaServer(`/api/foods?q=${encodeURIComponent(q)}&page=${page}&size=20`, signal)) as { foods: ExtFood[]; hasMore: boolean; unavailable?: string[] } | null;
+    const d = (await viaServer(`/api/foods?q=${encodeURIComponent(q)}&page=${page}&size=20${packaged ? '&kind=packaged' : ''}`, signal)) as { foods: ExtFood[]; hasMore: boolean; unavailable?: string[] } | null;
     if (d?.foods) out = { foods: d.foods.map(toFood).filter(notLocal), page, hasMore: d.hasMore, unavailable: d.unavailable ?? [], via: 'server' };
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;

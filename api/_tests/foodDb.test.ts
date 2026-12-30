@@ -41,11 +41,20 @@ describe('food database search', () => {
     // Copies of one product show once.
     expect(sent.query).toContain('WHERE copy = 1');
     expect(sent.query).toContain('LIMIT 600)');
+    // Ordering that pool made Postgres read the whole table for less common words.
+    expect(sent.query).not.toContain('ORDER BY id LIMIT 600');
     expect((calls[0].init.headers as Record<string, string>)['Neon-Connection-String']).toBe(CONN);
     expect(r!.foods.map((x) => x.id)).toEqual(['usda:2000123', 'usda:171477']);
     expect(r!.foods[0]).toMatchObject({ name: 'Greek Yogurt, Plain, Fage', kind: 'branded', source: 'usda-branded', portions: [{ label: '1 serving', grams: 170 }] });
     expect(r!.foods[0].per100).toMatchObject({ kcal: 97, protein: 9, carbs: 3.9, fat: 5, fiber: null });
     expect(r!.foods[1]).toMatchObject({ kind: 'generic', source: 'usda-sr', fdcId: 171477 });
+  });
+
+  it('searches packaged products only when asked', async () => {
+    const seen: string[] = [];
+    await searchFoodDb('milk', 1, 20, async (q) => { seen.push(q); return []; }, true);
+    expect(seen[0]).toContain("(source IN ('off', 'usda_branded'))");
+    expect(seen[0]).not.toContain('usda_sr');
   });
 
   it('shows readable names', () => {

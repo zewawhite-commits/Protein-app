@@ -110,7 +110,7 @@ export function FilterBar({ pool, filters, setFilters, diet, setDiet, sort, setS
       <div className="flex items-center gap-2" data-testid="filter-bar">
         <button onClick={() => { haptic(); setFilters(NO_FILTERS); setDiet('all'); }} className={cx('chip shrink-0', n === 0 && 'chip-on')} aria-pressed={n === 0} data-testid="filter-all">All foods</button>
         <button onClick={() => { haptic(); setOpen('filter'); }} className={cx('chip shrink-0', n > 0 && '!bg-accent/10 !text-accent')} data-testid="filter-open">
-          <SlidersHorizontal size={15} /> Filter{n > 0 && <span className="num ml-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-primary">{n}</span>}
+          <SlidersHorizontal size={15} /> Filter{n > 0 && <span className="num ml-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[12px] font-bold text-on-primary">{n}</span>}
         </button>
         <button onClick={() => { haptic(); setOpen('sort'); }} className={cx('chip shrink-0', sort !== 'relevance' && '!bg-accent/10 !text-accent')} data-testid="sort-open">
           <ArrowUpDown size={15} /> {sort === 'relevance' ? 'Sort' : SORTS.find(([v]) => v === sort)?.[1]}

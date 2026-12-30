@@ -137,7 +137,7 @@ export function RecipeSheet({ recipe, onClose }: { recipe: LibraryRecipe | null;
         {n && (
           <div className="mt-4 grid grid-cols-4 gap-2 text-center">
             {([['Calories', fmt(n.kcal)], ['Protein', `${fmt(n.protein)}g`], ['Carbs', `${fmt(n.carbs)}g`], ['Fat', `${fmt(n.fat)}g`]] as const).map(([l, v]) => (
-              <div key={l} className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{v}</p><p className="text-[11px] text-silver">{l}</p></div>
+              <div key={l} className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{v}</p><p className="text-[12px] text-silver">{l}</p></div>
             ))}
           </div>
         )}
