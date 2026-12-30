@@ -27,7 +27,8 @@ import { PlateRow } from '@/components/PlateRow';
 import { diaryBlocks, planBlocks } from '@/lib/plates';
 import { NutrientBreakdown, NutrientList, usePriorityNutrients } from '@/components/Nutrients';
 import { NUTRIENTS } from '@/lib/nutrients';
-import { mealLabel, useMealOptions } from '@/lib/meals';
+import { isCustomMeal, mealLabel, useMealOptions } from '@/lib/meals';
+import { AddMealSheet } from '@/components/AddMeal';
 import { STATUS_LABEL, copyPlan, dayStatus, eatenOf, groupKey, isPhotoOnly, type DayStatus } from '@/lib/diary';
 import { entryAsFood } from './Today';
 import { haptic, tappedTwice, toast } from '@/components/fx';
@@ -143,6 +144,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const [mealMenu, setMealMenu] = useState<{ meal: Meal; label: string } | null>(null);
   const [sources, setSources] = useState<string | null>(null);
   const [sectionsOpen, setSectionsOpen] = useState(false);
+  const [addingMeal, setAddingMeal] = useState(false);
   const navigate = useNavigate();
   const [mealNutrients, setMealNutrients] = useState<{ label: string; list: LogEntry[] } | null>(null);
   const priority = usePriorityNutrients();
@@ -255,11 +257,11 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const targets = adjustTargets(profile ? dailyTargets(profile, goal) : null, settings, date, burned);
   const detailed = tracking === 'detailed';
   const tiles = (settings.diaryNutrients?.length ? settings.diaryNutrients : detailed ? ['kcal', 'protein', 'carbs', 'fat'] : ['kcal', 'protein']);
-  const ownSections = !!settings.mealSetup?.order?.length;
+  const ownSections = !!settings.mealSetup?.order?.length && !settings.mealSetup.quick;
   const skippedList = entries.filter((e) => e.skipped);
   const fromPlan = entries.filter((e) => !e.planned && e.planGrams != null);
   const planList = entries.filter((e) => e.planned || e.skipped || e.planGrams != null);
-  const shown = ownSections ? meals : meals.filter((m) => m.value === 'breakfast' || m.value === 'lunch' || m.value === 'dinner' || entries.some((e) => e.meal === m.value) || m.value.startsWith('snack'));
+  const shown = ownSections ? meals : meals.filter((m) => m.value === 'breakfast' || m.value === 'lunch' || m.value === 'dinner' || entries.some((e) => e.meal === m.value) || m.value.startsWith('snack') || isCustomMeal(m.value) || !!m.time);
   const extra = [...new Set(entries.map((e) => e.meal))].filter((m) => !shown.some((x) => x.value === m));
   const mealOrder = [...shown, ...extra.map((m) => ({ value: m, label: mealLabel(m), time: undefined as string | undefined }))];
   const photos = entries.filter((e) => e.photoId);
@@ -382,7 +384,10 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           ))}
         </section>
       )}
-      <button onClick={() => setSectionsOpen(true)} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line py-3 text-[14px] font-semibold text-silver" data-testid="edit-sections"><Plus size={16} /> Edit meals</button>
+      <div className="mt-3 flex gap-2">
+        <button onClick={() => { haptic(); setAddingMeal(true); }} className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line py-3 text-[14px] font-semibold text-accent" data-testid="diary-add-meal"><Plus size={16} /> Add custom meal</button>
+        <button onClick={() => setSectionsOpen(true)} className="rounded-2xl border border-line px-4 py-3 text-[14px] font-semibold text-silver" data-testid="edit-sections">Edit meals</button>
+      </div>
 
       <section className="card mt-3 p-3"><DayNote noteKey={date} label="Add a note for this day" placeholder="How you felt, what you’d change, anything to remember…" /></section>
 
@@ -474,6 +479,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
       </MealDateSheet>
       <FoodSheet food={editing ? entryAsFood(editing, lookup) : null} entry={editing ?? undefined} date={date} onClose={() => setEditing(null)} />
       <PlanCheckSheet entry={checking} onClose={() => setChecking(null)} />
+      <AddMealSheet open={addingMeal} onClose={() => setAddingMeal(false)} />
       <MealSectionsSheet open={sectionsOpen} onClose={() => setSectionsOpen(false)} />
       <Sheet open={!!sources} onClose={() => setSources(null)} title="Your day's nutrients">
         {sources && (

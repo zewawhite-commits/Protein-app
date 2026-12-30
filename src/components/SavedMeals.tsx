@@ -1,4 +1,4 @@
-import { MEAL_LABELS, MEAL_ORDER, useMealOptions } from '@/lib/meals';
+import { allMeals, mealLabel, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
 import { useMemo, useState } from 'react';
 import { Bookmark, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -18,7 +18,7 @@ const sum = (items: { food: LogEntry['food']; grams: number }[]) =>
 
 /** "Save" button for Today: pick one of today's meals and keep it to log again later. */
 export function SaveMealButton({ entries }: { entries: LogEntry[] }) {
-  const MEALS = MEAL_ORDER.map((value) => ({ value, label: MEAL_LABELS[value] }));
+  const MEALS = allMeals(entries.map((e) => e.meal)).map((value) => ({ value, label: mealLabel(value) }));
   const saveMeal = useStore((s) => s.saveMeal);
   const meals = MEALS.filter((m) => entries.some((e) => e.meal === m.value));
   const [open, setOpen] = useState(false);
@@ -85,7 +85,7 @@ export function SavedMealsList({ date, meal: preMeal, plan }: { date: string; me
   }
   return (
     <div className="space-y-3">
-      <MealPicker value={meal} onChange={setMeal} options={MEALS} />
+      <MealPicker value={meal} onChange={(m) => setMeal(m)} options={MEALS} />
       <div className="flex items-center gap-2" role="radiogroup" aria-label="Amount">
         <span className="text-[14px] text-silver">Amount</span>
         {[0.5, 1, 1.5, 2].map((x) => <button key={x} role="radio" aria-checked={mult === x} onClick={() => setMult(x)} className={cx('chip !h-9 text-[14px]', mult === x && 'chip-on')}>{x === 0.5 ? '½' : x === 1.5 ? '1½' : x}×</button>)}

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Sheet, cx } from '@/components/ui';
 import { haptic } from '@/components/fx';
 import { isMeal, useMealOptions } from '@/lib/meals';
+import { AddMealChip } from './AddMeal';
 import { addDays, formatDay, todayKey } from '@/lib/dates';
 import type { Meal } from '@/lib/types';
 
@@ -37,6 +38,7 @@ export function MealDateSheet({ open, onClose, title, cta, date: date0, meal: me
           {meals.map((m) => (
             <button key={m.value} role="radio" aria-checked={meal === m.value} onClick={() => { haptic(); setMeal(m.value); }} className={cx('chip !h-10 text-[14px]', meal === m.value && 'chip-on')}>{m.label}</button>
           ))}
+          <AddMealChip onAdded={setMeal} />
         </div>
         <p className="mt-4 text-[14px] font-semibold">Which day?</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">

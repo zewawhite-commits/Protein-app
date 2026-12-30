@@ -6,7 +6,8 @@ import { confidentMatch, searchFoods, splitName } from '@/lib/foods';
 import { gramsFor, parseSaid } from '@/lib/describe';
 import { servingOf } from '@/lib/plantProtein';
 import { addDays, todayKey } from '@/lib/dates';
-import { MEAL_LABELS } from '@/lib/meals';
+import { MEAL_LABELS, useMealOptions } from '@/lib/meals';
+import { AddMealChip } from './AddMeal';
 import type { Food, Meal } from '@/lib/types';
 import { Link, useNavigate } from 'react-router-dom';
 import { withoutParts } from '@/lib/plates';
@@ -49,6 +50,7 @@ export function CoachLogCard({ text }: { text: string }) {
   const plan = /\btomorrow|meal plan|plan\b/i.test(text);
   const date = /\byesterday\b/i.test(text) ? addDays(todayKey(), -1) : /\btomorrow\b/i.test(text) ? addDays(todayKey(), 1) : todayKey();
   const [meal, setMeal] = useState<Meal | undefined>(() => MEAL_WORD.find(([re]) => re.test(text))?.[1]);
+  const meals = useMealOptions(meal);
   const all = useAllFoods(); // more dishes arrive just after the app opens: match again then
   const initial = useMemo<Row[]>(() => {
     if (!db) return [];
@@ -90,7 +92,7 @@ export function CoachLogCard({ text }: { text: string }) {
           </li>
         ))}
       </ul>
-      <div className="mt-2 grid grid-cols-5 gap-1">{(['breakfast', 'brunch', 'lunch', 'dinner', 'snack'] as Meal[]).map((m) => <button key={m} onClick={() => setMeal(m)} aria-pressed={meal === m} className={cx('chip !h-8 justify-center !px-1 text-[13px]', meal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
+      <div className="mt-2 flex flex-wrap gap-1.5">{meals.map((m) => <button key={m.value} onClick={() => setMeal(m.value)} aria-pressed={meal === m.value} className={cx('chip !h-9 !px-3 text-[13px]', meal === m.value && 'chip-on')}>{m.label}</button>)}<AddMealChip onAdded={setMeal} className="chip !h-9 !px-3 text-[13px]" /></div>
       <p className="num mt-2 text-[13px] text-silver">{fmt(kcal)} kcal · {fmt(protein)} g protein · numbers from the food database</p>
       {ok.length > 0 && <Link to="/meal" onClick={(e) => { e.preventDefault(); nav(handOver(foods, { date: !plan && date > todayKey() ? todayKey() : date, meal, plan })); }} className="mt-1 flex min-h-11 items-center text-[14px] font-semibold text-accent" data-testid="coach-plate">Change what’s in it</Link>}
       <div className="mt-2 grid grid-cols-2 gap-2">

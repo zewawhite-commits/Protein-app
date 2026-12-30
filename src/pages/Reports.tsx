@@ -5,7 +5,7 @@ import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
 import { ChevronLeft, ChevronRight, Copy, Download, MessageCircle } from 'lucide-react';
 import { reportAdvice } from '@/lib/reportAdvice';
-import { MEAL_ORDER as MEALS, mealLabel } from '@/lib/meals';
+import { allMeals, mealLabel } from '@/lib/meals';
 import { useStore } from '@/store/useStore';
 import { addDays, fromKey, toKey, todayKey } from '@/lib/dates';
 import { sumEntries, dailyGoal } from '@/lib/nutrition';
@@ -86,7 +86,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
         activities: [...workouts.reduce((m, e) => { const k = activityName(e); const c = m.get(k) ?? { n: 0, min: 0, km: 0, kcal: 0, est: false }; m.set(k, { n: c.n + 1, min: c.min + e.minutes, km: c.km + (e.km ?? 0), kcal: c.kcal + e.kcal, est: c.est || !e.manual }); return m; }, new Map<string, { n: number; min: number; km: number; kcal: number; est: boolean }>()).entries()].sort((a, b) => b[1].min - a[1].min),
         proteinDays: st.profile ? totals.filter((t) => t.protein >= dailyGoal(st.profile!) * 0.9).length : 0,
         byDay: days,
-        meals: MEALS.map((m) => { const per = [...days.values()].map((l) => l.filter((e) => e.meal === m)).filter((l) => l.length); return { meal: m, days: per.length, kcal: per.length ? per.reduce((a, l) => a + (sumEntries(l).kcal ?? 0), 0) / per.length : null }; }),
+        meals: allMeals([...days.values()].flat().map((e) => e.meal)).map((m) => { const per = [...days.values()].map((l) => l.filter((e) => e.meal === m)).filter((l) => l.length); return { meal: m, days: per.length, kcal: per.length ? per.reduce((a, l) => a + (sumEntries(l).kcal ?? 0), 0) / per.length : null }; }),
         streak: (() => { let best = 0, cur = 0; for (let d = from; d <= to; d = addDays(d, 1)) { if (days.has(d)) { cur++; best = Math.max(best, cur); } else cur = 0; } return best; })(),
       };
     };

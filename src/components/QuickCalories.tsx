@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useStore } from '@/store/useStore';
 import { todayKey } from '@/lib/dates';
 import { useMealOptions } from '@/lib/meals';
+import { AddMealChip } from './AddMeal';
 import type { Food, Meal } from '@/lib/types';
 import { Sheet, cx } from './ui';
 import { haptic, tappedTwice, toast } from './fx';
@@ -77,6 +78,7 @@ export function QuickCalories({ open, onClose, date = todayKey() }: { open: bool
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Meal">
         {meals.map((m) => <button key={m.value} onClick={() => setMeal(m.value)} className={cx('chip !h-9 !px-3 text-[13px]', meal === m.value && 'chip-on')}>{m.label}</button>)}
+        <AddMealChip onAdded={setMeal} className="chip !h-9 !px-3 text-[13px]" />
       </div>
       <p className="mt-2 text-xs text-dim">Macros you leave empty stay unknown in your totals, not zero.</p>
       {ok && (

@@ -18,6 +18,7 @@ import { PlanCheckSheet, confirmAllPlanned, skipAllPlanned } from '@/components/
 import { FoodSheet } from '@/components/FoodSheet';
 import { useFoodLookup } from '@/lib/hooks';
 import { mealLabel, useMealOptions } from '@/lib/meals';
+import { AddMealChip } from '@/components/AddMeal';
 import { entryAsFood } from './Today';
 import { planStatus, plannedVsActual } from '@/lib/mealPlan';
 import { haptic, tappedTwice, toast } from '@/components/fx';
@@ -172,6 +173,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
           </section>
         );
       })}
+      <div className="mt-4"><AddMealChip onAdded={(m) => setTimeout(() => document.getElementById(`plan-${m}`)?.scrollIntoView({ block: 'center' }), 50)} /></div>
       <WeekGrocery from={week[0]} to={week[6]} />
       <p className="mt-6 text-[13px] leading-relaxed text-dim">Planned food isn’t counted as eaten. When you have it, tap “Did you make it?” and enter how much you ate: your diary gets what you actually ate, and the plan keeps what you planned.</p>
 

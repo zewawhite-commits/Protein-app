@@ -1,6 +1,6 @@
 import { FastingCard } from '@/components/Fasting';
 import { GoalsSummary } from './Goals';
-import { MEAL_LABELS, MEAL_ORDER } from '@/lib/meals';
+import { allMeals, mealLabel } from '@/lib/meals';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Suspense, lazy } from 'react';
 import { EverythingElse } from './History';
@@ -59,7 +59,7 @@ export default function Insights() {
     const inRange = entries.filter((e) => set.has(e.date));
     const perDay = new Map<string, number>();
     const perFood = new Map<string, { name: string; protein: number; count: number }>();
-    const perMeal = Object.fromEntries(MEAL_ORDER.map((m) => [m, 0])) as Record<Meal, number>;
+    const perMeal = Object.fromEntries(allMeals(inRange.map((e) => e.meal)).map((m) => [m, 0])) as Record<Meal, number>;
     for (const e of inRange) {
       const p = e.planned ? 0 : nutrientsFor(e.food.per100, e.grams)[metric] ?? 0;
       perDay.set(e.date, (perDay.get(e.date) ?? 0) + p);
@@ -179,7 +179,7 @@ export default function Insights() {
                 return (
                   <div key={meal}>
                     <div className="mb-1.5 flex justify-between text-sm">
-                      <span className="font-semibold">{MEAL_LABELS[meal]}</span>
+                      <span className="font-semibold">{mealLabel(meal)}</span>
                       <span className="tabular-nums">{fmt(share * 100)}% <span className="text-dim">· {fmt(p)} {unit}</span></span>
                     </div>
                     <div className="h-2.5 overflow-hidden rounded-full bg-raised">

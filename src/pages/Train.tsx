@@ -13,7 +13,7 @@ import { DURATIONS, FOCI, KIT_NAMES, WORKOUTS, type Focus, type Kit, type Workou
 import { SAFETY, levelName, loadExercises, suggested, type Exercise } from '@/lib/exerciseDb';
 import { newExercise } from './LiveWorkout';
 import type { LiveExercise } from '@/lib/liveWorkout';
-import { MEAL_LABELS, MEAL_ORDER } from '@/lib/meals';
+import { allMeals, mealLabel } from '@/lib/meals';
 import { nutrientsFor } from '@/lib/nutrition';
 import { todayKey } from '@/lib/dates';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
@@ -367,7 +367,7 @@ function HistoryTab() {
   const week = logs.filter((l) => l.date >= weekAgo);
   const dayLogs = logs.filter((l) => l.date === day);
   const dayEx = exercises.filter((e) => e.date === day);
-  const meals = MEAL_ORDER.map((m) => ({ m, items: entries.filter((e) => e.date === day && e.meal === m && !e.planned) })).filter((x) => x.items.length);
+  const meals = allMeals(entries.map((e) => e.meal)).map((m) => ({ m, items: entries.filter((e) => e.date === day && e.meal === m && !e.planned) })).filter((x) => x.items.length);
   const w = weights.find((x) => x.date === day);
   const sleepH = sleep?.[day]?.hours ?? 0;
   return (
@@ -407,7 +407,7 @@ function HistoryTab() {
           {dayEx.map((e) => <li key={e.id} className="flex gap-3"><Dumbbell size={18} className="mt-0.5 shrink-0 text-accent" /><span><b>{e.detail?.name ?? (e.type.charAt(0).toUpperCase() + e.type.slice(1))}</b> · {e.minutes} min{e.kcal ? ` · ${fmt(e.kcal)} kcal` : ''}</span></li>)}
           {meals.map(({ m, items }) => {
             const t = items.reduce((a, x) => { const n = nutrientsFor(x.food.per100, x.grams); return { kcal: a.kcal + (n.kcal ?? 0), protein: a.protein + (n.protein ?? 0) }; }, { kcal: 0, protein: 0 });
-            return <li key={m} className="flex gap-3"><Utensils size={18} className="mt-0.5 shrink-0 text-silver" /><span><b>{MEAL_LABELS[m]}</b> · {fmt(t.kcal)} kcal · {fmt(t.protein)} g protein<span className="block text-silver">{items.map((x) => x.food.name.split(',')[0]).join(', ')}</span></span></li>;
+            return <li key={m} className="flex gap-3"><Utensils size={18} className="mt-0.5 shrink-0 text-silver" /><span><b>{mealLabel(m)}</b> · {fmt(t.kcal)} kcal · {fmt(t.protein)} g protein<span className="block text-silver">{items.map((x) => x.food.name.split(',')[0]).join(', ')}</span></span></li>;
           })}
           {w && <li className="flex gap-3"><Scale size={18} className="mt-0.5 shrink-0 text-silver" /><span><b>Weight</b> · {w.kg} kg</span></li>}
           {!!water?.[day] && <li className="flex gap-3"><Droplet size={18} className="mt-0.5 shrink-0 text-silver" /><span><b>Water</b> · {fmt(water[day] / 1000, 2)} L</span></li>}

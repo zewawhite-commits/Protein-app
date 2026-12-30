@@ -5,7 +5,7 @@ import { useAddToGrocery } from './grocery/AddToGrocery';
 import { densityOf, measuresFor, groupOf, unitName, GROUP_NAMES, WEIGHT_BY_GROUP, parseQty, fmtQty } from '@/lib/units';
 import { VeganCheck } from './VeganCheck';
 import { CreateFood } from './CreateFood';
-import { NO_MEAL, useMealOptions } from '@/lib/meals';
+import { NO_MEAL, mealTime, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
 import { rememberMeal } from '@/lib/meals';
 import { aiHeaders } from '@/lib/premium';
@@ -585,7 +585,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
       {/* Meal */}
       <div data-testid="meal-picker">
         <p className="mb-2 text-[14px] font-semibold">Which meal? <span className="font-normal text-silver">Optional — skip it to just add it to the day’s food</span></p>
-        <MealPicker value={meal} onChange={(m) => setMeal(m)} options={mealChoices} />
+        <MealPicker value={meal} onChange={(m, t) => { setMeal(m); if (t) setTime(t); else if (!time) setTime(mealTime(m) ?? ''); }} options={mealChoices} />
       </div>
       {!entry && (
         <button onClick={() => { haptic(); toGrocery([makeItem(splitName(food.name).title, g > 0 ? g : 100, 'g', { manual: true, via: 'db' })], splitName(food.name).title); }} className="flex items-center gap-1.5 self-start text-[14px] font-semibold text-accent" data-testid="food-to-grocery"><ShoppingBasket size={15} /> Add to grocery list</button>

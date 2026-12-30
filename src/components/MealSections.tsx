@@ -19,7 +19,7 @@ export function MealSectionsSheet({ open, onClose }: { open: boolean; onClose: (
   const [editing, setEditing] = useState<Meal | null>(null);
   const [draft, setDraft] = useState('');
   const [name, setName] = useState('');
-  const save = (next: MealSetup) => update({ mealSetup: next });
+  const save = (next: MealSetup) => update({ mealSetup: { ...next, quick: undefined } });
   const label = (m: Meal) => setup.names?.[m]?.trim() || defaultMealName(m);
   const move = (i: number, d: -1 | 1) => { const o = [...setup.order]; const j = i + d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; haptic(); save({ ...setup, order: o }); };
   const entries = useStore((s) => s.entries);

@@ -2,7 +2,7 @@ import { block } from '@/lib/dm';
 import { ReportSheet } from './Messages';
 import { FollowButton } from '@/components/FollowButton';
 import { MessagesButton } from '@/components/MessagesButton';
-import { MEAL_LABELS, MEAL_ORDER, feedMeal } from '@/lib/meals';
+import { MEAL_LABELS, allMeals, feedMeal } from '@/lib/meals';
 import { SharedRecipeCard, toShared } from '@/components/SharedRecipeCard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bookmark, Check, ChevronDown, Copy, Crown, Droplet, Drumstick, Dumbbell, Flame, Globe2, Heart, ImagePlus, Link2, Loader2, Lock, LogOut, MessageCircle, Plus, RefreshCw, Search, Send, Share2, Smile, SmilePlus, ThumbsUp, Trash2, UserRound, Users, Utensils, Wheat, X, MoreHorizontal, Flag, ShieldOff } from 'lucide-react';
@@ -516,7 +516,7 @@ function PostCard({ post, me, onReact, onOpen, onDelete, onAuthor, follow }: { f
 
 function ShareSheet({ open, groupId, onClose, onShared, initialTitle = '', initialText = '', initialRecipe = '' }: { open: boolean; groupId: string; onClose: () => void; onShared: () => void; initialTitle?: string; initialText?: string; initialRecipe?: string }) {
   const { entries } = useDay(todayKey());
-  const meals = MEAL_ORDER.filter((m) => entries.some((e) => e.meal === m));
+  const meals = allMeals(entries.map((e) => e.meal)).filter((m) => entries.some((e) => e.meal === m));
   const [meal, setMeal] = useState<Meal | 'none'>('none');
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');

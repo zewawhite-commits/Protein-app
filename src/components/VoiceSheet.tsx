@@ -10,7 +10,8 @@ import { searchFoods, splitName } from '@/lib/foods';
 import { partsSaid, saidName, answer, amountText, bestHeard, joinHeard, listenLang, nextAsk, reread, setCount, shortName, showName, step, tidy, understand, useFood as withFood, type Ask, type Chip, type VoiceCtx, type VoiceLine } from '@/lib/voiceMeal';
 import { heardShown, mealSaid } from '@/lib/spokenText';
 import { todayKey } from '@/lib/dates';
-import { MEAL_LABELS, rememberMeal, useMealOptions } from '@/lib/meals';
+import { MEAL_LABELS, rememberMeal, saidOwnMeal, useMealOptions } from '@/lib/meals';
+import { AddMealChip } from './AddMeal';
 import type { Meal } from '@/lib/types';
 import { useNavigate } from 'react-router-dom';
 import { handOver } from '@/lib/plateDraft';
@@ -143,7 +144,11 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
   }
 
   /** Something was said or typed: the answer to the question on screen, or (more of) the meal. */
-  function take(text: string) {
+  function take(said: string) {
+    // "… for pre-workout": one of their own meals, named after "for".
+    const own = saidOwnMeal(said, meals);
+    const text = own?.rest || said;
+    if (own) { setMeal(own.meal); if (!own.rest) return; }
     const { ask: q, lines: cur, ctx: c, heard: before } = now.current;
     if (!now.current.db) { setErr('Still loading the food list. Try again in a second.'); return; }
     if (q) { reply(q, text); return; }
@@ -250,6 +255,7 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
               <span className="shrink-0 pt-[8px] text-[14px] font-semibold">Meal for</span>
               <div className="flex min-w-0 flex-1 flex-wrap gap-1.5" role="group" aria-label="Meal for">
                 {meals.map((m) => <button key={m.value} onClick={() => { haptic(); setMeal(m.value); }} aria-pressed={meal === m.value} className={cx('h-9 rounded-full px-2.5 text-[13px] font-semibold', meal === m.value ? 'bg-primary text-on-primary' : 'bg-raised')}>{m.label}</button>)}
+                <AddMealChip onAdded={setMeal} className="h-9 rounded-full px-2.5 text-[13px] font-semibold" />
               </div>
             </div>
           </div>

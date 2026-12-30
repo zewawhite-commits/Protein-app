@@ -289,7 +289,7 @@ export interface Settings {
   /** Extra calories on training days. */
   trainingExtraKcal?: number;
   /** The person's own Diary sections (names, order, times); see lib/meals. */
-  mealSetup?: { order: Meal[]; names?: Partial<Record<Meal, string>>; times?: Partial<Record<Meal, string>> };
+  mealSetup?: { order: Meal[]; names?: Partial<Record<Meal, string>>; times?: Partial<Record<Meal, string>>; quick?: boolean };
   /** Nutrient tiles shown at the top of the Diary (default calories, protein, carbs, fat). */
   diaryNutrients?: string[];
   /** Nutrient focus: hide calorie numbers on Home and show protein first. */

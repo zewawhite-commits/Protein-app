@@ -18,7 +18,8 @@ import { RecipeImport, type ImportResult } from '@/components/RecipeImport';
 import { standardRecipe } from '@/lib/recipe';
 import { CreateFood } from '@/components/CreateFood';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
-import { MEAL_LABELS } from '@/lib/meals';
+import { MEAL_LABELS, useMealOptions } from '@/lib/meals';
+import { AddMealChip } from '@/components/AddMeal';
 import type { Meal } from '@/lib/types';
 import { BookOpen, CalendarPlus, Apple } from 'lucide-react';
 import { plateParts } from '@/lib/plate';
@@ -186,6 +187,7 @@ export default function RecipeBuilder() {
   const [toDiary, setToDiary] = useState(false);
   const [dDate, setDDate] = useState(params.get('date') ?? todayKey());
   const [dMeal, setDMeal] = useState<Meal | undefined>(() => (params.get('meal') as Meal) || undefined);
+  const meals = useMealOptions(dMeal);
   const [dServ, setDServ] = useState('1');
   const nEat = Math.max(0, Number(dServ.replace(',', '.')) || 0);
   // Allergy guard: a recipe with anything on the avoid list needs a second, deliberate tap to save.
@@ -368,7 +370,7 @@ export default function RecipeBuilder() {
             <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
               {[-1, 0, 1, 2, 3, 4, 5, 6].map((d) => addDays(todayKey(), d)).map((d) => <button key={d} onClick={() => setDDate(d)} aria-pressed={dDate === d} className={cx('chip !h-9 shrink-0 text-[13px]', dDate === d && 'chip-on')}>{d === todayKey() ? 'Today' : d === addDays(todayKey(), -1) ? 'Yesterday' : fromKey(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</button>)}
             </div>
-            <div className="grid grid-cols-5 gap-1.5">{(['breakfast', 'brunch', 'lunch', 'dinner', 'snack'] as Meal[]).map((m) => <button key={m} onClick={() => setDMeal(m)} aria-pressed={dMeal === m} className={cx('chip !h-9 justify-center text-[13px]', dMeal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
+            <div className="flex flex-wrap gap-1.5">{meals.map((m) => <button key={m.value} onClick={() => setDMeal(m.value)} aria-pressed={dMeal === m.value} className={cx('chip !h-9 !px-3 text-[13px]', dMeal === m.value && 'chip-on')}>{m.label}</button>)}<AddMealChip onAdded={setDMeal} className="chip !h-9 !px-3 text-[13px]" /></div>
             <label className="flex items-center gap-3">
               <span className="flex-1 text-[14px] font-semibold">{(unitName.trim() || 'serving').replace(/^./, (c) => c.toUpperCase())}s eaten</span>
               <input inputMode="decimal" value={dServ} onChange={(e) => setDServ(e.target.value.replace(/[^\d.,]/g, '').slice(0, 4))} className="field !h-10 !w-20 text-center" aria-label="Servings eaten" data-testid="servings-eaten" />
