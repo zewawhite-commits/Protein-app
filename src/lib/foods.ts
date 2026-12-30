@@ -1,3 +1,4 @@
+import { addsMore } from './nameFit';
 import { EXTRA_KEYS, knownAddedSugar } from './nutrients';
 import { WORLD_NAMES, plainName } from '../data/worldNames';
 import { isAlcoholic } from './alcohol';
@@ -230,6 +231,31 @@ const EXACT: Record<string, string> = { wele: 'cow skin boiled', ponmo: 'cow ski
  * (found in the audit: "fried egg" used to find fried eggplant, "porridge" dry oats, "uncooked pasta" fresh pasta).
  */
 const COOKED: [RegExp, string][] = [
+  // "=" is the record with exactly this name. Found with 5,000 weighed plates: the plain food, not one made with it.
+  [/^(bell peppers?|sweet peppers?)$/, '=Peppers, sweet, red, raw'],
+  [/^red (bell )?peppers?$/, '=Peppers, sweet, red, raw'],
+  [/^green (bell )?peppers?$/, '=Peppers, sweet, green, raw'],
+  [/^((boiled|baked|roast|roasted) )?sweet ?potato(es)?$/, '=Sweet potato, baked, no added fat'],
+  [/^(boiled (irish )?potato(es)?|(irish )?potato(es)? boiled)$/, '=Potato, boiled, from fresh, peel not eaten, no added fat'],
+  [/^(baked|jacket) potato(es)?$/, '=Potato, baked, peel eaten'],
+  [/^((cooked|boiled|plain) )?couscous$/, '=Couscous, cooked'],
+  [/^egg whites?$/, '=Egg, white, cooked, no added fat'], [/^egg yolks?$/, '=Egg, yolk only, cooked, no added fat'],
+  [/^((boiled|steamed|cooked) )?green beans?$/, '=Beans, snap, green, cooked, boiled, drained, without salt'],
+  [/^(boiled )?(corn on the cob|corn cobs?|sweetcorn cob)$/, '=Corn, fresh, cooked, no added fat'],
+  [/^(raw )?onions?$/, '=Onion, fresh, raw'],
+  [/^granola$/, '=Cereal, granola'],
+  [/^mozz?arella( cheese)?$/, '=Cheese, Mozzarella, NFS'],
+  [/^mayo(nnaise)?$/, '=Mayonnaise, regular'],
+  [/^(fresh )?orange juice$/, '=Orange juice, 100%, NFS'],
+  [/^falafels?$/, '=Falafel, home-prepared'],
+  [/^(plain )?tofu$/, '=Tofu, firm, prepared with calcium sulfate and magnesium chloride (nigari)'],
+  [/^tom ?yum( soup)?$/, 'tom yum'],
+  [/^((grilled|baked|roasted|cooked) )?salmon( fillets?)?$/, '=Fish, salmon, Atlantic, farmed, cooked, dry heat'],
+  [/^((grilled|boiled|cooked) )?(shrimps?|prawns?)$/, '=Crustaceans, shrimp, cooked'],
+  [/^(balsamic |red wine |olive oil )?vinaigrette( dressing)?$/, '=Salad dressing, home recipe, vinegar and oil'], [/^(cooked |boiled )?wheat ?berr(y|ies)$/, '=Wheat, whole grains, boiled* (without salt), drained'],
+  [/^beef stew$/, '=Stew, beef'],
+  [/^(fried (ripe )?plantains?|plantains? fried|dodo)$/, '=Plantains, yellow, fried, Latino restaurant'],
+  [/^(cooked |white )?fish( fillets?)?$/, '=Fish, white, mixed species, NFS'],
   [/^(fried eggs?|eggs? fried)$/, 'egg whole cooked fried'],
   [/^(scrambled eggs?|eggs? scrambled)$/, 'egg whole cooked scrambled'],
   [/^(poached eggs?|eggs? poached)$/, 'egg whole cooked poached'],
@@ -308,7 +334,7 @@ export function searchFoods(query: string, opts: SearchOptions = {}): Food[] {
   const q0 = query.trim().toLowerCase().replace(/\s+/g, ' ');
   const cooked = COOKED.find(([re]) => re.test(q0))?.[1];
   // Alternatives from the words as said, but only real ones ("fanta" must not offer fufu via a typo fix).
-  if (cooked) { const hit = searchWith(cooked, opts); if (hit.length) return [...hit, ...searchWith(query, opts).filter((f) => !hit.some((h) => h.id === f.id) && matchIsConfident(query, f, true))].slice(0, opts.limit ?? 60); }
+  if (cooked) { const hit = curated(cooked, opts); if (hit.length) return [...hit, ...searchWith(query, opts).filter((f) => !hit.some((h) => h.id === f.id) && matchIsConfident(query, f, true))].slice(0, opts.limit ?? 60); }
   const exact = EXACT[query.trim().toLowerCase()] ?? WORLD_NAMES[plainName(query)];
   if (exact) { const hit = searchWith(exact, opts); if (hit.length) return [...hit, ...searchWith(query, opts).filter((f) => !hit.some((h) => h.id === f.id))].slice(0, opts.limit ?? 60); }
   const direct = searchWith(query, opts);
@@ -320,6 +346,13 @@ export function searchFoods(query: string, opts: SearchOptions = {}): Food[] {
   const main = query.toLowerCase().split(/\s+(?:with|and|plus|\+|&)\s+/)[0];
   // Nothing found stays nothing: dropping words guessed wrong foods ("butter tart" → butter).
   return main !== query.toLowerCase() ? searchFoods(main, opts) : [];
+}
+
+/** The records a hand-mapped name stands for: one exact record ("=Name") or a search. */
+function curated(to: string, opts: SearchOptions): Food[] {
+  if (to[0] !== '=') return searchWith(to, opts);
+  const food = index.find((it) => it.food.name === to.slice(1))?.food;
+  return food && (!opts.state || opts.state === 'all' || food.state === opts.state) ? [food] : [];
 }
 
 function searchWith(query: string, opts: SearchOptions): Food[] {
@@ -577,13 +610,15 @@ export function confidentMatch(queries: string[], opts: SearchOptions = {}): Foo
   for (const q of queries) {
     const terms = tokenize(q).filter((t) => t.length > 1);
     if (!terms.length) continue;
-    const hits = searchFoods(q, { ...opts, limit: 8 }).filter((f) => {
+    if (isCurated(q)) { const f = searchFoods(q, { ...opts, limit: 1 })[0]; if (f) return f; }
+    const hits = searchFoods(q, { ...opts, limit: 25 }).filter((f) => {
       const words = tokenize(f.name);
       return terms.every((t) => words.some((w) => same(w, t)) || (t === 'cooked' && f.state === 'cooked'));
     });
     // Skip records about a different part or product (leaves, flour, rolls…) unless the query asks for it.
-    const hit = hits.find((f) => !tokenize(f.name).some((w) => OTHER_FORM.has(w) && !terms.includes(w)));
-    if (hit) return hit;
+    const fit = hits.filter((f) => !tokenize(f.name).some((w) => OTHER_FORM.has(w) && !terms.includes(w)));
+    // The plain food before one with things nobody mentioned ("Granola with milk" isn't granola).
+    if (fit.length) return fit.map((f, i) => ({ f, s: addsMore(q, f) + i * 0.12 })).sort((a, b) => a.s - b.s)[0].f;
   }
   return undefined;
 }
@@ -598,7 +633,7 @@ export function boneInFood(_food: Food, queries: string[] | null): Food | null {
 }
 
 /** A name we've mapped by hand to the right record. */
-export const isCurated = (said: string): boolean => { const q = said.trim().toLowerCase().replace(/\s+/g, ' '); const to = COOKED.find(([re]) => re.test(q))?.[1] ?? EXACT[q]; return !!to && searchWith(to, { limit: 1 }).length > 0; };
+export const isCurated = (said: string): boolean => { const q = said.trim().toLowerCase().replace(/\s+/g, ' '); const to = COOKED.find(([re]) => re.test(q))?.[1] ?? EXACT[q]; return !!to && curated(to, { limit: 1 }).length > 0; };
 
 const STOP = new Set(['a', 'an', 'the', 'of', 'some', 'my', 'with', 'and', 'plain', 'fresh', 'homemade', 'nigerian', 'style', 'piece', 'pieces', 'plate', 'bowl', 'cup', 'glass']);
 /**

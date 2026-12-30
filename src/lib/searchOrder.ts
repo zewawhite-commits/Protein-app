@@ -99,7 +99,7 @@ const G: Record<string, Group> = {
     main: /^(noodles|rice noodles)\b/i,
   },
   potato: {
-    basic: ['Potato (boiled)=Potato, boiled, NFS'],
+    basic: ['Potato (boiled)=Potato, boiled, from fresh, peel not eaten, no added fat'],
     varieties: ['Baked potato=Potato, baked, NFS', 'Mashed potato=Potato, mashed, NFS', 'Roast potatoes', 'Chips and fries=Potato, french fries, NFS', 'Hash browns=Potato, hash brown, NFS', 'Sweet potato=Sweet potato, cooked, baked in skin, flesh, without salt', 'Potato, raw=Potatoes, flesh and skin, raw'],
     dishes: ['Potato salad', 'Potato wedges', 'Loaded baked potato', 'Leek and potato soup', 'Potato croquettes', 'Jacket potato with beans and cheese', 'Mashed potatoes with sausages'],
     world: ['Aloo gobi', 'Potato pierogi', 'Rösti', 'Gnocchi=Gnocchi, potato', 'Poutine', 'Patatas bravas', 'Papa a la huancaína', 'German potato salad', 'Irio', 'Llapingachos', 'Tortilla española', 'Batata harra', 'Gratin dauphinois'],

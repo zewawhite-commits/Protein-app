@@ -3,6 +3,7 @@ import { BackButton } from '@/components/BackHeader';
 import { OwnerStats } from '@/components/OwnerStats';
 import { AiCosts } from '@/components/AiCosts';
 import { PhotoReview } from '@/components/PhotoReview';
+import { ScanTest } from '@/components/ScanTest';
 import { DishCoverage } from '@/components/DishCoverage';
 import { fetchUsage } from '@/lib/premium';
 
@@ -17,7 +18,7 @@ export default function Owner() {
         <h1 className="page-title">Owner dashboard</h1>
       </header>
       {admin === false && <p className="card p-5 text-sm leading-relaxed text-silver">This page is only for the app owner. Sign in with the email you put in <b className="text-ink">ADMIN_EMAILS</b> in Vercel (Settings → Environment Variables), then open it again.</p>}
-      {admin && <><OwnerStats /><AiCosts /><DishCoverage /><PhotoReview /></>}
+      {admin && <><OwnerStats /><AiCosts /><ScanTest /><DishCoverage /><PhotoReview /></>}
       {admin === null && <p className="text-sm text-silver">Loading…</p>}
     </div>
   );

@@ -58,8 +58,10 @@ export async function readLabelWithClient(client: Anthropic, imageBase64: string
   });
   if (response.stop_reason === 'refusal') throw new Error('The photo could not be read. Try another photo.');
   const text = response.content.find((b) => b.type === 'text');
-  if (!text || text.type !== 'text') throw new Error('No result from the label reader.');
-  return sanitizeLabel(JSON.parse(text.text));
+  if (response.stop_reason !== 'end_turn' || !text || text.type !== 'text') throw new Error('The label reader didn’t finish. Please try again.');
+  let raw: Partial<LabelRead>;
+  try { raw = JSON.parse(text.text) as Partial<LabelRead>; } catch { throw new Error('The label reader didn’t finish. Please try again.'); }
+  return checkEnergy(sanitizeLabel(raw));
 }
 
 const num = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : null);
@@ -74,6 +76,22 @@ export function sanitizeLabel(raw: Partial<LabelRead>): LabelRead {
     sugar: num(raw.sugar, 1000), addedSugar: num(raw.addedSugar, 1000), satFat: num(raw.satFat, 1000), sodiumMg: num(raw.sodiumMg, 100000), saltG: num(raw.saltG, 1000),
     note: String(raw.note ?? '').slice(0, 200),
   };
+}
+
+/**
+ * The energy on a label has to agree with its protein, carbs and fat (4, 4 and 9 kcal a gram). When it's about
+ * 4.2 times too high, the kJ figure was read instead of kcal: put right. Any other clear mismatch is pointed out.
+ */
+export function checkEnergy(l: LabelRead): LabelRead {
+  if (l.kcal == null || l.protein == null || l.carbs == null || l.fat == null) return l;
+  const made = 4 * l.protein + 4 * l.carbs + 9 * l.fat;
+  if (made < 20) return l;
+  const x = l.kcal / made;
+  const say = (t: string) => (l.note ? `${t} ${l.note}` : t).slice(0, 200);
+  if (x > 3.5 && x < 4.9) return { ...l, kcal: Math.round(l.kcal / 4.184), note: say('The label’s kJ figure was changed to kcal. Please check it.') };
+  // Fibre, polyols and alcohol move the sum a little; more than this is a misread digit.
+  if (Math.abs(l.kcal - made) > 40 && (x > 1.45 || x < 0.6)) return { ...l, note: say('The calories don’t match the protein, carbs and fat. Please check the numbers.') };
+  return l;
 }
 
 /**

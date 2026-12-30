@@ -6,6 +6,7 @@ import type { LabelRead } from './label';
  */
 import { METHOD_WORDS, pickKey, type CookingMethod, type HiddenExtra, type RecognitionResult, type RecognizedIngredient, type RecognizedItem } from './recognition';
 import { foodById, searchFoods } from './foods';
+import { alreadyIn, rankForScan } from './scanMatch';
 import type { CustomFood, Food } from './types';
 
 /** Server recognition requires Premium and the user has no personal key. */
@@ -124,22 +125,6 @@ export function portionConfidence(item: RecognizedItem, quality: 'good' | 'fair'
   return spread > 0.9 ? 'unsure' : 'rough';
 }
 
-function candidatesFor(queries: string[], state: RecognizedItem['state'], custom: CustomFood[], max: number): Food[] {
-  const seen = new Set<string>();
-  const out: Food[] = [];
-  for (const q of queries) {
-    // Best name matches first; only records in the opposite state (raw when the food is cooked) are pushed down.
-    const all = searchFoods(q, { custom, limit: 6 });
-    const fits = all.filter((f) => state === 'na' || f.state === state || f.state === 'na');
-    const sameState = !fits.length && state !== 'na' ? searchFoods(q, { custom, state, limit: 3 }) : [];
-    for (const f of [...fits, ...sameState, ...all].slice(0, 6)) {
-      if (!seen.has(f.id)) { seen.add(f.id); out.push(f); }
-    }
-    if (out.length >= max) break;
-  }
-  return out.slice(0, max);
-}
-
 /** Look each recognised item (and its ingredients) up in the local databases. Prefers records in the same raw/cooked state. */
 export { pickKey };
 
@@ -173,7 +158,7 @@ export function itemQueries(item: RecognizedItem): string[] {
 
 /** Candidates for one item; a food people chose for this name before (learned) goes first. */
 export function matchItem(item: RecognizedItem, custom: CustomFood[], learned: Record<string, string> = {}, mine: Record<string, string> = learned): MatchedItem {
-  let candidates = candidatesFor(itemQueries(item), item.state, custom, 5);
+  let candidates = rankForScan({ name: item.name, state: item.state, method: item.method, kcalCheck: item.kcalCheck }, itemQueries(item), custom, 5);
   const known = learned[pickKey(item.name)] ?? (item.localName ? learned[pickKey(item.localName)] : undefined);
   const food = known ? (custom.find((c) => c.id === known) ?? foodById(known)) : undefined;
   if (food) candidates = [food, ...candidates.filter((c) => c.id !== food.id)].slice(0, 5);
@@ -183,10 +168,10 @@ export function matchItem(item: RecognizedItem, custom: CustomFood[], learned: R
     learned: food ? (mine[pickKey(item.name)] === food.id || (item.localName && mine[pickKey(item.localName)] === food.id) ? 'mine' : 'popular') : undefined,
     ingredients: (item.ingredients ?? []).map((ingredient) => ({
       ingredient,
-      candidates: candidatesFor([...ingredient.searchQueries, ingredient.name].filter(Boolean), ingredient.state, custom, 3),
+      candidates: rankForScan({ name: ingredient.name, state: ingredient.state }, [...ingredient.searchQueries, ingredient.name].filter(Boolean), custom, 3),
     })),
-    hidden: (item.hidden ?? []).flatMap((extra) => {
-      const food = candidatesFor([...extra.searchQueries, extra.name].filter(Boolean), 'na', custom, 1)[0];
+    hidden: (item.hidden ?? []).filter((extra) => !alreadyIn(extra.name, candidates[0])).flatMap((extra) => {
+      const food = rankForScan({ name: extra.name, state: 'na' }, [...extra.searchQueries, extra.name].filter(Boolean), custom, 1)[0];
       return food ? [{ extra, food }] : [];
     }),
   };

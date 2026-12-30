@@ -80,6 +80,9 @@ export function parseSaid(raw: string): SaidFood[] {
       // "2 eggs": the unit word is the food itself.
       const foodText = (rest || (unit ?? '')).trim();
       const u = unit && rest ? sing(unit) : null;
+      // "3 egg whites": the egg is part of the food's name, not what it's counted in.
+      const part = u === 'egg' ? /^(white|yolk)s?$/.exec(foodText)?.[1] : undefined;
+      if (part) return { text: `egg ${part}`, qty: Number.isFinite(qty as number) ? qty : null, unit: null };
       const size = u ? toSize(sizeWord) : null;
       // "a bowl" is one; "cups of rice" and "slices of toast" don't say how many.
       const one = size && !/s$/.test(unit ?? '') ? 1 : null;

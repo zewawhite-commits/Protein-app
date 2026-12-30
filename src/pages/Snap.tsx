@@ -519,7 +519,7 @@ export default function Snap() {
                 match={m}
                 quality={quality}
                 done={logged.has(i)}
-                onMethod={(method) => setMatches((ms) => ms.map((x, j) => (j === i ? matchItem({ ...x.item, method }, custom, useStore.getState().picks) : x)))}
+                onMethod={(method) => setMatches((ms) => ms.map((x, j) => (j === i ? matchItem({ ...x.item, method, kcalCheck: undefined }, custom, useStore.getState().picks) : x)))}
                 onPick={(food) => {
                   useStore.getState().rememberPick(pickKey(m.item.name), food.id);
                   sendFeedback([{ aiName: m.item.name, localName: m.item.localName, cuisine: m.item.cuisine, chosenFoodId: food.id, chosenName: food.name, rank: m.candidates.findIndex((c) => c.id === food.id), kind: 'item' }]);
@@ -1022,7 +1022,7 @@ function PlateSummary({ matches, logged, date, onLogAll, onAddExtra }: { matches
     const m = matches[r.index].item;
     const g = r.confirmed || !m.gramsHigh ? r.grams : side === 'low' ? m.gramsLow : m.gramsHigh;
     return a + ((r.food.per100.kcal ?? 0) * g) / 100;
-  }, 0) + hidden.reduce((a, h) => a + ((h.food.per100.kcal ?? 0) * (side === 'low' ? h.extra.little : h.extra.lot)) / 100, 0);
+  }, 0) + hidden.reduce((a, h) => a + ((h.food.per100.kcal ?? 0) * (amount[h.key] != null || side === 'low' ? hiddenGrams(h) : h.extra.lot)) / 100, 0);
   const lowK = Math.round(kcalAt('low')), highK = Math.round(kcalAt('high'));
   const todo = usable.filter((r) => !logged.has(r.index));
   const missing = rows.length - usable.length;

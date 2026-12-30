@@ -31,7 +31,7 @@ export function costOf(model: string, u: Usage): number {
 }
 
 export type AiFeature = 'scan' | 'menu' | 'label' | 'coach' | 'import' | 'recipe' | 'plan' | 'workout' | 'ideas' | 'followup';
-export interface Caller { userId: string; tier: string; device?: string | null }
+export interface Caller { userId: string; tier: string; device?: string | null; /** US$ this request has cost so far (shown to the owner only). */ spent?: number }
 
 export const BURST_PER_MIN = 12;
 export const BURST_PER_10MIN = 80;
@@ -43,6 +43,7 @@ export const CEILING: Partial<Record<AiFeature, number>> = { scan: 50, menu: 15,
 
 async function record(feature: AiFeature, who: Caller, model: string, u: Usage | undefined) {
   if (!u) return;
+  who.spent = (who.spent ?? 0) + costOf(model, u);
   try {
     await admin()?.from('ai_usage').insert({
       user_id: who.userId, feature, tier: who.tier, model,

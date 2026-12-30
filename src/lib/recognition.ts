@@ -32,6 +32,8 @@ export interface RecognizedItem {
   gramsHigh: number;
   /** Extras the photo can't show (oil, butter, sugar, dressing, sauce), with grams for a little / usual / a lot. */
   hidden: HiddenExtra[];
+  /** What this food usually has per 100 g. Only used to notice a database record that can't be this food; never shown or logged. */
+  kcalCheck?: number;
   /** For combined dishes: the likely ingredients, so the user can log them one by one. Empty for single foods. */
   ingredients: RecognizedIngredient[];
 }
@@ -88,6 +90,7 @@ const SCHEMA = {
           searchQueries: { type: 'array', items: { type: 'string' } },
           state: { type: 'string', enum: ['raw', 'cooked', 'dry', 'na'] },
           estimatedGrams: { type: 'number' },
+          kcalCheck: { type: 'number' },
           confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
           method: { type: 'string', enum: [...COOKING_METHODS] },
           size: { type: 'string', enum: ['small', 'medium', 'large'] },
@@ -123,7 +126,7 @@ const SCHEMA = {
             },
           },
         },
-        required: ['name', 'localName', 'cuisine', 'searchQueries', 'state', 'estimatedGrams', 'confidence', 'method', 'size', 'gramsLow', 'gramsHigh', 'hidden', 'ingredients'],
+        required: ['name', 'localName', 'cuisine', 'searchQueries', 'state', 'estimatedGrams', 'kcalCheck', 'confidence', 'method', 'size', 'gramsLow', 'gramsHigh', 'hidden', 'ingredients'],
         additionalProperties: false,
       },
     },
@@ -156,7 +159,7 @@ Portions — estimate carefully, step by step, before giving numbers:
 
 For a combined dish (soup, stew, curry, rice dish, salad, sandwich…), also list its likely main ingredients in "ingredients" (3–8 items), each with database-style "searchQueries" and its state as it is in the dish. Include ingredients that are usually present but hard to see, such as cooking oil, palm oil, stock fish, crayfish or ground melon seeds, and mark those "visible": false. For single foods, return "ingredients": [].
 
-Do not provide any nutrient values. If the photo contains no food (or only a menu, a person, etc.), set isFood to false and items to [] and explain briefly in "note".`;
+"kcalCheck": the energy this food usually has per 100 g as served (kcal), e.g. cooked rice 130, grilled chicken breast 165, dry granola 470. The app uses it only to notice a database record that can't be this food; people never see it. 0 if you don't know. Don't give any other nutrient values. If the photo contains no food (or only a menu, a person, etc.), set isFood to false and items to [] and explain briefly in "note".`;
 
 /** Run recognition with an Anthropic client (server-side key, or the user's own key in the browser). */
 export async function recognizeWithClient(client: Anthropic, imageBase64: string | null, mediaType: string, description?: string, opts: { menu?: boolean; leftovers?: string[] } = {}): Promise<RecognitionResult> {
@@ -197,8 +200,11 @@ export async function recognizeWithClient(client: Anthropic, imageBase64: string
 
   if (response.stop_reason === 'refusal') throw new Error('The photo could not be analysed. Try another photo or search manually.');
   const text = response.content.find((b) => b.type === 'text');
-  if (!text || text.type !== 'text') throw new Error('No result from the recognition service.');
-  return sanitize(JSON.parse(text.text) as RawResult);
+  // An answer that was cut off or broke its format is thrown away, never half used: part of a plate would log too few calories.
+  if (response.stop_reason !== 'end_turn' || !text || text.type !== 'text') throw new Error('The scan didn’t finish. Please try again.');
+  let raw: RawResult;
+  try { raw = JSON.parse(text.text) as RawResult; } catch { throw new Error('The scan didn’t finish. Please try again.'); }
+  return sanitize(raw);
 }
 
 /** Defensive cleanup of the model output before it reaches the UI. */
@@ -212,6 +218,7 @@ export function sanitize(raw: RawResult): RecognitionResult {
     localName: String(i.localName ?? '').slice(0, 80),
     cuisine: String(i.cuisine ?? '').slice(0, 40),
     searchQueries: (i.searchQueries ?? []).map((q) => String(q).slice(0, 60)).filter(Boolean).slice(0, 4),
+    kcalCheck: Number.isFinite(i.kcalCheck) && i.kcalCheck! > 0 && i.kcalCheck! <= 902 ? Math.round(i.kcalCheck!) : undefined,
     estimatedGrams: Number.isFinite(i.estimatedGrams) ? Math.max(0, Math.min(2000, Math.round(i.estimatedGrams))) : 0,
     method: i.method && (COOKING_METHODS as readonly string[]).includes(i.method) ? i.method : ('none' as CookingMethod),
     size: i.size && (['small', 'medium', 'large'] as const).includes(i.size) ? i.size : ('medium' as const),

@@ -28,6 +28,8 @@ const KINDS = [
 ];
 // Pack sizes printed on the product itself.
 const PACKS = [
+  // USDA lists a slice of fried plantain at 25 g ("Plantain, cooked with oil"); its fried plantain record only has a cup.
+  { is: /^Plantains, yellow, fried, Latino restaurant$/, portions: [['1 slice (typical)', 25]], always: true },
   { is: /indomie/i, portions: [['1 pack (as sold)', 70], ['1 super pack (as sold)', 120]] },
 ];
 // Plain cooked rice the way it's served in West Africa (Accra photographic food atlas, IFPRI 2022:
@@ -71,7 +73,7 @@ for (const k of [PLATE, BOWL, PORRIDGE, FRIES]) for (const f of db.foods) {
   f[PORTIONS] = [...k.portions.map(([l, g]) => [l, g]), ...(f[PORTIONS] ?? [])];
   added++;
 }
-for (const k of PACKS) for (const f of db.foods) if (k.is.test(f[NAME]) && !(f[PORTIONS] ?? []).length) { f[PORTIONS] = k.portions.map(([l, g]) => [l, g]); added++; }
+for (const k of PACKS) for (const f of db.foods) if (k.is.test(f[NAME]) && (k.always || !(f[PORTIONS] ?? []).length)) { f[PORTIONS] = [...k.portions.map(([l, g]) => [l, g]), ...(f[PORTIONS] ?? [])]; added++; }
 
 // UK, Australian and West African tables list no household servings. Borrow them from the US
 // record for the same food in the same state (raw/cooked/dry/as eaten), matched by name:

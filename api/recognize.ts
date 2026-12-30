@@ -91,6 +91,8 @@ export async function POST(request: Request): Promise<Response> {
     const popular = await Promise.race([popularPicks(recognized.items.flatMap((i) => [i.name, i.localName])), new Promise<Record<string, string>>((r) => setTimeout(() => r({}), 700))]);
     const result = { ...recognized, popular };
     if (ck) await cacheSet(ck, result, 24 * 3600);
+    // The owner's accuracy test stops itself before its spending limit, so it needs the real cost.
+    if (g.who.tier === 'admin') return json({ ...result, costUsd: g.who.spent ?? null }, 200);
     return json(scansLeft != null ? { ...result, scansLeft, scanLimit: g.limit } : result, 200);
   } catch (e) {
     await logAiError('recognize', e);
