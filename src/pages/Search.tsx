@@ -18,7 +18,7 @@ import { eatenOf } from '@/lib/diary';
 import { clearSearchHistory, findPlaces, forgetSearch, parseSearch, rememberSearch, searchHistory, type ParsedSearch } from '@/lib/universalSearch';
 import { SR, type Recognizer } from '@/components/VoiceSheet';
 import { FoodSheet } from '@/components/FoodSheet';
-import { WorldProducts, closeMatch } from './AddFood';
+import { WorldProducts } from './AddFood';
 import { FoodVisual } from '@/components/FoodIcon';
 import { Sheet, cx, fmt } from '@/components/ui';
 import { toast } from '@/components/fx';
@@ -282,7 +282,7 @@ export default function SearchPage() {
             </p>
           )}
           {(tab === 'all' || tab === 'foods') && (
-            <div data-testid="search-online"><WorldProducts query={(parsed.query || q).trim()} onPick={(f) => openFood(f)} localCount={results.foods.length} localMatch={closeMatch((parsed.query || q).trim(), results.foods.slice(0, 12).map((f) => f.name))} /></div>
+            <div data-testid="search-online"><WorldProducts query={(parsed.query || q).trim()} onPick={(f) => openFood(f)} have={results.foods} /></div>
           )}
           {total === 0 && !parsed.action && <NoMatch q={text} />}
           {total === 0 && parsed.action && (parsed.action.kind === 'have' || parsed.action.kind === 'pantry') && <p className="card p-4 text-[14px] text-silver">{parsed.action.kind === 'pantry' && !pantry.length ? <>Your pantry is empty. <Link to="/grocery?pantry=1" className="font-semibold text-accent">Add what you keep at home</Link>.</> : 'No recipes use those ingredients yet.'}</p>}

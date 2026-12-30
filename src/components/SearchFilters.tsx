@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { ArrowUpDown, Check, Info, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowUpDown, Check, SlidersHorizontal, X } from 'lucide-react';
 import { Sheet, cx } from '@/components/ui';
 import { haptic } from '@/components/fx';
 import { fitsDiet } from '@/lib/goals';
 import { hasCoreNutrition } from '@/lib/foods';
 import { groupOf, type FoodGroup } from '@/lib/units';
 import type { Food } from '@/lib/types';
-import type { FoodDb } from '@/lib/foods';
 
 /**
  * Food search filters, kept in one bottom sheet instead of a long row of chips.
@@ -176,26 +175,5 @@ function FilterSheet({ open, onClose, pool, filters, setFilters, diet, setDiet }
         </div>
       </div>
     </Sheet>
-  );
-}
-
-/** A small link that opens the list of food composition tables behind the search. */
-export function AboutFoodData({ db }: { db: FoodDb }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button onClick={() => setOpen(true)} className="mx-auto mt-6 flex items-center gap-1.5 text-[13px] font-semibold text-silver" data-testid="about-food-data"><Info size={14} /> About our food data</button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="About our food data">
-        <div className="space-y-3 px-5 pb-2 text-[14px]">
-          <p className="text-silver">{db.foods.length.toLocaleString()} foods are built into the app and work offline. “Search for more foods” also looks up packaged, branded and restaurant products from USDA FoodData Central and Open Food Facts.</p>
-          {db.sources.map((s) => (
-            <div key={s.name} className="rounded-2xl bg-surface p-3.5" style={{ boxShadow: 'var(--shadow)' }}>
-              <p className="font-bold">{s.name}</p>
-              <p className="mt-0.5 text-[13px] text-silver">{s.release ? `Release ${s.release} · ` : ''}{s.citation}</p>
-            </div>
-          ))}
-        </div>
-      </Sheet>
-    </>
   );
 }

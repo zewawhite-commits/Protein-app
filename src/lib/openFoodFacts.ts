@@ -8,9 +8,10 @@ import { barcodeForms, labelEnergy } from './barcodes';
 import type { Food } from './types';
 
 const BASE = 'https://world.openfoodfacts.org';
-const FIELDS = 'code,product_name,generic_name,brands,quantity,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags';
+const FIELDS = 'code,product_name,generic_name,brands,quantity,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags,image_front_small_url';
 
 interface OffProduct {
+  image_front_small_url?: string;
   ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[];
   /** Declared allergens and "may contain" (cross-contact) traces, as taxonomy tags like "en:milk". */
   allergens_tags?: string[]; traces_tags?: string[];
@@ -74,6 +75,7 @@ export function offToFood(p: OffProduct): Food | null {
     portions: serving ? [{ label: p.serving_size ? `1 serving (${p.serving_size})` : '1 serving', grams: serving }] : [],
     source: 'off',
     ...(lbl(p) && { label: lbl(p) }),
+    ...(p.image_front_small_url?.startsWith('https://images.openfoodfacts.org/') && { image: p.image_front_small_url }),
     ...(p.last_modified_t ? { sourceNote: `label data ${new Date(p.last_modified_t * 1000).toISOString().slice(0, 7)}` } : {}),
   };
 }

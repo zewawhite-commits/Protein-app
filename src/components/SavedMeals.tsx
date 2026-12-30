@@ -78,7 +78,7 @@ export function SavedMealsList({ date, meal: preMeal, plan }: { date: string; me
     return (
       <div className="card p-5 text-[15px] text-silver" data-testid="saved-empty">
         <p>No saved meals yet. A saved meal is a combination you eat often, like eggs, toast and avocado, logged again in one tap.</p>
-        <Link to="/meal" className="btn-primary mt-3 w-full !h-11">Build your plate</Link>
+        <Link to="/meal" className="btn-primary mt-3 w-full !h-11">Create your own meal</Link>
         <p className="mt-2 text-[13px]">Or on Home, tap <b className="text-ink">Save meal</b> next to a meal you’ve logged.</p>
       </div>
     );

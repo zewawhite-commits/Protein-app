@@ -130,7 +130,6 @@ export default function Barcode() {
           {!state.miss.byName && <button onClick={() => setCreating(true)} className="btn-ghost mt-2 w-full !h-12 text-sm">Type the numbers yourself</button>}
         </div>
       )}
-      <p className="mt-4 text-xs text-dim">Product data from Open Food Facts (ODbL) and USDA FoodData Central (public domain): label values per 100 g.</p>
 
       <FoodSheet food={food} date={date} onClose={() => setFood(null)} onSaved={back} />
       <CreateFood barcode={state.miss?.code} open={creating} onClose={() => setCreating(false)} onSaved={(f) => setFood(f)} />

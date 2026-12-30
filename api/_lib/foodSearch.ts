@@ -9,6 +9,8 @@
  *  1. Responses are cached at Vercel's edge for a day (same query = no new external call).
  *  2. If Supabase is set up (supabase/food-cache.sql), each result page is cached for 7 days and every
  *     food returned is kept in an indexed table, so popular foods are found even when a source is down.
+ * Our own database is asked first. The live sources are only asked when it has few answers (or is slow or
+ * down), which keeps searches quick and the sources' request limits safe.
  * Pages are 1-based; `hasMore` says whether to offer "Load more".
  */
 import { barcodeForms } from '../../src/lib/barcodes.js';
@@ -50,6 +52,17 @@ async function fromStore(db: Db | null, q: string, page: number, size: number): 
   return ((data ?? []) as { data: ExtFood }[]).map((r) => r.data);
 }
 
+/** A label with gaps (no calories listed) takes them from our own record of the same barcode. Its own values stay. */
+export function complete(label: ExtFood, ours: ExtFood): ExtFood {
+  const per100 = { ...label.per100 } as Record<string, number | null | undefined>;
+  for (const [k, v] of Object.entries(ours.per100)) if (per100[k] == null && v != null) per100[k] = v;
+  return { ...label, per100: per100 as ExtFood['per100'], portions: label.portions.length ? label.portions : ours.portions };
+}
+
+/** This many of our own matches is a full enough answer. */
+const ENOUGH = 8;
+const SLOW_MS = 2500;
+
 export async function foodsHandler(request: Request, f: typeof fetch = fetch): Promise<Response> {
   const params = new URL(request.url).searchParams;
   if (params.has('price')) return priceHandler(params, f);
@@ -58,7 +71,7 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
   const barcode = (params.get('barcode') ?? '').replace(/\D/g, '');
   if (params.has('barcode')) {
     if (barcode.length < 8 || barcode.length > 14) return reply({ error: 'A barcode has 8 to 14 digits.' }, 400, 'no-store');
-    const key = `barcode:${barcode}`;
+    const key = `barcode2:${barcode}`;
     const hit = await cached(db, key).catch(() => null);
     if (hit) return reply(hit);
     // Our own copy and the live sources are asked together, so one slow source can't hold up the scan.
@@ -72,7 +85,7 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
     // The live label has more nutrients and the ingredient list, so it wins if it comes soon after ours.
     const off = await (mine ? Promise.race([live, new Promise<null>((r) => setTimeout(() => r(null), 1500))]) : live);
     const stored = async () => (db ? (((await db.from('external_foods').select('data').in('barcode', barcodeForms(barcode)).limit(1)).data ?? [])[0] as { data: ExtFood } | undefined)?.data ?? null : null);
-    const food = off?.food ?? mine ?? (await usda) ?? (await stored().catch(() => null));
+    const food = (off?.food && mine ? complete(off.food, mine) : off?.food) ?? mine ?? (await usda) ?? (await stored().catch(() => null));
     if (food) {
       const body = { food, attribution: ATTRIBUTION };
       if (off?.food) await remember(db, key, body, [food]).catch(() => undefined);
@@ -89,7 +102,7 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
   const size = Math.max(5, Math.min(50, Number(params.get('size')) || 20));
   const want = new Set((params.get('sources') ?? 'usda,off').split(','));
   const packaged = params.get('kind') === 'packaged';
-  const key = `q6:${q.toLowerCase()}|${page}|${size}|${[...want].sort().join(',')}${packaged ? '|packaged' : ''}`;
+  const key = `q7:${q.toLowerCase()}|${page}|${size}|${[...want].sort().join(',')}${packaged ? '|packaged' : ''}`;
   const hit = await cached(db, key).catch(() => null);
   if (hit) return reply(hit);
 
@@ -97,10 +110,15 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
   const half = Math.ceil(size / 2);
   // Waking the sleeping database can use up the first try, so it gets a second one.
   const ours = () => searchFoodDb(q, page, size, foodDb(f), packaged);
+  const asked = want.has('db') || want.has('usda') ? ours().catch(ours) : Promise.resolve(null);
+  // Enough of our own answers: nobody else needs asking. A slow database doesn't hold the others up.
+  const quick = await Promise.race([asked.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), SLOW_MS))]);
+  const enough = !!quick && (quick.foods.length >= ENOUGH || quick.hasMore);
+  const none = Promise.resolve({ foods: [] as ExtFood[], total: 0 });
   const [mine, usda, off] = await Promise.allSettled([
-    want.has('db') || want.has('usda') ? ours().catch(ours) : Promise.resolve(null),
-    want.has('usda') ? usdaSearch(q, page, half, f) : Promise.resolve({ foods: [], total: 0 }),
-    want.has('off') ? offSearch(q, page, half, f) : Promise.resolve({ foods: [], total: 0 }),
+    asked,
+    want.has('usda') && !enough ? usdaSearch(q, page, half, f) : none,
+    want.has('off') && !enough ? offSearch(q, page, half, f) : none,
   ]);
   const u = usda.status === 'fulfilled' ? usda.value : null;
   const o = off.status === 'fulfilled' ? off.value : null;

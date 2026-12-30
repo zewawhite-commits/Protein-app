@@ -43,13 +43,16 @@ export function dataQuality(food: Pick<Food, 'source' | 'per100'>): { level: 'me
   const missing = keys.filter((k) => (food.per100 as unknown as Record<string, number | null | undefined>)[k] == null).length;
   switch (food.source) {
     case 'recipe': return { level: 'calculated', text: 'Calculated from a standard recipe — home versions vary, especially oil', missing };
-    case 'off': return { level: 'label', text: 'From the pack label (Open Food Facts) — check it matches yours', missing };
-    case 'usda-branded': return { level: 'label', text: 'From the manufacturer’s label (USDA Branded Foods) — check it matches yours', missing };
-    case 'usda-foundation': return { level: 'measured', text: 'Lab-analysed values (USDA Foundation Foods)', missing };
+    case 'off': return { level: 'label', text: 'From the pack label. Check it matches yours', missing };
+    case 'usda-branded': return { level: 'label', text: 'From the pack label. Check it matches yours', missing };
+    case 'usda-foundation': return { level: 'measured', text: 'Lab-analysed values', missing };
     case 'custom': return { level: 'yours', text: 'Your own numbers', missing };
     default: return { level: 'measured', text: 'From an official food composition table', missing };
   }
 }
+
+/** A standard recipe's ingredients in plain words, without the record numbers behind them. */
+export const recipeText = (note?: string): string => (note ?? '').replace(/\s*\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
 
 export function sourceInfo(food: Pick<Food, 'source' | 'fdcId' | 'ref' | 'sourceNote'>): { label: string; url?: string } {
   switch (food.source) {

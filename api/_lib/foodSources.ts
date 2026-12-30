@@ -22,6 +22,8 @@ export interface ExtFood {
   id: string;
   /** Ingredient list and vegan/vegetarian labels from the pack. */
   label?: { ingredients?: string; tags?: string[] };
+  /** The front of the pack. */
+  image?: string;
   fdcId?: number;
   ref?: string;
   name: string;
@@ -116,13 +118,14 @@ export function usdaKeyCheck(): string {
   return `set, ${clean.length} characters${clean.length !== raw.length ? ` (removed ${raw.length - clean.length} stray spaces/quotes)` : ''}${clean.length !== 40 ? ' — a USDA key is 40 characters' : ''}`;
 }
 
-export async function usdaSearch(query: string, page: number, pageSize: number, f: typeof fetch = fetch): Promise<{ foods: ExtFood[]; total: number }> {
+/** `anyWord`: match any one of the words (several forms of a barcode). A name search needs them all, or "caramel wafer" brings every caramel. */
+export async function usdaSearch(query: string, page: number, pageSize: number, f: typeof fetch = fetch, anyWord = false): Promise<{ foods: ExtFood[]; total: number }> {
   // POST with a JSON body: USDA's server refuses some GET forms of the data-type list ("400 Bad Request").
   const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(usdaKey())}`;
   const res = await f(url, {
     method: 'POST',
     headers: { 'user-agent': USER_AGENT, 'content-type': 'application/json' },
-    body: JSON.stringify({ query, pageNumber: page, pageSize, dataType: ['Branded', 'Foundation', 'Survey (FNDDS)', 'SR Legacy'] }),
+    body: JSON.stringify({ query, requireAllWords: !anyWord, pageNumber: page, pageSize, dataType: ['Branded', 'Foundation', 'Survey (FNDDS)', 'SR Legacy'] }),
   });
   if (!res.ok) throw new Error(`USDA ${res.status}`);
   const d = (await res.json()) as { foods?: UsdaFood[]; totalHits?: number };
@@ -131,14 +134,14 @@ export async function usdaSearch(query: string, page: number, pageSize: number, 
 
 export async function usdaByBarcode(code: string, f: typeof fetch = fetch): Promise<ExtFood | null> {
   const forms = barcodeForms(code);
-  const { foods } = await usdaSearch(forms.slice(0, 4).join(' '), 1, 10, f);
+  const { foods } = await usdaSearch(forms.slice(0, 4).join(' '), 1, 10, f, true);
   return foods.find((x) => x.barcode && forms.includes(x.barcode)) ?? null;
 }
 
 // ---------- Open Food Facts ----------
 const OFF = 'https://world.openfoodfacts.org';
-const OFF_FIELDS = 'code,product_name,generic_name,brands,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags';
-interface OffProduct { ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[]; code: string; last_modified_t?: number; product_name?: string; generic_name?: string; brands?: string; serving_size?: string; serving_quantity?: number | string; categories_tags?: string[]; nutriments?: Record<string, number | string | undefined> }
+const OFF_FIELDS = 'code,product_name,generic_name,brands,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,image_front_small_url';
+interface OffProduct { image_front_small_url?: string; ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[]; code: string; last_modified_t?: number; product_name?: string; generic_name?: string; brands?: string; serving_size?: string; serving_quantity?: number | string; categories_tags?: string[]; nutriments?: Record<string, number | string | undefined> }
 const ALCOHOL_TAG = /alcoholic-beverages|beers|wines|spirits|ciders|liqueurs/;
 const isDrinkWithAlcohol = (p: OffProduct) => (p.categories_tags ?? []).some((t) => ALCOHOL_TAG.test(t) && !/non-alcoholic|alcohol-free/.test(t));
 
@@ -171,6 +174,7 @@ export function offToFood(p: OffProduct): ExtFood | null {
     portions: serving ? [{ label: p.serving_size ? `1 serving (${p.serving_size})` : '1 serving', grams: serving }] : [],
     source: 'off',
     ...(lbl(p) && { label: lbl(p) }),
+    ...(p.image_front_small_url?.startsWith('https://images.openfoodfacts.org/') && { image: p.image_front_small_url }),
     ...(p.last_modified_t ? { sourceNote: `label data ${new Date(p.last_modified_t * 1000).toISOString().slice(0, 7)}` } : {}),
   };
 }

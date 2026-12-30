@@ -23,7 +23,8 @@ import { IngredientAmount } from '@/components/IngredientAmount';
 import { GroupedNutrientList, usePriorityNutrients } from '@/components/Nutrients';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, tappedTwice, toast } from '@/components/fx';
-import { WorldProducts, closeMatch } from './AddFood';
+import { inEnglish } from '@/lib/foodWords';
+import { WorldProducts } from './AddFood';
 
 /** A logged or saved food: numbers as they were logged, name and measures from its own record (the plate's short name doesn't say which measures fit). */
 const restore = (foodId: string, snap: LogEntry['food']): Food => { const rec = partFood(foodId) ?? useStore.getState().customFoods.find((c) => c.id === foodId) ?? useStore.getState().remoteFoods[foodId]; return { ...(rec ?? { category: '', portions: [] }), ...snap, name: rec?.name ?? snap.name, id: foodId } as Food; };
@@ -301,7 +302,7 @@ export default function MealBuilder() {
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-36">
       <header className="pt-safe flex items-center gap-3 pb-3">
         <BackButton onClick={() => goBack(nav)} />
-        <h1 className="flex-1 page-title">{editing ? 'Change your plate' : 'Build your plate'}</h1>
+        <h1 className="flex-1 page-title">{editing ? 'Change your plate' : 'Create your own meal'}</h1>
       </header>
 
       {restored && items.length > 0 && (
@@ -315,7 +316,7 @@ export default function MealBuilder() {
       {!items.length && !gone && (
         <section data-testid="plate-start">
           <p className="px-1 text-[15px] text-silver">Pick a dish, then change, add or remove anything in it.</p>
-          <div className="mt-3"><FoodSearch autoFocus={!editing} onPick={pick} placeholder="Search a dish or food, e.g. thali" /></div>
+          <div className="mt-3"><FoodSearch autoFocus={!editing} onPick={pick} placeholder="Search a food, dish or brand" /></div>
           {mine.length > 0 && (
             <div className="mt-5" data-testid="my-dishes">
               <h2 className="px-1 text-[17px] font-bold">Saved by you</h2>
@@ -542,7 +543,7 @@ function FoodSearch({ onPick, placeholder, empty, autoFocus }: { onPick: (f: Foo
   const custom = useStore((s) => s.customFoods);
   const [q, setQ] = useState('');
   const all = useAllFoods(); // more dishes arrive just after the app opens: search again then
-  const results = useMemo(() => (db && q.trim().length > 1 ? searchInOrder(q, { limit: 15, custom }) : []), [db, all, q, custom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const results = useMemo(() => (db && q.trim().length > 1 ? searchInOrder(inEnglish(q), { limit: 15, custom }) : []), [db, all, q, custom]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <label className="relative block">
@@ -562,8 +563,8 @@ function FoodSearch({ onPick, placeholder, empty, autoFocus }: { onPick: (f: Foo
             );
           })}
         </ul>
-      ) : db ? <p className="mt-3 px-1 text-[14px] text-silver">Nothing in the app’s own foods.{q.trim().length < 3 ? ' Keep typing to search online too.' : ''}</p> : <p className="mt-3 px-1 text-[14px] text-silver">Loading foods…</p>}
-      {db && <WorldProducts query={q.trim()} onPick={(f) => { onPick(f, splitName(f.name).title); setQ(''); }} localCount={results.length} localMatch={closeMatch(q, results.slice(0, 12).map((r) => r.name))} />}
+      ) : db ? null : <p className="mt-3 px-1 text-[14px] text-silver">Loading foods…</p>}
+      {db && <WorldProducts query={q.trim()} onPick={(f) => { onPick(f, splitName(f.name).title); setQ(''); }} have={results} />}
     </>
   );
 }

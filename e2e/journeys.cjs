@@ -47,7 +47,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   check('home: search with Voice, Manual and Scan beside it, then the shortcuts', ['Voice log', 'Manual log', 'Scan food', 'Diary', 'Recipes', 'Grocery', 'Exercises'].every((w) => home.includes(w)), home.slice(0, 500));
   await p.getByRole('button', { name: 'Log food' }).click(); await p.waitForTimeout(700);
   const menu = await p.locator('body').innerText();
-  check('+ menu has the six actions and Reports', ['Search food', 'Build your plate', 'Create a recipe', 'Add to meal plan', 'Saved meals', 'Log workout', 'Reports'].every((w) => menu.includes(w)) && !['Log by voice', 'Log manually'].some((w) => menu.includes(w)), menu.slice(-400));
+  check('+ menu has the six actions and Reports', ['Search food', 'Create your own meal', 'Create a recipe', 'Add to meal plan', 'Saved meals', 'Log workout', 'Reports'].every((w) => menu.includes(w)) && !['Log by voice', 'Log manually'].some((w) => menu.includes(w)), menu.slice(-400));
 
   // Coach without recipes
   await go(p, '/coach');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeMatch } from './AddFood';
+import { closeMatch } from '@/lib/useMoreFoods';
 
 describe('online search starts by itself when the dish is not really in the app', () => {
   it('matches when every word typed is in a local food name', () => {

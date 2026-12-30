@@ -14,7 +14,7 @@ import { groupOf, varietiesFor } from './varieties';
 import type { Food } from './types';
 
 export type Tier = 'basic' | 'varieties' | 'dishes' | 'world' | 'more';
-export const TIER_TITLE: Record<Tier, string> = { basic: 'Basic food', varieties: 'Varieties and types', dishes: 'Popular dishes', world: 'International and regional dishes', more: 'More database entries' };
+export const TIER_TITLE: Record<Tier, string> = { basic: 'Basic food', varieties: 'Varieties and types', dishes: 'Popular dishes', world: 'International and regional dishes', more: 'More results' };
 export interface OrderedRow { food: Food; /** What people call it, when the record's own name is a table entry. */ label?: string; country?: string; /** Set when there's no record for exactly this food and the closest one is used. */ near?: string }
 export interface OrderedSection { tier: Tier; rows: OrderedRow[] }
 

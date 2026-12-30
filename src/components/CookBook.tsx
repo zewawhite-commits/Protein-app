@@ -252,7 +252,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
               {EXTRA_KEYS.some((x) => r.per100[x] != null) ? (
                 <div className="mt-2"><GroupedNutrientList compact priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((x) => [x, per(r.per100[x])]))} /></div>
               ) : <p className="mt-2 text-[13px] text-silver">Vitamins and minerals aren’t available for this recipe yet.</p>}
-              <p className="mt-2 text-[13px] text-dim">From the USDA values of each ingredient. “No data” means at least one ingredient has no value for it, so we don’t guess.</p>
+              <p className="mt-2 text-[13px] text-dim">Added up from each ingredient. “No data” means at least one ingredient has no value for it, so we don’t guess.</p>
             </section>
           )}
           <div className="mt-4 grid grid-cols-3 gap-2">

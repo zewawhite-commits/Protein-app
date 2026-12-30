@@ -18,7 +18,7 @@ import type { Food, FoodSource, PrepState } from './types';
 interface ExtFood {
   id: string; fdcId?: number; ref?: string; name: string; brand?: string; barcode?: string; category: string;
   state: PrepState; method?: string; kind: 'generic' | 'branded' | 'restaurant' | 'meal';
-  per100: Food['per100']; portions: Food['portions']; source: FoodSource; sourceNote?: string; label?: Food['label'];
+  per100: Food['per100']; portions: Food['portions']; source: FoodSource; sourceNote?: string; label?: Food['label']; image?: string;
 }
 export interface ExternalPage { foods: Food[]; page: number; hasMore: boolean; unavailable: string[]; via: 'server' | 'direct' }
 
@@ -30,10 +30,11 @@ const toFood = (x: ExtFood): Food => mended<Food>({
   ...(x.sourceNote && { sourceNote: x.sourceNote }),
   ...(x.label && { label: x.label }),
   ...(x.brand && { brand: x.brand }),
+  ...(x.image && { image: x.image }),
 });
 
 // ---------- small on-phone cache ----------
-const LS_KEY = 'nutivili-ext-search-6';
+const LS_KEY = 'nutivili-ext-search-7';
 const TTL = 3 * 24 * 3600 * 1000;
 const MAX = 40;
 const mem = new Map<string, { at: number; page: ExternalPage }>();
@@ -95,6 +96,16 @@ export interface BarcodeResult { food: Food | null; known?: string; unsure?: boo
 /** A packaged product by barcode: our server (our database, Open Food Facts, USDA Branded), else Open Food Facts directly. */
 export async function lookupBarcode(code: string): Promise<BarcodeResult> {
   const c = code.replace(/\D/g, '');
+  const had = found.get(c);
+  if (had) return had;
+  const r = await askBarcode(c);
+  // Its page opens next and wants the same label, so a product that was found isn't asked for twice.
+  if (r.food) for (const k of [c, r.food.ref]) if (k) found.set(k, r);
+  return r;
+}
+const found = new Map<string, BarcodeResult>();
+
+async function askBarcode(c: string): Promise<BarcodeResult> {
   const usable = (f: Food | null): BarcodeResult => (f && impossible(f) ? { food: null, known: f.name } : { food: f });
   try {
     const d = (await viaServer(`/api/foods?barcode=${c}`)) as { food: ExtFood | null; known?: { name: string }; unavailable?: string[] } | null;
@@ -102,9 +113,4 @@ export async function lookupBarcode(code: string): Promise<BarcodeResult> {
   } catch { /* fall back below */ }
   const direct = await productByBarcode(c);
   return usable(direct && mended(direct));
-}
-
-/** Plain-words source line used under external results (and its licence, for attribution). */
-export function externalCredit(f: Pick<Food, 'source'>): string {
-  return f.source === 'off' ? 'Open Food Facts · ODbL' : f.source.startsWith('usda') ? 'USDA FoodData Central · public domain' : '';
 }

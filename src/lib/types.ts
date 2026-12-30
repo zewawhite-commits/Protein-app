@@ -82,6 +82,8 @@ export interface Food {
   /** Packaged products: ingredient list and vegan/vegetarian labels from the pack (Open Food Facts). */
   /** From the pack: ingredients, diet labels, declared allergens and "may contain" traces (Open Food Facts tags, e.g. "milk"). */
   label?: { ingredients?: string; tags?: string[]; allergens?: string[]; traces?: string[] };
+  /** Packaged products: a photo of the front of the pack. */
+  image?: string;
   /** A reviewed caveat about this food's published values. */
   checkNote?: string;
   /** Other names and spellings (searchable, e.g. "egushi" for egusi soup). */

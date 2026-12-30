@@ -171,7 +171,7 @@ export function RecipeSheet({ recipe, onClose }: { recipe: LibraryRecipe | null;
             <li key={i} className="flex gap-3 text-[15px] leading-relaxed"><span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full bg-raised text-[13px] font-bold">{i + 1}</span><span>{s}</span></li>
           ))}
         </ol>
-        <p className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-dim"><ChefHat size={14} className="mt-0.5 shrink-0" /> A common home version. Amounts are from official food records (USDA, FAO/INFOODS); cooked staples are listed by cooked weight. Salt and chilli to taste.</p>
+        <p className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-dim"><ChefHat size={14} className="mt-0.5 shrink-0" /> A common home version. Cooked staples are listed by cooked weight. Salt and chilli to taste.</p>
       </Sheet>
     </>
   );

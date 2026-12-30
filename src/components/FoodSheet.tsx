@@ -11,13 +11,14 @@ import { rememberMeal } from '@/lib/meals';
 import { aiHeaders } from '@/lib/premium';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, ChevronDown, ExternalLink, Heart, ImagePlus, Minus, Plus, Trash2, Copy, ArrowLeftRight, Scale, Mic, ShoppingBasket, Layers } from 'lucide-react';
+import { Camera, ChevronDown, Heart, ImagePlus, Minus, Plus, Trash2, Copy, ArrowLeftRight, Scale, Mic, ShoppingBasket, Layers } from 'lucide-react';
 import type { CustomFood, Food, LogEntry, Meal, Per100 } from '@/lib/types';
 import { RecipeInside } from './RecipeInside';
 import { alcoholPer100, nutrientsFor, round1, scale } from '@/lib/nutrition';
 import { EXTRA_KEYS } from '@/lib/nutrients';
 import { GroupedNutrientList, MACRO_COLOR, PriorityGlance, usePriorityNutrients } from './Nutrients';
-import { boneInFood, counterparts, dataQuality, similarFoods, sourceInfo, splitName } from '@/lib/foods';
+import { useFullProduct } from '@/lib/productDetails';
+import { boneInFood, counterparts, dataQuality, recipeText, similarFoods, splitName } from '@/lib/foods';
 import { fitsDiet } from '@/lib/goals';
 import { ingredientParts, plateFor } from '@/lib/plates';
 import { handOver } from '@/lib/plateDraft';
@@ -75,7 +76,8 @@ const toUnit = (grams: number, u: Unit) => String(Math.round((grams / gPer(u)) *
 export const isLiquid = (food: { name: string; category?: string }) =>
   /beverage|drink/i.test(food.category ?? '') || /\b(milk|juice|water|soda|cola|tea|coffee|latte|drink|smoothie|shake|beer|wine|kefir|broth|soup|yogh?urt drink|zobo|kunu)\b/i.test(food.name);
 
-export function FoodSheet({ food, date, entry, onClose, onSaved, onSwitchFood, preset }: Props) {
+export function FoodSheet({ food: opened, date, entry, onClose, onSaved, onSwitchFood, preset }: Props) {
+  const food = useFullProduct(opened, !!entry);
   return (
     <Sheet open={!!food} onClose={onClose} title={entry ? 'Edit entry' : 'Add food'}>
       {food && <Body key={food.id + (entry?.id ?? '')} food={food} date={date} entry={entry} onClose={onClose} onSaved={onSaved} onSwitchFood={onSwitchFood} preset={preset} />}
@@ -302,7 +304,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
     <div className="space-y-4">
       {/* Food */}
       <div className="flex items-center gap-3.5">
-        <FoodVisual name={food.name} category={food.category} fdcId={food.fdcId} size={60} className="!bg-surface" />
+        <FoodVisual name={food.name} category={food.category} image={food.image} size={60} className="!bg-surface" />
         <div className="min-w-0 flex-1">
           <p className="text-lg font-semibold leading-tight tracking-tight">{title}</p>
           {detail && <p className="mt-0.5 line-clamp-2 text-[14px] font-medium text-silver">{detail}</p>}
@@ -632,6 +634,10 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         </div>
       )}
 
+      {food.label?.ingredients && (
+        <details className="rounded-2xl bg-raised px-4 py-3 text-[14px]" data-testid="ingredients"><summary className="cursor-pointer font-bold">Ingredients</summary><p className="mt-1.5 leading-relaxed text-silver">{food.label.ingredients}</p></details>
+      )}
+
       {/* Source */}
       <div>
         {(() => { const q = dataQuality(food); return (
@@ -647,7 +653,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           <p className="mb-2 rounded-xl bg-[#B7791F]/10 px-3 py-2 text-xs leading-snug text-[#8a5a12] dark:text-[#E9B44C]">This product’s label data was last updated {labelAge(food.sourceNote)}. Recipes and packs change, so check the numbers against your pack.</p>
         )}
         <button onClick={() => setShowSource((s) => !s)} className="flex w-full items-center justify-center gap-1 py-1 text-xs font-semibold text-silver">
-          {sourceInfo(food).label.split(' · ')[0]} · per 100g
+          Values per 100 g
           <ChevronDown size={14} className={cx('transition', showSource && 'rotate-180')} />
         </button>
         {showSource && (
@@ -659,16 +665,9 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
               <dt className="text-silver">Fat</dt><dd className="text-right font-semibold">{fmt(per100.fat, 2)} g</dd>
               <dt className="text-silver">Fibre</dt><dd className="text-right font-semibold">{fmt(per100.fiber, 2)} g</dd>
             </dl>
-            <p className="mt-3 text-xs leading-relaxed text-silver">
-              {sourceInfo(food).url ? (
-                <a className="inline-flex items-center gap-1 font-semibold text-accent" href={sourceInfo(food).url} target="_blank" rel="noreferrer">
-                  {sourceInfo(food).label} <ExternalLink size={11} />
-                </a>
-              ) : (
-                <>{sourceInfo(food).label}</>
-              )}
-              {entry && ' · values as logged'}
-            </p>
+            {((food.source === 'recipe' && recipeText(food.sourceNote)) || (food.source === 'custom' && food.sourceNote) || entry) && (
+              <p className="mt-3 text-xs leading-relaxed text-silver">{[food.source === 'recipe' ? recipeText(food.sourceNote) : food.source === 'custom' ? food.sourceNote : '', entry && 'Values as logged'].filter(Boolean).join(' · ')}</p>
+            )}
             {reported ? (
               <p className="mt-2 text-xs font-semibold text-accent">Thanks — we’ll check this food.</p>
             ) : (

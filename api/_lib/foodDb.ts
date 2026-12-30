@@ -58,7 +58,7 @@ const NOT_SEARCHED = new RegExp(`[^a-z0-9%.${OTHER_ALPHABETS}]+`, 'g');
  * removed, single spaces. Names in other alphabets ("寿司", "молоко") are kept, so they can be found.
  */
 export const searchKey = (q: string) => q.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase()
-  .replace(/&/g, ' and ').replace(/'/g, '').replace(NOT_SEARCHED, ' ')
+  .replace(/&/g, ' and ').replace(/['’]/g, '').replace(NOT_SEARCHED, ' ')
   .replace(/(?<![0-9])\.|\.(?![0-9])/g, ' ').replace(/\s+/g, ' ').trim();
 
 const num = (v: string | null | undefined): number | null => {
@@ -102,6 +102,9 @@ const ONLY = `(source IN ('off', 'usda_sr', 'usda_foundation', 'usda_fndds', 'us
 const PACKAGED = `(source IN ('off', 'usda_branded'))`;
 
 const OFFICIAL = `(source IN ('usda_sr', 'usda_foundation', 'usda_fndds'))`;
+/** A record's brand written the way a search is ("Nestlé" → "nestle"), to tell when the search is a brand's name. */
+const BRAND = `btrim(regexp_replace(translate(lower(split_part(coalesce(brand, ''), ',', 1)), 'éèêëàâäáãåíìîïóòôöõøúùûüçñ''’', 'eeeeaaaaaaiiiioooooouuuucn'), '[^a-z0-9]+', ' ', 'g'))`;
+
 /** How many "starts with" and "contains" matches are ranked. Fixed, so every page ranks the same set. */
 const PREFIX_POOL = 300;
 const CONTAINS_POOL = 600;
@@ -113,7 +116,8 @@ const CONTAINS_POOL = 600;
  * A common word ("milk") matches tens of thousands of products, and reading them all to sort them takes
  * seconds. So only a pool is ranked: every official match, the first names starting with the search, and
  * a capped number of other matches. Searches with fewer matches than the caps still rank all of them.
- * That last part has no ORDER BY on purpose: with one, Postgres walks the table in id order (1.6 million
+ * The whole word comes before longer words that start the same ("oreo", then "oreoso").
+ * The "contains" part has no ORDER BY on purpose: with one, Postgres walks the table in id order (1.6 million
  * rows for "doritos") instead of using the name index.
  *
  * The same product is often stored many times (one record per pack size, shop or person who added it), and
@@ -128,6 +132,7 @@ async function matches(key: string, offset: number, limit: number, run: Query, p
   const params: unknown[] = words.map((w) => `%${w}%`);
   const n = params.length;
   const only = packaged ? PACKAGED : ONLY;
+  const word = `left($${n + 1}::text, -1)`; // the search itself, without the % after it
   return run(
     `WITH hits AS (
        ${packaged ? '' : `(SELECT id FROM foods WHERE ${where} AND ${OFFICIAL})
@@ -143,11 +148,18 @@ async function matches(key: string, offset: number, limit: number, run: Query, p
        FROM pool JOIN usual USING (search_name)
      )
      SELECT ${COLS} FROM ranked WHERE copy = 1
-     ORDER BY (search_name LIKE $${n + 1}) DESC, is_verified DESC, ${packaged ? '(brand IS NULL), (serving_size_g IS NULL), ' : ''}length(search_name), id
+     ORDER BY ${packaged ? `(${BRAND} = ${word}) DESC, ` : ''}(search_name LIKE $${n + 1}) DESC, is_verified DESC, (search_name || ' ' LIKE ${word} || ' %') DESC, ${packaged ? '(brand IS NULL), (serving_size_g IS NULL), ' : ''}length(search_name), id
      LIMIT $${n + 2} OFFSET $${n + 3}`,
     [...params, `${key}%`, limit, offset],
   );
 }
+
+/** Brands people type as one word (or two) when the packs, and so the records, write them the other way. */
+const BRAND_SPELLINGS: [RegExp, string][] = [
+  [/\bcocacola\b/, 'coca cola'], [/\bcoke\b/, 'coca cola'], [/\bredbull\b/, 'red bull'], [/\bkit kat\b/, 'kitkat'], [/\bmy protein\b/, 'myprotein'], [/\b7 up\b/, '7up'], [/\bdr\.? ?peper\b|\bdrpepper\b/, 'dr pepper'],
+  [/\bkellog(g|gs|s)?\b/, 'kelloggs'], [/\blay s\b/, 'lays'], [/\bm and m s\b/, 'm and ms'], [/\bbenandjerrys?\b|\bben and jerry\b/, 'ben and jerrys'], [/\bphiladephia\b/, 'philadelphia'], [/\bhaagendazs\b/, 'haagen dazs'], [/\bcapri ?sonne\b/, 'capri sun'],
+];
+export const brandSpelling = (key: string): string | null => { const k = BRAND_SPELLINGS.reduce((s, [re, to]) => s.replace(re, to), key); return k === key ? null : k; };
 
 /**
  * One page of results. A search with an unknown word ("spagetti") also gets the matches for the corrected
@@ -158,7 +170,7 @@ export async function searchFoodDb(q: string, page: number, size: number, run: Q
   if (!run) return null;
   const key = searchKey(q);
   const offset = (page - 1) * size;
-  const fixed = correctSearch(key);
+  const fixed = brandSpelling(key) ?? correctSearch(key);
   // Side by side, so a typo costs no extra waiting.
   const lists = await Promise.all([key, ...(fixed ? [fixed] : [])].map((k) => matches(k, offset, size + 1, run, packaged)));
   const seen = new Set<string>();
