@@ -6,6 +6,7 @@ import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
+import { HeartButton } from '@/components/HeartButton';
 import { easier, minutesOf, shorten, toActive, type PlanRow } from '@/lib/adaptWorkout';
 import { metKcal, totalSeconds } from '@/lib/workoutTimeline';
 import { clock } from '@/lib/liveWorkout';
@@ -48,6 +49,8 @@ function Img({ src, className, alt = '' }: { src: string; className: string; alt
 /** Options without the "any" choice (no pick means any), and a single value as a list, for the filter panel. */
 const some = (o: [string, string][]) => o.filter(([v]) => v);
 const one = (v: string) => (v ? [v] : []);
+
+const favOf = (w: LibCard) => ({ id: `lib-${w.id}`, name: w.name, detail: `${w.duration_minutes} min · ${LEVEL_NAME[w.level]} · ${label(PLACES, w.place)}` });
 
 /** 35,000 ready-made workouts: filter by goal, place, length, level and body part. Free workouts first. */
 export function WorkoutLibrary({ extra = [], onOffline }: { extra?: FilterGroup[]; onOffline?: () => void }) {
@@ -92,16 +95,16 @@ export function WorkoutLibrary({ extra = [], onOffline }: { extra?: FilterGroup[
       {!list && !err && <p className="text-sm text-silver">Loading workouts…</p>}
       <ul className={cx('grid grid-cols-1 gap-2.5 transition-opacity', busy && list && 'opacity-50')} aria-busy={busy}>
         {(list ?? []).map((w) => (
-          <li key={w.id}>
-            <button onClick={() => { haptic(); setOpen(w.id); }} className="card flex w-full items-center gap-3 p-3 text-left transition active:scale-[.99]">
+          <li key={w.id} className="card flex items-center pr-1.5">
+            <button onClick={() => { haptic(); setOpen(w.id); }} className="flex min-w-0 flex-1 items-center gap-3 p-3 pr-1 text-left transition active:scale-[.99]">
               <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent"><Dumbbell size={22} /></span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5"><span className="min-w-0 truncate text-[17px] font-bold">{w.name}</span>{w.is_plus && <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[12px] font-bold text-accent">{plus ? 'PLUS' : <span className="flex items-center gap-1"><Lock size={10} /> PLUS</span>}</span>}</span>
                 <span className="block text-[13px] text-silver">{w.duration_minutes} min · {LEVEL_NAME[w.level]} · {label(PLACES, w.place)}</span>
                 <span className="block text-[13px] text-silver">{label(GOALS, w.goal)} · about {fmt(w.est_kcal)} kcal</span>
               </span>
-              <ChevronRight size={18} className="shrink-0 text-dim" />
             </button>
+            <HeartButton w={favOf(w)} />
           </li>
         ))}
       </ul>
@@ -270,9 +273,10 @@ export function LibraryWorkoutSheet({ id, onClose }: { id: number | null; onClos
             {!d.locked && (
               <>
                 <label className="mt-4 flex items-center gap-2 text-[15px]"><input type="checkbox" checked={guided} onChange={(e) => setGuided(e.target.checked)} className="h-5 w-5 accent-[var(--accent)]" /> <Timer size={16} /> Follow-along timer (work, rest, next)</label>
-                <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
+                <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-2">
                   <button onClick={start} className="btn-primary w-full" data-testid="start-library-workout"><Play size={18} /> Start workout</button>
                   <button onClick={save} className="btn-ghost !px-4" aria-label="Save to My workouts"><Bookmark size={18} /> Save</button>
+                  <HeartButton w={favOf(d)} className="!h-auto !w-12 bg-raised" />
                 </div>
               </>
             )}

@@ -6,6 +6,7 @@ import { MEAL_LABELS } from './meals';
 import { activityName } from './exercise';
 import { dayActivity, DEFAULT_MOVE_GOAL, DEFAULT_STEP_GOAL } from './activity';
 import { DAY_PARTS, fmtMl } from './water';
+import { hasSleep, napHours, sleepTotal } from './sleep';
 import { addDays, formatDay, formatTime, todayKey } from './dates';
 import { getPhoto } from './photos';
 import type { LogEntry, Meal } from './types';
@@ -93,7 +94,7 @@ export async function buildReport(from: string, to: string, kind: ReportKind) {
     return {
       date, list, t, logged: list.length > 0, act,
       water: st.water?.[date] ?? 0,
-      sleep: st.sleep?.[date],
+      sleep: hasSleep(st.sleep?.[date]) ? st.sleep![date] : undefined,
       workouts: st.exercises.filter((x) => x.date === date),
       weight: st.weights.find((w) => w.date === date),
     };
@@ -158,7 +159,7 @@ export async function buildReport(from: string, to: string, kind: ReportKind) {
   const workouts = perDay.flatMap((d) => d.workouts);
   y += 4;
   text(`Water: ${wDays.length ? `${fmtMl(avg(wDays.map((d) => d.water))!)} a day on ${wDays.length} logged day${wDays.length > 1 ? 's' : ''} · goal ${fmtMl(wGoal)} met on ${wDays.filter((d) => d.water >= wGoal).length}` : 'not logged'}`, { size: 9.5 });
-  text(`Sleep: ${sDays.length ? `${hm(avg(sDays.map((d) => d.sleep!.hours))!)} a night on ${sDays.length} logged night${sDays.length > 1 ? 's' : ''} · goal ${sleepGoal}h met on ${sDays.filter((d) => d.sleep!.hours >= sleepGoal).length}` : 'not logged'}`, { size: 9.5 });
+  text(`Sleep: ${sDays.length ? `${hm(avg(sDays.map((d) => d.sleep!.hours))!)} a night on ${sDays.length} logged night${sDays.length > 1 ? 's' : ''} · goal ${sleepGoal}h met on ${sDays.filter((d) => sleepTotal(d.sleep) >= sleepGoal).length}` : 'not logged'}`, { size: 9.5 });
   text(`Steps: ${stepDays.length ? `${r0(avg(stepDays.map((d) => d.act.steps!)))} a day on ${stepDays.length} day${stepDays.length > 1 ? 's' : ''} · ${r0(stepGoal)} goal met on ${stepDays.filter((d) => d.act.steps! >= stepGoal).length}` : 'not logged'}  ·  Distance: ${perDay.some((d) => d.act.km) ? `${r1(perDay.reduce((a, d) => a + (d.act.km || 0), 0) / (lb ? 1.609344 : 1))} ${lb ? 'mi' : 'km'}` : '—'}`, { size: 9.5 });
   text(`Workouts: ${workouts.length ? `${workouts.length} (${r0(workouts.reduce((a, w) => a + w.minutes, 0))} min, ${workouts.some((w) => !w.manual) ? 'about ' : ''}${r0(workouts.reduce((a, w) => a + w.kcal, 0))} kcal)` : 'none logged'}  ·  Movement goal (${r0(moveGoal)} active kcal) met on ${perDay.filter((d) => d.act.activeKcal >= moveGoal).length} day${days.length > 1 ? 's' : ''}`, { size: 9.5 });
 
@@ -281,7 +282,7 @@ export async function buildReport(from: string, to: string, kind: ReportKind) {
 
     heading('Sleep', single ? 13 : 11.5);
     const s = d.sleep;
-    text(s ? `${hm(s.hours)} of a ${sleepGoal}h goal${s.bed && s.wake ? `, ${s.bed} to ${s.wake}` : ''}${s.quality ? ` · felt ${s.quality === 'ok' ? 'okay' : s.quality}` : ''}` : 'Not logged.', { size: 9.5 });
+    text(s ? `${hm(sleepTotal(s))} of a ${sleepGoal}h goal${s.naps?.length ? ` (night ${hm(s.hours)}, naps ${hm(napHours(s))})` : ''}${s.bed && s.wake ? `, ${s.bed} to ${s.wake}` : ''}${s.quality ? ` · felt ${s.quality === 'ok' ? 'okay' : s.quality}` : ''}` : 'Not logged.', { size: 9.5 });
 
     heading('Activity & movement', single ? 13 : 11.5);
     const a = d.act;

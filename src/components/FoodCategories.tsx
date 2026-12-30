@@ -14,13 +14,13 @@ const HINT: Record<FoodKind, string> = { simple: 'Fruit, meat, rice, eggs', dish
 
 /** The four ways in: a simple food, a dish, a product, or a meal of your own. */
 export function CategoryCards({ onKind, mealUrl }: { onKind: (k: FoodKind) => void; mealUrl: string }) {
-  const cls = 'card flex min-h-[104px] flex-col items-start justify-between gap-2 p-4 text-left transition active:scale-[.98]';
+  const cls = 'card flex min-h-[72px] items-center gap-3 p-3 text-left transition active:scale-[.98]';
   const body = (Icon: typeof Apple, title: string, hint: string) => (
-    <><span className="grid h-10 w-10 place-items-center rounded-full bg-accent/10 text-accent"><Icon size={20} /></span>
-      <span><span className="block text-[16px] font-bold leading-tight">{title}</span><span className="mt-0.5 block text-[13px] leading-tight text-silver">{hint}</span></span></>
+    <><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent"><Icon size={20} /></span>
+      <span className="min-w-0 text-[15px] font-bold leading-tight">{title}<span className="sr-only">. {hint}</span></span></>
   );
   return (
-    <div className="mb-5 grid grid-cols-2 gap-3" role="group" aria-label="Food categories" data-testid="food-categories">
+    <div className="mb-5 grid grid-cols-2 gap-2.5" role="group" aria-label="Food categories" data-testid="food-categories">
       {(['simple', 'dish', 'brand'] as const).map((k) => <button key={k} onClick={() => { haptic(); onKind(k); }} className={cls} data-testid={`kind-${k}`}>{body(ICON[k], KIND_NAME[k], HINT[k])}</button>)}
       <Link to={mealUrl} onClick={() => haptic()} className={cls} data-testid="kind-create">{body(ChefHat, 'Create your own meal', 'Mix any foods and save it')}</Link>
     </div>

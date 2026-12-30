@@ -150,7 +150,7 @@ export default function Insights() {
               Based on the <b className="text-ink">{data.loggedDays} of {range} days</b> you logged.
             </p>
           )}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="card divide-y divide-line px-5 py-1">
             <Kpi label="Average per logged day" value={fmt(data.avg)} unit={unit} sub={`${label} · ${data.loggedDays} ${data.loggedDays === 1 ? 'day' : 'days'} logged`} />
             {metric === 'protein' ? (
               <Kpi label="Days you hit your goal" value={`${data.hit}`} unit={`of ${data.loggedDays}`} sub={data.goalNow ? `reached ${fmt(data.goalNow)} g protein` : 'set a protein goal in Goals'} />
@@ -236,10 +236,9 @@ export default function Insights() {
 
 function Kpi({ label, value, unit, sub }: { label: string; value: string; unit: string; sub: string }) {
   return (
-    <div className="card p-5">
-      <p className="num text-[34px] font-bold leading-none">{value}<span className="ml-0.5 text-sm font-bold text-silver">{unit}</span></p>
-      <p className="mt-2 text-sm font-semibold">{label}</p>
-      <p className="mt-0.5 truncate text-xs font-medium text-silver">{sub}</p>
+    <div className="flex items-center justify-between gap-4 py-3">
+      <span className="min-w-0"><span className="block text-[15px] font-semibold">{label}</span><span className="block text-[13px] leading-snug text-silver">{sub}</span></span>
+      <p className="num shrink-0 text-[22px] font-extrabold leading-none">{value}<span className="ml-1 text-[13px] font-medium text-silver">{unit}</span></p>
     </div>
   );
 }

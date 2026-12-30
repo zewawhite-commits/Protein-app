@@ -321,6 +321,8 @@ export interface Settings {
   planBudget?: string;
   /** Nutrients the person chose to follow, most important first (Profile → Nutrients I track). */
   priorityNutrients?: HomeNutrient[];
+  /** Parts of Home the person switched off (see lib/homeSections). */
+  homeHidden?: string[];
   /** Hours of sleep to aim for (default 8). */
   sleepGoalH?: number;
 }
@@ -362,7 +364,10 @@ export type GoalSettings = Partial<Record<GoalKind, GoalSetting>>;
 /** A night's sleep, logged for the day you woke up. */
 /** A note about a whole day or one of its meals. */
 export interface DayNote { text: string; updatedAt: number }
-export interface SleepEntry { hours: number; quality?: 'poor' | 'ok' | 'good'; /** Bed and wake times (HH:MM) when entered that way. */ bed?: string; wake?: string; updatedAt: number }
+export interface SleepEntry { hours: number; quality?: 'poor' | 'ok' | 'good'; /** Bed and wake times (HH:MM) when entered that way. */ bed?: string; wake?: string; /** Daytime naps, on top of the night. `start` is HH:MM. */ naps?: { id: string; minutes: number; start?: string }[]; updatedAt: number }
+
+/** A ready-made workout the person marked with a heart. `id` is "lib-<number>" (online library) or "quick-<name>" (on the phone). */
+export interface FavWorkout { id: string; name: string; detail: string; createdAt: number }
 
 /** Nutrients that can show on Home. Protein and carbs always show; the rest are picked. */
 /** netCarbs = carbs minus fibre, worked out from the two (for low-carb eating). */

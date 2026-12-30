@@ -327,9 +327,9 @@ export default function MealBuilder() {
           <h2 className="mt-5 px-1 text-[17px] font-bold">Ready-made plates</h2>
           <ul className="mt-2 space-y-2">
             {(allPlates ? readyMade : readyMade.slice(0, 7)).map((p) => (
-              <li key={p.dish}><button disabled={!db} onClick={() => { haptic(); openDish(p); }} className="card flex w-full items-center gap-3 p-4 text-left" data-testid={`dish-${p.dish}`}>
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent/12 text-accent"><Layers size={20} /></span>
-                <span className="min-w-0 flex-1"><span className="block font-semibold">{p.name}</span><span className="block text-[14px] text-silver">{p.parts.map((x) => x.name).join(', ')}</span></span>
+              <li key={p.dish}><button disabled={!db} onClick={() => { haptic(); openDish(p); }} className="card flex w-full items-center gap-3 p-3 text-left" data-testid={`dish-${p.dish}`}>
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent"><Layers size={20} /></span>
+                <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">{p.name}</span><span className="block truncate text-[13px] text-silver">{p.parts.map((x) => x.name).join(', ')}</span></span>
                 <Plus size={18} className="shrink-0 text-accent" />
               </button></li>
             ))}

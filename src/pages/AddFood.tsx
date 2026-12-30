@@ -13,6 +13,7 @@ import { useAllFoods, useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks'
 import { servingText, usualServing } from '@/lib/usualServing';
 import { splitName, groupDuplicates, hasCoreNutrition, productName } from '@/lib/foods';
 import { inEnglish } from '@/lib/foodWords';
+import { packCode } from '@/lib/packPhotos';
 import { closeMatch, isProductName, tooShort, useMoreFoods, type MoreFoods } from '@/lib/useMoreFoods';
 import { foodKind, KIND_NAME, type FoodKind } from '@/lib/foodKind';
 import { BrandPicks, CategoryCards, DishPicks, SimpleFoods } from '@/components/FoodCategories';
@@ -171,7 +172,7 @@ export default function AddFood() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={kind === 'brand' ? 'Search brands' : kind === 'dish' ? 'Search dishes' : 'Search any food'}
-              className="h-14 w-full rounded-full bg-surface pl-13 pr-12 font-medium outline-none placeholder:text-dim focus:ring-2 focus:ring-ink/70"
+              className="h-[52px] w-full rounded-2xl bg-surface pl-13 pr-12 font-medium outline-none placeholder:text-dim focus:ring-2 focus:ring-accent"
               style={{ boxShadow: 'var(--shadow)', paddingLeft: '3.25rem' }}
               enterKeyHint="search"
             />
@@ -182,10 +183,10 @@ export default function AddFood() {
             )}
           </div>
           {canUseVoice && !photoId && (
-            <button onClick={() => { haptic(); setVoice(true); }} className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-primary text-on-primary" aria-label="Say what you ate" data-testid="add-voice"><Mic size={21} /></button>
+            <button onClick={() => { haptic(); setVoice(true); }} className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl bg-primary text-on-primary" aria-label="Say what you ate" data-testid="add-voice"><Mic size={21} /></button>
           )}
           {!photoId && (
-            <Link to={snapUrl} className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-surface text-ink" style={{ boxShadow: 'var(--shadow)' }} aria-label="Snap a photo">
+            <Link to={snapUrl} className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl bg-surface text-ink" style={{ boxShadow: 'var(--shadow)' }} aria-label="Snap a photo">
               <Camera size={22} />
             </Link>
           )}
@@ -428,7 +429,7 @@ function FoodRow({ food, onClick, label, sub }: { food: Food; onClick: () => voi
   return (
     <div className="flex items-center rounded-3xl transition active:bg-raised/60">
     <button onClick={onClick} className="flex min-w-0 flex-1 items-center gap-3 p-2.5 pr-1 text-left transition active:scale-[.99]">
-      <FoodVisual name={food.name} category={food.category} image={food.image} size={54} />
+      <FoodVisual name={food.name} category={food.category} image={food.image} barcode={packCode(food)} size={54} />
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 text-[15px] font-bold leading-snug">{title}</p>
         {detail && <p className="truncate text-[13px] text-silver">{detail}</p>}

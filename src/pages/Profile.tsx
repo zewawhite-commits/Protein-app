@@ -1,3 +1,4 @@
+import { HomeSections } from '@/components/HomeSections';
 import { InstallRow } from '@/components/InstallApp';
 import { VersionLine } from '@/components/UpdateBanner';
 import { DIET_INFO, DIETS_ORDER } from '@/lib/goals';
@@ -31,7 +32,7 @@ import { ReminderSettings } from '@/components/Notifications';
 import { calorieGoal } from '@/lib/energy';
 
 const SETTINGS_SECTIONS: [string, string, string][] = [
-  ['appearance', 'Appearance', 'Theme, colour and text size'],
+  ['appearance', 'Appearance', 'Theme, colour, text size and Home'],
   ['account', 'Account & privacy', 'Sign-in, password, delete account'],
   ['data', 'Your data', 'Download, backup, restore'],
   ['help', 'Help & legal', 'Support, privacy policy, terms'],
@@ -178,6 +179,8 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
         </Row>
       </Group>}
 
+      {show('appearance') && <Group title="What shows on Home"><div className="px-4 py-1"><HomeSections /></div></Group>}
+
       {show('tracking') && <><Group title="Tracking">
         <Row icon={<Scale size={18} />} label="Weight unit">
           <Segmented value={settings.bodyUnit} onChange={(u) => updateSettings({ bodyUnit: u })} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} />
@@ -228,11 +231,7 @@ export default function Profile({ mode = 'profile' }: { mode?: 'profile' | 'sett
         </Row>
       </Group>
 
-      <Group title="AI">
-        <Row icon={<Lightbulb size={18} />} label="Suggestions on Home">
-          <Toggle on={!settings.quietAi} onChange={(v) => updateSettings({ quietAi: !v })} label="Suggestions on Home" />
-        </Row>
-      </Group></>}
+      </>}
 
       {show('notifications') && <section id="notifications" className="mt-6 scroll-mt-6">
         <p className="mb-3 px-1 text-sm font-semibold text-silver">Notifications and reminders</p>
@@ -583,22 +582,24 @@ function OwnerLink() {
 function SettingsMenu({ isOwner }: { isOwner: boolean }) {
   const session = useSession();
   return (
-    <div className="mt-1 space-y-1.5" data-testid="settings-menu">
-      {SETTINGS_SECTIONS.filter(([k]) => k !== 'admin' || isOwner).map(([k, label, sub]) => (
-        <Link key={k} to={`/settings?s=${k}`} className="flex items-center gap-3.5 rounded-2xl bg-surface px-3.5 py-2 transition active:scale-[0.99]" style={{ boxShadow: 'var(--shadow)' }} data-testid="settings-row">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-raised">{SECTION_ICON[k]}</span>
-          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-snug">{label}</span><span className="block truncate text-[14px] leading-snug text-silver">{sub}</span></span>
-          <ChevronRight size={20} className="shrink-0 text-silver" />
-        </Link>
-      ))}
+    <div className="mt-1" data-testid="settings-menu">
+      <div className="card divide-y divide-line overflow-hidden">
+        {SETTINGS_SECTIONS.filter(([k]) => k !== 'admin' || isOwner).map(([k, label, sub]) => (
+          <Link key={k} to={`/settings?s=${k}`} className="flex items-center gap-3.5 px-4 py-3 transition active:bg-raised" data-testid="settings-row">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-raised">{SECTION_ICON[k]}</span>
+            <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-snug">{label}</span><span className="block truncate text-[13px] leading-snug text-silver">{sub}</span></span>
+            <ChevronRight size={18} className="shrink-0 text-dim" />
+          </Link>
+        ))}
+      </div>
       {accountsEnabled && session && (
         <button
           onClick={() => { if (confirm('Sign out? Your log is saved to your account and removed from this phone.')) signOut().catch((e) => alert((e as Error).message)); }}
-          className="flex w-full items-center gap-4 rounded-3xl bg-surface px-4 py-3.5 text-left transition active:scale-[0.99]" style={{ boxShadow: 'var(--shadow)' }}
+          className="card mt-3 flex w-full items-center gap-3.5 px-4 py-3 text-left transition active:bg-raised"
           data-testid="settings-signout"
         >
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-danger/10 text-danger"><LogOut size={20} /></span>
-          <span className="min-w-0 flex-1"><span className="block text-[17px] font-semibold leading-snug text-danger">Sign out</span><span className="mt-0.5 block text-[14px] leading-snug text-silver">Your diary stays saved to your account</span></span>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-danger/10 text-danger"><LogOut size={18} /></span>
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-snug text-danger">Sign out</span><span className="block text-[13px] leading-snug text-silver">Your diary stays saved to your account</span></span>
         </button>
       )}
       <VersionLine />

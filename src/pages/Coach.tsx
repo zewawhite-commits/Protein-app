@@ -41,6 +41,7 @@ import { FoodSheet } from '@/components/FoodSheet';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { PlanView, editPlanAI } from '@/components/PlanView';
 import { planChanges, wantsPlanEdit, type DayPlan } from '@/lib/plan';
+import { napHours } from '@/lib/sleep';
 import { haptic, toast } from '@/components/fx';
 
 interface Msg extends ChatTurn { logText?: string; cookedText?: string; activities?: SaidExercise[]; streaming?: boolean; updates?: ProfileUpdate[]; applied?: boolean; foods?: CoachFood[]; error?: boolean; planEdit?: { id: string; before: DayPlan; changes: string[]; undone?: boolean }; premium?: boolean; signIn?: boolean; thumb?: string; fromPhoto?: boolean }
@@ -144,8 +145,10 @@ export function useCoachContext(): CoachContext {
     if (fdays.size) { const v = [...fdays.values()]; progress.push(`Last 30 days (fact): food logged on ${fdays.size} days, averaging ${Math.round(v.reduce((a, x) => a + x.k, 0) / v.length)} kcal and ${Math.round(v.reduce((a, x) => a + x.p, 0) / v.length)} g protein on those days; the other ${30 - fdays.size} days have no food logged (missing, not zero).`); }
     const wat = Object.entries(st.water ?? {}).filter(([d, ml]) => d > addDays(todayKey(), -7) && ml > 0);
     progress.push(wat.length ? `Water, last 7 days: logged on ${wat.length} days, average ${(wat.reduce((a, [, ml]) => a + ml, 0) / wat.length / 1000).toFixed(1)} L; today ${((st.water?.[todayKey()] ?? 0) / 1000).toFixed(2)} L.` : 'Water: not logged in the last 7 days.');
-    const sl = Object.entries(st.sleep ?? {}).filter(([d]) => d > addDays(todayKey(), -7));
-    progress.push(sl.length ? `Sleep, last 7 days: ${sl.length} nights logged, average ${(sl.reduce((a, [, x]) => a + x.hours, 0) / sl.length).toFixed(1)} h${st.sleep?.[todayKey()] ? `; last night ${st.sleep[todayKey()].hours} h${st.sleep[todayKey()].quality ? `, felt ${st.sleep[todayKey()].quality}` : ''}` : ''}.` : 'Sleep: not logged in the last 7 days.');
+    const sl = Object.entries(st.sleep ?? {}).filter(([d, x]) => d > addDays(todayKey(), -7) && x.hours > 0);
+    const lastNight = st.sleep?.[todayKey()];
+    progress.push(sl.length ? `Sleep, last 7 days: ${sl.length} nights logged, average ${(sl.reduce((a, [, x]) => a + x.hours, 0) / sl.length).toFixed(1)} h${lastNight?.hours ? `; last night ${lastNight.hours} h${lastNight.quality ? `, felt ${lastNight.quality}` : ''}` : ''}.` : 'Sleep: not logged in the last 7 days.');
+    if (napHours(lastNight)) progress.push(`Naps today: ${Math.round(napHours(lastNight) * 60)} minutes.`);
     const stp = Object.entries(st.steps ?? {}).filter(([d]) => d > addDays(todayKey(), -7));
     if (stp.length) progress.push(`Steps, last 7 days: ${stp.length} days logged, average ${Math.round(stp.reduce((a, [, x]) => a + x.steps, 0) / stp.length)} a day${st.steps?.[todayKey()] ? `; today ${st.steps[todayKey()].steps}` : ''}.`);
     const acts = st.exercises.filter((x) => x.date > addDays(todayKey(), -14)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);

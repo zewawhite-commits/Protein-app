@@ -1,3 +1,4 @@
+import { packCode } from '@/lib/packPhotos';
 import { isNigerian, mayOffer } from '@/lib/tastes';
 import { makeItem } from '@/lib/grocery';
 import { doubtful } from '@/lib/foodCheck';
@@ -316,7 +317,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
     <div className="space-y-4">
       {/* Food */}
       <div className="flex items-center gap-3.5">
-        <FoodVisual name={food.name} category={food.category} image={food.image} size={60} className="!bg-surface" />
+        <FoodVisual name={food.name} category={food.category} image={food.image} barcode={packCode(food)} size={60} className="!bg-surface" />
         <div className="min-w-0 flex-1">
           <p className="text-lg font-semibold leading-tight tracking-tight">{title}</p>
           {detail && <p className="mt-0.5 line-clamp-2 text-[14px] font-medium text-silver">{detail}</p>}

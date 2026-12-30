@@ -68,7 +68,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
       const avg = (k: 'kcal' | 'protein' | 'carbs' | 'fat' | 'fiber') => (n ? totals.reduce((a, t) => a + (t[k] ?? 0), 0) / n : null);
       const water = Object.entries(st.water ?? {}).filter(([d]) => d >= from && d <= to).map(([, ml]) => ml).filter((ml) => ml > 0);
       const workouts = st.exercises.filter((e) => e.date >= from && e.date <= to);
-      const nights = Object.entries(st.sleep ?? {}).filter(([d]) => d >= from && d <= to).map(([, v]) => v.hours);
+      const nights = Object.entries(st.sleep ?? {}).filter(([d]) => d >= from && d <= to).map(([, v]) => v.hours).filter((h) => h > 0);
       const stepDays = Object.entries(st.steps ?? {}).filter(([d]) => d >= from && d <= to).map(([, v]) => v.steps);
       const w = st.weights.filter((x) => x.date >= from && x.date <= to);
       const foods = new Map<string, number>();

@@ -3,29 +3,30 @@
 @tailwind utilities;
 
 /*
- * Design tokens — Nutivili AI's own look: warm cream paper, deep evergreen and a fresh
- * emerald for progress. "primary" is the action colour; "accent" marks progress and goals.
+ * Design tokens — Nutivili AI's own look: a clean, neutral page, white cards with a hairline edge and
+ * one deep green. "primary" is the action colour; "accent" marks progress and goals. Flat, no 3D shading.
  */
 :root,
 [data-theme='light'] {
-  --bg: 249 247 242;        /* warm cream */
+  --bg: 246 248 247;        /* page */
   --surface: 255 255 255;   /* cards */
-  --raised: 243 240 232;    /* tiles inside cards */
-  --line: 231 227 216;      /* hairlines, empty tracks */
-  --ink: 24 32 28;          /* soft black */
-  --silver: 88 98 92;       /* secondary text */
-  --dim: 134 142 136;       /* tertiary text */
-  --primary: 18 152 104;    /* fresh green: buttons, FAB */
+  --raised: 239 242 240;    /* tiles inside cards */
+  --line: 225 230 227;      /* hairlines, empty tracks */
+  --pick: 255 255 255;      /* the chosen tab */
+  --ink: 15 23 19;          /* near black */
+  --silver: 78 89 83;       /* secondary text */
+  --dim: 104 115 109;       /* tertiary text */
+  --primary: 11 125 86;     /* green: buttons, + (white text reads clearly on it) */
   --on-primary: 255 255 255;
-  --accent: 14 142 98;      /* emerald */
-  --glow: 190 240 120;      /* lime highlight on evergreen */
-  --good: 14 142 98;        /* green: goals reached, eaten, complete (beside pink) */
-  --danger: 214 64 54;
-  --warn: 204 124 30;
+  --accent: 11 125 86;
+  --glow: 190 240 120;
+  --good: 11 125 86;        /* green: goals reached, eaten, complete (beside pink) */
+  --danger: 205 54 45;
+  --warn: 180 102 14;
   --carbs: 232 148 36;      /* amber */
   --fat: 226 96 84;         /* coral */
-  --hero-a: 52 199 137; --hero-b: 18 158 108; --hero-c: 12 140 104;
-  --shadow: 0 1px 2px rgb(30 40 30 / 0.04), 0 8px 22px -8px rgb(30 40 30 / 0.09), 0 0 0 1px rgb(30 40 30 / 0.03);
+  --hero-a: 16 138 97; --hero-b: 10 112 78; --hero-c: 7 88 62;
+  --shadow: 0 0 0 1px rgb(15 23 19 / 0.05), 0 1px 2px rgb(15 23 19 / 0.04);
   color-scheme: light;
 }
 
@@ -34,37 +35,38 @@
   --surface: 19 26 22;
   --raised: 29 38 33;
   --line: 42 53 47;
+  --pick: 62 78 70;         /* the chosen tab */
   --ink: 240 242 234;
   --silver: 168 178 170;
-  --dim: 120 132 124;
-  --primary: 190 240 120;   /* lime on dark */
-  --on-primary: 12 28 20;
-  --accent: 70 208 150;
+  --dim: 136 148 140;
+  --primary: 64 201 146;    /* the same green, lighter so it reads on dark */
+  --on-primary: 4 28 18;
+  --accent: 64 201 146;
   --glow: 190 240 120;
-  --good: 70 208 150;
+  --good: 64 201 146;
   --danger: 255 110 100;
   --warn: 236 176 90;
   --carbs: 246 172 76;
   --fat: 250 130 116;
-  --hero-a: 52 199 137; --hero-b: 18 158 108; --hero-c: 12 140 104;
-  --shadow: 0 0 0 1px rgb(255 255 255 / 0.04), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  --hero-a: 16 138 97; --hero-b: 10 112 78; --hero-c: 7 88 62;
+  --shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
   color-scheme: dark;
 }
 
 /* Pink accent (a choice inside the app; green is where everyone starts). Only the accent colours change. */
 /* The second selector covers pages with their own light or dark wrapper, like the website. */
 [data-accent='pink'][data-theme='light'], [data-accent='pink'] [data-theme='light'], :root[data-accent='pink']:not([data-theme='dark']) {
-  --primary: 214 51 132;
-  --accent: 196 38 118;
+  --primary: 200 36 117;
+  --accent: 190 32 111;
   --glow: 255 190 220;
-  --hero-a: 240 98 166; --hero-b: 214 51 132; --hero-c: 186 34 110;
+  --hero-a: 219 58 138; --hero-b: 192 36 113; --hero-c: 158 24 92;
 }
 [data-accent='pink'][data-theme='dark'], [data-accent='pink'] [data-theme='dark'] {
   --primary: 255 160 206;
   --on-primary: 44 10 28;
   --accent: 250 128 186;
   --glow: 255 190 220;
-  --hero-a: 240 98 166; --hero-b: 214 51 132; --hero-c: 186 34 110;
+  --hero-a: 219 58 138; --hero-b: 192 36 113; --hero-c: 158 24 92;
 }
 
 @layer base {
@@ -90,23 +92,21 @@
   .hit { position: relative; }
   .hit::after { content: ''; position: absolute; inset: -12px -8px; }
 
-  /* Charts with depth: rounded "tube" shading, a highlight on top and a soft shadow underneath. */
-  .depth-col { background-image: linear-gradient(90deg, rgb(255 255 255 / .34), rgb(255 255 255 / .06) 38%, rgb(0 0 0 / .05) 62%, rgb(0 0 0 / .24)); box-shadow: 0 8px 14px -8px rgb(0 0 0 / .5), inset 0 2px 0 rgb(255 255 255 / .35); }
-  .depth-row { background-image: linear-gradient(180deg, rgb(255 255 255 / .38), rgb(255 255 255 / .05) 45%, rgb(0 0 0 / .2)); box-shadow: 0 3px 6px -2px rgb(0 0 0 / .35); }
-  .depth-track { box-shadow: inset 0 2px 3px rgb(0 0 0 / .14), inset 0 -1px 0 rgb(255 255 255 / .5); }
+  /* Chart bars and tracks: flat colour. */
+  .depth-col, .depth-row, .depth-track { background-image: none; box-shadow: none; }
 
-  .card { @apply bg-surface rounded-[24px]; box-shadow: var(--shadow); }
+  .card { @apply bg-surface rounded-[20px]; box-shadow: var(--shadow); }
   .tile { @apply bg-raised rounded-3xl; }
   /* Titles: a screen opened from another screen, and a main tab. */
   .page-title { @apply text-[22px] font-extrabold leading-tight tracking-tight; }
   .tab-title { @apply text-[28px] font-extrabold leading-tight tracking-tight; }
   .section-title { @apply text-[17px] font-bold; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-6 h-14 text-[17px] font-bold transition active:scale-[.98] disabled:opacity-30 disabled:pointer-events-none; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-2xl px-6 h-[52px] text-[16px] font-semibold transition active:scale-[.98] disabled:opacity-30 disabled:pointer-events-none; }
   .btn-primary { @apply btn bg-primary text-on-primary; }
   .btn-ghost { @apply btn bg-raised text-ink; }
-  .chip { @apply inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-raised text-sm font-semibold text-ink/70 whitespace-nowrap transition active:scale-[.97]; }
+  .chip { @apply inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-raised text-sm font-semibold text-ink/80 whitespace-nowrap transition active:scale-[.97]; }
   .chip-on { @apply bg-primary text-on-primary; }
-  .field { @apply w-full h-14 rounded-2xl bg-raised px-4 text-ink font-medium placeholder:text-dim outline-none ring-0 focus:ring-2 focus:ring-ink/80 transition; }
+  .field { @apply w-full h-[52px] rounded-2xl bg-raised px-4 text-ink font-medium placeholder:text-dim outline-none ring-0 focus:ring-2 focus:ring-accent transition; }
   .label { @apply block text-sm font-semibold mb-2; }
   .eyebrow { @apply text-[13px] font-semibold text-silver; }
   .num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
@@ -141,7 +141,7 @@ button, a, [role='radio'], [role='switch'], label { touch-action: manipulation; 
 @media (prefers-reduced-motion: reduce) { .tap-flash { animation-duration: .2s; } }
 
 /* What's chosen reads as chosen: bold text and an accent ring on selected chips and options. */
-.chip-on, .chip[aria-pressed='true'], .chip[aria-checked='true'] { font-weight: 700; box-shadow: 0 0 0 2px rgb(var(--accent) / .6); }
+.chip-on, .chip[aria-pressed='true'], .chip[aria-checked='true'] { font-weight: 600; }
 [role='radio'][aria-checked='true'], [role='tab'][aria-selected='true'], [aria-pressed='true'] { font-weight: 700; }
 
 /* Voice logging: the sound bars move while it listens. */

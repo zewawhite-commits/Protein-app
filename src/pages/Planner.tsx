@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { BookOpen, Check, ChevronLeft, ChevronRight, Copy, Layers, Lock, MoveRight, Plus, Repeat, ShoppingBasket, Trash2 } from 'lucide-react';
+import { BookOpen, Check, ChevronLeft, ChevronRight, Copy, Layers, Lock, MoveRight, Plus, Repeat, ShoppingBasket, Trash2, Utensils } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
 import { addDays, fromKey, todayKey, weekOf } from '@/lib/dates';
@@ -30,6 +30,8 @@ import { WeekGrocery } from '@/components/grocery/WeekGrocery';
  * food database or your own meals. Planned food never counts as eaten: tap "Log as eaten" when
  * you actually have it, and if you eat something else, the plan simply stays a plan.
  */
+const ADD = 'flex h-16 flex-col items-center justify-center gap-1 rounded-2xl bg-raised text-[13px] font-semibold transition active:scale-95';
+
 export default function Planner({ embedded = false }: { embedded?: boolean }) {
   const nav = useNavigate();
   const plus = useHasTier('plus');
@@ -44,6 +46,8 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
     const t = setTimeout(() => document.getElementById(`plan-${slot}`)?.scrollIntoView({ block: 'center' }), 120);
     return () => clearTimeout(t);
   }, [slot]);
+  /** The meal whose ways to add food are open. */
+  const [adding, setAdding] = useState<string | null>(null);
   const [copyFrom, setCopyFrom] = useState<string | null>(null);
   const entries = useStore((s) => s.entries);
   const profile = useStore((s) => s.profile);
@@ -136,20 +140,23 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
         const items = dayPlan.filter((e) => e.meal === s.meal);
         const open = items.filter((e) => e.planned && !e.skipped);
         return (
-          <section key={s.meal} id={`plan-${s.meal}`} className="mt-4">
-            <p className="px-1 text-[17px] font-bold">{s.label}</p>
-            <div className="mt-1.5 flex flex-wrap gap-1.5 px-1" data-testid={`plan-add-${s.meal}`}>
-              <Link to={`/add?date=${day}&meal=${s.meal}&plan=1&from=planner`} className="chip !h-10 !px-3 text-[13px]"><Plus size={14} /> Add food</Link>
-              <Link to={`/add?date=${day}&meal=${s.meal}&plan=1&from=planner&recipe=1`} className="chip !h-10 !px-3 text-[13px]"><BookOpen size={14} /> Choose recipe</Link>
-              <Link to={`/meal?date=${day}&meal=${s.meal}&from=planner`} className="chip !h-10 !px-3 text-[13px]"><Layers size={14} /> Build your plate</Link>
-            </div>
+          <section key={s.meal} id={`plan-${s.meal}`} className={cx('mt-2.5', adding === s.meal && 'card pb-3')}>
+            <button onClick={() => { haptic(); setAdding((m) => (m === s.meal ? null : s.meal)); }} aria-expanded={adding === s.meal} className={cx('flex h-14 w-full items-center justify-between pl-4 pr-3 text-left', adding !== s.meal && 'card')} data-testid={`plan-open-${s.meal}`}>
+              <span className="text-[16px] font-bold">{s.label}</span>
+              <span className="flex items-center gap-1 text-[14px] font-semibold text-accent"><Plus size={16} className={cx('transition', adding === s.meal && 'rotate-45')} /> {adding === s.meal ? 'Close' : 'Add'}</span>
+            </button>
+            {adding === s.meal && <div className="grid grid-cols-3 gap-2 px-3" data-testid={`plan-add-${s.meal}`}>
+              <Link to={`/add?date=${day}&meal=${s.meal}&plan=1&from=planner`} className={ADD}><Utensils size={18} /> Food</Link>
+              <Link to={`/add?date=${day}&meal=${s.meal}&plan=1&from=planner&recipe=1`} className={ADD}><BookOpen size={18} /> Recipe</Link>
+              <Link to={`/meal?date=${day}&meal=${s.meal}&from=planner`} className={ADD}><Layers size={18} /> Build a plate</Link>
+            </div>}
             {open.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5 px-1">
                 {day <= today && <button onClick={() => confirmAllPlanned(open)} className="chip chip-on !h-8 !px-3 text-[13px]" data-testid="plan-meal-ate"><Check size={14} /> Ate this meal as planned</button>}
                 <button onClick={() => skipAllPlanned(open)} className="chip !h-8 !px-3 text-[13px]" data-testid="plan-meal-skip">Skipped it</button>
               </div>
             )}
-            {items.length === 0 ? <p className="mt-2 px-1 text-[14px] text-dim">Nothing planned yet</p> : (
+            {items.length > 0 && (
               <ul className="mt-2 space-y-2">
                 {planBlocks(items).map((x) => { if (x.kind === 'plate') return <PlannedPlate key={x.plate.id} plate={x.plate} entries={x.entries} week={week} />; const e = x.entry; const st = planStatus(e); return (
                   <li key={e.id} className={cx('card p-3.5', st === 'skipped' && 'opacity-60')}>

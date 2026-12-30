@@ -20,7 +20,9 @@ import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { SearchAndFilter, type FilterGroup } from '@/components/FilterMenu';
 import { ActivitySummary } from '@/components/Movement';
 import { haptic, toast } from '@/components/fx';
-import { ExerciseSearchAll, WorkoutLibrary } from '@/components/WorkoutLibrary';
+import { ExerciseSearchAll, LibraryWorkoutSheet, WorkoutLibrary } from '@/components/WorkoutLibrary';
+import { HeartButton } from '@/components/HeartButton';
+import { sleepTotal } from '@/lib/sleep';
 
 type Tab = 'workouts' | 'exercises' | 'saved' | 'history';
 const LEVELS: [0 | 1 | 2 | 3, string][] = [[0, 'Any level'], [1, 'Beginner'], [2, 'Intermediate'], [3, 'Advanced']];
@@ -80,6 +82,8 @@ function Thumb({ ex, size = 64 }: { ex?: Exercise; size?: number }) {
   );
 }
 
+const favOf = (w: Workout) => ({ id: `quick-${w.id}`, name: w.name, detail: `${w.minutes} min · ${levelName(w.level)} · ${KIT_NAMES[w.kit]}` });
+
 function WorkoutsTab({ all, extra }: { all: Exercise[] | null; extra: FilterGroup[] }) {
   const [time, setTime] = useState(0);
   const [level, setLevel] = useState<0 | 1 | 2 | 3>(0);
@@ -100,16 +104,16 @@ function WorkoutsTab({ all, extra }: { all: Exercise[] | null; extra: FilterGrou
       <p className="px-1 text-xs text-silver">{list.length} workout{list.length === 1 ? '' : 's'}</p>
       <ul className="grid grid-cols-1 gap-2.5">
         {list.map((w) => (
-          <li key={w.id}>
-            <button onClick={() => { haptic(); setOpen(w); }} className="card flex w-full items-center gap-3 p-3 text-left transition active:scale-[.99]">
+          <li key={w.id} className="card flex items-center pr-1.5">
+            <button onClick={() => { haptic(); setOpen(w); }} className="flex min-w-0 flex-1 items-center gap-3 p-3 pr-1 text-left transition active:scale-[.99]">
               <Thumb ex={w.moves.map(([n]) => findIn(all, n)).find((e) => e?.images.length)} size={72} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[17px] font-bold">{w.name}</span>
                 <span className="block text-[13px] text-silver">{w.minutes} min · {levelName(w.level)} · {KIT_NAMES[w.kit]}</span>
                 <span className="block text-[13px] text-silver">{w.focus} · {w.moves.length} exercise{w.moves.length === 1 ? '' : 's'}</span>
               </span>
-              <ChevronRight size={18} className="shrink-0 text-dim" />
             </button>
+            <HeartButton w={favOf(w)} />
           </li>
         ))}
       </ul>
@@ -142,9 +146,10 @@ function WorkoutSheet({ w, all, onClose }: { w: Workout | null; all: Exercise[] 
       <Sheet open onClose={onClose} title={w.name}>
         <p className="text-[15px] text-silver">{w.about}</p>
         <p className="mt-2 flex flex-wrap gap-x-3 text-[14px] font-semibold"><span className="flex items-center gap-1"><Clock size={14} /> about {w.minutes} min</span><span>{levelName(w.level)}</span><span>{KIT_NAMES[w.kit]}</span></p>
-        <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
+        <div className="mt-4 grid grid-cols-[1fr_auto_auto] gap-2">
           <button onClick={start} className="btn-primary w-full"><Play size={18} /> Start workout</button>
           <button onClick={saveCopy} className="btn-ghost !px-4" aria-label="Save to My workouts"><Bookmark size={18} /> Save</button>
+          <HeartButton w={favOf(w)} className="!h-auto !w-12 bg-raised" />
         </div>
         <ol className="mt-4 divide-y divide-line">
           {w.moves.map(([n, sets, amount], i) => {
@@ -298,6 +303,8 @@ function SavedTab({ all }: { all: Exercise[] | null }) {
   const active = useStore((s) => s.activeWorkout);
   const savedIds = useStore((s) => s.savedExerciseIds);
   const toggleSaved = useStore((s) => s.toggleSavedExercise);
+  const favs = useStore((s) => s.favWorkouts) ?? [];
+  const [fav, setFav] = useState<string | null>(null);
   const [open, setOpen] = useState<Exercise | null>(null);
   const saved = savedIds.map((id) => all?.find((e) => e.id === id)).filter((e): e is Exercise => !!e);
   const start = (r: Routine) => {
@@ -310,7 +317,17 @@ function SavedTab({ all }: { all: Exercise[] | null }) {
   const copy = (r: Routine) => { saveRoutine({ name: `${r.name} (copy)`, exercises: r.exercises }); toast('Copied'); };
   return (
     <section aria-label="Saved" className="space-y-3">
-      <div className="flex items-center justify-between px-1"><h2 className="text-[17px] font-bold">My workouts</h2><button onClick={() => nav('/routines')} className="chip !h-9 text-[14px]"><Plus size={15} /> Create</button></div>
+      <h2 className="px-1 text-[17px] font-bold">Favourites</h2>
+      {favs.length === 0 && <p className="card p-4 text-[14px] text-silver">Tap the heart on any workout to keep it here.</p>}
+      {favs.map((f) => (
+        <div key={f.id} className="card flex items-center pr-1.5" data-testid="favourite-workout">
+          <button onClick={() => { haptic(); setFav(f.id); }} className="min-w-0 flex-1 p-4 pr-1 text-left"><span className="block truncate text-[17px] font-bold">{f.name}</span><span className="block text-[13px] text-silver">{f.detail}</span></button>
+          <HeartButton w={f} />
+        </div>
+      ))}
+      <LibraryWorkoutSheet id={fav?.startsWith('lib-') ? Number(fav.slice(4)) : null} onClose={() => setFav(null)} />
+      <WorkoutSheet w={fav?.startsWith('quick-') ? WORKOUTS.find((w) => w.id === fav.slice(6)) ?? null : null} all={all} onClose={() => setFav(null)} />
+      <div className="flex items-center justify-between px-1 pt-3"><h2 className="text-[17px] font-bold">My workouts</h2><button onClick={() => nav('/routines')} className="chip !h-9 text-[14px]"><Plus size={15} /> Create</button></div>
       {routines.length === 0 && <p className="card p-4 text-[14px] text-silver">No saved workouts yet. Open any workout and tap Save, or create your own.</p>}
       {routines.map((r) => (
         <div key={r.id} className="card p-4" data-testid="saved-workout">
@@ -369,7 +386,7 @@ function HistoryTab() {
   const dayEx = exercises.filter((e) => e.date === day);
   const meals = allMeals(entries.map((e) => e.meal)).map((m) => ({ m, items: entries.filter((e) => e.date === day && e.meal === m && !e.planned) })).filter((x) => x.items.length);
   const w = weights.find((x) => x.date === day);
-  const sleepH = sleep?.[day]?.hours ?? 0;
+  const sleepH = sleepTotal(sleep?.[day]);
   return (
     <section aria-label="Workout history" className="space-y-4">
       <div className="grid grid-cols-3 gap-2 text-center">

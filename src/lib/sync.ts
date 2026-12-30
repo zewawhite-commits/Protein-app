@@ -6,6 +6,9 @@
  * ("tombstones") so a delete on one phone isn't undone by the other phone's old copy.
  * Single settings (profile, targets) come from whichever copy changed most recently.
  */
+import type { SleepEntry } from './types.js';
+import { mergeSleepDay } from './sleep.js';
+
 type Stamped = { id: string };
 export interface SyncSnapshot {
   app?: string;
@@ -35,9 +38,10 @@ export interface SyncSnapshot {
   remoteFoods?: Record<string, unknown>;
   workoutPlan?: unknown;
   water?: Record<string, number>;
-  sleep?: Record<string, { hours: number; updatedAt?: number }>;
+  sleep?: Record<string, SleepEntry>;
   dayNotes?: Record<string, { text: string; updatedAt?: number }>;
   savedPosts?: (Stamped & { createdAt?: number })[];
+  favWorkouts?: (Stamped & { createdAt?: number })[];
   /** id (or "w:<date>" for a weigh-in) → when it was deleted. */
   deleted?: Record<string, number>;
   [k: string]: unknown;
@@ -55,10 +59,16 @@ function mergeList<T extends Stamped & { updatedAt?: number; loggedAt?: number; 
   return [...byId.values()].filter((x) => !(deleted[x.id] && deleted[x.id] >= stamp(x)));
 }
 
-/** Day-keyed records (sleep): the later edit of each day wins. */
+/** Day-keyed records (day notes): the later edit of each day wins. */
 function mergeByDay<T extends { updatedAt?: number }>(a: Record<string, T> = {}, b: Record<string, T> = {}): Record<string, T> {
   const out: Record<string, T> = { ...a };
   for (const [k, v] of Object.entries(b)) if (!out[k] || (v.updatedAt ?? 0) > (out[k].updatedAt ?? 0)) out[k] = v;
+  return out;
+}
+
+function mergeSleep(a: Record<string, SleepEntry> = {}, b: Record<string, SleepEntry> = {}, deleted: Record<string, number>): Record<string, SleepEntry> {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) out[k] = out[k] ? mergeSleepDay(out[k], v, deleted) : v;
   return out;
 }
 
@@ -103,9 +113,10 @@ export function mergeSnapshots(local: SyncSnapshot, remote: SyncSnapshot, localT
     goalHistory: { ...(older.goalHistory ?? {}), ...(newer.goalHistory ?? {}) },
     remoteFoods: { ...(older.remoteFoods ?? {}), ...(newer.remoteFoods ?? {}) },
     water: { ...(older.water ?? {}), ...(newer.water ?? {}) },
-    sleep: mergeByDay(local.sleep, remote.sleep),
+    sleep: mergeSleep(local.sleep, remote.sleep, deleted),
     dayNotes: mergeByDay(local.dayNotes, remote.dayNotes),
     savedPosts: mergeList(local.savedPosts, remote.savedPosts, deleted),
+    favWorkouts: mergeList(local.favWorkouts, remote.favWorkouts, deleted),
     recentFoodIds: [...new Set([...(newer.recentFoodIds ?? []), ...(older.recentFoodIds ?? [])])].slice(0, 24),
     profile: newer.profile ?? older.profile,
     // Settings (colour, theme, units…): the copy where a setting was changed last wins, whichever copy is newer overall.

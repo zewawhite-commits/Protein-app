@@ -34,10 +34,6 @@ export function Ring({
   return (
     <div className={cx('relative grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90 overflow-visible" aria-hidden>
-        {/* Depth: a sunken track, a shaded tube and a light highlight along the top edge. */}
-        <defs>
-          <filter id={`ring-shadow-${color}`} x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy={Math.max(1.5, stroke / 4)} stdDeviation={Math.max(1.5, stroke / 3.5)} floodColor="#000" floodOpacity="0.28" /></filter>
-        </defs>
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -58,13 +54,8 @@ export function Ring({
             strokeLinecap="round"
             strokeDasharray={c}
             strokeDashoffset={c * (1 - v)}
-            filter={`url(#ring-shadow-${color})`}
             style={{ transition: 'stroke-dashoffset .7s cubic-bezier(.2,.8,.2,1)' }}
           />
-        )}
-        {v > 0 && stroke >= 6 && (
-          <circle cx={size / 2} cy={size / 2} r={r - stroke * 0.18} fill="none" stroke="#fff" strokeOpacity="0.32" strokeWidth={stroke * 0.28} strokeLinecap="round"
-            strokeDasharray={2 * Math.PI * (r - stroke * 0.18)} strokeDashoffset={2 * Math.PI * (r - stroke * 0.18) * (1 - v)} style={{ transition: 'stroke-dashoffset .7s cubic-bezier(.2,.8,.2,1)' }} />
         )}
       </svg>
       {children && <div className="absolute inset-0 grid place-items-center">{children}</div>}
@@ -97,7 +88,7 @@ export function Sheet({ open, onClose, children, title, action }: { open: boolea
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
       <button aria-label="Close" className="absolute inset-0 animate-fade bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
       <div
-        className="relative max-h-[94dvh] w-full max-w-lg animate-sheet-up overflow-y-auto rounded-t-[32px] bg-bg no-scrollbar"
+        className="relative max-h-[94dvh] w-full max-w-lg animate-sheet-up overflow-y-auto rounded-t-[24px] bg-bg no-scrollbar"
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}
       >
         <div className="sticky top-0 z-10 bg-bg/90 px-5 pb-3 pt-2.5 backdrop-blur-xl">
@@ -153,7 +144,7 @@ export function Segmented<T extends string>({ value, options, onChange, full }: 
           className={cx(
             'rounded-full text-sm font-semibold leading-tight transition',
             full ? 'min-h-9 min-w-0 flex-1 px-1.5 py-1' : 'h-9 whitespace-nowrap px-4',
-            value === o.value ? 'bg-surface text-ink shadow-[0_1px_3px_rgb(0_0_0/0.12)]' : 'text-silver',
+            value === o.value ? 'bg-pick text-ink shadow-[0_1px_2px_rgb(0_0_0/0.10)]' : 'text-silver',
           )}
         >
           {o.label}

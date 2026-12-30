@@ -21,6 +21,7 @@ import { SR, type Recognizer } from '@/components/VoiceSheet';
 import { FoodSheet } from '@/components/FoodSheet';
 import { WorldProducts } from './AddFood';
 import { isProductName } from '@/lib/useMoreFoods';
+import { packCode } from '@/lib/packPhotos';
 import { FoodVisual } from '@/components/FoodIcon';
 import { Sheet, cx, fmt } from '@/components/ui';
 import { toast } from '@/components/fx';
@@ -335,7 +336,7 @@ function FoodRow({ food, badge, onOpen, fav, onFav, extra, pick }: { food: Food;
     <div className="flex items-center gap-2 px-1.5 py-1.5" data-testid="search-food">
       {pick && <button onClick={pick.toggle} role="checkbox" aria-checked={pick.on} aria-label={`Compare ${title}`} className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 text-[13px] font-bold', pick.on ? 'border-accent bg-accent text-black' : 'border-line')}>{pick.on ? '✓' : ''}</button>}
       <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <FoodVisual name={food.name} category={food.category} fdcId={food.fdcId} size={42} />
+        <FoodVisual name={food.name} category={food.category} image={food.image} barcode={packCode(food)} fdcId={food.fdcId} size={48} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5"><span className="truncate text-[15px] font-semibold">{title}</span><Badge>{badge}</Badge></span>
           {detail && <span className="block truncate text-[13px] text-dim">{detail}</span>}

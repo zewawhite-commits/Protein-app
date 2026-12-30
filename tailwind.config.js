@@ -9,6 +9,7 @@ export default {
         surface: v('surface'),
         raised: v('raised'),
         line: v('line'),
+        pick: v('pick'),
         ink: v('ink'),
         silver: v('silver'),
         dim: v('dim'),
@@ -32,6 +33,8 @@ export default {
       },
       // Heavier weights (variable font): text reads bolder and more modern.
       fontWeight: { normal: '400', medium: '500', semibold: '600', bold: '700', extrabold: '800' },
+      // One set of corners: 14 for controls and tiles, 20 for cards.
+      borderRadius: { '2xl': '14px', '3xl': '20px' },
       fontFamily: { sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', '"Inter"', '"Segoe UI"', 'Roboto', 'system-ui', 'sans-serif'] },
       keyframes: {
         'fade-up': { from: { opacity: 0, transform: 'translateY(6px)' }, to: { opacity: 1, transform: 'none' } },
