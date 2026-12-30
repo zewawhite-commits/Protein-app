@@ -3,6 +3,7 @@
  * and ranks them by protein, so vegans, vegetarians and anyone eating more plants can see where
  * protein comes from, per 100 g and per normal serving.
  */
+import { usualServing } from './usualServing';
 import { fitsDiet } from './goals';
 import { isAlcoholic } from './alcohol';
 import type { Food } from './types';
@@ -24,12 +25,8 @@ export type PlantGroupId = (typeof PLANT_GROUPS)[number]['id'];
 /** Not protein foods even though the name matches (sauces, oils, drinks, sweets). */
 const NOT_PROTEIN = /\b(sauce|oil|vinegar|candy|candies|chocolate|syrup|cake|cookie|biscuit|pie|ice cream|margarine|chips?, |jelly|jam|liqueur|sprouts? and)\b/i;
 
-/** A normal serving to show: a piece, cup or serving, or 100 g. */
-export function servingOf(food: Food): { label: string; grams: number } {
-  const ok = (food.portions ?? []).filter((p) => p.grams >= 15 && p.grams <= 400 && !/inch|nlea|pat\b|\bdash|pinch|tsp|teaspoon/i.test(p.label));
-  const score = (l: string) => (/serving|portion|bowl|plate|piece|medium|block|slice/i.test(l) ? 0 : /cup|tbsp|tablespoon|handful|oz/i.test(l) ? 1 : 2);
-  return ok.sort((a, b) => score(a.label) - score(b.label))[0] ?? { label: '100 g', grams: 100 };
-}
+/** A normal serving to show. */
+export const servingOf = (food: Food): { label: string; grams: number } => usualServing(food);
 
 export interface PlantPick { food: Food; group: PlantGroupId | 'dishes'; per100: number; serving: { label: string; grams: number }; perServing: number }
 

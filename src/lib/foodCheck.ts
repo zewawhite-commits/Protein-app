@@ -44,8 +44,9 @@ export function mended<T extends Pick<Food, 'per100' | 'checkNote'>>(f: T): T {
 export function doubtful({ per100: p }: Pick<Food, 'per100'>): boolean {
   if (p.kcal == null || p.carbs == null || p.fat == null || p.protein == null) return false;
   const from = 4 * p.protein + 4 * p.carbs + 9 * p.fat;
-  // Fibre and sweeteners lower the real figure, alcohol raises it: only clear mismatches count.
-  return p.kcal > 1.6 * from + 60 || p.kcal < 0.5 * from - 60;
+  // Fibre and sweeteners lower the real figure: only clear mismatches count. Too high has fewer honest reasons (fibre
+  // listed apart from carbs), so it is caught sooner: a boxed macaroni gives its cooked calories, 564, for a dry 402.
+  return p.kcal > 1.25 * (from + 2 * (p.fiber ?? 0)) + 40 || p.kcal < 0.5 * from - 60;
 }
 
 /** Serving sizes that can't be one serving (under half a gram, over 1.5 kg) are dropped rather than offered. */

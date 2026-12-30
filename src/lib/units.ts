@@ -10,6 +10,7 @@
  */
 import type { Food } from './types';
 import { typicalServing } from './typicalServing';
+import { usualServing } from './usualServing';
 
 export interface Measure { label: string; grams: number; verified: boolean; volume?: boolean }
 
@@ -386,7 +387,7 @@ export function unitOptions(f: Food): { key: string; label: string; grams: numbe
   return [...weights, ...own];
 }
 
-/** A sensible first amount: one whole item (1 banana, 1 egg), a medium serving or 1 tbsp of honey/oil, else 100 g. */
+/** A sensible first amount: one usual serving, in the food's own unit where it has one. */
 export function startMeasure(f: Food): { unit: string; qty: string; grams: number } {
   const ms = measuresFor(f).filter((m) => m.grams > 0 && m.grams <= 500);
   if (packaged(f)) {
@@ -394,13 +395,11 @@ export function startMeasure(f: Food): { unit: string; qty: string; grams: numbe
     const own = ms.find((m) => m.verified && /serving|portion|pack|bar|bottle|can|piece/i.test(m.label));
     return own ? { unit: own.label, qty: '1', grams: Math.round(own.grams) } : { unit: 'g', qty: '100', grams: 100 };
   }
-  const head = f.name.toLowerCase().split(/[ ,(]/)[0].replace(/(es|s)$/, '').replace(/[^a-z]/g, '');
   // Foods measured by the teaspoon first (spice blends) start at 1 teaspoon.
-  const pick = (/^1 (teaspoon|tsp)$/.test(f.portions?.[0]?.label ?? '') ? ms.find((m) => /^1 (teaspoon|tsp)$/.test(m.label)) : undefined)
-    ?? ms.find((m) => head.length > 2 && new RegExp(`^1 (medium |large )?${head}`, 'i').test(m.label))
-    ?? ms.find((m) => /\b(medium|regular)\b/i.test(m.label) && !/slice|cup|tbsp|tsp/i.test(m.label))
-    ?? ms.find((m) => /^1 (tbsp|tablespoon)/i.test(m.label) && /honey|syrup|oil|butter|sauce|jam|spread|sugar/i.test(f.name))
-    ?? ms.find((m) => /^1 (piece|egg|fillet|breast|thigh|drumstick|wing|serving|portion|cup|bowl)\b/i.test(m.label));
-  return pick ? { unit: pick.label, qty: '1', grams: Math.round(pick.grams) } : { unit: 'g', qty: '100', grams: 100 };
+  const spice = /^1 (teaspoon|tsp)$/.test(f.portions?.[0]?.label ?? '') ? ms.find((m) => /^1 (teaspoon|tsp)$/.test(m.label)) : undefined;
+  if (spice) return { unit: spice.label, qty: '1', grams: Math.round(spice.grams) };
+  const one = usualServing(f), label = tidyLabel(one.label);
+  const unit = ms.find((m) => m.label === label && Math.abs(m.grams - one.grams) < 1) ?? ms.find((m) => Math.abs(m.grams - one.grams) <= one.grams * 0.08);
+  return unit ? { unit: unit.label, qty: '1', grams: Math.round(unit.grams) } : { unit: 'g', qty: String(Math.round(one.grams)), grams: Math.round(one.grams) };
 }
 

@@ -48,7 +48,7 @@ const newKey = () => `v${Date.now()}-${++made}`;
 
 // ---- Finding the food ------------------------------------------------------
 
-const SEARCH = (t: string) => t.replace(/\b(skin on|skinless|bone in)\b/g, ' ').replace(/\b(fried|grilled|boiled|roasted|baked)\b(.*)\s\1\b/g, '$1$2').replace(/\b(big|large|small|medium|nice|hot|warm|cold|homemade|home made|fresh|tasty)\b(?= \w)/g, ' ').replace(/\s+/g, ' ').trim();
+const SEARCH = (t: string) => t.replace(/\b(skin on|skinless|bone in)\b/g, ' ').replace(/\b(fried|grilled|boiled|roasted|baked)\b(.*)\s\1\b/g, '$1$2').replace(/\b(big|large|small|medium|nice|hot(?! (?:chocolate|cocoa|dogs?|sauce|peppers?|pot|cross|wings)\b)|warm|cold|homemade|home made|fresh|tasty)\b(?= \w)/g, ' ').replace(/\s+/g, ' ').trim();
 
 const WHICH: Record<string, string[]> = {
   pepper: ['peppers sweet red raw', 'hot pepper sauce', 'black pepper'], sauce: ['=Sauce, tomato, commercial', '=Gravy, NFS', 'hot pepper sauce'], meat: ['beef nfs', 'goat meat', 'chicken ns as to part and cooking method ns as to skin eaten'],
@@ -71,7 +71,7 @@ export function foodsFor(said: SaidFood, ctx: VoiceCtx): { options: Food[]; unsu
   return found;
 }
 /** Drinks Nutivili doesn't carry: say so, never swap in a food that only shares the word. */
-const NOT_CARRIED = /^(malt|maltina|malta|amstel malta|malt drinks?|supermalt|beer|wine|palm wine|stout)$/;
+const NOT_CARRIED = /^(malt|maltina|malta|amstel malta|malt drinks?|supermalt|palm wine|stout)$|^(?:(?:pints?|bottles?|glass(?:es)?|cans?|shots?|half pint) of )?(?!ginger|root|apple)(?:(?:cold|red|white|ros[eé]|sparkling|dry|sweet|craft|light|house|neat|double|single|dark|spiced) )*(?:beers?|lagers?|ales?|wines?|vodka|whiske?y|gin|rum|tequila|brandy|bourbon|cognac|champagne|prosecco|cider|sake|cocktails?|margarita|mojito|martini)$/;
 function lookUp(said: SaidFood, ctx: VoiceCtx): { options: Food[]; unsure: boolean } {
   const text = SEARCH(said.text);
   if (!text || (NOT_CARRIED.test(text) && !ctx.custom.some((c) => c.name.toLowerCase().includes(text)))) return { options: [], unsure: false };
@@ -203,6 +203,7 @@ const methodSaid = (t: string) => /\b(fried|grilled|roast(ed)?|baked|boiled|stew
 /** The next thing worth asking, or null when the meal is ready to check and log. */
 export function nextAsk(lines: VoiceLine[], ctx: VoiceCtx): Ask | null {
   const missing = lines.find((l) => !l.food);
+  if (missing && NOT_CARRIED.test(SEARCH(missing.said.text))) return { key: missing.key, kind: 'missing', text: `Nutivili doesn’t list “${missing.said.text}”. Leave it out?`, chips: [{ label: 'Leave it out', drop: true }], hint: 'Or say another drink' };
   if (missing) return { key: missing.key, kind: 'missing', text: `I couldn’t find “${missing.said.text}”. What was it?`, chips: [{ label: 'Leave it out', drop: true }], hint: 'Say or type another name' };
   const unsure = lines.find((l) => l.unsure);
   if (unsure) return { key: unsure.key, kind: 'unsure', text: `Which one is “${unsure.said.text}”?`, chips: [...unsure.options.slice(0, 3).map((f) => ({ label: splitName(f.name).title, food: f })), { label: 'Leave it out', drop: true }], hint: 'Or say another name' };

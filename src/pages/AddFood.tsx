@@ -10,6 +10,7 @@ import { Bookmark, BookOpen, Camera, ChevronDown, Heart, Loader2, Mic, Pencil, S
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { haptic, tappedTwice, toast } from '@/components/fx';
 import { useAllFoods, useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks';
+import { servingText, usualServing } from '@/lib/usualServing';
 import { splitName, groupDuplicates, hasCoreNutrition, productName } from '@/lib/foods';
 import { inEnglish } from '@/lib/foodWords';
 import { closeMatch, tooShort, useMoreFoods, type MoreFoods } from '@/lib/useMoreFoods';
@@ -413,13 +414,6 @@ function SearchSections({ sections, allowed, onPick }: { sections: { tier: Tier;
   );
 }
 
-/** A normal serving to show and quick-log: "1 medium", "1 cup", "1 serving" — not "1 linear inch" or a pinch. */
-function typicalPortion(food: Food): { label: string; grams: number } {
-  const ok = (food.portions ?? []).filter((p) => p.grams >= 25 && p.grams <= 500 && !/inch|tbsp|tsp|tablespoon|teaspoon|\boz\b|fl oz|nlea|pat\b|\bdash|pinch|chunk|guideline/i.test(p.label));
-  const score = (l: string) => (/medium|serving|regular|whole|piece|fruit\b|\bportion|bowl|plate/i.test(l) ? 0 : /cup|large|small|slice|1 \w+$/i.test(l) ? 1 : 2);
-  return ok.sort((a, b) => score(a.label) - score(b.label))[0] ?? { label: '100 g', grams: 100 };
-}
-
 function FoodRow({ food, onClick, label, sub }: { food: Food; onClick: () => void; /** The everyday name, when the record's own is a table entry ("Rice, white, basmati, boiled…"). */ label?: string; /** Where a dish is from, or that the closest record is used. */ sub?: string }) {
   const named = food.source === 'off' || food.source === 'usda-branded' ? { title: productName(food), detail: '' } : splitName(food.name);
   const title = label ?? named.title, detail = [sub && `${sub.charAt(0).toUpperCase()}${sub.slice(1)}`, label ? splitName(food.name).title.toLowerCase() === label.toLowerCase() ? named.detail : [named.title, named.detail].filter(Boolean).join(', ') : named.detail].filter(Boolean).join(' · ');
@@ -428,7 +422,7 @@ function FoodRow({ food, onClick, label, sub }: { food: Food; onClick: () => voi
   const rememberFood = useStore((s) => s.rememberFood);
   const [share, setShare] = useState(false);
   // Calories for a normal serving ("105 kcal, 1 medium"), like a food diary shows them; 100 g when there is none.
-  const portion = typicalPortion(food);
+  const portion = usualServing(food);
   const kcal = food.per100.kcal != null ? (food.per100.kcal * portion.grams) / 100 : null;
   const protein = (food.per100.protein * portion.grams) / 100;
   return (
@@ -439,7 +433,7 @@ function FoodRow({ food, onClick, label, sub }: { food: Food; onClick: () => voi
         <p className="line-clamp-2 text-[15px] font-bold leading-snug">{title}</p>
         {detail && <p className="truncate text-[13px] text-silver">{detail}</p>}
         <p className="num text-[14px] font-semibold">{kcal != null ? `${fmt(kcal)} kcal` : '– kcal'} · <span className="text-accent">{fmt(protein, protein < 10 ? 1 : 0)} g protein</span></p>
-        <p className="num truncate text-[13px] text-silver">{portion.label}{portion.label.includes(' g') ? '' : ` (${fmt(portion.grams)} g)`}</p>
+        <p className="num truncate text-[13px] text-silver">{servingText(portion)}</p>
         {/* Labels wrap onto a second line rather than spill into the buttons. */}
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden">
           {(() => { const l = dietLabel(food); return l ? <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[12px] font-semibold text-accent">{l}</span> : null; })()}

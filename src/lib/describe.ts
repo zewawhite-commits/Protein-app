@@ -8,6 +8,8 @@
  * person to fill in rather than guessed.
  */
 import type { Food } from './types';
+import { measuresFor } from './units';
+import { usualServing } from './usualServing';
 import type { RecognitionResult } from './recognition';
 import { OPEN, VAGUE, heardRight, keepDishes, numbers, openDishes } from './spokenText';
 
@@ -19,7 +21,7 @@ const SIZE_WORD = '(small|little|medium|normal|regular|average|big|large)';
 export const toSize = (w?: string | null): Size | null => (!w ? null : /small|little/.test(w) ? 'small' : /big|large/.test(w) ? 'large' : 'medium');
 
 const WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, half: 0.5, quarter: 0.25, couple: 2 };
-const UNIT = '(g|grams?|gram|kg|kilos?|kilograms?|oz|ounces?|lbs?|pounds?|ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|cups?|tbsps?|tablespoons?|tsps?|teaspoons?|slices?|pieces?|pcs|wings?|drumsticks?|thighs?|legs?|breasts?|bowls?|plates?|servings?|portions?|scoops?|glass(?:es)?|cans?|bottles?|handfuls?|pots?|bars?|bags?|packs?|packets?|biscuits?|cookies?|crackers?|muffins?|cooking spoons?|serving spoons?|stew spoons?|milk tins?|tins?|spoons?|wraps?|balls?|fillets?|eggs?|sticks?|skewers?|ladles?|wraps?|handfuls?)';
+const UNIT = '(g|grams?|gram|kg|kilos?|kilograms?|oz|ounces?|lbs?|pounds?|ml|millilit(?:re|er)s?|l|lit(?:re|er)s?|cups?|tbsps?|tablespoons?|tsps?|teaspoons?|slices?|pieces?|pcs|wings?|drumsticks?|thighs?|legs?|breasts?|bowls?|plates?|servings?|portions?|scoops?|glass(?:es)?|cans?|bottles?|handfuls?|pots?|bars?|bags?|packs?|packets?|biscuits?|cookies?|crackers?|muffins?|cooking spoons?|serving spoons?|stew spoons?|milk tins?|tins?|spoons?|wraps?|balls?|fillets?|eggs?|sticks?|skewers?|ladles?|wraps?|handfuls?|rashers?|strips?|squares?|tubs?|cartons?|mugs?|pats?)';
 const LEAD = new RegExp(`^(?:about|around|roughly|like|maybe|some)?\\s*(\\d+(?:[.,]\\d+)?|${Object.keys(WORDS).join('|')})?\\s*(?:x\\s*)?(?:${SIZE_WORD}\\s+(?=${UNIT.replace('(', '(?:')}\\b))?${UNIT}?\\b\\s*(?:of\\s+)?(.*)$`, 'i');
 
 /** Split a sentence into foods with their amounts. */
@@ -86,6 +88,9 @@ export function parseSaid(raw: string): SaidFood[] {
       const size = u ? toSize(sizeWord) : null;
       // "a bowl" is one; "cups of rice" and "slices of toast" don't say how many.
       const one = size && !/s$/.test(unit ?? '') ? 1 : null;
+      // "large fries", "a small banana": the size of the food itself.
+      const own = !u && /^(small|little|medium|regular|large|big) (?!rare\b|well\b|mac\b|gem\b|one\b|ones\b)([a-z].*)$/.exec(foodText);
+      if (own && !open) return { text: own[2], qty: Number.isFinite(qty as number) ? qty : 1, unit: null, size: toSize(own[1]) };
       return { text: foodText || p, qty: Number.isFinite(qty as number) ? qty : open ? null : one, unit: u, ...(size && { size }) };
     })
     .filter((x) => x.text.length > 1 && !NOT_FOOD.test(x.text));
@@ -104,7 +109,10 @@ const NOT_FOOD = /^(?:it|them|that|this|my|the|and|too|as well|was|were|had|toda
 const sing = (u: string) => (/(ss|sh|ch|x)es$/.test(u) ? u.slice(0, -2) : /ss$/.test(u) ? u : u.replace(/s$/, ''));
 
 /** Words for the same serving: a drink's "glass" is its cup if it has no glass size; packet = pack. */
-const SAME_AS: Record<string, string[]> = { stick: ['skewer'], skewer: ['stick'], glass: ['cup', '8 fl oz'], packet: ['pack', 'package'], pack: ['packet', 'package'], pot: ['container', 'carton'], biscuit: ['cookie', 'cracker'], cookie: ['biscuit'], cracker: ['biscuit'], bag: ['small single serving bag', 'single serving bag'], bowl: ['medium bowl', 'medium portion'] };
+const SAME_AS: Record<string, string[]> = { stick: ['skewer'], skewer: ['stick'], glass: ['cup', '8 fl oz'], packet: ['small single serving bag', 'pack', 'package'], pack: ['small single serving bag', 'packet', 'package'], pot: ['container', 'carton'], biscuit: ['cookie', 'cracker'], cookie: ['biscuit'], cracker: ['biscuit'], bag: ['small single serving bag', 'single serving bag'], bowl: ['medium bowl', 'medium portion'] };
+
+/** Other words for a measure: a rasher or strip of bacon is a slice, a tub or carton of yogurt its pot, a mug a cup. */
+const SPOKEN: Record<string, string> = { rasher: 'slice', strip: 'slice', tub: 'pot', carton: 'pot', mug: 'cup' };
 
 /** Eaten in cut pieces: "two pieces" is never two whole ones. */
 const CUT_UP = /\b(plantain|dodo|yam|cassava|cocoyam|watermelon|pineapple|papaya|pawpaw|mango|cake|bread|pizza|pie|cheese)\b/;
@@ -113,7 +121,7 @@ const PIECE = /^(piece|pc|wing|drumstick|thigh|leg|breast|egg|ball|fillet|wrap|s
 /** Grams for "qty unit" of this food, or null when we'd have to guess. */
 export function gramsFor(food: Pick<Food, 'portions' | 'name'>, qty: number | null, unit: string | null, size?: Size | null): { grams: number; how: string } | null {
   const n = qty ?? 1;
-  const u = unit ?? '';
+  const u = SPOKEN[unit ?? ''] ?? unit ?? '';
   // "a small plate", "two big wraps", "medium": that size of the food's own serving.
   if (size) {
     const sized = (food.portions ?? []).filter((p) => new RegExp(`\\b${size}\\b`).test(p.label.toLowerCase()));
@@ -124,7 +132,7 @@ export function gramsFor(food: Pick<Food, 'portions' | 'name'>, qty: number | nu
   if (direct[u] != null) return { grams: Math.round(n * direct[u]), how: `${n} ${u}` };
   const portions = food.portions ?? [];
   // "one" cheese is a slice, not a cracker-size slice; "one" chocolate is a bar, not a miniature.
-  const MINI = /miniature|\bmini\b|fun size|cracker-size|cocktail|bite size|snack size|^1 (fry|chip|shoestring|crisp)\b|cubic inch/;
+  const MINI = /piece\/slice|slice\/chunk|section|\bbaby\b|\bnew potato\b|any size|miniature|\bmini\b|fun size|cracker-size|cocktail|bite size|snack size|^1 (fry|chip|shoestring|crisp)\b|cubic inch/;
   // What's in brackets describes the serving, it isn't the serving: "1 half pizza (4 slices)" is not a slice.
   const bare = (l: string) => l.toLowerCase().replace(/\s*\([^)]*\)/g, '');
   const find = (re: RegExp) => portions.find((p) => re.test(bare(p.label)) && !MINI.test(p.label.toLowerCase())) ?? portions.find((p) => re.test(bare(p.label)));
@@ -150,8 +158,15 @@ export function gramsFor(food: Pick<Food, 'portions' | 'name'>, qty: number | nu
   // A named piece comes in its medium size ("2" thighs → 2 medium thighs); plain sizes keep the record's own order (eggs: large).
   // Servings that say how many they hold ("1 serving (2)" of boiled eggs): count items, not servings.
   else if (!u && qty != null && portions.some((x) => /\(\d+\)/.test(x.label))) p = portions.find((x) => /\(\d+\)/.test(x.label) && !/small|large/i.test(x.label)) ?? portions.find((x) => /\(\d+\)/.test(x.label));
-  else if (!u && qty != null) p = find(new RegExp(`^1 ${food.name.toLowerCase().split(/[ ,]/).map((w) => w.replace(/[^a-z]/g, '')).filter(Boolean).pop()?.replace(/s$/, '') || '-'}s?$`)) ?? find(/^1 medium \w/) ?? find(/^1 small\/regular$/) ?? portions.find((x) => /\b(piece|medium|whole|large|fruit)\b/.test(x.label.toLowerCase()) && !/^1 (cup|tbsp|tsp|oz)\b/.test(x.label.toLowerCase()) && !MINI.test(x.label.toLowerCase())) ?? find(/^1 (?!cup|tbsp|tsp|tablespoon|teaspoon|oz|fl|linear|cubic|slice|inch)\w+/);
+  else if (!u && qty != null) p = find(new RegExp(`^1 ${food.name.toLowerCase().split(/[ ,]/).map((w) => w.replace(/[^a-z]/g, '')).filter(Boolean).pop()?.replace(/s$/, '') || '-'}s?$`)) ?? (/^eggs?\b/i.test(food.name) ? find(/^1 large\b/) : undefined) ?? find(/^1 (medium|regular)\b(?!.*\b(slice|cup)\b)/) ?? find(/^1 small\/regular\b/) ?? portions.find((x) => /\b(piece|medium|whole|large|fruit)\b/.test(x.label.toLowerCase()) && !/^1 (cup|tbsp|tsp|oz)\b/.test(x.label.toLowerCase()) && !MINI.test(x.label.toLowerCase())) ?? find(/^1 (?!cup|tbsp|tsp|tablespoon|teaspoon|oz|fl|linear|cubic|slice|inch)\w+/);
   else if (!u) p = find(/serving|medium|piece/) ?? portions.find((x) => x.grams >= 25 && x.grams <= 400);
+  // A drink's can, bottle or glass, or a bowl of cereal: the usual size of that measure for this kind of food.
+  if (!p && u && /^(can|bottle|glass|cup|bowl)$/.test(u) && 'source' in food) p = measuresFor(food as Food).find((m) => new RegExp(`^1 (medium )?${u}\\b`, 'i').test(m.label));
+  // "2 slices of pizza" with no word for the slice in the record: its medium piece. A pat of butter is 5 g on every table.
+  if (!p && u === 'slice' && /pizza/i.test(food.name)) p = find(/piece, medium/) ?? find(/piece, large|piece, nfs/);
+  if (!p && u === 'pat' && /^(butter|margarine)/i.test(food.name)) p = { label: '1 pat', grams: 5 };
+  // "A smoothie", "a latte" with no size: one usual glass, not the shop's largest (864 g).
+  if (p && !u && !size && 'source' in food) { const one = usualServing(food as Food); if (p.grams > one.grams * 2.2 && /smoothie|shake/i.test(food.name)) p = one; }
   if (!p) return null;
   // "2 tbsp = 32 g" means one tablespoon is 16 g; "0.5 fillet = 178 g" means a fillet is 356 g.
   const held = !u && qty != null ? Number(/\((\d+)\)/.exec(p.label)?.[1]) || 1 : 1;
@@ -384,7 +399,7 @@ export function detailQuery(kind: DetailKind, said: string, answer: string): str
 
 /** For a soup with no meat or fish said: ask once, since the protein mostly comes from them. */
 export const soupProteinQuestion = (food: Pick<Food, 'portions'>, name: string): string | null =>
-  (food.portions ?? []).some((p) => /^1 medium portion/.test(p.label)) ? `Any meat or fish in the ${name}? Say for example “2 pieces of beef”, or “no”.` : null;
+  (food.portions ?? []).some((p) => /^1 medium portion/.test(p.label) && p.grams >= 180) ? `Any meat or fish in the ${name}? Say for example “2 pieces of beef”, or “no”.` : null;
 
 /** Same food, weighed with its bones: the measured bone-in record for it, when the tables have one. */
 export function boneInQuery(name: string): string[] | null {

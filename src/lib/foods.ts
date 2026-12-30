@@ -151,7 +151,7 @@ export function loadFoodDb(): Promise<FoodDb> {
             category,
             state,
             per100: { protein, kcal, fat, carbs, fiber, ...extras, addedSugar: added },
-            portions: portions.map(([label, grams]) => ({ label, grams })),
+            portions: portions.filter(([label]) => !NOT_A_MEASURE.test(label)).map(([label, grams]) => ({ label, grams })),
             source: SOURCE_OF[src],
             ...(file.checkNotes?.[`${src}:${key}`] && { checkNote: file.checkNotes[`${src}:${key}`] }),
           };
@@ -239,6 +239,24 @@ const COOKED: [RegExp, string][] = [
   [/^(boiled (irish )?potato(es)?|(irish )?potato(es)? boiled)$/, '=Potato, boiled, from fresh, peel not eaten, no added fat'],
   [/^(baked|jacket) potato(es)?$/, '=Potato, baked, peel eaten'],
   [/^((cooked|boiled|plain) )?couscous$/, '=Couscous, cooked'],
+  [/^(fresh |raw )?kiwi(s|fruits?| fruits?)?$/, '=Kiwi fruit, raw'],
+  [/^(crumbled )?feta( cheese)?$/, '=Cheese, feta'],
+  [/^sour ?dough( bread)?$/, '=Bread, french or vienna (includes sourdough)'],
+  [/^((red|boiled|cooked|canned|tinned) )*kidney beans$/, '=Beans, kidney, red, mature seeds, cooked, boiled, without salt'],
+  [/^(roast(ed)? )?duck$/, '=Duck, roasted, meat only'],
+  [/^((grilled|baked|cooked) )?trout$/, '=Trout, rainbow, flesh only, baked'],
+  [/^(grilled |cooked )?mackerel$/, '=Mackerel, grilled, no added fat'],
+  [/^((canned|tinned) )?tuna( fish)?$/, '=Tuna, canned in water, drained'],
+  [/^((canned|tinned) )?sardines?$/, '=Sardines, canned in brine, drained'],
+  [/^((grilled|baked|cooked) )?tilapia$/, '=Fish, tilapia, cooked, dry heat'],
+  [/^greek yog(h)?urt$/, '=Yogurt, Greek, plain, whole milk'],
+  [/^(hot (chocolate|cocoa)|drinking chocolate)$/, '=Hot chocolate / cocoa, NFS'],
+  [/^((crispy|fried|grilled|streaky) )?bacon( (rashers?|strips?|slices?))?$/, '=Pork, cured, bacon, cooked, baked'],
+  [/^dark choc(olate)?$/, '=Dark chocolate candy'],
+  [/^potato(es)?$/, '=Potato, boiled, from fresh, peel not eaten, no added fat'],
+  [/^(cheese |plain |margherita |margarita )?pizzas?$/, '=Pizza, cheese, from restaurant or fast food, NS as to type of crust'],
+  [/^chicken nuggets?$/, '=Chicken nuggets, NFS'], [/^(french )?fries$/, '=Potato, french fries, NFS'],
+  [/^((plain|philadelphia|soft) )?cream cheese$/, '=Cheese, cream'], [/^((grilled|cooked) )?lamb chops?$/, '=Lamb, loin chops, grilled, lean'], [/^sesame( seeds?)?$/, '=Sesame seeds'],
   [/^egg whites?$/, '=Egg, white, cooked, no added fat'], [/^egg yolks?$/, '=Egg, yolk only, cooked, no added fat'],
   [/^((boiled|steamed|cooked) )?green beans?$/, '=Beans, snap, green, cooked, boiled, drained, without salt'],
   [/^(boiled )?(corn on the cob|corn cobs?|sweetcorn cob)$/, '=Corn, fresh, cooked, no added fat'],
@@ -270,7 +288,8 @@ const COOKED: [RegExp, string][] = [
   [/^(chicken )?legs?( chicken)?$|^chicken leg quarters?$/, 'chicken leg drumstick and thigh baked or broiled skin eaten'],
   [/^(chicken )?wings?( chicken)?$/, 'chicken wing baked broiled or roasted from raw'],
   [/^(grilled|roast|roasted|baked) chicken( breast)?$|^chicken (breast )?(grilled|roasted|baked)$/, 'chicken broilers or fryers breast meat only cooked roasted'],
-  [/^(porridge|oat porridge|porridge oats|oatmeal|cooked oats|oats cooked|cooked oatmeal|oatmeal cooked|quaker oats)$/, 'oats cooked with water'],
+  [/^porridge$/, '=Porridge, made with water'],
+  [/^(oat porridge|porridge oats|oatmeal|cooked oats|oats cooked|cooked oatmeal|oatmeal cooked|quaker oats)$/, 'oats cooked with water'],
   [/^(fried potato(es)?|potato(es)? fried|fried irish potato(es)?|chips)$/, 'french fries'],
   [/^(uncooked|raw|dry|dried) (pasta|spaghetti|macaroni|noodles)$|^(pasta|spaghetti|macaroni) (uncooked|raw|dry)$/, 'pasta dry enriched'],
   [/^(uncooked|raw|dry) (white )?rice$|^rice (uncooked|raw|dry)$/, 'rice white long grain raw'],
@@ -278,7 +297,8 @@ const COOKED: [RegExp, string][] = [
   [/^(uncooked|raw|dry) (rolled )?oats$|^oats (uncooked|raw|dry)$/, 'oats raw'],
   [/^(uncooked|raw|dry|dried) (beans|cowpeas|black[- ]eyed (beans|peas))$/, 'cowpeas common mature seeds raw'],
   // Plain "beans" means beans in general (international); the Nigerian brown/black-eyed beans when named.
-  [/^(brown beans|black[- ]eyed (beans|peas)|ewa)$/, 'cowpeas common mature seeds cooked boiled'],
+  [/^black[- ]?eyed? (beans?|peas?)$/, '=Blackeyed peas, NFS'],
+  [/^(brown beans|ewa)$/, 'cowpeas common mature seeds cooked boiled'],
   [/^(pap|akamu|ogi|koko)$/, 'maize porridge fermented ogi'],
   [/^stockfish$|^panla$/, 'fish cod dried salted'],
   [/^titus( fish)?$/, 'mackerel'],
@@ -347,6 +367,9 @@ export function searchFoods(query: string, opts: SearchOptions = {}): Food[] {
   // Nothing found stays nothing: dropping words guessed wrong foods ("butter tart" → butter).
   return main !== query.toLowerCase() ? searchFoods(main, opts) : [];
 }
+
+/** Notes from the source tables that aren't amounts anyone eats: "Guideline amount per cup of hot cereal", "1 oz yields" (from raw), a cubic inch. */
+const NOT_A_MEASURE = /guideline amount|\byields\b|^1 oz.*yield|yield from \d[\d.]* lb|(cubic|surface|linear) inch/i;
 
 /** The records a hand-mapped name stands for: one exact record ("=Name") or a search. */
 function curated(to: string, opts: SearchOptions): Food[] {

@@ -81,7 +81,7 @@ describe('how it was cooked picks the right food (audit fixes)', () => {
     ['fried egg', /^Egg, whole, cooked, fried/],
     ['scrambled eggs', /scrambled/],
     ['boiled chicken', /^Chicken.*breast.*stewed/],
-    ['porridge', /oats.*cooked with water/],
+    ['porridge', /^Porridge, made with water/],
     ['oats cooked', /oats.*cooked with water/],
     ['fried potatoes', /french fries/i],
     ['uncooked pasta', /^Pasta, dry/],

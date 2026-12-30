@@ -43,3 +43,8 @@ describe('packaged products', () => {
     expect(startMeasure(p([]))).toEqual({ unit: 'g', qty: '100', grams: 100 });
   });
 });
+it('asks to check a label whose calories are for the cooked food', () => {
+  expect(doubtful(f(564.52, 16.13, 80.65, 1.61))).toBe(true);
+  expect(doubtful(f(357, 12.84, 67.14, 4.28))).toBe(false);
+  expect(doubtful(f(486, 16.5, 7.7, 30.7, 34.4))).toBe(false); // chia: fibre listed apart
+});

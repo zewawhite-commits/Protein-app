@@ -11,6 +11,7 @@
 import { matchIsConfident, searchFoods, searchPool, type SearchOptions } from './foods';
 import { dishPlace, parseNote, type Region } from './recipeIndex';
 import { groupOf, varietiesFor } from './varieties';
+import { SIMPLE_GROUPS } from './foodKind';
 import type { Food } from './types';
 
 export type Tier = 'basic' | 'varieties' | 'dishes' | 'world' | 'more';
@@ -261,6 +262,20 @@ export function searchSections(query: string, opts: SearchOptions = {}): Ordered
 
 /** One list in the same order. For a particular dish: that dish, its country versions, then everything else that matches. */
 export function searchInOrder(query: string, opts: SearchOptions = {}): Food[] {
+  const limit = opts.limit ?? 60, list = ordered(query, opts), plain = everydayFood(query);
+  // "Almonds" is almonds, before almond cookies and chocolate-covered almonds.
+  return plain && (!opts.state || opts.state === 'all' || plain.state === opts.state) ? [plain, ...list.filter((f) => f.id !== plain.id)].slice(0, limit) : list;
+}
+
+let plainNames: Map<string, string> | undefined;
+/** The plain record for an everyday food's own name, as listed under Simple foods ("almonds", "feta"). */
+function everydayFood(query: string): Food | undefined {
+  plainNames ??= new Map(SIMPLE_GROUPS.flatMap((g) => g.foods).map((e) => [sameKey(e.split('=')[0]), e]));
+  const entry = plainNames.get(sameKey(query));
+  return entry ? resolve(entry)?.food : undefined;
+}
+
+function ordered(query: string, opts: SearchOptions): Food[] {
   const limit = opts.limit ?? 60;
   const sections = searchSections(query, opts);
   if (sections) return [...new Map(sections.flatMap((s) => s.rows.map((r) => [r.food.id, r.food] as const))).values()].slice(0, limit);

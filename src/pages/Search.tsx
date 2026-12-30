@@ -7,6 +7,7 @@ import { useStore, goalOn } from '@/store/useStore';
 import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { confidentMatch, splitName } from '@/lib/foods';
 import { searchInOrder } from '@/lib/searchOrder';
+import { servingText, usualServing } from '@/lib/usualServing';
 import { buildIndex, CUISINES, type IndexedRecipe } from '@/lib/recipeIndex';
 import { gramsFor } from '@/lib/describe';
 import { sumEntries } from '@/lib/nutrition';
@@ -241,7 +242,7 @@ export default function SearchPage() {
 
           {(tab === 'all' || tab === 'foods') && results.foods.length > 0 && (
             <Section title="Foods" more={tab === 'all' && results.foods.length > 5 ? () => setTab('foods') : undefined}>
-              {(tab === 'all' ? results.foods.filter((f) => !isIngredient(f)).concat(results.foods.filter(isIngredient)).slice(0, 5) : results.foods.slice(0, 60)).map((f) => (
+              {results.foods.slice(0, tab === 'all' ? 5 : 60).map((f) => (
                 <FoodRow key={f.id} food={f} badge={f.source === 'custom' ? 'My food' : isIngredient(f) ? 'Ingredient' : 'Food'} onOpen={() => openFood(f)} fav={favIds.includes(f.id)} onFav={() => toggleFav(f.id)}
                   pick={canCompare ? { on: picked.some((x) => x.id === f.id), toggle: () => setPicked((p) => (p.some((x) => x.id === f.id) ? p.filter((x) => x.id !== f.id) : [...p, f].slice(-4))) } : undefined} />
               ))}
@@ -256,9 +257,9 @@ export default function SearchPage() {
               ].slice(0, tab === 'all' ? 4 : 60)}
             </Section>
           )}
-          {(tab === 'all' || tab === 'ingredients') && results.ingredients.length > 0 && (
-            <Section title="Ingredients" more={tab === 'all' && results.ingredients.length > 4 ? () => setTab('ingredients') : undefined}>
-              {results.ingredients.slice(0, tab === 'all' ? 4 : 60).map((f) => (
+          {tab === 'ingredients' && results.ingredients.length > 0 && (
+            <Section title="Ingredients">
+              {results.ingredients.slice(0, 60).map((f) => (
                 <FoodRow key={f.id} food={f} badge="Ingredient" onOpen={() => openFood(f)}
                   extra={<span className="flex gap-1.5"><button onClick={(e) => { e.stopPropagation(); toGrocery(f.name, 100, 'g'); }} className="chip !h-8 !px-2.5 text-[13px]" aria-label={`Add ${f.name} to grocery list`} data-testid="ingredient-grocery"><ShoppingBasket size={13} /> Grocery</button><Link onClick={(e) => e.stopPropagation()} to={`/recipe?with=${encodeURIComponent(f.id)}&g=100`} className="chip !h-8 !px-2.5 text-[13px]" aria-label={`Add ${f.name} to a recipe`}><ChefHat size={13} /> Recipe</Link></span>}
                   pick={canCompare ? { on: picked.some((x) => x.id === f.id), toggle: () => setPicked((p) => (p.some((x) => x.id === f.id) ? p.filter((x) => x.id !== f.id) : [...p, f].slice(-4))) } : undefined} />
@@ -324,7 +325,7 @@ function Badge({ children }: { children: React.ReactNode }) {
 function FoodRow({ food, badge, onOpen, fav, onFav, extra, pick }: { food: Food; badge: string; onOpen: () => void; fav?: boolean; onFav?: () => void; extra?: React.ReactNode; pick?: { on: boolean; toggle: () => void } }) {
   const n = food.per100;
   const { title, detail } = splitName(food.name);
-  const sv = food.portions?.[0];
+  const sv = usualServing(food), k = sv.grams / 100;
   return (
     <div className="flex items-center gap-2 px-1.5 py-1.5" data-testid="search-food">
       {pick && <button onClick={pick.toggle} role="checkbox" aria-checked={pick.on} aria-label={`Compare ${title}`} className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 text-[13px] font-bold', pick.on ? 'border-accent bg-accent text-black' : 'border-line')}>{pick.on ? '✓' : ''}</button>}
@@ -333,7 +334,7 @@ function FoodRow({ food, badge, onOpen, fav, onFav, extra, pick }: { food: Food;
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5"><span className="truncate text-[15px] font-semibold">{title}</span><Badge>{badge}</Badge></span>
           {detail && <span className="block truncate text-[13px] text-dim">{detail}</span>}
-          <span className="num block text-[13px] text-silver">{n.kcal == null ? '— kcal' : `${fmt(n.kcal)} kcal`} · <span className="text-accent">{fmt(n.protein, 1)} g protein</span> / 100 g{sv ? ` · ${sv.label}` : ''}</span>
+          <span className="num block text-[13px] text-silver">{n.kcal == null ? '— kcal' : `${fmt(n.kcal * k)} kcal`} · <span className="text-accent">{fmt(n.protein * k, 1)} g protein</span> · {servingText(sv)}</span>
           {extra && <span className="mt-1.5 block">{extra}</span>}
         </span>
       </button>
