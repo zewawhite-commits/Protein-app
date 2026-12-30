@@ -57,7 +57,7 @@ for (const f of all) {
     const { weight, parts } = parse(f), g = parts.filter((p) => p.key === String(was[0])).reduce((t, p) => t + p.g, 0), k0 = f[5];
     const add = (v, i, x, y, d) => (v == null ? null : x == null || y == null ? v : round(Math.max(0, v + ((y - x) * g) / weight), d));
     for (const i of [4, 5, 6, 7, 8]) f[i] = add(f[i], i, was[i], to[i], i === 5 ? 0 : 2);
-    f[11] = f[11]?.map((v, i) => add(v, i, was[11]?.[i], to[11]?.[i], 3));
+    f[11] = f[11]?.map((v, i) => add(v, i, was[11]?.[i], to[11]?.[i], 3)); // then run fix-dish-nutrients.mjs, which hides what is no longer known
     f[12] = f[12].replaceAll(`${was[1]} ${tag(was)}`, `${to[1]} ${tag(to)}`);
     log.push(['swap', f[0], f[1], k0, f[5], f[9][0]?.[1], f[9][0]?.[1], to[1]]);
   }

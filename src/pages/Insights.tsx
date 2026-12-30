@@ -1,3 +1,4 @@
+import { targetsFor } from '@/lib/dayTargets';
 import { FastingCard } from '@/components/Fasting';
 import { GoalsSummary } from './Goals';
 import { allMeals, mealLabel } from '@/lib/meals';
@@ -51,6 +52,8 @@ export default function Insights() {
   const entries = useStore((s) => s.entries);
   const goalHistory = useStore((s) => s.goalHistory);
   const profile = useStore((s) => s.profile);
+  const settings = useStore((s) => s.settings);
+  const exercises = useStore((s) => s.exercises);
   const streak = useStreak();
 
   const data = useMemo(() => {
@@ -72,7 +75,7 @@ export default function Insights() {
     const goalFor = (d: string) => {
       const pg = goalOn(d, goalHistory, profile);
       if (metric === 'protein') return pg;
-      const t = profile ? dailyTargets(profile, pg) : null;
+      const t = targetsFor(d, { profile, settings, exercises }, pg);
       return t ? t[metric] : 0;
     };
     const loggedDates = new Set(inRange.map((e) => e.date));
@@ -91,7 +94,7 @@ export default function Insights() {
       perMeal,
       total,
     };
-  }, [entries, goalHistory, profile, range, metric]);
+  }, [entries, goalHistory, profile, settings, exercises, range, metric]);
 
   const progressTab = fastParams.get('tab') === 'reports' ? 'reports' : fastParams.get('tab') === 'history' ? 'history' : 'overview';
   const focus = fastParams.get('focus');

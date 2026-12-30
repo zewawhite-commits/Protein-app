@@ -1,4 +1,5 @@
 import { EXTRA_KEYS, NUTRIENTS, type ExtraKey } from '@/lib/nutrients';
+import { ironTarget } from '@/lib/iron';
 import { cx, fmt } from './ui';
 import { useStore } from '@/store/useStore';
 import type { HomeNutrient } from '@/lib/types';
@@ -41,12 +42,15 @@ export function NutrientList({ values, incomplete, keys = EXTRA_KEYS as readonly
   /** The person's own nutrients: marked "Yours" so they're easy to find. */
   highlight?: readonly string[];
 }) {
+  const iron = ironTarget(useStore((x) => x.profile));
   return (
     <ul className={cx('divide-y divide-line', compact && 'text-[14px]')}>
       {keys.map((k) => {
         const info = NUTRIENTS[k];
         const v = values[k];
-        const pct = v != null && info.dv ? v / info.dv : null;
+        // Iron needs differ a lot by age and sex: the person's own amount, as on Home and Goals.
+        const dv = k === 'iron' ? iron ?? info.dv : info.dv;
+        const pct = v != null && dv ? v / dv : null;
         const over = info.limit && pct != null && pct > 1;
         return (
           <li key={k} className={cx('py-2', highlight?.includes(k) && '-mx-2 rounded-xl bg-accent/5 px-2')} data-mine={highlight?.includes(k) ? '1' : undefined}>
@@ -69,7 +73,7 @@ export function NutrientList({ values, incomplete, keys = EXTRA_KEYS as readonly
   );
 }
 
-export const DV_NOTE = '% of the daily value (US FDA reference for adults). * Some foods have no value in the source data, so the real total may be higher.';
+export const DV_NOTE = '% of the daily value (US FDA reference for adults; iron uses your age and sex). * Some foods have no value in the source data, so the real total may be higher.';
 
 const GROUP_TITLE = { carbs: 'Carbs & sugars', fat: 'Fats', minerals: 'Minerals', vitamins: 'Vitamins' } as const;
 

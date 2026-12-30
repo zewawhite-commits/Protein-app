@@ -1,9 +1,10 @@
-import { AvoidChips, CustomAvoid } from '@/components/Allergy';
+import { AvoidPicker } from '@/components/Allergy';
+import { PickField } from '@/components/PickField';
 import { useState } from 'react';
 import type { Profile } from '@/lib/types';
 import { dailyGoal, fromKg, round1, toKg } from '@/lib/nutrition';
 import { dailyTargets, estimateKcal } from '@/lib/energy';
-import { AVOIDS, CUISINES, DIET_PREFS, TRAINING } from '@/lib/cuisines';
+import { CUISINES, DIET_PREFS, TRAINING } from '@/lib/cuisines';
 import type { Diet } from '@/lib/types';
 
 const DIET_STYLES: [Diet, string][] = DIETS_ORDER.map((d) => [d, d === 'all' ? 'Everything' : DIET_INFO[d].label]);
@@ -211,12 +212,9 @@ export function ProfileForm({ initial, submitLabel, onSaved }: { initial?: Profi
           {TRAINING.map((c) => <button type="button" key={c} onClick={() => toggle(setTraining, c)} className={cx('chip !h-9', training.includes(c) && 'chip-on')}>{c}</button>)}
         </div>
         <span className="label mt-4">Cuisines you enjoy</span>
-        <div className="flex flex-wrap gap-2">
-          {CUISINES.map((c) => <button type="button" key={c} onClick={() => toggle(setCuisines, c)} className={cx('chip !h-9', cuisines.includes(c) && 'chip-on')}>{c}</button>)}
-        </div>
+        <PickField label="Cuisines you enjoy" placeholder="Choose cuisines" options={CUISINES.map((value) => ({ value }))} picked={cuisines} onToggle={(c) => toggle(setCuisines, c)} testId="cuisine" />
         <span className="label mt-4">Allergies or foods you avoid</span>
-        <AvoidChips avoid={avoid} setAvoid={setAvoid} />
-        <CustomAvoid avoid={avoid} setAvoid={setAvoid} known={AVOIDS} />
+        <AvoidPicker avoid={avoid} setAvoid={setAvoid} />
       </div>
 
       <button type="submit" disabled={!valid} className="btn-primary w-full">{submitLabel}</button>

@@ -1,3 +1,4 @@
+import { ironTarget } from '@/lib/iron';
 import { useMemo } from 'react';
 import { useStore, goalOn } from '@/store/useStore';
 import { todayKey, formatDay } from '@/lib/dates';
@@ -17,7 +18,7 @@ export function WeeklyReport() {
   const r = useMemo(() => {
     const today = todayKey();
     const pg = goalOn(today, goalHistory, profile);
-    return weeklyReport({ entries, weights, workoutDates: exercises.map((e) => e.date), today, proteinGoal: (d) => goalOn(d, goalHistory, profile), kcalTarget: profile ? dailyTargets(profile, pg)?.kcal ?? null : null });
+    return weeklyReport({ entries, weights, workoutDates: exercises.map((e) => e.date), today, proteinGoal: (d) => goalOn(d, goalHistory, profile), iron: ironTarget(profile), kcalTarget: profile ? dailyTargets(profile, pg)?.kcal ?? null : null });
   }, [entries, weights, exercises, goalHistory, profile]);
   const range = `${formatDay(r.from)} – ${formatDay(r.to)}`;
   const kg = (v: number) => (unit === 'lb' ? v * 2.20462 : v);

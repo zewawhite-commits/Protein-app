@@ -22,8 +22,9 @@ export function copyPlanned(list: LogEntry[], date: string, meal: Meal) {
 /** Move planned food to another day or meal. */
 export function movePlanned(list: LogEntry[], date: string, meal: Meal) {
   const { updateEntry } = useStore.getState();
-  const before = list.map((e) => ({ id: e.id, date: e.date, meal: e.meal }));
-  for (const e of list) updateEntry(e.id, { date, meal });
+  const before = list.map((e) => ({ id: e.id, date: e.date, meal: e.meal, skipped: e.skipped }));
+  // A skipped meal moved to another day is planned again.
+  for (const e of list) updateEntry(e.id, { date, meal, skipped: false });
   toast(`Moved to ${mealLabel(meal)}, ${relativeDay(date)}`, { action: { label: 'Undo', run: () => before.forEach(({ id, ...was }) => updateEntry(id, was)) } });
 }
 

@@ -11,6 +11,7 @@ import { eatingPatterns, foodsRichIn, nutrientGaps , plantNutrients, plantDivers
 import { fitsDiet, plantLevel } from '@/lib/goals';
 import { foodAllergens } from '@/lib/allergens';
 import { splitName } from '@/lib/foods';
+import { ironTarget } from '@/lib/iron';
 import { useAvoid } from './Allergy';
 import { fmt } from './ui';
 
@@ -21,7 +22,8 @@ export function NutrientGaps() {
   const avoid = useAvoid();
   const { db } = useFoodDb();
   const cuisines = useStore((s) => s.profile?.cuisines);
-  const { gaps, loggedDays, unknown, checked } = useMemo(() => nutrientGaps(entries, todayKey()), [entries]);
+  const iron = ironTarget(useStore((s) => s.profile));
+  const { gaps, loggedDays, unknown, checked } = useMemo(() => nutrientGaps(entries, todayKey(), 7, iron), [entries, iron]);
   const pool = useMemo(() => (db ? [...db.quickPicks, ...db.foods.filter((f) => f.source === 'recipe')].filter((f) => fitsDiet(f, diet) && mayOffer(f.name, cuisines, undefined, f.sourceNote) && !foodAllergens(f, avoid).length) : []), [db, diet, avoid, cuisines]);
   if (loggedDays < 3) return null;
   return (
@@ -106,7 +108,7 @@ export function PlantNutrients() {
   const goal = profile ? dailyGoal(profile) : 0;
   const level = plantLevel(profile?.diet);
   const show = !!level; // only for people who chose vegetarian, vegan or plant-based
-  const { items, loggedDays } = useMemo(() => (show ? plantNutrients(entries, todayKey(), goal) : { items: [], loggedDays: 0 }), [entries, goal, show]);
+  const { items, loggedDays } = useMemo(() => (show ? plantNutrients(entries, todayKey(), goal, 7, ironTarget(profile)) : { items: [], loggedDays: 0 }), [entries, goal, show, profile]);
   if (!show) return null;
   return (
     <section className="card mt-4 p-5" aria-label="Plant-based nutrients" data-testid="plant-nutrients">

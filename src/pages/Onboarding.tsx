@@ -1,11 +1,12 @@
-import { AvoidChips, CustomAvoid } from '@/components/Allergy';
+import { AvoidPicker } from '@/components/Allergy';
+import { PickField } from '@/components/PickField';
 import { FREE_SHORT, PLUS_SHORT } from '@/lib/plans';
 import { trackStep } from '@/lib/feedback';
 import { Logo } from '@/components/Logo';
 import { useNavigate } from 'react-router-dom';
 import { DIET_PREFS, TRAINING } from '@/lib/cuisines';
 import { useState, type ReactNode, useEffect, useRef } from 'react';
-import { Apple, BarChart3, CalendarClock, HandHeart, Lightbulb, Smile, Sun, ArrowLeft, Check, Bike, Coffee, Droplet, Drumstick, Dumbbell, Flame, HeartPulse, Leaf, Loader2, Mail, Pencil, Phone, Rabbit, Scale, Sofa, Soup, ThumbsDown, ThumbsUp, Trophy, Turtle, Fish, Salad, Utensils, Wheat, Zap, Footprints } from 'lucide-react';
+import { Apple, BarChart3, CalendarClock, HandHeart, Lightbulb, Smile, Sun, ArrowLeft, ArrowRight, Check, Bike, Coffee, Droplet, Drumstick, Dumbbell, Flame, HeartPulse, Leaf, Loader2, Mail, Pencil, Phone, Rabbit, Scale, Sofa, Soup, ThumbsDown, ThumbsUp, Trophy, Turtle, Fish, Salad, Utensils, Wheat, Zap, Footprints } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useFirstSyncDone } from '@/lib/account';
 import { accountsEnabled, sendPhoneCode, toE164, useSession, verifyPhoneCode } from '@/lib/account';
@@ -15,9 +16,11 @@ import { DIAL_CODES } from '@/lib/dialCodes';
 import { COUNTRY_DATA } from '@/lib/countries';
 import { primaryGoal, suggestGramsPerKg, suggestionReason } from '@/lib/goals';
 import { COUNTRIES } from '@/lib/countries';
-import { AVOIDS, CUISINES } from '@/lib/cuisines';
+import { CUISINES } from '@/lib/cuisines';
 import { dailyGoal, fromKg, round1, toKg } from '@/lib/nutrition';
-import { dailyTargets, weeksToGoal } from '@/lib/energy';
+import { dailyTargets, noDeficit, realPace, weeksToGoal } from '@/lib/energy';
+import { Dial, WeightScale, FirstPlate, PlanSoFar, firstFoods, plateItems } from '@/components/onboarding/Interactive';
+import { mealForNow, todayKey } from '@/lib/dates';
 import type { ActivityLevel, Diet, FitnessGoal } from '@/lib/types';
 import { Segmented, cx, fmt } from '@/components/ui';
 import { plannedPrice } from '@/lib/premium';
@@ -86,6 +89,8 @@ export default function Onboarding() {
   // Just signed in (Google or an email link) with no profile yet: go straight into the questions.
   const autoStarted = useRef(false);
   const saveProfile = useStore((s) => s.saveProfile);
+  const addEntry = useStore((s) => s.addEntry);
+  const { db } = useFoodDb();
   const unit = useStore((s) => s.settings.bodyUnit);
   const updateSettings = useStore((s) => s.updateSettings);
 
@@ -136,12 +141,14 @@ export default function Onboarding() {
   const [hasCoach, setHasCoach] = useSaved<boolean | undefined>('hasCoach', undefined);
   const [kcalOverride, setKcalOverride] = useSaved<number | undefined>('kcalOverride', undefined);
   const [proteinOverride, setProteinOverride] = useSaved<number | undefined>('proteinOverride', undefined);
+  // Foods tapped on the first plate (food id → how many).
+  const [picks, setPicks] = useSaved<Record<string, number>>('picks', {});
   // Lose, gain or stay: asked after height and weight so we can show their healthy range.
   const [termsAt, setTermsAt] = useSaved<number | undefined>('termsAt', undefined);
   const [direction, setDirection] = useSaved<'lose' | 'gain' | 'maintain' | undefined>('direction', undefined);
   const wantsChange = direction ? direction !== 'maintain' : goals.includes('fatloss') || goals.includes('muscle');
   // Only what's needed for a good first plan. Training type, challenges and reminders can be set later in Profile.
-  const flow = ['welcome', 'goals', 'about', 'direction', ...(wantsChange ? ['goalweight'] : []), 'activity', 'diet', 'cuisines', 'aim', 'obstacles', 'terms', 'building', 'plan', ...(accountsEnabled ? ['tryfree'] : []), 'choose'];
+  const flow = ['welcome', 'goals', 'about', 'direction', ...(wantsChange ? ['goalweight'] : []), 'activity', 'diet', 'cuisines', 'aim', 'obstacles', 'terms', 'building', 'plan', 'plate', ...(accountsEnabled ? ['tryfree'] : []), 'choose'];
   // Signed out and not waiting for a code: start from the welcome screen.
   useEffect(() => { if (accountsEnabled && session === null && !pendingEmail() && step > 0) setStep(0); }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
   const at = flow[Math.min(step, flow.length - 1)];
@@ -208,6 +215,7 @@ export default function Onboarding() {
       hasCoach,
       termsAcceptedAt: termsAt ?? Date.now(),
     });
+    for (const { food, grams, times } of plateItems(firstFoods(db, { diet, dietPrefs, avoid }), picks)) addEntry({ date: todayKey(), meal: mealForNow(), food, grams: Math.round(grams * times) });
   }
 
   if (session && !synced) return <div className="grid min-h-dvh place-items-center text-silver"><p className="flex items-center gap-2"><Loader2 size={18} className="animate-spin" /> Loading your account…</p></div>;
@@ -221,11 +229,24 @@ export default function Onboarding() {
     calorieMode: kcalOverride ? ('fixed' as const) : ('auto' as const), calorieGoal: kcalOverride,
   };
   const targets = weightKg ? dailyTargets(draftProfile, total) : null;
-  const weeks = weightKg ? weeksToGoal({ bodyWeightKg: weightKg, goalWeightKg, paceKgPerWeek: pace }) : null;
+  // Calories stop at a safe minimum, so the date uses the pace they really give, not always the one picked.
+  const reached = realPace(draftProfile) ?? pace;
+  const weeks = weightKg ? weeksToGoal({ bodyWeightKg: weightKg, goalWeightKg, paceKgPerWeek: reached }) : null;
+  const heldBack = losing && reached < pace - 0.02;
+  const showPlan = !!targets && ['direction', 'goalweight', 'activity', 'diet', 'cuisines', 'aim', 'obstacles'].includes(at);
+  // Typed values follow when the unit changes, so 70 kg never turns into 70 lb.
+  const changeUnit = (u: 'kg' | 'lb') => {
+    if (u === unit) return;
+    if (weightNum) setWeight(String(round1(fromKg(toKg(weightNum, unit), u))));
+    if (goalWeightNum) setGoalWeight(String(round1(fromKg(toKg(goalWeightNum, unit), u))));
+    if (heightOk) { if (u === 'kg') { if (Math.round(Number(heightCm) / 2.54) !== Math.round(heightNum / 2.54)) setHeightCm(String(Math.round(heightNum))); } else setInches(Math.round(heightNum / 2.54)); }
+    updateSettings({ bodyUnit: u });
+  };
+  const setInches = (n: number) => { setHeightFt(String(Math.floor(n / 12))); setHeightIn(String(n % 12)); };
   const goalDate = weeks ? new Date(Date.now() + weeks * 7 * 86400000) : null;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col px-5 pb-8">
+    <div className="setup mx-auto flex min-h-dvh max-w-lg flex-col px-5 pb-8">
       <header className="pt-safe flex items-center gap-4 pb-6">
         <button onClick={back} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back">
           <ArrowLeft size={20} />
@@ -235,6 +256,7 @@ export default function Onboarding() {
         </div>
       </header>
 
+      {showPlan && targets && <PlanSoFar kcal={targets.kcal} protein={total} />}
       <div key={step} className="flex flex-1 animate-fade-up flex-col">
         {at === 'goals' && (
           <Question title="What are your goals?" sub="Pick all that apply. We’ll set your calorie and protein targets.">
@@ -251,18 +273,18 @@ export default function Onboarding() {
           </Question>
         )}
         {at === 'diet' && (
-          <Question title="How do you eat?" sub="Pick one. Search, suggestions, recipes and meal plans will fit it, on Free and Plus. You can still log anything, and change it anytime in Settings.">
+          <Question title="How do you eat?" sub="Pick one. You can change it anytime.">
             {DIETS.map((o) => <Choice key={o.value} option={o} selected={diets.includes(o.value)} onClick={() => { haptic(); setDiets((cur) => (cur.includes(o.value) ? [] : [o.value])); }} />)}
-            <p className="label mt-6">Anything else? Pick as many as you like</p>
+            <p className="mb-1 mt-7 text-[16px]"><b>Anything else?</b> Pick as many as you like</p>
             <div className="flex flex-wrap gap-2">
               {DIET_PREFS.map((c) => (
-                <button key={c} onClick={() => { haptic(); setDietPrefs((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c])); }} className={cx('chip !h-11', dietPrefs.includes(c) && 'chip-on')}>
-                  {dietPrefs.includes(c) && <Check size={15} strokeWidth={3} />}{c}
+                <button key={c} onClick={() => { haptic(); setDietPrefs((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c])); }} aria-pressed={dietPrefs.includes(c)} className={cx('chip !h-11 border', dietPrefs.includes(c) ? 'border-accent !bg-accent/10 !text-accent' : 'border-transparent')}>
+                  {c}{dietPrefs.includes(c) && <Tick small />}
                 </button>
               ))}
             </div>
             <div className="flex-1" />
-            <button onClick={next} className="btn-primary mt-6 w-full">{diets.length || dietPrefs.length ? 'Continue' : 'Skip for now'}</button>
+            <button onClick={next} className="btn-primary mt-6 w-full">{diets.length || dietPrefs.length ? <Next /> : 'Skip for now'}</button>
           </Question>
         )}
         {at === 'training' && (
@@ -280,19 +302,12 @@ export default function Onboarding() {
         )}
 
         {at === 'cuisines' && (
-          <Question title="What do you like to eat?" sub="Pick every cuisine you enjoy — we’ll mix ideas from all of them.">
-            <div className="flex flex-wrap gap-2">
-              {CUISINES.map((c) => (
-                <button key={c} onClick={() => { haptic(); setCuisines((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c])); }} className={cx('chip !h-11', cuisines.includes(c) && 'chip-on')}>
-                  {cuisines.includes(c) && <Check size={15} strokeWidth={3} />}{c}
-                </button>
-              ))}
-            </div>
-            <p className="label mt-6">Allergies or foods you avoid</p>
-            <AvoidChips big avoid={avoid} setAvoid={(f) => { haptic(); setAvoid(f); }} />
-            <CustomAvoid avoid={avoid} setAvoid={setAvoid} known={AVOIDS} />
+          <Question title="What do you like to eat?">
+            <PickField label="Cuisines" placeholder="Choose cuisines" options={CUISINES.map((value) => ({ value }))} picked={cuisines} onToggle={(c) => setCuisines((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]))} testId="cuisine" />
+            <h2 className="mb-1 mt-8 text-[20px] font-extrabold tracking-tight">Allergies or foods you avoid</h2>
+            <AvoidPicker avoid={avoid} setAvoid={setAvoid} />
             <div className="flex-1" />
-            <button onClick={next} className="btn-primary mt-6 w-full">{cuisines.length ? `Continue · ${cuisines.length} picked` : 'Skip for now'}</button>
+            <button onClick={next} className="btn-primary mt-6 w-full">{cuisines.length || avoid.length ? <Next /> : 'Skip for now'}</button>
           </Question>
         )}
         {at === 'terms' && (
@@ -345,34 +360,16 @@ export default function Onboarding() {
               {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
             </select>
             <p className="mt-1 text-xs text-silver">We’ll suggest foods people actually eat where you live.</p>
-            <div className="mt-5 flex items-center justify-between">
-              <label className="label !mb-0 mt-5" htmlFor="ob-weight">Body weight</label>
-              <Segmented value={unit} onChange={(u) => { if (weightNum) setWeight(String(round1(fromKg(toKg(weightNum, unit), u)))); updateSettings({ bodyUnit: u }); }} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} />
+            <div className="mb-2 mt-5 flex items-center justify-between">
+              <span className="label !mb-0">Your size</span>
+              <Segmented value={unit} onChange={changeUnit} options={[{ value: 'kg', label: 'kg · cm' }, { value: 'lb', label: 'lb · ft' }]} />
             </div>
-            <div className="relative mt-2">
-              <input id="ob-weight" className={cx('field !h-16 pr-14 text-2xl font-semibold', weightError && '!ring-2 !ring-danger')} inputMode="decimal" maxLength={5} value={weight} onChange={(e) => setWeight(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="Weight" aria-invalid={!!weightError} aria-describedby="ob-weight-err" />
-              <span className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 text-lg text-silver">{unit}</span>
-            </div>
-            <p id="ob-weight-err" className="mt-2 min-h-5 text-sm text-danger">{weightError}</p>
-            <label className="label mt-1" htmlFor="ob-height">Height</label>
-            {unit === 'kg' ? (
-              <div className="relative">
-                <input id="ob-height" className={cx('field !h-14 pr-14 text-xl font-semibold', heightError && '!ring-2 !ring-danger')} inputMode="numeric" maxLength={3} value={heightCm} onChange={(e) => setHeightCm(e.target.value.replace(/\D/g, ''))} placeholder="Height" />
-                <span className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 text-lg text-silver">cm</span>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-3">
-                <div className="relative">
-                  <input id="ob-height" className={cx('field !h-14 pr-12 text-xl font-semibold', heightError && '!ring-2 !ring-danger')} inputMode="numeric" maxLength={1} value={heightFt} onChange={(e) => setHeightFt(e.target.value.replace(/\D/g, ''))} placeholder="ft" aria-label="Feet" />
-                  <span className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 text-lg text-silver">ft</span>
-                </div>
-                <div className="relative">
-                  <input className="field !h-14 pr-12 text-xl font-semibold" inputMode="numeric" maxLength={2} value={heightIn} onChange={(e) => setHeightIn(e.target.value.replace(/\D/g, ''))} placeholder="in" aria-label="Inches" />
-                  <span className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 text-lg text-silver">in</span>
-                </div>
-              </div>
-            )}
-            <p className="mt-1 min-h-5 text-sm">{heightError ? <span className="text-danger">{heightError}</span> : <span className="text-xs text-silver">We use your age, height and weight to work out your calories.</span>}</p>
+            <Dial id="ob-weight" label="Weight" unit={unit} value={weightOk ? weightNum : null} show={weight} min={unit === 'kg' ? 35 : 80} max={unit === 'kg' ? 180 : 400} start={unit === 'kg' ? 70 : 155} onChange={(v) => setWeight(String(v))} onType={(v) => setWeight(v.replace(/[^\d.,]/g, ''))} error={!!weightError} />
+            {weightError && <p className="mt-1 text-sm text-danger" role="alert">{weightError}</p>}
+            {unit === 'kg'
+              ? <Dial id="ob-height" label="Height" unit="cm" value={heightOk ? heightNum : null} show={heightCm} min={130} max={215} start={168} onChange={(v) => setHeightCm(String(v))} onType={(v) => setHeightCm(v.replace(/\D/g, '').slice(0, 3))} error={!!heightError} />
+              : <Dial id="ob-height" label="Height" value={heightOk ? Math.round(heightNum / 2.54) : null} show={heightOk ? `${Math.floor(Math.round(heightNum / 2.54) / 12)} ft ${Math.round(heightNum / 2.54) % 12} in` : ''} min={51} max={84} start={66} onChange={setInches} />}
+            {heightError && <p className="mt-1 text-sm text-danger" role="alert">{heightError}</p>}
             <div className="flex-1" />
             <button onClick={() => { setGPerKg(suggestGramsPerKg(primaryGoal(goals.length ? goals : ['health'], activity ?? 'active'), activity ?? 'active', person)); next(); }} disabled={!weightKg || !age || !ageOk || !heightOk} className="btn-primary mt-6 w-full">{!weightKg || !age || !heightOk ? 'Add age, height and weight' : 'Continue'}</button>
           </Question>
@@ -380,10 +377,10 @@ export default function Onboarding() {
         {at === 'direction' && (
           <Question title="Do you want to lose or gain weight?" sub="Here’s the healthy weight range for your height.">
             {healthy && weightKg && (
-              <div className="card mb-1 p-5">
-                <p className="text-sm font-semibold text-silver">Healthy weight for {unit === 'kg' ? `${Math.round(heightNum)} cm` : `${Math.floor(heightNum / 2.54 / 12)} ft ${Math.round((heightNum / 2.54) % 12)} in`}</p>
-                <p className="num mt-1 text-[28px] font-extrabold tracking-tight">{fmt(fromKg(healthy[0], unit), 0)}–{fmt(fromKg(healthy[1], unit), 0)} <span className="text-lg text-silver">{unit}</span></p>
-                <p className="mt-2 text-sm leading-relaxed text-silver">
+              <div className="mb-5 text-center">
+                <p className="num text-[46px] font-extrabold leading-none tracking-tight">{fmt(fromKg(healthy[0], unit), 0)}–{fmt(fromKg(healthy[1], unit), 0)} <span className="text-lg font-semibold text-silver">{unit}</span></p>
+                <WeightScale healthy={healthy} now={weightKg} />
+                <p className="text-[15px] leading-relaxed text-silver">
                   You weigh <b className="text-ink">{fmt(fromKg(weightKg, unit), 1)} {unit}</b> (BMI {fmt(bmi!, 1)}).{' '}
                   {weightKg < healthy[0] ? 'That’s below the healthy range, so gaining a little is a good idea.' : weightKg > healthy[1] ? `Getting to about ${fmt(fromKg(healthy[1], unit), 0)} ${unit} would put you in the healthy range.` : 'That’s within the healthy range.'}
                 </p>
@@ -399,10 +396,11 @@ export default function Onboarding() {
         )}
         {at === 'goalweight' && (
           <Question title="What’s your goal weight?" sub="We’ll pace your calories so you get there steadily.">
-            <div className="relative">
-              <input id="ob-goalweight" className="field !h-20 pr-16 text-center text-[34px] font-extrabold" inputMode="decimal" maxLength={5} value={goalWeight} onChange={(e) => setGoalWeight(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="Goal" />
-              <span className="pointer-events-none absolute right-6 top-1/2 -translate-y-1/2 text-xl font-semibold text-silver">{unit}</span>
-            </div>
+            <Dial
+              id="ob-goalweight" label={healthy ? 'Goal weight · green is the healthy range' : 'Goal weight'} unit={unit} value={goalWeightNum >= minW && goalWeightNum <= maxW ? goalWeightNum : null} show={goalWeight} step={unit === 'kg' ? 0.5 : 1}
+              min={unit === 'kg' ? 35 : 80} max={unit === 'kg' ? 180 : 400} start={weightNum || (unit === 'kg' ? 70 : 155)} onChange={(v) => setGoalWeight(String(v))} onType={(v) => setGoalWeight(v.replace(/[^\d.,]/g, ''))} error={goalTooLow}
+              zone={healthy ? [fromKg(healthy[0], unit), fromKg(healthy[1], unit)] : undefined}
+            />
             {goalTooLow && minHealthyKg && (
               <p className="mt-3 rounded-2xl bg-warn/15 px-4 py-3 text-sm font-medium text-ink">
                 That’s below a healthy weight for your height. The lowest goal we’ll set is {fmt(fromKg(minHealthyKg, unit), 1)} {unit}. If you’re unsure what’s right for you, a doctor or dietitian can help.
@@ -414,19 +412,20 @@ export default function Onboarding() {
               </p>
             )}
             {goalWeightKg && weightKg && Math.abs(goalWeightKg - weightKg) >= 0.5 && (
-              <div className="card mt-5 p-5">
+              <div className="mt-7">
                 <p className="text-center text-sm font-semibold text-silver">{losing ? 'Weight loss' : 'Weight gain'} per week</p>
-                <p className="num mt-1 text-center text-[34px] font-extrabold">{fmt(fromKg(pace, unit), 2)} {unit}</p>
+                <p className="num mt-1 text-center text-[46px] font-extrabold leading-none tracking-tight">{fmt(fromKg(pace, unit), 2)} {unit}</p>
                 <div className="mt-3 grid grid-cols-3 text-center text-sm font-bold">
                   {([[Turtle, 'Slow'], [Rabbit, 'Recommended'], [Zap, 'Fast']] as const).map(([Icon, l], i) => (
                     <span key={l} className={cx('flex flex-col items-center gap-1', (i === 0 && pace < 0.4) || (i === 1 && pace >= 0.4 && pace <= 0.6) || (i === 2 && pace > 0.6) ? 'text-accent' : 'text-silver')}><Icon size={28} strokeWidth={2} />{l}</span>
                   ))}
                 </div>
-                <input type="range" min={losing ? 0.25 : 0.1} max={losing ? 1 : 0.5} step={0.05} value={pace} onChange={(e) => { setPace(Number(e.target.value)); haptic(5); }} className="mt-3 h-2 w-full cursor-pointer appearance-none rounded-full bg-raised accent-[rgb(var(--accent))]" aria-label="Pace per week" />
-                <div className="mt-4 rounded-2xl bg-raised p-4">
-                  <p className="font-semibold">You should reach your goal in <span className="text-accent">{weeks && weeks > 8 ? `${Math.round(weeks / 4.3)} months` : `${weeks} weeks`}</span></p>
-                  <p className="mt-1 text-sm text-silver">{pace > 0.75 ? 'Fast paces are harder to stick to and can cost muscle.' : pace < 0.4 ? 'Slow and steady — easy to keep up.' : 'A balanced pace that works for most people.'}</p>
-                  {targets && <p className="num mt-1 text-sm font-semibold">Daily calories: {fmt(targets.kcal)} kcal</p>}
+                <input type="range" min={losing ? 0.25 : 0.1} max={losing ? 1 : 0.5} step={0.05} value={pace} onChange={(e) => { setPace(Number(e.target.value)); haptic(5); }} className="dial-range w-full" aria-label="Pace per week" />
+                <div className="mt-4 text-center">
+                  {losing && noDeficit(draftProfile) ? <p className="text-sm font-medium">{person.pregnant ? 'While you’re pregnant or breastfeeding' : 'Under 18'}, we don’t cut your calories. If you want to lose weight, plan it with a doctor.</p> : <>
+                  <p className="text-[17px] font-bold">You should reach your goal in <span className="text-accent">{weeks && weeks > 8 ? `${Math.round(weeks / 4.3)} months` : `${weeks} weeks`}</span></p>
+                  <p className="mt-1 text-sm text-silver">{heldBack ? `We don’t go below ${fmt(sex === 'male' ? 1500 : 1200)} kcal a day, so expect about ${fmt(fromKg(reached, unit), 2)} ${unit} a week.` : pace > 0.75 ? 'Fast paces are harder to stick to and can cost muscle.' : pace < 0.4 ? 'Slow and steady — easy to keep up.' : 'A balanced pace that works for most people.'}</p>
+                  </>}
                 </div>
               </div>
             )}
@@ -491,17 +490,15 @@ export default function Onboarding() {
                 : <>Your plan is ready{name.trim() ? `, ${name.trim()}` : ''}</>}
             </h1>
             {goalWeightKg && weightKg && goalDate && Math.abs(goalWeightKg - weightKg) >= 0.5 && (
-              <div className="card mt-5 p-5">
-                <p className="font-bold">Estimated progress</p>
+              <div className="mt-6">
                 <ProgressCurve losing={losing} label={`${fmt(fromKg(goalWeightKg, unit), 1)} ${unit}`} />
                 <div className="mt-1 flex justify-between text-sm font-semibold text-silver"><span>Now</span><span>{goalDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span></div>
               </div>
             )}
-            <div className="card mt-4 p-5">
-              <p className="text-[17px] font-bold">Your daily recommendation</p>
-              <p className="text-sm text-silver">Tap any number to edit it.</p>
+            <div className="mt-8 text-center">
+              <p className="text-[15px] font-semibold text-silver">Your day. Tap a number to change it.</p>
               <EditTile big icon={Flame} tone="text-ink" label="Calories" unit="kcal" value={targets?.kcal} onChange={(v) => setKcalOverride(v)} min={1200} max={8000} />
-              <div className="mt-2.5 grid grid-cols-3 gap-2.5">
+              <div className="mt-6 grid grid-cols-3 divide-x divide-line">
                 <EditTile icon={Drumstick} tone="text-accent" label="Protein" unit="g" value={total} onChange={(v) => setProteinOverride(v)} min={20} max={400} />
                 <EditTile icon={Wheat} tone="text-[rgb(var(--carbs))]" label="Carbs" unit="g" value={targets?.carbs} />
                 <EditTile icon={Droplet} tone="text-[rgb(var(--fat))]" label="Fat" unit="g" value={targets?.fat} />
@@ -513,6 +510,13 @@ export default function Onboarding() {
             <div className="flex-1" />
             <button onClick={() => { haptic([10, 40, 10]); next(); }} className="btn-primary mt-8 w-full">Continue</button>
           </div>
+        )}
+        {at === 'plate' && (
+          <Question title="What have you eaten today?" sub="Tap a food to add it. It goes straight into your diary.">
+            <FirstPlate kcal={targets?.kcal ?? 0} protein={total} picks={picks} setPicks={setPicks} diet={diet} dietPrefs={dietPrefs} avoid={avoid} />
+            <div className="flex-1" />
+            <button onClick={next} className="btn-primary mt-6 w-full">{Object.values(picks).some((n) => n > 0) ? 'Add to my diary' : 'Nothing yet, continue'}</button>
+          </Question>
         )}
         {at === 'choose' && (
           <Question title="Choose your plan" sub="Start free and upgrade any time. Cancel whenever you like.">
@@ -553,35 +557,31 @@ export default function Onboarding() {
   );
 }
 
-function Question({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
+function Question({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col">
       <h1 className="text-[28px] font-extrabold leading-[1.15] tracking-tight">{title}</h1>
-      <p className="mt-1.5 text-[15px] text-silver">{sub}</p>
+      {sub && <p className="mt-1.5 text-[15px] text-silver">{sub}</p>}
       <div className="mt-6 flex flex-1 flex-col gap-2.5">{children}</div>
     </div>
   );
 }
 
-function Choice<T>({ option, selected, onClick, multi, radio }: { option: Option<T>; selected: boolean; onClick: () => void; multi?: boolean; radio?: boolean }) {
+/** Round = the one you picked; square = one of several. */
+const Tick = ({ square, small }: { square?: boolean; small?: boolean }) => <span className={cx('grid shrink-0 place-items-center bg-accent text-white', small ? 'h-5 w-5' : 'h-6 w-6', square ? 'rounded-[7px]' : 'rounded-full')}><Check size={small ? 12 : 14} strokeWidth={3.5} /></span>;
+const Next = () => <>Next <ArrowRight size={19} /></>;
+
+function Choice<T>({ option, selected, onClick, multi }: { option: Option<T>; selected: boolean; onClick: () => void; multi?: boolean; radio?: boolean }) {
   const Icon = option.icon;
   return (
     <button
       onClick={() => { haptic(); onClick(); }}
       aria-pressed={selected}
-      className={cx('flex min-h-[76px] w-full items-center gap-4 rounded-3xl border-2 p-4 text-left transition-colors duration-100 active:scale-[.99]', selected ? 'border-accent bg-accent/10' : 'border-transparent bg-surface')}
-      style={{ boxShadow: 'var(--shadow)' }}
+      className={cx('flex min-h-[64px] w-full items-center gap-4 rounded-full px-6 text-left transition-colors duration-150 active:scale-[.985]', selected ? 'bg-accent/[.13] text-ink ring-2 ring-inset ring-accent' : 'bg-raised text-ink')}
     >
-      <span className={cx('grid h-12 w-12 shrink-0 place-items-center rounded-2xl', selected ? 'bg-accent text-white' : 'bg-raised')}><Icon size={22} /></span>
-      <span className="flex-1">
-        <span className="block font-semibold">{option.label}</span>
-      </span>
-      {radio && <span className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-full border-2', selected ? 'border-accent' : 'border-line')}>{selected && <span className="h-3 w-3 rounded-full bg-accent" />}</span>}
-      {multi && (
-        <span className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md border-2', selected ? 'border-accent bg-accent text-white' : 'border-line')}>
-          {selected && <Check size={15} strokeWidth={3} />}
-        </span>
-      )}
+      <Icon size={22} className="shrink-0 text-accent" />
+      <span className="flex-1 text-[16px] font-semibold leading-snug">{option.label}</span>
+      {selected && <Tick square={multi} />}
     </button>
   );
 }
@@ -727,22 +727,22 @@ function EditTile({ icon: Icon, tone, label, unit, value, onChange, min = 0, max
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   return (
-    <div className={cx('rounded-3xl bg-raised p-4', big && 'mt-4 flex items-center gap-4')}>
-      <span className={cx('grid place-items-center rounded-2xl bg-surface', big ? 'h-14 w-14' : 'h-9 w-9', tone)}><Icon size={big ? 26 : 18} strokeWidth={2.2} /></span>
-      <div className={cx(big && 'flex-1')}>
+    <div className={cx('flex flex-col items-center', big && 'mt-4')}>
+      <Icon size={big ? 26 : 20} strokeWidth={2.2} className={tone} aria-hidden />
+      <div className="w-full">
         {editing && onChange ? (
           <input
             autoFocus inputMode="numeric" value={draft} onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
             onBlur={() => { const n = Number(draft); if (n >= min && n <= max) onChange(n); setEditing(false); }}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-            className={cx('num w-full bg-transparent font-extrabold outline-none', big ? 'text-[34px]' : 'text-[22px]')}
+            className={cx('num w-full bg-transparent text-center font-extrabold outline-none', big ? 'text-[56px] leading-tight' : 'text-[26px]')}
           />
         ) : (
-          <button onClick={() => { if (!onChange) return; setDraft(value ? String(Math.round(value)) : ''); setEditing(true); haptic(); }} className={cx('num block whitespace-nowrap font-extrabold', big ? 'text-[34px]' : 'mt-1 text-[22px]')}>
+          <button onClick={() => { if (!onChange) return; setDraft(value ? String(Math.round(value)) : ''); setEditing(true); haptic(); }} className={cx('num mx-auto block whitespace-nowrap font-extrabold tracking-tight', big ? 'text-[56px] leading-tight' : 'mt-1 text-[26px]')}>
             {value == null ? '—' : `${fmt(value)}${unit === 'g' ? 'g' : ''}`}{onChange && <Pencil size={big ? 16 : 12} className="ml-1 inline align-middle text-dim" />}
           </button>
         )}
-        <p className="text-sm font-semibold text-silver">{label}{unit === 'kcal' ? ' (kcal)' : ''}</p>
+        <p className="text-center text-sm font-semibold text-silver">{unit === 'kcal' ? 'calories a day' : label}</p>
       </div>
     </div>
   );
@@ -754,7 +754,7 @@ function Building({ onDone, hasGoalWeight }: { onDone: () => void; hasGoalWeight
   const steps = ['Estimating your daily energy (Mifflin–St Jeor)…', 'Adding your activity level…', hasGoalWeight ? 'Setting a safe pace to your goal weight…' : 'Keeping your weight steady…', 'Setting protein from your weight and goals…', 'Splitting carbs and fat…', 'Choosing foods from your cuisines…'];
   const items = ['Calories', 'Protein', 'Carbs', 'Fat', 'Water'];
   useEffect(() => {
-    const t = setInterval(() => setPct((p) => { const n = Math.min(100, p + 2); if (n === 100) clearInterval(t); return n; }), 60);
+    const t = setInterval(() => setPct((p) => { const n = Math.min(100, p + 2); if (n === 100) clearInterval(t); return n; }), 30);
     return () => clearInterval(t);
   }, []);
   useEffect(() => { if (pct === 100) { haptic([10, 40, 10]); const t = setTimeout(onDone, 500); return () => clearTimeout(t); } }, [pct]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -34,7 +34,7 @@ const toFood = (x: ExtFood): Food => mended<Food>({
 });
 
 // ---------- small on-phone cache ----------
-const LS_KEY = 'nutivili-ext-search-7';
+const LS_KEY = 'nutivili-ext-search-8';
 const TTL = 3 * 24 * 3600 * 1000;
 const MAX = 40;
 const mem = new Map<string, { at: number; page: ExternalPage }>();
@@ -106,7 +106,7 @@ export async function lookupBarcode(code: string): Promise<BarcodeResult> {
 const found = new Map<string, BarcodeResult>();
 
 async function askBarcode(c: string): Promise<BarcodeResult> {
-  const usable = (f: Food | null): BarcodeResult => (f && impossible(f) ? { food: null, known: f.name } : { food: f });
+  const usable = (f: Food | null): BarcodeResult => (f && isAlcoholic(f.name) ? { food: null } : f && impossible(f) ? { food: null, known: f.name } : { food: f });
   try {
     const d = (await viaServer(`/api/foods?barcode=${c}`)) as { food: ExtFood | null; known?: { name: string }; unavailable?: string[] } | null;
     if (d) return d.food ? usable(toFood(d.food)) : { food: null, ...(d.known && { known: d.known.name }), ...(d.unavailable?.length && { unsure: true }) };

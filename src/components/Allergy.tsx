@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
-import { Check, ShieldCheck, TriangleAlert, X } from 'lucide-react';
+import { PickField, type PickOption } from '@/components/PickField';
+import { useMemo } from 'react';
+import { ShieldCheck, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useStore } from '@/store/useStore';
 import { allergensInAll, avoidSet, foodAllergens, foodTraces } from '@/lib/allergens';
@@ -72,70 +73,24 @@ export function AllergyTextBanner({ texts, what, className }: { texts: string[];
   );
 }
 
-/** Type your own allergy or food to avoid (anything not in the chips), shown as removable chips. */
-export function CustomAvoid({ avoid, setAvoid, known }: { avoid: string[]; setAvoid: (f: (cur: string[]) => string[]) => void; known: string[] }) {
-  const [text, setText] = useState('');
-  const custom = avoid.filter((a) => !known.includes(a));
-  const add = () => {
-    const v = text.trim().replace(/\s+/g, ' ').slice(0, 30);
-    if (!v) return;
-    const name = v[0].toUpperCase() + v.slice(1);
-    setAvoid((cur) => (cur.some((c) => c.toLowerCase() === name.toLowerCase()) ? cur : [...cur, name]));
-    setText('');
-  };
-  return (
-    <div className="mt-2.5">
-      {custom.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-2">
-          {custom.map((c) => (
-            <button type="button" key={c} onClick={() => setAvoid((cur) => cur.filter((x) => x !== c))} className="chip !h-9 !bg-danger/15 !text-danger" aria-label={`Remove ${c}`}>{c} <X size={14} /></button>
-          ))}
-        </div>
-      )}
-      <div className="flex gap-2">
-        <input className="field flex-1" placeholder="Something else? e.g. Mango, Okra" aria-label="Add your own allergy or food to avoid" value={text} maxLength={30} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
-        <button type="button" onClick={add} disabled={!text.trim()} className="btn-ghost !px-4">Add</button>
-      </div>
-    </div>
-  );
-}
-
-const MAIN = ['Peanuts', 'Tree nuts', 'Dairy', 'Eggs', 'Fish', 'Shellfish', 'Wheat', 'Gluten', 'Soy', 'Sesame', 'Pork', 'Beef', 'Alcohol'];
-const SHELL_PARTS: [string, string][] = [['Crustaceans', 'shrimp, prawns, crab, lobster, crayfish'], ['Molluscs', 'oysters, mussels, clams, scallops, squid, octopus']];
+const AVOID_OPTIONS: PickOption[] = ['Peanuts', 'Tree nuts', 'Dairy', 'Eggs', 'Fish', 'Shellfish', 'Wheat', 'Gluten', 'Soy', 'Sesame', 'Pork', 'Beef'].map((value) => (value === 'Shellfish'
+  ? { value, parts: [{ value: 'Crustaceans', sub: 'shrimp, prawns, crab, lobster, crayfish' }, { value: 'Molluscs', sub: 'oysters, mussels, clams, scallops, squid, octopus' }] } : { value }));
 
 /**
- * Allergy and avoid-list chips. Fish and shellfish are separate; shellfish can be all of it or
- * only crustaceans or only molluscs.
+ * Allergies and foods to avoid: search, tick, or add your own word. Fish and shellfish are separate; shellfish can be
+ * all of it, or only crustaceans or only molluscs.
  */
-export function AvoidChips({ avoid, setAvoid, big }: { avoid: string[]; setAvoid: (f: (cur: string[]) => string[]) => void; big?: boolean }) {
+export function AvoidPicker({ avoid, setAvoid }: { avoid: string[]; setAvoid: (f: (cur: string[]) => string[]) => void }) {
   const toggle = (c: string) => setAvoid((cur) => {
     if (cur.includes(c)) return cur.filter((x) => x !== c);
-    // "All shellfish" replaces the two kinds, and picking one kind replaces "all".
+    // "Shellfish" covers both kinds. Unticking one kind while it's on leaves the other.
     if (c === 'Shellfish') return [...cur.filter((x) => x !== 'Crustaceans' && x !== 'Molluscs'), c];
-    if (c === 'Crustaceans' || c === 'Molluscs') return [...cur.filter((x) => x !== 'Shellfish'), c];
+    const other = c === 'Crustaceans' ? 'Molluscs' : c === 'Molluscs' ? 'Crustaceans' : '';
+    if (other && cur.includes('Shellfish')) return [...cur.filter((x) => x !== 'Shellfish'), other];
+    if (other && cur.includes(other)) return [...cur.filter((x) => x !== other), 'Shellfish'];
     return [...cur, c];
   });
-  const on = (c: string) => avoid.includes(c);
-  const chip = (c: string, label = c) => (
-    <button type="button" key={c} onClick={() => toggle(c)} aria-pressed={on(c)} className={cx('chip', big ? '!h-11' : '!h-9', on(c) && '!bg-danger/15 !text-danger')} data-testid={`avoid-${c}`}>
-      {big && on(c) && <Check size={15} strokeWidth={3} />}{label}
-    </button>
-  );
-  return (
-    <div>
-      <div className="flex flex-wrap gap-2">{MAIN.map((c) => chip(c, c === 'Shellfish' ? 'Shellfish (all)' : c))}</div>
-      <div className="mt-3 rounded-2xl bg-raised p-3">
-        <p className="text-[13px] font-semibold text-silver">Only some shellfish?</p>
-        <div className="mt-2 grid gap-2">
-          {SHELL_PARTS.map(([c, what]) => (
-            <button type="button" key={c} onClick={() => toggle(c)} aria-pressed={on(c) || on('Shellfish')} className={cx('flex items-center gap-2 rounded-xl px-3 py-2 text-left text-[14px]', on(c) || on('Shellfish') ? 'bg-danger/15 text-danger' : 'bg-surface')} data-testid={`avoid-${c}`}>
-              <span className="font-semibold">{c}</span><span className="min-w-0 truncate text-[13px] opacity-80">{what}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
+  return <PickField label="Allergies or foods you avoid" placeholder="Search foods or allergens" options={AVOID_OPTIONS} picked={avoid} onToggle={toggle} onAdd={(v) => setAvoid((cur) => [...cur, v])} testId="avoid" />;
 }
 
 /**

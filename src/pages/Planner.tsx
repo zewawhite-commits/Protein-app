@@ -7,7 +7,6 @@ import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
 import { addDays, fromKey, todayKey, weekOf } from '@/lib/dates';
 import { dailyGoal } from '@/lib/nutrition';
-import { dailyTargets } from '@/lib/energy';
 import { splitName } from '@/lib/foods';
 import { freshPlates, planBlocks } from '@/lib/plates';
 import { MovePlanSheet } from '@/components/MovePlan';
@@ -16,7 +15,7 @@ import type { LogEntry } from '@/lib/types';
 import { Sheet, cx, fmt } from '@/components/ui';
 import { PlanCheckSheet, confirmAllPlanned, skipAllPlanned } from '@/components/PlanCheck';
 import { FoodSheet } from '@/components/FoodSheet';
-import { useFoodLookup } from '@/lib/hooks';
+import { useDayTargets, useFoodLookup } from '@/lib/hooks';
 import { mealLabel, useMealOptions } from '@/lib/meals';
 import { AddMealChip } from '@/components/AddMeal';
 import { entryAsFood } from './Today';
@@ -60,7 +59,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
   const [moving, setMoving] = useState<LogEntry[] | null>(null);
   const [checking, setChecking] = useState<LogEntry | null>(null);
   const goal = profile ? dailyGoal(profile) : null;
-  const targets = profile && goal ? dailyTargets(profile, goal) : null;
+  const targets = useDayTargets(day, goal ?? 0);
   const t = pva.planned;
   // The same sections as the Diary (including the person's own), so a plan lands exactly where it shows there.
   const sections = useMealOptions();

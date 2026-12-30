@@ -1,3 +1,4 @@
+import { targetsFor } from '@/lib/dayTargets';
 import { useStore } from '@/store/useStore';
 import { sumEntries, dailyGoal, scale } from './nutrition';
 import { dailyTargets } from './energy';
@@ -77,7 +78,7 @@ export async function buildReport(from: string, to: string, kind: ReportKind) {
   const all = st.entries.filter((e) => inRange(e.date));
   const eaten = all.filter((e) => !e.planned && !e.skipped && e.foodId !== 'photo-only');
   const goal = st.profile ? dailyGoal(st.profile) : null;
-  const targets = st.profile && goal ? dailyTargets(st.profile, goal) : null;
+  const targets = st.profile && goal ? (days.length === 1 ? targetsFor(from, st, goal) : dailyTargets(st.profile, goal)) : null;
   const kg = st.weights.length ? st.weights[st.weights.length - 1].kg : st.profile?.bodyWeightKg ?? 70;
   const lb = st.settings.bodyUnit === 'lb';
   const wGoal = st.settings.waterGoalMl || (st.profile?.bodyWeightKg ? Math.round(Math.min(4000, Math.max(1500, st.profile.bodyWeightKg * 35)) / 250) * 250 : 2000);

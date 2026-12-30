@@ -19,7 +19,7 @@ export function planStatus(e: Pick<LogEntry, 'planned' | 'planGrams' | 'cooked' 
 /** Changes to apply for each answer. */
 export const answers = {
   /** Made it and ate it: `grams` is what was actually eaten (the plan amount is kept). */
-  ate: (e: LogEntry, grams: number, today: string): Partial<LogEntry> => ({ planned: false, skipped: false, planGrams: e.planGrams ?? e.grams, grams, date: e.date > today ? today : e.date }),
+  ate: (e: LogEntry, grams: number, today: string, /** The day it was really eaten, when that isn't the planned day. */ on?: string): Partial<LogEntry> => ({ planned: false, skipped: false, planGrams: e.planGrams ?? e.grams, grams, date: on && on <= today ? on : e.date > today ? today : e.date }),
   /** Cooked, eating later: still planned, marked as prepared. */
   cooked: (): Partial<LogEntry> => ({ cooked: true }),
   /** Didn't have it. Stays in the plan history as skipped, never counted. */

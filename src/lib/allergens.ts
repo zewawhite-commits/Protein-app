@@ -50,7 +50,7 @@ const FROM_PREFS: Record<string, string[]> = {
 /** The common allergens to list on an imported recipe (Shellfish covers both kinds; Wheat sits inside Gluten). */
 export const ALLERGEN_NAMES = Object.keys(RULES).filter((k) => !['Crustaceans', 'Molluscs', 'Wheat'].includes(k));
 /** Everything a person can pick on their avoid list. */
-export const AVOID_CHOICES = ['Peanuts', 'Tree nuts', 'Dairy', 'Eggs', 'Fish', 'Shellfish', 'Crustaceans', 'Molluscs', 'Wheat', 'Gluten', 'Soy', 'Sesame', 'Pork', 'Beef', 'Alcohol'];
+export const AVOID_CHOICES = ['Peanuts', 'Tree nuts', 'Dairy', 'Eggs', 'Fish', 'Shellfish', 'Crustaceans', 'Molluscs', 'Wheat', 'Gluten', 'Soy', 'Sesame', 'Pork', 'Beef'];
 
 /** Everything this person avoids: their avoid list plus what their diet preferences imply. */
 export function avoidSet(p: { avoid?: string[]; dietPrefs?: string[] } | null | undefined): string[] {

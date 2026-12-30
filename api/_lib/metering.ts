@@ -22,24 +22,25 @@ export const PRICES: Record<string, { in: number; out: number; cacheRead: number
   'claude-haiku-5-5': { in: 0.1, out: 0.5, cacheRead: 0.01 },
 };
 
-export interface Usage { input_tokens?: number | null; output_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null }
+export interface Usage { input_tokens?: number | null; output_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null; server_tool_use?: { web_search_requests?: number | null } | null }
 
 export function costOf(model: string, u: Usage): number {
   const p = PRICES[model] ?? PRICES['claude-opus-5-5'];
   const n = (x?: number | null) => x ?? 0;
-  return (n(u.input_tokens) * p.in + n(u.output_tokens) * p.out + n(u.cache_read_input_tokens) * p.cacheRead + n(u.cache_creation_input_tokens) * p.in * 1.25) / 1e6;
+  // Web searches are billed on top of tokens: $10 per 1,000.
+  return n(u.server_tool_use?.web_search_requests) * 0.01 + (n(u.input_tokens) * p.in + n(u.output_tokens) * p.out + n(u.cache_read_input_tokens) * p.cacheRead + n(u.cache_creation_input_tokens) * p.in * 1.25) / 1e6;
 }
 
-export type AiFeature = 'scan' | 'menu' | 'label' | 'coach' | 'import' | 'recipe' | 'plan' | 'workout' | 'ideas' | 'followup';
+export type AiFeature = 'scan' | 'menu' | 'label' | 'coach' | 'import' | 'recipe' | 'plan' | 'workout' | 'ideas' | 'followup' | 'web';
 export interface Caller { userId: string; tier: string; device?: string | null; /** US$ this request has cost so far (shown to the owner only). */ spent?: number }
 
 export const BURST_PER_MIN = 12;
 export const BURST_PER_10MIN = 80;
 export const DUP_SECONDS = 15;
 /** Per day, per account. REVIEW: owner gets an alert. CEILING: AI pauses until tomorrow (bulk/automated use). */
-export const REVIEW: Partial<Record<AiFeature, number>> = { scan: 25, menu: 7, coach: 75, import: 10, recipe: 10, plan: 5, workout: 5, ideas: 15 };
+export const REVIEW: Partial<Record<AiFeature, number>> = { scan: 25, menu: 7, coach: 75, import: 10, web: 10, recipe: 10, plan: 5, workout: 5, ideas: 15 };
 /** A second, louder alert level for the owner (paid use is capped by the monthly credits). */
-export const CEILING: Partial<Record<AiFeature, number>> = { scan: 50, menu: 15, coach: 150, import: 20, recipe: 20, plan: 10, workout: 10, ideas: 30 };
+export const CEILING: Partial<Record<AiFeature, number>> = { scan: 50, menu: 15, coach: 150, import: 20, web: 20, recipe: 20, plan: 10, workout: 10, ideas: 30 };
 
 async function record(feature: AiFeature, who: Caller, model: string, u: Usage | undefined) {
   if (!u) return;

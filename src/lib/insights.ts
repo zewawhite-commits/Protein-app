@@ -21,7 +21,7 @@ const KNOWN_ENOUGH = 0.6;
  * Nutrients that average under 70% of the daily value over the last week's logged days (needs 3+ days).
  * One that most of the logged foods don't list is `unknown`, never "0%": no figure isn't the same as none eaten.
  */
-export function nutrientGaps(entries: LogEntry[], today: string, days = 7): { gaps: Gap[]; loggedDays: number; unknown: number; checked: number } {
+export function nutrientGaps(entries: LogEntry[], today: string, days = 7, /** Their own iron amount (ironTarget). */ iron?: number | null): { gaps: Gap[]; loggedDays: number; unknown: number; checked: number } {
   const from = back(today, days - 1);
   const eaten = entries.filter((e) => !e.planned && e.date >= from && e.date <= today);
   const dates = new Set(eaten.map((e) => e.date));
@@ -35,7 +35,7 @@ export function nutrientGaps(entries: LogEntry[], today: string, days = 7): { ga
     if (eaten.reduce((a, e) => a + (val(e) != null ? e.grams : 0), 0) / grams < KNOWN_ENOUGH) { unknown++; continue; }
     const total = eaten.reduce((a, e) => a + ((val(e) ?? 0) * e.grams) / 100, 0);
     const avg = total / dates.size;
-    const dv = k === 'fiber' ? 28 : NUTRIENTS[k].dv!;
+    const dv = k === 'fiber' ? 28 : k === 'iron' ? iron ?? NUTRIENTS[k].dv! : NUTRIENTS[k].dv!;
     const pct = Math.round((avg / dv) * 100);
     if (pct < 70) gaps.push({ key: k, label: k === 'fiber' ? 'Fibre' : NUTRIENTS[k].label, unit: k === 'fiber' ? 'g' : NUTRIENTS[k].unit, avg, dv, pct });
   }
@@ -111,7 +111,7 @@ export function eatingPatterns(entries: LogEntry[], today: string, proteinGoal: 
 /** Nutrients plant-based eaters are usually told to watch, averaged over the last 7 logged days. */
 export const PLANT_WATCH = ['fiber', 'iron', 'calcium', 'zinc', 'vitD', 'vitB12'] as const;
 export interface PlantNutrient { key: (typeof PLANT_WATCH)[number] | 'protein'; label: string; unit: string; avg: number; target: number; pct: number; known: number }
-export function plantNutrients(entries: LogEntry[], today: string, proteinGoal: number, days = 7): { items: PlantNutrient[]; loggedDays: number } {
+export function plantNutrients(entries: LogEntry[], today: string, proteinGoal: number, days = 7, iron?: number | null): { items: PlantNutrient[]; loggedDays: number } {
   const from = back(today, days - 1);
   const eaten = entries.filter((e) => !e.planned && e.date >= from && e.date <= today);
   const dates = new Set(eaten.map((e) => e.date));
@@ -125,7 +125,7 @@ export function plantNutrients(entries: LogEntry[], today: string, proteinGoal: 
     return { key, label, unit, avg, target, pct: Math.round((avg / target) * 100), known };
   };
   return {
-    items: [row('protein', 'Protein', 'g', proteinGoal || 50), row('fiber', 'Fibre', 'g', 28), ...(['iron', 'calcium', 'zinc', 'vitD', 'vitB12'] as const).map((k) => row(k, NUTRIENTS[k].label, NUTRIENTS[k].unit, NUTRIENTS[k].dv!))],
+    items: [row('protein', 'Protein', 'g', proteinGoal || 50), row('fiber', 'Fibre', 'g', 28), ...(['iron', 'calcium', 'zinc', 'vitD', 'vitB12'] as const).map((k) => row(k, NUTRIENTS[k].label, NUTRIENTS[k].unit, k === 'iron' ? iron ?? NUTRIENTS[k].dv! : NUTRIENTS[k].dv!))],
     loggedDays: dates.size,
   };
 }

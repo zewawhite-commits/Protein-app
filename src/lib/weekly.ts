@@ -43,7 +43,7 @@ function summary(entries: LogEntry[], from: string, proteinGoal: (d: string) => 
   return { from, to, daysLogged: v.length, kcal: avg((x) => x.kcal), protein: avg((x) => x.protein), proteinDaysHit: v.filter(([d, x]) => proteinGoal(d) > 0 && x.protein >= proteinGoal(d) * 0.9).length };
 }
 
-export function weeklyReport(o: { entries: LogEntry[]; weights: WeightEntry[]; workoutDates: string[]; today: string; proteinGoal: (d: string) => number; kcalTarget: number | null }): WeeklyReport {
+export function weeklyReport(o: { entries: LogEntry[]; weights: WeightEntry[]; workoutDates: string[]; today: string; proteinGoal: (d: string) => number; kcalTarget: number | null; iron?: number | null }): WeeklyReport {
   const from = lastWeekStart(o.today);
   const s = summary(o.entries, from, o.proteinGoal);
   const prevFrom = keyOf(at(from) - 7 * DAY);
@@ -64,6 +64,6 @@ export function weeklyReport(o: { entries: LogEntry[]; weights: WeightEntry[]; w
     weight: inWeek.length >= 2 ? { start: inWeek[0].kg, end: inWeek[inWeek.length - 1].kg } : null,
     workouts: new Set(o.workoutDates.filter((d) => d >= s.from && d <= s.to)).size,
     topProtein: [...foods.values()].sort((a, b) => b.protein - a.protein).slice(0, 3),
-    gaps: nutrientGaps(o.entries, s.to, 7).gaps,
+    gaps: nutrientGaps(o.entries, s.to, 7, o.iron).gaps,
   };
 }

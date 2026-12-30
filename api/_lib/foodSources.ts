@@ -140,6 +140,7 @@ export async function usdaByBarcode(code: string, f: typeof fetch = fetch): Prom
 
 // ---------- Open Food Facts ----------
 const OFF = 'https://world.openfoodfacts.org';
+const OFF_SEARCH = 'https://search.openfoodfacts.org';
 const OFF_FIELDS = 'code,product_name,generic_name,brands,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,image_front_small_url';
 interface OffProduct { image_front_small_url?: string; ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[]; code: string; last_modified_t?: number; product_name?: string; generic_name?: string; brands?: string; serving_size?: string; serving_quantity?: number | string; categories_tags?: string[]; nutriments?: Record<string, number | string | undefined> }
 const ALCOHOL_TAG = /alcoholic-beverages|beers|wines|spirits|ciders|liqueurs/;
@@ -180,10 +181,15 @@ export function offToFood(p: OffProduct): ExtFood | null {
 }
 
 export async function offSearch(query: string, page: number, pageSize: number, f: typeof fetch = fetch): Promise<{ foods: ExtFood[]; total: number }> {
-  const url = `${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page=${page}&page_size=${pageSize}&fields=${OFF_FIELDS}`;
-  const res = await f(url, { headers: { 'user-agent': USER_AGENT } });
-  if (!res.ok) throw new Error(`Open Food Facts ${res.status}`);
-  const d = (await res.json()) as { products?: OffProduct[]; count?: number };
+  // Their search service first: the older search page now turns apps away. It stays as the second try.
+  const ask = async (url: string) => {
+    const res = await f(url, { headers: { 'user-agent': USER_AGENT } });
+    if (!res.ok) throw new Error(`Open Food Facts ${res.status}`);
+    return (await res.json()) as { products?: OffProduct[]; hits?: (Omit<OffProduct, 'brands'> & { brands?: string | string[] })[]; count?: number };
+  };
+  const d = await ask(`${OFF_SEARCH}/search?q=${encodeURIComponent(query)}&page=${page}&page_size=${pageSize}&fields=${OFF_FIELDS}`)
+    .then((r) => { if (!Array.isArray(r.hits)) throw new Error('Open Food Facts search'); return { count: r.count, products: r.hits.map((h) => ({ ...h, brands: Array.isArray(h.brands) ? h.brands.join(',') : h.brands })) as OffProduct[] }; })
+    .catch(() => ask(`${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page=${page}&page_size=${pageSize}&fields=${OFF_FIELDS}`));
   return { foods: (d.products ?? []).map(offToFood).filter((x): x is ExtFood => !!x), total: d.count ?? 0 };
 }
 

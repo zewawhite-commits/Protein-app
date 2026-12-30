@@ -5,7 +5,8 @@
  * And "where did it come from": which foods gave the day's protein, fibre, sodium…
  */
 import { amountOf } from './nutrition.js';
-import type { LogEntry, Per100, Settings } from './types.js';
+import type { LogEntry, Per100, Profile, Settings } from './types.js';
+import { dailyTargets, type Targets } from './energy.js';
 import { fromKey } from './dates.js';
 
 /** Share of exercise calories added to the budget (0 when switched off). */
@@ -26,6 +27,12 @@ export function adjustTargets<T extends { kcal: number }>(t: T | null, s: Pick<S
   if (!t) return t;
   const add = Math.round(burned * burnedShare(s)) + trainingExtra(s, date);
   return add ? { ...t, kcal: t.kcal + add } : t;
+}
+
+/** One day's targets, the way Home shows them. Every screen that compares with a day uses this, so they always agree. */
+export function targetsFor(date: string, st: { profile: Profile | null | undefined; settings: Pick<Settings, 'addBurned' | 'burnedPct' | 'trainingDays' | 'trainingExtraKcal'>; exercises: { date: string; kcal: number }[] }, proteinGoal: number): Targets | null {
+  const burned = st.exercises.reduce((a, e) => (e.date === date ? a + e.kcal : a), 0);
+  return adjustTargets(st.profile ? dailyTargets(st.profile, proteinGoal) : null, st.settings, date, burned);
 }
 
 export interface Source { name: string; amount: number; share: number; ids: string[] }

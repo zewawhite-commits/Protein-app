@@ -22,9 +22,11 @@ import { CoachCookedCard, CoachLogCard, greetingReply, remainingAnswer, saysCook
 import { SignInButtons } from '@/components/SignIn';
 import { accountsEnabled, useSession } from '@/lib/account';
 import { useStore } from '@/store/useStore';
-import { useDay, useFoodDb } from '@/lib/hooks';
+import { useDay, useDayTargets, useFoodDb } from '@/lib/hooks';
+import { useAvoid } from '@/components/Allergy';
+import { avoidSet, foodAllergens } from '@/lib/allergens';
+import { isAlcoholic } from '@/lib/alcohol';
 import { confidentMatch, splitName } from '@/lib/foods';
-import { dailyTargets } from '@/lib/energy';
 import { nutrientsFor } from '@/lib/nutrition';
 import { todayKey, addDays } from '@/lib/dates';
 import type { CoachContext, CoachFood, CoachReply, ChatTurn, ProfileUpdate } from '@/lib/coach';
@@ -91,6 +93,7 @@ const save = (m: Msg[]) => {
 export function useCoachContext(): CoachContext {
   const profile = useStore((s) => s.profile);
   const { entries, totals, goal } = useDay(todayKey());
+  const targets = useDayTargets(todayKey(), goal);
   const allEntries = useStore((s) => s.entries);
   const weights = useStore((s) => s.weights);
   const extra = useMemo(() => {
@@ -158,11 +161,11 @@ export function useCoachContext(): CoachContext {
     return { recentFoods, progress };
   }, [allEntries, weights]);
   return useMemo<CoachContext>(() => {
-    const t = profile ? dailyTargets(profile, goal) : null;
+    const t = targets;
     return {
       name: profile?.name || undefined,
       goals: profile?.goals ?? (profile?.goal ? [profile.goal] : undefined),
-      activity: profile?.activity, diet: dietForAi(profile?.diet, profile?.dietPrefs), country: profile?.country, cuisines: profile?.cuisines, avoid: profile?.avoid,
+      activity: profile?.activity, diet: dietForAi(profile?.diet, profile?.dietPrefs), country: profile?.country, cuisines: profile?.cuisines, avoid: avoidSet(profile),
       obstacles: profile?.obstacles, aim: profile?.aim, training: profile?.training, weightKg: profile?.bodyWeightKg ?? undefined, goalWeightKg: profile?.goalWeightKg,
       age: profile?.age, sex: profile?.sex, pregnant: profile?.pregnant,
       targets: { kcal: t?.kcal, protein: goal || undefined, carbs: t?.carbs, fat: t?.fat, fiber: t?.fiber },
@@ -171,7 +174,7 @@ export function useCoachContext(): CoachContext {
       eatenToday: entries.filter((e) => !e.planned).map((e) => `${splitName(e.food.name).title} (${Math.round(e.grams)} g, ${mealLabel(e.meal).toLowerCase()})`),
       localTime: new Date().toLocaleString(undefined, { weekday: 'long', hour: '2-digit', minute: '2-digit' }),
     };
-  }, [profile, goal, totals, entries, extra]);
+  }, [profile, goal, targets, totals, entries, extra]);
 }
 
 export default function Coach() {
@@ -558,11 +561,14 @@ function FoodCards({ foods, onOpen, estimate }: { foods: CoachFood[]; onOpen: (f
   const [toGrocery, grocerySheet] = useAddToGrocery();
   const { db } = useFoodDb();
   const custom = useStore((s) => s.customFoods);
+  const avoid = useAvoid();
   const rows = useMemo(
+    // Suggestions never include something they avoid (a photo of their own meal still shows what's in it).
     // Only records with real numbers: a match without calories and protein is treated as not found.
-    () => (db ? foods.map((f) => { const m = confidentMatch([...f.searchQueries, f.localName, f.name].filter(Boolean), { custom }); return { f, match: m && m.per100.kcal != null && m.per100.kcal > 0 && m.per100.protein != null ? m : undefined }; }) : []),
-    [db, foods, custom],
+    () => (db ? foods.map((f) => { const m = confidentMatch([...f.searchQueries, f.localName, f.name].filter(Boolean), { custom }); return { f, match: m && m.per100.kcal != null && m.per100.kcal > 0 && m.per100.protein != null ? m : undefined }; }).filter(({ f, match }) => !isAlcoholic(f.name) && (estimate || !(foodAllergens({ name: f.name }, avoid).length || (match && foodAllergens(match, avoid).length)))) : []),
+    [db, foods, custom, avoid, estimate],
   );
+  if (!rows.length) return null;
   return (
     <div className="card mt-2 p-2">
       {rows.map(({ f, match }, i) => {

@@ -1,3 +1,4 @@
+import { targetsFor } from '@/lib/dayTargets';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
@@ -11,7 +12,6 @@ import { servingText, usualServing } from '@/lib/usualServing';
 import { buildIndex, CUISINES, type IndexedRecipe } from '@/lib/recipeIndex';
 import { gramsFor } from '@/lib/describe';
 import { sumEntries } from '@/lib/nutrition';
-import { dailyTargets } from '@/lib/energy';
 import { fitsDiet } from '@/lib/goals';
 import { addDays, todayKey } from '@/lib/dates';
 import { addToActiveList, makeItem } from '@/lib/grocery';
@@ -395,7 +395,7 @@ function ActionCard({ parsed, foods, custom, onFood, onGrocery, dish }: { parsed
     const eaten = eatenOf(entries.filter((e) => e.date === date));
     const t = sumEntries(eaten);
     const goal = goalOn(date, goalHistory, profile);
-    const tg = profile ? dailyTargets(profile, goal) : null;
+    const tg = targetsFor(date, useStore.getState(), goal);
     return card(
       <>
         <p className="text-[13px] font-semibold text-silver">{a.when === 'yesterday' ? 'Yesterday' : 'Today'} so far</p>

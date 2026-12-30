@@ -14,7 +14,7 @@ interface Dash {
   paymentFeePct: number; margin: number | null;
   credits?: { monthlyCredits: number; scansPerDay: number; costs: Record<string, number>; monthlyCaps: Record<string, number> };
 }
-const NAME: Record<string, string> = { scan: 'Photo scans', menu: 'Menu scans', label: 'Label scans', coach: 'Coach', import: 'Recipe imports', recipe: 'AI recipes', plan: 'Meal plans', workout: 'Workouts', ideas: 'Meal ideas' };
+const NAME: Record<string, string> = { scan: 'Photo scans', menu: 'Menu scans', label: 'Label scans', coach: 'Coach', import: 'Recipe imports', recipe: 'AI recipes', plan: 'Meal plans', workout: 'Workouts', ideas: 'Meal ideas', web: 'Web food searches', followup: 'Scan corrections' };
 const usd = (n: number) => `$${n < 1 ? n.toFixed(3) : fmt(n, 2)}`;
 
 /** Owner only (server checks ADMIN_EMAILS): real AI spend from the model's token counts, and margin. */

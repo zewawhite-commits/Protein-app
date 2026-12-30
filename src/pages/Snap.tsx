@@ -24,8 +24,7 @@ import { haptic, tappedTwice, toast } from '@/components/fx';
 import { labelHighlights, labelPer100 } from '@/lib/label';
 import { COOKING_METHODS, type CookingMethod } from '@/lib/recognition';
 import { suggestPortions, type PortionRow } from '@/lib/portion';
-import { dailyTargets } from '@/lib/energy';
-import { useDay } from '@/lib/hooks';
+import { useDay, useDayTargets } from '@/lib/hooks';
 import { PortionCoach } from '@/components/PortionCoach';
 import { PriorityGlance, usePriorityNutrients } from '@/components/Nutrients';
 import { EXTRA_KEYS } from '@/lib/nutrients';
@@ -1128,10 +1127,11 @@ function PlateSummary({ matches, logged, date, onLogAll, onAddExtra }: { matches
 function usePortionPlan(rows: (PlateRow & { name: string })[] | null, date: string) {
   const profile = useStore((s) => s.profile);
   const { totals, goal } = useDay(date);
+  const targets = useDayTargets(date, goal);
   const key = rows?.map((r) => `${r.index}:${r.food.id}:${r.grams}`).join('|') ?? '';
   return useMemo(() => {
     if (!rows?.length || !profile) return null;
-    const t = dailyTargets(profile, goal);
+    const t = targets;
     if (!t) return null;
     const hour = date === todayKey() ? new Date().getHours() : 13;
     return suggestPortions({
@@ -1141,7 +1141,7 @@ function usePortionPlan(rows: (PlateRow & { name: string })[] | null, date: stri
       hour, goals: profile.goals ?? (profile.goal ? [profile.goal] : []), pregnant: profile.pregnant,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, profile, goal, date]);
+  }, [key, profile, targets, totals, date]);
 }
 
 /** What the scan is doing right now, so the wait feels short and clear. */

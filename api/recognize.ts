@@ -16,6 +16,8 @@ import { gate, whoIs } from './_lib/quota.js';
 import { pageText, safeRecipeUrl } from '../src/lib/recipeImport.js';
 import { popularPicks } from './_lib/popular.js';
 import { readLabelWithClient } from '../src/lib/label.js';
+import { isAlcoholic } from '../src/lib/alcohol.js';
+import { webFoodWithClient, type WebFood } from '../src/lib/webFood.js';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
@@ -23,9 +25,10 @@ const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 export async function POST(request: Request): Promise<Response> {
   let scansLeft: number | undefined;
   if (!process.env.ANTHROPIC_API_KEY) return json({ error: 'Recognition is not configured on this server.' }, 501);
-  let body: { image?: string; mediaType?: string; text?: string; label?: boolean; menu?: boolean; menuUrl?: string; leftovers?: unknown; followup?: { items?: unknown; text?: unknown } } | null;
+  let body: { image?: string; mediaType?: string; text?: string; label?: boolean; menu?: boolean; menuUrl?: string; web?: unknown; country?: unknown; leftovers?: unknown; followup?: { items?: unknown; text?: unknown } } | null;
   body = (await request.json().catch(() => null)) as typeof body;
   if (!body || typeof body !== 'object') return json({ error: 'Invalid JSON body.' }, 400);
+  if (typeof body.web === 'string') return webFood(request, body.web, body.country);
   // A follow-up about a meal already scanned ("no oil", "it was 2 eggs"): the AI corrects the whole list from text (no photo).
   const followup = body.followup && typeof body.followup.text === 'string' && body.followup.text.trim() && Array.isArray(body.followup.items)
     ? `This meal was identified from a photo as: ${(body.followup.items as unknown[]).slice(0, 14).map((x) => String(x).slice(0, 100)).join('; ')}. The person says: "${body.followup.text.trim().slice(0, 300)}". Return the full corrected list of everything in the meal, with weights, applying what they said and keeping everything else as it was.`
@@ -101,6 +104,37 @@ export async function POST(request: Request): Promise<Response> {
     if (e instanceof Anthropic.APIError) return refundOnError(g, json({ error: busyMessage(e) }, 502));
     console.error('[recognize]', (e as Error)?.message ?? e);
     return refundOnError(g, json({ error: (e as Error).message || 'Recognition failed.' }, 500));
+  }
+}
+
+/**
+ * A food none of our sources have, looked up on the web. The answer is about the product, not the person, so it's
+ * kept for everyone: the next person who asks for the same thing gets it at once and it costs nothing.
+ */
+async function webFood(request: Request, words: string, where: unknown): Promise<Response> {
+  const q = words.replace(/\s+/g, ' ').trim().slice(0, 90);
+  if (q.length < 3) return json({ error: 'Type the name of the food first.' }, 400);
+  if (isAlcoholic(q)) return json({ food: null }, 200);
+  const country = typeof where === 'string' ? where.replace(/[^\p{L} .'-]/gu, '').slice(0, 40) : '';
+  const me = (await whoIs(request)).user;
+  if (!me) return json({ error: 'Sign in and we’ll find it for you.', signIn: true }, 401);
+  const key = cacheKey('all', 'webfood', `${q.toLowerCase()}|${country.toLowerCase()}`);
+  const saved = await cacheGet<{ food: WebFood | null }>(key);
+  if (saved) return json(saved, 200);
+  const g = await gate(request, 'web');
+  if (!g.ok) return json(g.body, g.status);
+  if (await isDuplicate(g.who.userId, `web|${q}`)) return refundOnError(g, json({ error: 'Already looking that up. Give it a moment.', duplicate: true }, 409));
+  try {
+    const food = await webFoodWithClient(aiClient('web', g.who), q, country || undefined);
+    // Not found is kept for a day, in case the page appears later.
+    await cacheSet(key, { food }, (food ? 60 : 1) * 24 * 3600);
+    if (!food) await g.refund?.();
+    return json({ food }, 200);
+  } catch (e) {
+    await logAiError('web', e);
+    if (e instanceof Anthropic.APIError) { console.error('[ai]', e.status, e.message); return refundOnError(g, json({ error: busyMessage(e) }, e instanceof Anthropic.RateLimitError ? 429 : 502)); }
+    console.error('[web food]', (e as Error)?.message ?? e);
+    return refundOnError(g, json({ error: 'That didn’t work this time. Try again in a moment.' }, 500));
   }
 }
 

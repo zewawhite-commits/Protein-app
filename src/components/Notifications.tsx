@@ -4,9 +4,8 @@ import { Bell, BellRing, ChevronRight, Droplet, Dumbbell, Flame, Heart, Lightbul
 import { useStore } from '@/store/useStore';
 import { useSession } from '@/lib/account';
 import { deleteNotice, markNoticesRead, notices, type Notice } from '@/lib/dm';
-import { useDay } from '@/lib/hooks';
+import { useDay, useDayTargets } from '@/lib/hooks';
 import { addDays, todayKey } from '@/lib/dates';
-import { dailyTargets } from '@/lib/energy';
 import { computeNudges, dueExtra, dueReminder, EXTRA_TIMES, MEAL_TIMES, type Nudge } from '@/lib/nudges';
 import type { Reminders } from '@/lib/types';
 import { Sheet, cx } from './ui';
@@ -22,7 +21,6 @@ export const DEFAULT_REMINDERS: Reminders = { enabled: false, ...MEAL_TIMES };
 function useNudges(): Nudge[] {
   const date = todayKey();
   const { entries, totals, goal } = useDay(date);
-  const profile = useStore((s) => s.profile);
   const reminders = useStore((s) => s.settings.reminders);
   const { streak } = useGoalStats();
   const [now, setNow] = useState(() => new Date());
@@ -56,15 +54,16 @@ function useNudges(): Nudge[] {
     return () => { live = false; clearInterval(t); };
   }, [session]);
   const paid = useStore((s) => !!s.premium && s.premium.exp > Date.now());
+  const targets = useDayTargets(date, goal);
   return useMemo(() => {
-    const list = computeNudges({ date, now, entries, totals, proteinGoal: goal, targets: profile ? dailyTargets(profile, goal) : null, streak, times: reminders, workedOut, weighed, gentle, water: { ml: waterMl, goal: waterGoal(weightKg, waterGoalMl), tracks: tracksWater } });
+    const list = computeNudges({ date, now, entries, totals, proteinGoal: goal, targets, streak, times: reminders, workedOut, weighed, gentle, water: { ml: waterMl, goal: waterGoal(weightKg, waterGoalMl), tracks: tracksWater } });
     // Free Plus time ending: say so a day ahead. Nothing is ever charged when it ends.
     const left = perks?.until ? perks.until - now.getTime() : 0;
     if (!paid && left > 0 && left < 36 * 3600e3) {
       list.unshift({ id: `trial-end-${new Date(perks!.until).toISOString().slice(0, 10)}`, kind: 'tip', title: 'Your free Plus time ends soon', body: `It ends ${new Date(perks!.until).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. Nothing will be charged; you’ll simply move to Free and keep all your data.` } as Nudge);
     }
     return [...social, ...list];
-  }, [date, now, entries, totals, goal, profile, streak, reminders, workedOut, weighed, gentle, perks, paid, social, waterMl, waterGoalMl, weightKg, tracksWater]);
+  }, [date, now, entries, totals, goal, targets, streak, reminders, workedOut, weighed, gentle, perks, paid, social, waterMl, waterGoalMl, weightKg, tracksWater]);
 }
 
 const ICON = { meal: Utensils, win: PartyPopper, tip: Lightbulb, warn: TriangleAlert } as const;

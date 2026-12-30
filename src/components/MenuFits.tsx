@@ -3,8 +3,7 @@ import { ChevronRight, MessageCircle, Utensils } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { isPremiumActive } from '@/lib/premium';
 import { useStore } from '@/store/useStore';
-import { useDay } from '@/lib/hooks';
-import { dailyTargets } from '@/lib/energy';
+import { useDay, useDayTargets } from '@/lib/hooks';
 import type { MatchedItem } from '@/lib/recognize-client';
 import { foodAllergens } from '@/lib/allergens';
 import { useAvoid } from './Allergy';
@@ -15,12 +14,11 @@ import { fmt } from './ui';
  * restaurant portion plus the usual hidden oil/butter, from database records.
  */
 export function MenuFits({ matches, date, onPick }: { matches: MatchedItem[]; date: string; onPick: (index: number) => void }) {
-  const profile = useStore((s) => s.profile);
   const { totals, goal } = useDay(date);
   const avoid = useAvoid();
   const nav = useNavigate();
   const plus = useStore((s) => isPremiumActive(s.premium) || s.serverTier === 'plus' || s.serverTier === 'pro');
-  const t = profile ? dailyTargets(profile, goal) : null;
+  const t = useDayTargets(date, goal);
   const kcalLeft = t ? t.kcal - totals.kcal : null;
   const proteinLeft = Math.max(0, goal - totals.protein);
   const ranked = useMemo(() => matches.map((m, index) => {

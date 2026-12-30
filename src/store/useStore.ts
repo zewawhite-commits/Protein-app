@@ -153,7 +153,7 @@ interface State {
   saveProfile: (p: Profile) => void;
   updateSettings: (s: Partial<Settings>) => void;
   addEntry: (e: { date: string; meal: Meal; food: Food; grams: number; photoId?: string; note?: string; planned?: boolean; time?: string; plate?: LogEntry['plate'] }) => LogEntry;
-  updateEntry: (id: string, patch: Partial<Pick<LogEntry, 'grams' | 'meal' | 'photoId' | 'note' | 'date' | 'planned' | 'time' | 'pos' | 'plate'>>) => void;
+  updateEntry: (id: string, patch: Partial<Pick<LogEntry, 'grams' | 'meal' | 'photoId' | 'note' | 'date' | 'planned' | 'time' | 'pos' | 'plate' | 'skipped' | 'planGrams' | 'cooked'>>) => void;
   removeEntry: (id: string, opts?: { keepPhoto?: boolean }) => void;
   toggleFavorite: (foodId: string) => void;
   rememberFood: (food: Food) => void;

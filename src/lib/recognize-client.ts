@@ -1,5 +1,6 @@
 import { aiHeaders } from './premium';
 import type { LabelRead } from './label';
+import type { WebFood } from './webFood';
 /**
  * Browser side of photo recognition, plus matching AI suggestions to database records.
  * Nutrient values always come from the matched database record, never from the AI.
@@ -77,7 +78,12 @@ export async function recognizeMenuUrl(url: string): Promise<RecognitionResult> 
   return send({ menuUrl: url });
 }
 
-async function send(payload: { image?: string; mediaType?: string; text?: string; label?: boolean; menu?: boolean; menuUrl?: string; leftovers?: string[]; followup?: { items: string[]; text: string } }, premiumToken?: string): Promise<RecognitionResult> {
+/** A food none of our sources have, looked up on the web. Null when no page has its nutrition. */
+export async function searchWebFood(name: string, country?: string): Promise<WebFood | null> {
+  return ((await send({ web: name, country })) as unknown as { food: WebFood | null }).food;
+}
+
+async function send(payload: { web?: string; country?: string; image?: string; mediaType?: string; text?: string; label?: boolean; menu?: boolean; menuUrl?: string; leftovers?: string[]; followup?: { items: string[]; text: string } }, premiumToken?: string): Promise<RecognitionResult> {
   void premiumToken;
   let res: Response;
   try {

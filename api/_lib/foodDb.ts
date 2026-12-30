@@ -105,6 +105,12 @@ const OFFICIAL = `(source IN ('usda_sr', 'usda_foundation', 'usda_fndds'))`;
 /** A record's brand written the way a search is ("Nestlé" → "nestle"), to tell when the search is a brand's name. */
 const BRAND = `btrim(regexp_replace(translate(lower(split_part(coalesce(brand, ''), ',', 1)), 'éèêëàâäáãåíìîïóòôöõøúùûüçñ''’', 'eeeeaaaaaaiiiioooooouuuucn'), '[^a-z0-9]+', ' ', 'g'))`;
 
+/**
+ * Names someone typed in a hurry, with a price, a pack count or a size in them ("Oreo 30/-", "Sprite 2.5", "Twix x6"):
+ * after the plainly named ones, unless the search has a number too. A percentage ("Fage 2%") belongs to the name.
+ */
+const odd = (word: string) => `(search_name ~ '[0-9](?![0-9.]*%)' AND ${word} !~ '[0-9]')`;
+
 /** How many "starts with" and "contains" matches are ranked. Fixed, so every page ranks the same set. */
 const PREFIX_POOL = 300;
 const CONTAINS_POOL = 600;
@@ -148,7 +154,7 @@ async function matches(key: string, offset: number, limit: number, run: Query, p
        FROM pool JOIN usual USING (search_name)
      )
      SELECT ${COLS} FROM ranked WHERE copy = 1
-     ORDER BY ${packaged ? `(${BRAND} = ${word}) DESC, ` : ''}(search_name LIKE $${n + 1}) DESC, is_verified DESC, (search_name || ' ' LIKE ${word} || ' %') DESC, ${packaged ? '(brand IS NULL), (serving_size_g IS NULL), ' : ''}length(search_name), id
+     ORDER BY ${packaged ? `(${BRAND} = ${word}) DESC, ` : ''}(search_name = ${word}) DESC, (search_name LIKE $${n + 1}) DESC, ${odd(word)}, is_verified DESC, (search_name || ' ' LIKE ${word} || ' %') DESC, ${packaged ? '(brand IS NULL), (serving_size_g IS NULL), ' : ''}length(search_name), id
      LIMIT $${n + 2} OFFSET $${n + 3}`,
     [...params, `${key}%`, limit, offset],
   );

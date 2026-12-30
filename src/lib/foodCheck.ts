@@ -1,4 +1,4 @@
-import type { Food } from './types';
+import type { Food } from './types.js';
 
 type Values = Pick<Food, 'per100' | 'portions'>;
 

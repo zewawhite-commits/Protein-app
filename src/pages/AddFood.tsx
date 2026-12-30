@@ -28,6 +28,7 @@ import { FoodSheet } from '@/components/FoodSheet';
 import { FoodVisual } from '@/components/FoodIcon';
 import { VoiceSheet, canUseVoice } from '@/components/VoiceSheet';
 import { SavedMealsList } from '@/components/SavedMeals';
+import { WebLookup } from '@/components/WebLookup';
 import { QuickCalories } from '@/components/QuickCalories';
 import { Segmented, Sheet, StateBadge, cx, fmt } from '@/components/ui';
 import { CookBook } from '@/components/CookBook';
@@ -133,7 +134,7 @@ export default function AddFood() {
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   // Opened from the Week Plan: go back to the same day and meal there.
   const fromPlanner = params.get('from') === 'planner';
-  const back = () => nav(fromPlanner ? `/coach?${new URLSearchParams({ view: 'plan', sub: 'week', day: date, slot: params.get('meal') ?? '' })}` : date === todayKey() ? '/' : `/?date=${date}`, fromPlanner ? { replace: true } : undefined);
+  const back = () => nav(params.get('from') === 'diary' ? `/history?date=${date}` : fromPlanner ? `/coach?${new URLSearchParams({ view: 'plan', sub: 'week', day: date, slot: params.get('meal') ?? '' })}` : date === todayKey() ? '/' : `/?date=${date}`, fromPlanner || params.get('from') === 'diary' ? { replace: true } : undefined);
   const scanUrl = `/barcode${date !== todayKey() ? `?date=${date}` : ''}`;
   const look = (v: string) => { setQ(v); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   // Foods beyond the phone's own, less anything already listed, the wrong category, or on the avoid list.
@@ -304,9 +305,10 @@ export default function AddFood() {
       {searching && (
         <div className="card mt-6 p-5">
           <p className="text-[17px] font-bold">Can’t find it?</p>
-          <p className="mt-1 text-sm text-silver">Describe it, or scan the pack.</p>
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <Link to={`/snap?mode=describe&q=${encodeURIComponent(dq)}`} className="btn-primary !h-12 text-sm">Describe it</Link>
+          <p className="mt-1 text-sm text-silver">We’ll look further, or you can add it yourself.</p>
+          <WebLookup query={dq} main={!list.length && !extra.length && !more.loading} onUse={setSelected} />
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Link to={`/snap?mode=describe&q=${encodeURIComponent(dq)}`} className="btn-ghost !h-12 text-sm">Describe it</Link>
             <Link to="/barcode" className="btn-ghost !h-12 text-sm">Scan barcode</Link>
           </div>
           <button onClick={() => setCreating(true)} className="btn-ghost mt-2 w-full !h-12 text-sm">Enter it yourself</button>

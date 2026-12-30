@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Camera, ChevronDown, Heart, ImagePlus, Minus, Plus, Trash2, Copy, ArrowLeftRight, Mic, ShoppingBasket, Layers } from 'lucide-react';
 import type { CustomFood, Food, LogEntry, Meal, Per100 } from '@/lib/types';
 import { RecipeInside } from './RecipeInside';
-import { alcoholPer100, nutrientsFor, round1, scale } from '@/lib/nutrition';
+import { nutrientsFor, round1, scale } from '@/lib/nutrition';
 import { EXTRA_KEYS } from '@/lib/nutrients';
 import { GroupedNutrientList, MACRO_COLOR, PriorityGlance, usePriorityNutrients } from './Nutrients';
 import { useFullProduct } from '@/lib/productDetails';
@@ -26,8 +26,7 @@ import { handOver } from '@/lib/plateDraft';
 import { foodAllergens } from '@/lib/allergens';
 import { useAvoid } from './Allergy';
 import { deletePhoto, savePhoto } from '@/lib/photos';
-import { useFoodDb, usePhotoUrl, useDay } from '@/lib/hooks';
-import { dailyTargets } from '@/lib/energy';
+import { useFoodDb, usePhotoUrl, useDay, useDayTargets } from '@/lib/hooks';
 import { useStore } from '@/store/useStore';
 import { boneInQuery, foodHistory, gramsFor, lastAmount, parseAmount } from '@/lib/describe';
 import { poultryVariants, weighGuide } from '@/lib/variants';
@@ -173,7 +172,6 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
     return { title, text, to: `/meal?dish=${encodeURIComponent(food.id)}${g > 0 ? `&g=${Math.round(g * 10) / 10}` : ''}${names.length ? '&open=1' : ''}${q}` };
   }, [db, food, entry, date, meal, g, preset]); // eslint-disable-line react-hooks/exhaustive-deps
   const alt = useMemo(() => (db ? counterparts(food, db.foods) : []), [db, food]);
-  const alcohol = alcoholPer100(food.name, food.per100, food.category);
   // Measured "weighed with bone" record for meat and fish, so a bone-in weight isn't counted as all meat.
   const boneIn = useMemo(() => (db ? boneInFood(food, boneInQuery(food.name)) : null), [db, food]);
   const avoid = useAvoid();
@@ -504,7 +502,6 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           ))}
         </div>
         {split && <p className="mt-2 text-center text-[13px] text-dim">“% kcal” is how much of this food’s calories come from each — not your daily goal.</p>}
-        {alcohol != null && <p className="mt-2 rounded-2xl bg-raised px-3 py-2 text-center text-[13px] text-silver"><b className="num text-ink">{fmt((alcohol * g) / 100, 1)} g alcohol</b> · about {fmt((alcohol * 7 * g) / 100)} kcal of this. Worked out from the calories (7 kcal per gram); the food tables don’t list it.</p>}
         <DayWithThis add={n} date={date} entry={entry} />
         {!showMore && <PriorityGlance priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((k) => [k, scale(per100[k] ?? null, g)]))} />}
         <button onClick={() => setShowMore((s) => !s)} className="mt-3 flex w-full items-center justify-center gap-1 text-xs font-semibold text-accent">
@@ -760,8 +757,7 @@ function SayAmount({ food, onGrams }: { food: Food; onGrams: (g: number, how: st
 /** Today's totals with this food added: eaten so far + this, against each daily target. */
 function DayWithThis({ add, date, entry }: { add: { kcal: number | null; protein: number; carbs: number | null; fat: number | null }; date: string; entry?: LogEntry }) {
   const day = useDay(date);
-  const profile = useStore((s) => s.profile);
-  const t = profile ? dailyTargets(profile, day.goal) : null;
+  const t = useDayTargets(date, day.goal);
   if (!t) return null;
   const minus = entry ? nutrientsFor(entry.food.per100, entry.grams) : null;
   const rows: [string, number, number | undefined, string][] = [

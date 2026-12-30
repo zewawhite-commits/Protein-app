@@ -1,3 +1,4 @@
+import { targetsFor } from '@/lib/dayTargets';
 import { useEffect, useMemo, useState } from 'react';
 import { loadAllFoods, loadFoodDb, type FoodDb } from './foods';
 import { getPhoto } from './photos';
@@ -61,6 +62,12 @@ export function useDay(date: string) {
     const list = entries.filter((e) => e.date === date).sort((a, b) => a.loggedAt - b.loggedAt);
     return { entries: list, totals: sumEntries(list), goal: goalOn(date, goalHistory, profile) };
   }, [entries, goalHistory, profile, date]);
+}
+
+/** The day's targets, with the person's own exercise and training-day settings. */
+export function useDayTargets(date: string, proteinGoal: number) {
+  const profile = useStore((s) => s.profile), settings = useStore((s) => s.settings), exercises = useStore((s) => s.exercises);
+  return useMemo(() => targetsFor(date, { profile, settings, exercises }, proteinGoal), [profile, settings, exercises, date, proteinGoal]);
 }
 
 /** Apply the theme setting to <html data-theme>. */

@@ -26,9 +26,15 @@ export function restingKcal(p: { bodyWeightKg: number; heightCm: number; age: nu
   return base + (p.sex === 'male' ? 5 : p.sex === 'female' ? -161 : -78);
 }
 
+/**
+ * No calorie deficit is worked out in pregnancy, when breastfeeding, or under 18 (still growing): losing weight then
+ * is something to plan with a doctor. Someone can still type their own number.
+ */
+export const noDeficit = (p: Pick<Profile, 'pregnant' | 'age'>): boolean => !!p.pregnant || (!!p.age && p.age < 18);
+
 /** Calorie direction from the goals: fat loss wins over muscle gain when both are picked. */
-export function calorieAdjust(goals: FitnessGoal[], pregnant?: boolean): number {
-  if (pregnant) return 1; // no deficit in pregnancy / breastfeeding
+export function calorieAdjust(goals: FitnessGoal[], safe?: boolean): number {
+  if (safe) return goals.includes('muscle') && !goals.includes('fatloss') ? 1.1 : 1;
   if (goals.includes('fatloss')) return 0.8;
   if (goals.includes('muscle')) return 1.1;
   return 1;
@@ -49,9 +55,9 @@ export function estimateKcal(p: Profile): number | null {
   if (!tdee || !p.bodyWeightKg) return null;
   const goals = p.goals?.length ? p.goals : p.goal ? [p.goal] : [];
   const floor = p.sex === 'male' ? 1500 : 1200;
-  let kcal = tdee * calorieAdjust(goals, p.pregnant);
+  let kcal = tdee * (p.pregnant ? 1 : calorieAdjust(goals, noDeficit(p)));
   // With a goal weight and pace, the daily change follows the chosen pace instead.
-  if (p.goalWeightKg && p.paceKgPerWeek && !p.pregnant && Math.abs(p.goalWeightKg - p.bodyWeightKg) >= 0.5) {
+  if (p.goalWeightKg && p.paceKgPerWeek && !p.pregnant && !(noDeficit(p) && p.goalWeightKg < p.bodyWeightKg) && Math.abs(p.goalWeightKg - p.bodyWeightKg) >= 0.5) {
     const dir = p.goalWeightKg < p.bodyWeightKg ? -1 : 1;
     kcal = tdee + (dir * p.paceKgPerWeek * KCAL_PER_KG) / 7;
   }
@@ -63,6 +69,19 @@ export function weeksToGoal(p: Pick<Profile, 'bodyWeightKg' | 'goalWeightKg' | '
   if (!p.bodyWeightKg || !p.goalWeightKg || !p.paceKgPerWeek) return null;
   const diff = Math.abs(p.goalWeightKg - p.bodyWeightKg);
   return diff < 0.5 ? null : Math.ceil(diff / p.paceKgPerWeek);
+}
+
+/**
+ * The pace the daily calories really give (kg a week). Calories never go below the safe floor, so for a smaller
+ * person a "fast" pace can be more than the plan delivers: the date shown has to use this one.
+ */
+export function realPace(p: Profile): number | null {
+  const tdee = maintenanceKcal(p), kcal = calorieGoal(p)?.kcal;
+  if (!tdee || !kcal || !p.bodyWeightKg || !p.goalWeightKg || !p.paceKgPerWeek) return p.paceKgPerWeek ?? null;
+  const dir = p.goalWeightKg < p.bodyWeightKg ? -1 : 1;
+  const given = (dir * (kcal - tdee) * 7) / KCAL_PER_KG;
+  // Rounding to 10 kcal moves the pace a hair: the chosen one stands then.
+  return Math.abs(given - p.paceKgPerWeek) < 0.02 ? p.paceKgPerWeek : Math.max(0, given);
 }
 
 export function calorieGoal(p: Profile): { kcal: number; estimated: boolean } | null {
@@ -124,8 +143,8 @@ export function measuredBurn(
 export function targetFromBurn(p: Profile, burn: number): number {
   const floor = p.sex === 'male' ? 1500 : 1200;
   const goals = p.goals?.length ? p.goals : p.goal ? [p.goal] : [];
-  let kcal = burn * calorieAdjust(goals, p.pregnant);
-  if (p.goalWeightKg && p.bodyWeightKg && p.paceKgPerWeek && !p.pregnant && Math.abs(p.goalWeightKg - p.bodyWeightKg) >= 0.5) {
+  let kcal = burn * (p.pregnant ? 1 : calorieAdjust(goals, noDeficit(p)));
+  if (p.goalWeightKg && p.bodyWeightKg && p.paceKgPerWeek && !p.pregnant && !(noDeficit(p) && p.goalWeightKg < p.bodyWeightKg) && Math.abs(p.goalWeightKg - p.bodyWeightKg) >= 0.5) {
     kcal = burn + ((p.goalWeightKg < p.bodyWeightKg ? -1 : 1) * p.paceKgPerWeek * KCAL_PER_KG) / 7;
   }
   return Math.round(Math.max(floor, kcal) / 10) * 10;
