@@ -15,6 +15,10 @@ export function closeMatch(query: string, names: string[]): boolean {
   return names.some((n) => { const t = norm(n); return words.every((w) => t.includes(w.replace(/s$/, ''))); });
 }
 
+/** Products whose own name also turns up in dishes: "nutella" means the jar, before Nutella toast. */
+const PRODUCT_NAME = /^(nutella|oreos?|pringles|doritos|cheetos|lay'?s|kit ?kats?|snickers|twix|bounty|toblerone|ferrero( rocher)?|kinder( bueno)?|milka|cadbury|lindt|skittles|haribo|m&m'?s|cheerios|weetabix|philadelphia|babybel|maggi|biscoff|lotus biscoff|quorn|huel|ritz|tuc|magnum|chobani|activia|yakult|coca[- ]?cola|coke|pepsi|fanta|sprite|red bull|monster)$/i;
+export const isProductName = (query: string): boolean => PRODUCT_NAME.test(query.trim().replace(/’/g, "'"));
+
 export interface MoreFoods { foods: Food[]; loading: boolean; error: boolean; offline: boolean; hasMore: boolean; more: () => void; retry: () => void }
 
 /**

@@ -20,6 +20,7 @@ import { clearSearchHistory, findPlaces, forgetSearch, parseSearch, rememberSear
 import { SR, type Recognizer } from '@/components/VoiceSheet';
 import { FoodSheet } from '@/components/FoodSheet';
 import { WorldProducts } from './AddFood';
+import { isProductName } from '@/lib/useMoreFoods';
 import { FoodVisual } from '@/components/FoodIcon';
 import { Sheet, cx, fmt } from '@/components/ui';
 import { toast } from '@/components/fx';
@@ -202,6 +203,11 @@ export default function SearchPage() {
   const places = useMemo(() => findPlaces(q), [q]);
   const canCompare = tab === 'foods' || tab === 'ingredients';
 
+  // "Nutella" is the jar: the product goes above dishes made with it.
+  const productFirst = isProductName(parsed.query || q);
+  const products = results && (tab === 'all' || tab === 'foods') && (
+    <div data-testid="search-online"><WorldProducts query={(parsed.query || q).trim()} onPick={(f) => openFood(f)} have={results.foods} /></div>
+  );
   return (
     <div className="mx-auto max-w-lg animate-fade-up px-5 pb-32" data-testid="universal-search">
       <header className="pt-safe sticky top-0 z-20 -mx-5 bg-bg/95 px-5 pb-2 pt-3 backdrop-blur">
@@ -240,6 +246,7 @@ export default function SearchPage() {
           )}
           <ActionCard parsed={parsed} foods={results.foods} custom={custom} onFood={openFood} onGrocery={toGrocery} dish={results.dishIngredients} />
 
+          {productFirst && products}
           {(tab === 'all' || tab === 'foods') && results.foods.length > 0 && (
             <Section title="Foods" more={tab === 'all' && results.foods.length > 5 ? () => setTab('foods') : undefined}>
               {results.foods.slice(0, tab === 'all' ? 5 : 60).map((f) => (
@@ -282,9 +289,7 @@ export default function SearchPage() {
               {(['foods', 'recipes', 'ingredients', 'mine'] as const).filter((t) => t !== tab && counts![t] > 0).map((t, i) => <span key={t}>{i ? ' · ' : 'See '}<button onClick={() => setTab(t)} className="font-semibold text-accent">{TABS.find(([x]) => x === t)![1]} ({counts![t]})</button></span>)}
             </p>
           )}
-          {(tab === 'all' || tab === 'foods') && (
-            <div data-testid="search-online"><WorldProducts query={(parsed.query || q).trim()} onPick={(f) => openFood(f)} have={results.foods} /></div>
-          )}
+          {!productFirst && products}
           {total === 0 && !parsed.action && <NoMatch q={text} />}
           {total === 0 && parsed.action && (parsed.action.kind === 'have' || parsed.action.kind === 'pantry') && <p className="card p-4 text-[14px] text-silver">{parsed.action.kind === 'pantry' && !pantry.length ? <>Your pantry is empty. <Link to="/grocery?pantry=1" className="font-semibold text-accent">Add what you keep at home</Link>.</> : 'No recipes use those ingredients yet.'}</p>}
         </div>

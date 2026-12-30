@@ -13,7 +13,7 @@ import { useAllFoods, useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks'
 import { servingText, usualServing } from '@/lib/usualServing';
 import { splitName, groupDuplicates, hasCoreNutrition, productName } from '@/lib/foods';
 import { inEnglish } from '@/lib/foodWords';
-import { closeMatch, tooShort, useMoreFoods, type MoreFoods } from '@/lib/useMoreFoods';
+import { closeMatch, isProductName, tooShort, useMoreFoods, type MoreFoods } from '@/lib/useMoreFoods';
 import { foodKind, KIND_NAME, type FoodKind } from '@/lib/foodKind';
 import { BrandPicks, CategoryCards, DishPicks, SimpleFoods } from '@/components/FoodCategories';
 import { plateParts } from '@/lib/plate';
@@ -139,7 +139,7 @@ export default function AddFood() {
   const listed = new Set(results.map((f) => f.id));
   const extra = distinct(more.foods).filter((f) => !listed.has(f.id) && (!kind || foodKind(f) === kind) && (showAllergens || !hitsAvoid(f)) && (plantOnly === 'all' || showHidden || fitsDiet(f, plantOnly)));
   // Nothing on the phone is really what was typed ("oreo", a dish in its own language): the better matches go first.
-  const found = closeMatch(sq, results.filter((f) => foodKind(f) !== 'brand' && !/^Mc|restaurant|fast food/i.test(`${f.name} ${f.category}`)).slice(0, 12).map((f) => f.name));
+  const found = !isProductName(sq) && closeMatch(sq, results.filter((f) => foodKind(f) !== 'brand' && !/^Mc|restaurant|fast food/i.test(`${f.name} ${f.category}`)).slice(0, 12).map((f) => f.name));
   const moreFirst = searching && !found && (more.loading || closeMatch(dq, extra.map((f) => f.name)));
   const moreList = searching && <MoreResults foods={extra} state={more} kind={kind} empty={!list.length} onPick={setSelected} />;
   const snapUrl = `/snap${date !== todayKey() ? `?date=${date}` : ''}`;
