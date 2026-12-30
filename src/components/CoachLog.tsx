@@ -7,13 +7,13 @@ import { gramsFor, parseSaid } from '@/lib/describe';
 import { servingOf } from '@/lib/plantProtein';
 import { addDays, todayKey } from '@/lib/dates';
 import { MEAL_LABELS, useMealOptions } from '@/lib/meals';
-import { AddMealChip } from './AddMeal';
+import { MealPicker } from './MealPicker';
 import type { Food, Meal } from '@/lib/types';
 import { Link, useNavigate } from 'react-router-dom';
 import { withoutParts } from '@/lib/plates';
 import { handOver } from '@/lib/plateDraft';
 import { dishForWithout, withoutNote } from '@/lib/without';
-import { cx, fmt } from './ui';
+import { fmt } from './ui';
 import { haptic, tappedTwice, toast } from './fx';
 
 /** "I ate two eggs and toast", "log 200 g rice for lunch", "add chicken to tomorrow's dinner". */
@@ -92,7 +92,7 @@ export function CoachLogCard({ text }: { text: string }) {
           </li>
         ))}
       </ul>
-      <div className="mt-2 flex flex-wrap gap-1.5">{meals.map((m) => <button key={m.value} onClick={() => setMeal(m.value)} aria-pressed={meal === m.value} className={cx('chip !h-9 !px-3 text-[13px]', meal === m.value && 'chip-on')}>{m.label}</button>)}<AddMealChip onAdded={setMeal} className="chip !h-9 !px-3 text-[13px]" /></div>
+      <div className="mt-2"><MealPicker value={meal} onChange={(m) => setMeal(m)} options={meals} /></div>
       <p className="num mt-2 text-[13px] text-silver">{fmt(kcal)} kcal · {fmt(protein)} g protein · numbers from the food database</p>
       {ok.length > 0 && <Link to="/meal" onClick={(e) => { e.preventDefault(); nav(handOver(foods, { date: !plan && date > todayKey() ? todayKey() : date, meal, plan })); }} className="mt-1 flex min-h-11 items-center text-[14px] font-semibold text-accent" data-testid="coach-plate">Change what’s in it</Link>}
       <div className="mt-2 grid grid-cols-2 gap-2">

@@ -11,7 +11,7 @@ import { searchInOrder } from '@/lib/searchOrder';
 import { foodAllergens } from '@/lib/allergens';
 import { fitsDiet } from '@/lib/goals';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
-import { AddMealChip } from '@/components/AddMeal';
+import { MealPicker } from '@/components/MealPicker';
 import { MEAL_LABELS, isMeal, mealLabel, useMealOptions } from '@/lib/meals';
 import { EXTRA_KEYS } from '@/lib/nutrients';
 import { addOnce, alternativesTo, amountText, chooseMeat, cookedName, cookingWays, dishSearches, estimateParts, everydayName, foodItem, ingredientParts, meatChoices, meatKind, meatPart, nudge, partFood, partItem, plateFor, plateTotals, resize, sameDish, scaleItems, splitItem, unitFor, versionsOf, type PlateItem, type PlateSize } from '@/lib/plates';
@@ -484,10 +484,7 @@ export default function MealBuilder() {
 
       <Sheet open={finishing} onClose={() => setFinishing(false)} title={plateName}>
         <div className="space-y-4 pb-2" data-testid="plate-finish">
-          <div>
-            <p className="label">Which meal?</p>
-            <div className="flex flex-wrap gap-1.5">{mealOptions.map((m) => <button key={m.value} onClick={() => setMeal(m.value)} aria-pressed={meal === m.value} className={cx('chip !h-11 text-[14px]', meal === m.value && 'chip-on')}>{m.label}</button>)}<AddMealChip onAdded={setMeal} className="chip !h-11 text-[14px]" /></div>
-          </div>
+          <MealPicker value={meal} onChange={(m) => setMeal(m)} options={mealOptions} />
           <div>
             <p className="label">Day</p>
             <div className="no-scrollbar -mx-5 -my-1 flex gap-2 overflow-x-auto px-5 py-1">

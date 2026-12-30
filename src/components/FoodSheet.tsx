@@ -2,7 +2,7 @@ import { isNigerian, mayOffer } from '@/lib/tastes';
 import { makeItem } from '@/lib/grocery';
 import { doubtful } from '@/lib/foodCheck';
 import { useAddToGrocery } from './grocery/AddToGrocery';
-import { densityOf, measuresFor, groupOf, unitName, GROUP_NAMES, WEIGHT_BY_GROUP, parseQty, fmtQty } from '@/lib/units';
+import { densityOf, measuresFor, groupOf, unitName, WEIGHT_BY_GROUP, parseQty, fmtQty } from '@/lib/units';
 import { VeganCheck } from './VeganCheck';
 import { CreateFood } from './CreateFood';
 import { NO_MEAL, mealTime, useMealOptions } from '@/lib/meals';
@@ -10,8 +10,8 @@ import { MealPicker } from './MealPicker';
 import { rememberMeal } from '@/lib/meals';
 import { aiHeaders } from '@/lib/premium';
 import { Link, useNavigate } from 'react-router-dom';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, ChevronDown, Heart, ImagePlus, Minus, Plus, Trash2, Copy, ArrowLeftRight, Scale, Mic, ShoppingBasket, Layers } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Camera, ChevronDown, Heart, ImagePlus, Minus, Plus, Trash2, Copy, ArrowLeftRight, Mic, ShoppingBasket, Layers } from 'lucide-react';
 import type { CustomFood, Food, LogEntry, Meal, Per100 } from '@/lib/types';
 import { RecipeInside } from './RecipeInside';
 import { alcoholPer100, nutrientsFor, round1, scale } from '@/lib/nutrition';
@@ -35,9 +35,9 @@ import { standardRecipe } from '@/lib/recipe';
 import { AllergyBanner } from './Allergy';
 import { ironRich, isHaem } from '@/lib/iron';
 import { fromKey, relativeDay, todayKey } from '@/lib/dates';
-import { Ring, Segmented, Sheet, StateBadge, cx, fmt } from './ui';
+import { Segmented, Sheet, StateBadge, cx, fmt } from './ui';
 import { FoodVisual } from './FoodIcon';
-import { CountUp, haptic, tappedTwice, toast } from './fx';
+import { haptic, tappedTwice, toast } from './fx';
 
 
 interface Props {
@@ -127,6 +127,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   const [busy, setBusy] = useState(false);
   const [showSource, setShowSource] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  const [sizing, setSizing] = useState(false);
   const priority = usePriorityNutrients();
   const photoUrl = usePhotoUrl(photoId);
   const camRef = useRef<HTMLInputElement>(null);
@@ -300,6 +301,17 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   const variants = useMemo(() => poultryVariants(food, allFoods()), [food, db]); // eslint-disable-line react-hooks/exhaustive-deps
   const weighHint = food.state === 'cooked' ? 'Weigh after cooking' : food.state === 'dry' ? 'Weigh dry, before cooking' : food.state === 'raw' ? 'Weigh raw, before cooking' : null;
 
+  const quality = dataQuality(food);
+  const prepSwitch = alt.length > 0 && onSwitchFood && !entry && (
+    <>
+          {(food.state === 'raw' || food.state === 'cooked' || food.state === 'dry') && (
+            <div className="mb-3 flex items-center justify-between gap-3 px-1">
+              <span className="text-[14px] font-semibold">Preparation</span>
+              <Segmented<string> value={food.state} onChange={(v) => { const a = alt.find((x) => x.state === v); if (a) { haptic(); onSwitchFood(a); } }} options={[...new Set([food.state, ...alt.map((a) => a.state)])].filter((st) => st === 'raw' || st === 'cooked' || st === 'dry').map((st) => ({ value: st, label: st === 'raw' ? 'Raw' : st === 'cooked' ? 'Cooked' : 'Dry' }))} />
+            </div>
+          )}
+    </>
+  );
   return (
     <div className="space-y-4">
       {/* Food */}
@@ -324,8 +336,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           <p className="num text-[28px] font-extrabold leading-none">{n.kcal == null ? '—' : fmt(n.kcal)}<span className="ml-1 text-[15px] font-semibold text-silver">kcal</span></p>
           <p className="num text-[13px] font-medium text-silver">for {fmt(g)} g</p>
         </div>
-        <p className="mt-2 text-[12px] font-bold uppercase tracking-wide text-silver">Macros</p>
-        <div className="mt-1 flex gap-3 text-[14px]">
+        <div className="mt-2 flex gap-3 text-[14px]">
           {([['Protein', n.protein, 'protein'], ['Carbs', n.carbs, 'carbs'], ['Fat', n.fat, 'fat']] as const).map(([l, v, c]) => (
             <span key={l} className="flex items-center gap-1.5"><span className={cx('h-2 w-2 rounded-full', MACRO_COLOR[c])} /><b className="num">{v == null ? '—' : fmt(v, v < 10 ? 1 : 0)} g</b><span className="text-silver">{l.toLowerCase()}</span></span>
           ))}
@@ -352,23 +363,11 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
             )}
           </div>
         )}
-        {!entry && food.source !== 'recipe' && (
-          <p className="mb-3 text-center text-[14px] font-medium text-silver">{weighGuide(food.name)}</p>
-        )}
         {!entry && onSwitchFood && boneIn && (
           <button onClick={() => { haptic(); onSwitchFood(boneIn); }} className="mx-auto -mt-1 mb-3 block text-center text-[13px] font-semibold text-accent">Weighed it with the bones? Use the bone-in values</button>
         )}
-        {weighHint && !entry && (
-          <div className="mb-4 flex items-center justify-center gap-2">
-            <StateBadge state={food.state} />
-            <span className="flex items-center gap-1.5 text-[14px] font-semibold text-silver"><Scale size={14} /> {weighHint}</span>
-          </div>
-        )}
+        {prepSwitch}
         {/* 1. Pick a unit: only the ones that fit this kind of food, then weight. */}
-        <div className="mb-1 flex items-center justify-between gap-3 px-1">
-          <span className="text-[14px] font-semibold">Measure in</span>
-          <span className="text-right text-[13px] text-dim">{GROUP_NAMES[groupOf(food)]}</span>
-        </div>
         <div className="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 no-scrollbar" role="radiogroup" aria-label="Unit">
           {weightChip(weightUnits[0])}
           {unitKeys.map(([k, idx]) => {
@@ -395,7 +394,6 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
               </div>
             )}
             {/* 3. How many. */}
-            <p className="mb-1 text-center text-[14px] font-semibold">How much did you eat?</p>
             <div className="flex items-center gap-3">
               <button onClick={() => applyCount(fmtQty(Math.max(0, qty - (qty > 1 ? 1 : qty > 0.5 ? 0.5 : 0.25))))} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-raised" aria-label="One less"><Minus size={20} strokeWidth={2.6} /></button>
               <label className="flex flex-1 items-baseline justify-center gap-2">
@@ -407,14 +405,10 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
             <div className="-mx-1 mt-2 flex justify-center gap-1.5">
               {['¼', '½', '1', '1½', '2', '3'].map((c) => <button key={c} onClick={() => { haptic(); applyCount(c); }} className={cx('chip !h-8 !px-3 text-[13px]', Math.abs(qty - parseQty(c)) < 0.001 && count !== '' && 'chip-on')}>{c}</button>)}
             </div>
-            <p className="num mt-3 text-center text-[15px] font-bold">= {fmt(g)} g</p>
-            <p className={cx('mx-auto mt-1 w-fit rounded-full px-2.5 py-0.5 text-center text-[13px] font-semibold', portion === ownPortion ? 'bg-raised text-silver' : portion.verified ? 'bg-accent/10 text-accent' : 'bg-warn/15 text-warn')}>
-              {portion === ownPortion ? 'Your own size' : portion.verified ? `Verified: ${fmt(portion.grams)} g each, from the food record` : `Estimated: about ${fmt(portion.grams)} g each. Weigh it or set your size`}
-            </p>
-            <label className="mx-auto mt-2 flex w-fit items-center gap-2 text-[13px] text-silver">Your own size<input inputMode="decimal" value={ownSize} onChange={(e) => { const v = e.target.value.replace(/[^\d.,]/g, ''); setOwnSize(v); const n2 = Number(v.replace(',', '.')); if (n2 > 0) { setPortionIdx(-1); setGrams(toUnit((qty || 1) * n2, unit)); } else setPortionIdx(0); }} className="field !h-9 !w-20 !px-2 text-center" aria-label="Your serving size in grams" placeholder="g" />g each</label>
+            {portion !== ownPortion && !portion.verified && <p className="mt-3 text-center text-[13px] font-medium text-warn">About {fmt(portion.grams)} g each (estimate)</p>}
+            {(sizing || portion === ownPortion) && <label className="mx-auto mt-3 flex w-fit items-center gap-2 text-[13px] text-silver">My size<input inputMode="decimal" value={ownSize} onChange={(e) => { const v = e.target.value.replace(/[^\d.,]/g, ''); setOwnSize(v); const n2 = Number(v.replace(',', '.')); if (n2 > 0) { setPortionIdx(-1); setGrams(toUnit((qty || 1) * n2, unit)); } else setPortionIdx(0); }} className="field !h-9 !w-20 !px-2 text-center" aria-label="Your serving size in grams" placeholder="g" />g each</label>}
           </>
         ) : !byCount && (<>
-        <p className="mb-1 text-center text-[14px] font-semibold">How much did you eat?</p>
         <div className="flex items-center gap-3">
           <button onClick={() => bump(-5)} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-raised" aria-label="Less"><Minus size={20} strokeWidth={2.6} /></button>
           <label className="flex flex-1 items-baseline justify-center">
@@ -435,6 +429,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           </label>
           <button onClick={() => bump(5)} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-raised" aria-label="More"><Plus size={20} strokeWidth={2.6} /></button>
         </div>
+        {!entry && food.source !== 'recipe' && <p className="mt-3 text-center text-[13px] text-silver">{[!prepSwitch && weighHint && `${weighHint}.`, weighGuide(food.name)].filter(Boolean).join(' ')}</p>}
         {unit !== 'g' && g > 0 && <p className="num mt-2 text-center text-[13px] text-silver">= {fmt(g)} g{unit === 'ml' || unit === 'L' ? ` (1 ml ≈ ${DENSITY_NOW} g)` : ''}</p>}
         <div className="-mx-1 mt-3 flex justify-center gap-1.5">
           {(unit === 'oz' ? [1, 3, 4, 6] : unit === 'ml' ? [100, 250, 330, 500] : unit === 'L' ? [0.5, 1, 1.5, 2] : unit === 'kg' ? [0.25, 0.5, 1] : unit === 'lb' ? [0.25, 0.5, 1] : [50, 100, 150, 200]).map((v) => (
@@ -442,111 +437,61 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           ))}
         </div>
         </>)}
-        {/* Already have this food and want to add something to it (oats + banana + honey). */}
-        {!entry && (
-          <Link to={food.source === 'recipe' && standardRecipe(food.sourceNote) ? `/recipe?from=${encodeURIComponent(food.id)}` : `/recipe?with=${encodeURIComponent(food.id)}&g=${Math.round(g) || 100}${byCount && portion && portion !== ownPortion && count ? `&u=${encodeURIComponent(portion.label)}&n=${encodeURIComponent(count)}` : ''}`} onClick={onClose} className="mx-auto mt-4 flex w-fit items-center gap-1.5 rounded-full bg-raised px-4 py-2 text-[14px] font-semibold">
-            <Plus size={16} strokeWidth={2.6} /> Add something to it
-          </Link>
-        )}
         {/* Shortcuts that work whichever unit you picked. */}
-        <div className="-mx-5 mt-4 flex justify-center gap-2 overflow-x-auto px-5 no-scrollbar">
+        <div className="-mx-5 mt-4 flex justify-center gap-2 overflow-x-auto px-5 no-scrollbar empty:hidden">
           {!!preset?.aiEstimate && !entry && (
             <button onClick={() => { haptic(); setByCount(false); setUnitState('g'); setGrams(String(preset.aiEstimate)); }} className="chip shrink-0 border border-dashed border-accent !bg-accent/10 !text-accent" title="A rough guess from your photo — weigh for accuracy">
               AI estimate ~{preset.aiEstimate}g
             </button>
           )}
           <SayAmount food={food} onGrams={(v) => { setByCount(false); setG(v); }} />
+          {byCount && portion && portion !== ownPortion && !sizing && <button onClick={() => { haptic(); setSizing(true); }} className="chip shrink-0">My size</button>}
           {!!usual && (
             <button onClick={() => { haptic(); setByCount(false); setG(usual); }} className={cx('chip shrink-0', !byCount && Math.round(g) === Math.round(usual) && 'chip-on')} title="The amount you logged last time">
               Last time {fmt(usual)}g
             </button>
           )}
         </div>
-        {history.last && (
-          <p className="mt-3 text-center text-[13px] text-silver" data-testid="food-history">
-            {history.times > 0 ? `You’ve had this ${history.times === 1 ? 'once' : `${history.times} times`} in the last 30 days · ` : ''}last on {relativeDay(history.last)}
-          </p>
-        )}
       </div>
-
-      {(food.source === 'off' || food.source === 'usda-branded' || food.label) && <VeganCheck food={food} onSwitchFood={entry ? undefined : onSwitchFood} />}
-
-      {versions.length > 0 && onSwitchFood && !entry && (
-        <div data-testid="dish-versions">
-          <p className="mb-2 px-1 text-[14px] font-medium text-silver">Other versions of this dish (per 100 g):</p>
-          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 no-scrollbar">
-            {versions.map((a) => {
-              const dp = a.per100.protein - food.per100.protein, dk = (a.per100.kcal ?? 0) - (food.per100.kcal ?? 0);
-              return (
-                <button key={a.id} onClick={() => { haptic(); onSwitchFood(a); }} className="chip shrink-0 !bg-surface !text-ink" style={{ boxShadow: 'var(--shadow)' }}>
-                  <span className="max-w-[12rem] truncate">{splitName(a.name).title}</span>
-                  <span className="num text-[13px] text-silver">{dp >= 0 ? '+' : ''}{fmt(dp, 1)}g protein · {dk >= 0 ? '+' : ''}{fmt(dk)} kcal</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {similar.length > 0 && onSwitchFood && !entry && (
-        <div>
-          <p className="mb-2 px-1 text-[14px] font-medium text-silver">Other high-protein options (nutrition differs — check each):</p>
-          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 no-scrollbar">
-            {similar.map((a) => (
-              <button key={a.id} onClick={() => { haptic(); onSwitchFood(a); }} className="chip shrink-0 !bg-surface !text-ink" style={{ boxShadow: 'var(--shadow)' }}>
-                <span className="max-w-[12rem] truncate">{splitName(a.name).title}</span>
-                <span className="num text-[13px] text-silver">{fmt(a.per100.protein, 0)}g protein · {a.per100.kcal != null ? `${fmt(a.per100.kcal)} kcal` : '– kcal'} /100 g</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Switch raw/cooked */}
-      {alt.length > 0 && onSwitchFood && !entry && (
-        <div>
-          {(food.state === 'raw' || food.state === 'cooked' || food.state === 'dry') && (
-            <div className="mb-3 flex items-center justify-between gap-3 px-1">
-              <span className="text-[14px] font-semibold">Preparation</span>
-              <Segmented<string> value={food.state} onChange={(v) => { const a = alt.find((x) => x.state === v); if (a) { haptic(); onSwitchFood(a); } }} options={[...new Set([food.state, ...alt.map((a) => a.state)])].filter((st) => st === 'raw' || st === 'cooked' || st === 'dry').map((st) => ({ value: st, label: st === 'raw' ? 'Raw' : st === 'cooked' ? 'Cooked' : 'Dry' }))} />
-            </div>
-          )}
-          <p className="mb-2 flex items-center gap-1.5 px-1 text-[14px] font-medium text-silver">
-            <ArrowLeftRight size={14} /> Weighed it {food.state === 'cooked' ? 'before cooking' : 'after cooking'}? Pick the matching record:
-          </p>
-          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 no-scrollbar">
-            {alt.slice(0, 4).map((a) => (
-              <button key={a.id} onClick={() => { haptic(); onSwitchFood(a); }} className="chip shrink-0 !bg-surface !text-ink" style={{ boxShadow: 'var(--shadow)' }}>
-                <StateBadge state={a.state} />
-                <span className="max-w-[12rem] truncate">{prettyDiff(food.name, a.name)}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       <AllergyBanner food={food} className="mb-3" />
       <IronNote food={food} />
-      {/* Result */}
-      <div className="card p-5">
-        <div className="flex items-center gap-4">
-          <div className="min-w-0 flex-1">
-            <p className="num text-[34px] font-bold leading-none">{n.kcal == null ? '—' : <CountUp value={n.kcal} duration={300} />}<span className="text-lg text-silver"> kcal</span></p>
-            <p className="mt-1 text-[14px] font-medium text-silver">in {fmt(g)} g</p>
-            {split && (
-              <div className="mt-2 flex h-2 w-full max-w-[180px] overflow-hidden rounded-full bg-raised" aria-label="Where the calories come from">
-                {(['carbs', 'fat', 'protein'] as const).map((k) => <span key={k} className={MACRO_COLOR[k]} style={{ width: `${split[k] * 100}%` }} />)}
-              </div>
-            )}
-          </div>
-          <div className="flex flex-col items-center">
-            <Ring value={day.goal ? after / day.goal : 0} size={58} stroke={6} color="accent" track="raised">
-              <span className="num text-[13px] font-bold">{day.goal ? fmt(Math.min(999, (after / day.goal) * 100)) : 0}%</span>
-            </Ring>
-            <span className="mt-1 text-center text-[13px] font-medium leading-tight text-silver">today’s protein{g > 0 ? ' with this' : ' so far'}</span>
-          </div>
+      {/* Photo */}
+      {photoUrl && (
+        <div className="relative overflow-hidden rounded-3xl">
+          <img src={photoUrl} alt="Food" className="h-44 w-full object-cover" />
+          <button onClick={removePhoto} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/60 text-white backdrop-blur" aria-label="Remove photo">
+            <Trash2 size={16} />
+          </button>
         </div>
-        <p className="mt-4 text-[13px] font-bold uppercase tracking-wide text-silver">Macros</p>
+      )}
+      <div className="card divide-y divide-line overflow-hidden" data-testid="meal-picker">
+        <MealPicker className="" value={meal} onChange={(m, t) => { setMeal(m); if (t) setTime(t); else if (!time) setTime(mealTime(m) ?? ''); }} options={mealChoices} />
+      <label className="flex items-center justify-between gap-3 min-h-[52px] px-4 text-[15px]" data-testid="time-row">
+        <span className="font-semibold">Time</span>
+        <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="bg-transparent text-right font-semibold outline-none" aria-label="Time eaten" />
+      </label>
+      {!entry && (
+        <label className="flex items-center justify-between gap-3 min-h-[52px] px-4 text-[15px]" data-testid="log-date">
+          <span className="font-semibold">Day {date > todayKey() && <span className="font-normal text-dim">(planned, counts once eaten)</span>}</span>
+          <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="bg-transparent text-right font-semibold outline-none" aria-label="Day to add this food" />
+        </label>
+      )}
+      {entry && (
+        <label className="flex items-center justify-between gap-3 min-h-[52px] px-4 text-[15px]">
+          <span className="font-semibold">Day</span>
+          <input type="date" max={todayKey()} value={moveTo || entry.date} onChange={(e) => setMoveTo(e.target.value)} className="bg-transparent text-right font-semibold outline-none" aria-label="Day this food was eaten" />
+        </label>
+      )}
+      </div>
+      {inside && (
+        <Link to={inside.to} onClick={(e) => { if (inside.hand) { e.preventDefault(); nav(inside.hand()); } onClose(); }} className="flex min-h-12 items-center gap-3 rounded-2xl bg-accent/10 px-4 py-3 text-[14px]" data-testid="open-as-plate">
+          <Layers size={18} className="shrink-0 text-accent" /><span className="min-w-0 flex-1"><b>{inside.title}</b> {inside.text}</span>
+        </Link>
+      )}
+      {grocerySheet}
+      {ownRecipe && <RecipeInside recipe={ownRecipe} grams={g} onAdjust={(p, ng) => { setAdjPer100(p); if (p) setG(ng); }} />}
+      <Fold title="Nutrition" id="nutrition" note={day.goal && g > 0 ? `${fmt(Math.min(999, (after / day.goal) * 100))}% of today’s protein` : undefined}>
         <div className="mt-1.5 grid grid-cols-4 gap-2 text-center">
           {([['Protein', n.protein, 'protein'], ['Carbs', n.carbs, 'carbs'], ['Fat', n.fat, 'fat'], ['Fibre', n.fiber, 'fiber']] as const).map(([l, v, c]) => (
             <div key={l} className="rounded-2xl bg-raised px-1 py-2">
@@ -575,83 +520,12 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
             <p className="mt-2 text-[13px] text-dim">% of the daily value (US FDA reference for adults).</p>
           </div>
         )}
-      </div>
-
-      {inside && (
-        <Link to={inside.to} onClick={(e) => { if (inside.hand) { e.preventDefault(); nav(inside.hand()); } onClose(); }} className="flex min-h-12 items-center gap-3 rounded-2xl bg-accent/10 px-4 py-3 text-[14px]" data-testid="open-as-plate">
-          <Layers size={18} className="shrink-0 text-accent" /><span className="min-w-0 flex-1"><b>{inside.title}</b> {inside.text}</span>
-        </Link>
-      )}
-      {/* Meal */}
-      <div data-testid="meal-picker">
-        <p className="mb-2 text-[14px] font-semibold">Which meal? <span className="font-normal text-silver">Optional — skip it to just add it to the day’s food</span></p>
-        <MealPicker value={meal} onChange={(m, t) => { setMeal(m); if (t) setTime(t); else if (!time) setTime(mealTime(m) ?? ''); }} options={mealChoices} />
-      </div>
-      {!entry && (
-        <button onClick={() => { haptic(); toGrocery([makeItem(splitName(food.name).title, g > 0 ? g : 100, 'g', { manual: true, via: 'db' })], splitName(food.name).title); }} className="flex items-center gap-1.5 self-start text-[14px] font-semibold text-accent" data-testid="food-to-grocery"><ShoppingBasket size={15} /> Add to grocery list</button>
-      )}
-      {grocerySheet}
-      {ownRecipe && <RecipeInside recipe={ownRecipe} grams={g} onAdjust={(p, ng) => { setAdjPer100(p); if (p) setG(ng); }} />}
-      <label className="flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-2.5 text-sm" data-testid="time-row">
-        <span className="font-semibold">Time eaten <span className="font-normal text-dim">(you can change it)</span></span>
-        <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="bg-transparent text-right font-semibold outline-none" aria-label="Time eaten" />
-      </label>
-      {!entry && (
-        <label className="flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-2.5 text-sm" data-testid="log-date">
-          <span className="font-semibold">Day {date > todayKey() && <span className="font-normal text-dim">(planned, counts once eaten)</span>}</span>
-          <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="bg-transparent text-right font-semibold outline-none" aria-label="Day to add this food" />
-        </label>
-      )}
-      {entry && (
-        <label className="flex items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-2.5 text-sm">
-          <span className="font-semibold">Day</span>
-          <input type="date" max={todayKey()} value={moveTo || entry.date} onChange={(e) => setMoveTo(e.target.value)} className="bg-transparent text-right font-semibold outline-none" aria-label="Day this food was eaten" />
-        </label>
-      )}
-
-      {/* Photo */}
-      {photoUrl ? (
-        <div className="relative overflow-hidden rounded-3xl">
-          <img src={photoUrl} alt="Food" className="h-44 w-full object-cover" />
-          <button onClick={removePhoto} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/60 text-white backdrop-blur" aria-label="Remove photo">
-            <Trash2 size={16} />
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-2">
-          <button onClick={() => camRef.current?.click()} disabled={busy} className="chip h-12 justify-center !bg-surface !text-ink"><Camera size={18} /> Camera</button>
-          <button onClick={() => galRef.current?.click()} disabled={busy} className="chip h-12 justify-center !bg-surface !text-ink"><ImagePlus size={18} /> Gallery</button>
-        </div>
-      )}
-      <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
-      <input ref={galRef} type="file" accept="image/*" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
-
-      {/* World dishes are worked out from one standard recipe: say so, and let people use their own. */}
-      {food.source === 'recipe' && standardRecipe(food.sourceNote) && (
-        <div className="rounded-2xl bg-raised px-4 py-3 text-[14px] leading-relaxed">
-          <p><b>Estimate from a standard recipe.</b> <span className="text-silver">Home cooking varies, especially oil and meat. If yours is different, make it your way and log your own version.</span></p>
-          <Link to={`/recipe?from=${encodeURIComponent(food.id)}`} onClick={onClose} className="mt-1 inline-block font-semibold text-accent">Make it your way →</Link>
-        </div>
-      )}
-
-      {food.label?.ingredients && (
-        <details className="rounded-2xl bg-raised px-4 py-3 text-[14px]" data-testid="ingredients"><summary className="cursor-pointer font-bold">Ingredients</summary><p className="mt-1.5 leading-relaxed text-silver">{food.label.ingredients}</p></details>
-      )}
-
-      {/* Source */}
-      <div>
         {(() => { const q = dataQuality(food); return (
           <p className={cx('mb-1 flex items-center justify-center gap-1.5 text-center text-[13px] font-semibold', q.level === 'measured' ? 'text-accent' : 'text-silver')}>
             <span className={cx('h-2 w-2 rounded-full', q.level === 'measured' ? 'bg-accent' : q.level === 'calculated' ? 'bg-[#E9B949]' : 'bg-silver')} />
             {q.text}{q.missing > 0 ? ` · ${q.missing} nutrient${q.missing > 1 ? 's' : ''} not listed` : ''}
           </p>
         ); })()}
-        {food.checkNote && (
-          <p className="mb-2 rounded-xl bg-[#B7791F]/10 px-3 py-2 text-xs leading-snug text-[#8a5a12] dark:text-[#E9B44C]">{food.checkNote}</p>
-        )}
-        {food.source === 'off' && labelAge(food.sourceNote) && (
-          <p className="mb-2 rounded-xl bg-[#B7791F]/10 px-3 py-2 text-xs leading-snug text-[#8a5a12] dark:text-[#E9B44C]">This product’s label data was last updated {labelAge(food.sourceNote)}. Recipes and packs change, so check the numbers against your pack.</p>
-        )}
         <button onClick={() => setShowSource((s) => !s)} className="flex w-full items-center justify-center gap-1 py-1 text-xs font-semibold text-silver">
           Values per 100 g
           <ChevronDown size={14} className={cx('transition', showSource && 'rotate-180')} />
@@ -689,12 +563,105 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
             )}
           </div>
         )}
-      </div>
+      </Fold>
+      {food.label?.ingredients && (
+        <details className="rounded-2xl bg-raised px-4 py-3 text-[14px]" data-testid="ingredients"><summary className="cursor-pointer font-bold">Ingredients</summary><p className="mt-1.5 leading-relaxed text-silver">{food.label.ingredients}</p></details>
+      )}
 
+      <Fold title="More options" id="more">
+        <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => camRef.current?.click()} disabled={busy} className="chip h-12 justify-center !bg-surface !text-ink"><Camera size={18} /> Camera</button>
+          <button onClick={() => galRef.current?.click()} disabled={busy} className="chip h-12 justify-center !bg-surface !text-ink"><ImagePlus size={18} /> Gallery</button>
+        </div>
+      {!entry && (
+        <button onClick={() => { haptic(); toGrocery([makeItem(splitName(food.name).title, g > 0 ? g : 100, 'g', { manual: true, via: 'db' })], splitName(food.name).title); }} className="flex items-center gap-1.5 self-start text-[14px] font-semibold text-accent" data-testid="food-to-grocery"><ShoppingBasket size={15} /> Add to grocery list</button>
+      )}
+        {/* Already have this food and want to add something to it (oats + banana + honey). */}
+        {!entry && (
+          <Link to={food.source === 'recipe' && standardRecipe(food.sourceNote) ? `/recipe?from=${encodeURIComponent(food.id)}` : `/recipe?with=${encodeURIComponent(food.id)}&g=${Math.round(g) || 100}${byCount && portion && portion !== ownPortion && count ? `&u=${encodeURIComponent(portion.label)}&n=${encodeURIComponent(count)}` : ''}`} onClick={onClose} className="mx-auto mt-4 flex w-fit items-center gap-1.5 rounded-full bg-raised px-4 py-2 text-[14px] font-semibold">
+            <Plus size={16} strokeWidth={2.6} /> Add something to it
+          </Link>
+        )}
       {!entry && g > 0 && !isFuture && (
         <button onClick={planForLater} className="w-full text-center text-[14px] font-semibold text-silver">Plan for later — don’t count it yet</button>
       )}
-      <div className="flex gap-2 pt-1">
+        {history.last && (
+          <p className="mt-3 text-center text-[13px] text-silver" data-testid="food-history">
+            {history.times > 0 ? `You’ve had this ${history.times === 1 ? 'once' : `${history.times} times`} in the last 30 days · ` : ''}last on {relativeDay(history.last)}
+          </p>
+        )}
+      {(food.source === 'off' || food.source === 'usda-branded' || food.label) && <VeganCheck food={food} onSwitchFood={entry ? undefined : onSwitchFood} />}
+
+      {versions.length > 0 && onSwitchFood && !entry && (
+        <div data-testid="dish-versions">
+          <p className="mb-2 px-1 text-[14px] font-medium text-silver">Other versions of this dish (per 100 g):</p>
+          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 no-scrollbar">
+            {versions.map((a) => {
+              const dp = a.per100.protein - food.per100.protein, dk = (a.per100.kcal ?? 0) - (food.per100.kcal ?? 0);
+              return (
+                <button key={a.id} onClick={() => { haptic(); onSwitchFood(a); }} className="chip shrink-0 !bg-surface !text-ink" style={{ boxShadow: 'var(--shadow)' }}>
+                  <span className="max-w-[12rem] truncate">{splitName(a.name).title}</span>
+                  <span className="num text-[13px] text-silver">{dp >= 0 ? '+' : ''}{fmt(dp, 1)}g protein · {dk >= 0 ? '+' : ''}{fmt(dk)} kcal</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {similar.length > 0 && onSwitchFood && !entry && (
+        <div>
+          <p className="mb-2 px-1 text-[14px] font-medium text-silver">Other high-protein options (nutrition differs — check each):</p>
+          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 no-scrollbar">
+            {similar.map((a) => (
+              <button key={a.id} onClick={() => { haptic(); onSwitchFood(a); }} className="chip shrink-0 !bg-surface !text-ink" style={{ boxShadow: 'var(--shadow)' }}>
+                <span className="max-w-[12rem] truncate">{splitName(a.name).title}</span>
+                <span className="num text-[13px] text-silver">{fmt(a.per100.protein, 0)}g protein · {a.per100.kcal != null ? `${fmt(a.per100.kcal)} kcal` : '– kcal'} /100 g</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Switch raw/cooked */}
+      {alt.length > 0 && onSwitchFood && !entry && (
+        <div>
+          <p className="mb-2 flex items-center gap-1.5 px-1 text-[14px] font-medium text-silver">
+            <ArrowLeftRight size={14} /> Weighed it {food.state === 'cooked' ? 'before cooking' : 'after cooking'}? Pick the matching record:
+          </p>
+          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 no-scrollbar">
+            {alt.slice(0, 4).map((a) => (
+              <button key={a.id} onClick={() => { haptic(); onSwitchFood(a); }} className="chip shrink-0 !bg-surface !text-ink" style={{ boxShadow: 'var(--shadow)' }}>
+                <StateBadge state={a.state} />
+                <span className="max-w-[12rem] truncate">{prettyDiff(food.name, a.name)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* World dishes are worked out from one standard recipe: say so, and let people use their own. */}
+      {food.source === 'recipe' && standardRecipe(food.sourceNote) && (
+        <div className="rounded-2xl bg-raised px-4 py-3 text-[14px] leading-relaxed">
+          <p><b>Estimate from a standard recipe.</b> <span className="text-silver">Home cooking varies, especially oil and meat. If yours is different, make it your way and log your own version.</span></p>
+          <Link to={`/recipe?from=${encodeURIComponent(food.id)}`} onClick={onClose} className="mt-1 inline-block font-semibold text-accent">Make it your way →</Link>
+        </div>
+      )}
+
+        </div>
+      </Fold>
+      <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
+      <input ref={galRef} type="file" accept="image/*" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
+
+      {quality.level !== 'measured' && <p className="text-center text-[13px] text-silver" data-testid="estimate-note">{quality.text}</p>}
+        {food.checkNote && (
+          <p className="mb-2 rounded-xl bg-[#B7791F]/10 px-3 py-2 text-xs leading-snug text-[#8a5a12] dark:text-[#E9B44C]">{food.checkNote}</p>
+        )}
+        {food.source === 'off' && labelAge(food.sourceNote) && (
+          <p className="mb-2 rounded-xl bg-[#B7791F]/10 px-3 py-2 text-xs leading-snug text-[#8a5a12] dark:text-[#E9B44C]">This product’s label data was last updated {labelAge(food.sourceNote)}. Recipes and packs change, so check the numbers against your pack.</p>
+        )}
+      <div className="sticky z-10 -mx-5 flex gap-2 bg-bg/95 px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-3 backdrop-blur" style={{ bottom: 'calc(-1 * max(env(safe-area-inset-bottom), 1.25rem))', marginBottom: 'calc(-1 * max(env(safe-area-inset-bottom), 1.25rem))' }} data-testid="sheet-bar">
         {entry && (
           <button
             onClick={() => {
@@ -719,21 +686,26 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
             <Copy size={18} /> Log again
           </button>
         )}
-        {!entry && (
-          <button
-            onClick={() => { haptic(); rememberFood(food); toggleFavorite(food.id); toast(isFav ? 'Removed from favourites' : 'Saved to favourites'); }}
-            className={cx('btn !h-14 !w-14 !px-0', isFav ? 'bg-accent/10 text-accent' : 'bg-surface text-ink')}
-            style={{ boxShadow: 'var(--shadow)' }}
-            aria-label={isFav ? 'Remove from favourites' : 'Save to favourites'}
-          >
-            <Heart size={20} fill={isFav ? 'currentColor' : 'none'} />
-          </button>
-        )}
         <button onClick={save} disabled={g <= 0 || busy} className={cx('btn-primary flex-1', planAnyway && '!bg-danger !text-white')} data-testid="sheet-save">
           {planAnyway && !entry && isFuture ? `Plan anyway · contains ${avoidHits[0].toLowerCase()}` : entry ? (entry.planned ? (isFuture ? 'Save plan' : 'Mark as eaten') : 'Save changes') : isFuture ? (g > 0 ? `Plan for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}` : 'Enter the weight first') : g > 0 ? !meal || meal === NO_MEAL ? 'Add to food' : `Add to Diary · ${MEALS.find((m) => m.value === meal)?.label ?? 'meal'}` : 'Enter the weight first'}
         </button>
       </div>
     </div>
+  );
+}
+
+/** A closed section: one line until it's wanted. */
+function Fold({ title, note, id, children }: { title: string; note?: string; id: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="card overflow-hidden" data-testid={`fold-${id}`}>
+      <button onClick={() => { haptic(); setOpen((o) => !o); }} aria-expanded={open} className="flex min-h-[52px] w-full items-center gap-2 px-4 text-left text-[15px]">
+        <span className="font-semibold">{title}</span>
+        {note && <span className="num ml-auto truncate text-[14px] text-silver">{note}</span>}
+        <ChevronDown size={17} className={cx('shrink-0 text-dim transition', !note && 'ml-auto', open && 'rotate-180')} />
+      </button>
+      {open && <div className="animate-fade px-4 pb-4">{children}</div>}
+    </section>
   );
 }
 

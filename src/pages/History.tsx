@@ -28,6 +28,7 @@ import { diaryBlocks, planBlocks } from '@/lib/plates';
 import { NutrientBreakdown, NutrientList, usePriorityNutrients } from '@/components/Nutrients';
 import { NUTRIENTS } from '@/lib/nutrients';
 import { isCustomMeal, mealLabel, useMealOptions } from '@/lib/meals';
+import { clock } from '@/components/MealPicker';
 import { AddMealSheet } from '@/components/AddMeal';
 import { STATUS_LABEL, copyPlan, dayStatus, eatenOf, groupKey, isPhotoOnly, type DayStatus } from '@/lib/diary';
 import { entryAsFood } from './Today';
@@ -326,11 +327,12 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
                 <button onClick={() => setClosed((c) => (c.includes(m.value) ? c.filter((x) => x !== m.value) : [...c, m.value]))} className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left" aria-expanded={!isClosed}>
                   <ChevronDown size={16} className={cx('shrink-0 text-dim transition', isClosed && '-rotate-90')} />
                   <span className="min-w-0">
-                    <span className="block text-[17px] font-bold">{m.label}{list.length > 0 && <span className="ml-1.5 text-[13px] font-medium text-dim">{list.length}</span>}{m.time && <span className="ml-1.5 text-[13px] font-medium text-dim">· {m.time}</span>}</span>
+                    <span className="block text-[17px] font-bold">{m.label}{list.length > 0 && <span className="ml-1.5 text-[13px] font-medium text-dim">{list.length}</span>}{m.time && <span className="ml-1.5 text-[13px] font-medium text-dim">· {clock(m.time)}</span>}</span>
                     {list.length > 0 && <span className="num block text-xs text-silver" data-testid="meal-macros">{[`${fmt(t.kcal)} kcal`, `${fmt(t.protein)} g protein`, detailed ? `${fmt(t.carbs)} g carbs · ${fmt(t.fat)} g fat` : ''].filter(Boolean).join(' · ')}</span>}
                   </span>
                 </button>
                 <div className="flex items-center gap-1.5">
+                  {list.length === 0 && !drag && <span className="pr-1 text-[13px] text-dim">Nothing yet</span>}
                   {date !== today && list.some((e) => !e.planned) && !compact && (
                     <button onClick={() => copyTo(list.filter((e) => !e.planned), today, m.value)} className="chip !h-9 !px-3 text-[13px]" aria-label={`Copy ${m.label} to today`}><Copy size={14} /> Copy to today</button>
                   )}
@@ -338,7 +340,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
                 </div>
               </div>
               {!isClosed && (list.length === 0
-                ? <p className={cx('px-3 pb-2 pt-1 text-sm text-dim', drag && 'py-3')}>{drag ? 'Drop here' : 'Nothing eaten'}</p>
+                ? drag && <p className="px-3 py-3 text-sm text-dim">Drop here</p>
                 : diaryBlocks(list).map((b) => (b.kind === 'food' ? foodRow(b.entry, m.value) : (
                   <div key={b.plate.id} data-entry-id={b.entries[0].id}>
                     <PlateRow plate={b.plate} entries={b.entries} compact={compact} open={selecting}>{b.entries.map((e) => foodRow(e, m.value))}</PlateRow>

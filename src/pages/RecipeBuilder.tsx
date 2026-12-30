@@ -19,7 +19,7 @@ import { standardRecipe } from '@/lib/recipe';
 import { CreateFood } from '@/components/CreateFood';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
 import { MEAL_LABELS, useMealOptions } from '@/lib/meals';
-import { AddMealChip } from '@/components/AddMeal';
+import { MealPicker } from '@/components/MealPicker';
 import type { Meal } from '@/lib/types';
 import { BookOpen, CalendarPlus, Apple } from 'lucide-react';
 import { plateParts } from '@/lib/plate';
@@ -370,7 +370,7 @@ export default function RecipeBuilder() {
             <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
               {[-1, 0, 1, 2, 3, 4, 5, 6].map((d) => addDays(todayKey(), d)).map((d) => <button key={d} onClick={() => setDDate(d)} aria-pressed={dDate === d} className={cx('chip !h-9 shrink-0 text-[13px]', dDate === d && 'chip-on')}>{d === todayKey() ? 'Today' : d === addDays(todayKey(), -1) ? 'Yesterday' : fromKey(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</button>)}
             </div>
-            <div className="flex flex-wrap gap-1.5">{meals.map((m) => <button key={m.value} onClick={() => setDMeal(m.value)} aria-pressed={dMeal === m.value} className={cx('chip !h-9 !px-3 text-[13px]', dMeal === m.value && 'chip-on')}>{m.label}</button>)}<AddMealChip onAdded={setDMeal} className="chip !h-9 !px-3 text-[13px]" /></div>
+            <MealPicker value={dMeal} onChange={(m) => setDMeal(m)} options={meals} />
             <label className="flex items-center gap-3">
               <span className="flex-1 text-[14px] font-semibold">{(unitName.trim() || 'serving').replace(/^./, (c) => c.toUpperCase())}s eaten</span>
               <input inputMode="decimal" value={dServ} onChange={(e) => setDServ(e.target.value.replace(/[^\d.,]/g, '').slice(0, 4))} className="field !h-10 !w-20 text-center" aria-label="Servings eaten" data-testid="servings-eaten" />

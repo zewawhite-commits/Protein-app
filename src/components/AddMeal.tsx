@@ -6,7 +6,7 @@ import type { Meal } from '@/lib/types';
 import { haptic, toast } from './fx';
 import { Sheet, cx } from './ui';
 
-const IDEAS = ['Second breakfast', 'Morning snack', 'Pre-workout', 'Post-workout', 'Supper'];
+const IDEAS = ['Pre-workout', 'Post-workout', 'Supper'];
 
 /** Name a meal and give it a time. There is no limit on how many a day can have. */
 export function AddMealSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded?: (m: Meal, time?: string) => void }) {
@@ -22,7 +22,7 @@ export function AddMealSheet({ open, onClose, onAdded }: { open: boolean; onClos
     const r = addMealSection(settings.mealSetup, settings.mealsPerDay ?? 4, name, time || undefined, used);
     update({ mealSetup: r.setup });
     haptic();
-    toast(r.existed ? `You already have ${name.trim()}` : `${name.trim()} added`);
+    if (r.existed || !onAdded) toast(r.existed ? `You already have ${name.trim()}` : `${name.trim()} added`);
     onAdded?.(r.meal, time || undefined);
     close();
   };

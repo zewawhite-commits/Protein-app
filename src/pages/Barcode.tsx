@@ -34,14 +34,17 @@ export default function Barcode() {
   const busyRef = useRef(false);
   // The camera keeps seeing the same pack: a code that wasn't found isn't looked up again until asked.
   const missedRef = useRef('');
+  // The pack still in view must not replace the answer for a number typed since.
+  const seenRef = useRef('');
 
   async function lookup(raw: string, scanned = false) {
     const c = raw.replace(/\D/g, '');
-    if (c.length < 8 || busyRef.current || (scanned && missedRef.current === c)) return;
+    if (c.length < 8 || busyRef.current || (scanned && (missedRef.current === c || seenRef.current === c))) return;
+    if (scanned) seenRef.current = c;
     busyRef.current = true;
     setState({ busy: true });
     const miss = (m: Omit<Miss, 'code'>) => { missedRef.current = c; setState({ busy: false, miss: { code: c, ...m } }); };
-    const found = (f: Food) => { missedRef.current = ''; haptic([10, 30, 10]); setFood(f); setState({ busy: false }); };
+    const found = (f: Food) => { missedRef.current = ''; seenRef.current = ''; haptic([10, 30, 10]); setFood(f); setState({ busy: false }); };
     try {
       // Added or scanned before: works offline from this phone.
       const forms = barcodeForms(c);

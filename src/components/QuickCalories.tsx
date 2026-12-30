@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useStore } from '@/store/useStore';
 import { todayKey } from '@/lib/dates';
 import { useMealOptions } from '@/lib/meals';
-import { AddMealChip } from './AddMeal';
+import { MealPicker } from './MealPicker';
 import type { Food, Meal } from '@/lib/types';
 import { Sheet, cx } from './ui';
 import { haptic, tappedTwice, toast } from './fx';
@@ -76,10 +76,7 @@ export function QuickCalories({ open, onClose, date = todayKey() }: { open: bool
           </label>
         ))}
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Meal">
-        {meals.map((m) => <button key={m.value} onClick={() => setMeal(m.value)} className={cx('chip !h-9 !px-3 text-[13px]', meal === m.value && 'chip-on')}>{m.label}</button>)}
-        <AddMealChip onAdded={setMeal} className="chip !h-9 !px-3 text-[13px]" />
-      </div>
+      <div className="mt-3"><MealPicker value={meal} onChange={(m) => setMeal(m)} options={meals} /></div>
       <p className="mt-2 text-xs text-dim">Macros you leave empty stay unknown in your totals, not zero.</p>
       {ok && (
         <p className="num mt-3 rounded-2xl bg-raised px-3 py-2 text-[13px]" data-testid="quick-preview">You’re adding{q ? ` ${q} ${UNIT_LABEL[unit]}` : ''}: <b>{Math.round(eaten(kcal)!)} kcal</b>{num(v.protein) != null ? ` · Protein ${Math.round(eaten(num(v.protein))! * 10) / 10} g` : ''}{num(v.carbs) != null ? ` · Carbs ${Math.round(eaten(num(v.carbs))! * 10) / 10} g` : ''}{num(v.fat) != null ? ` · Fat ${Math.round(eaten(num(v.fat))! * 10) / 10} g` : ''}</p>

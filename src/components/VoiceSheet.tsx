@@ -2,7 +2,7 @@ import { wantsNigerian } from '@/lib/tastes';
 import { utter } from '@/lib/voice';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Layers, Mic, Minus, Pencil, Plus, Trash2, UtensilsCrossed, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, ChevronDown, Layers, Mic, Minus, Pencil, Plus, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { naturalServings } from '@/lib/describe';
@@ -11,7 +11,7 @@ import { partsSaid, saidName, answer, amountText, bestHeard, joinHeard, listenLa
 import { heardShown, mealSaid } from '@/lib/spokenText';
 import { todayKey } from '@/lib/dates';
 import { MEAL_LABELS, rememberMeal, saidOwnMeal, useMealOptions } from '@/lib/meals';
-import { AddMealChip } from './AddMeal';
+import { MealPicker } from './MealPicker';
 import type { Meal } from '@/lib/types';
 import { useNavigate } from 'react-router-dom';
 import { handOver } from '@/lib/plateDraft';
@@ -249,15 +249,8 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
           {(typing || !SR) && !ask && <TypeBox label="Type what you ate" placeholder="e.g. 2 boiled eggs and toast" onSend={take} />}
           {!typing && SR && !listening && !ask && !lines.length && <button onClick={() => { stopAll(); setTyping(true); }} className="mx-auto mt-3 block h-11 px-4 text-[14px] font-semibold text-silver">Can’t talk right now? Type instead</button>}
 
-          <div className="mt-4 rounded-3xl bg-surface p-3.5" style={{ boxShadow: ready && !meal ? '0 0 0 2px rgb(var(--accent) / .6)' : 'var(--shadow)' }}>
-            <div className="flex items-start gap-2">
-              <span className="hidden h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-accent min-[380px]:grid"><UtensilsCrossed size={17} /></span>
-              <span className="shrink-0 pt-[8px] text-[14px] font-semibold">Meal for</span>
-              <div className="flex min-w-0 flex-1 flex-wrap gap-1.5" role="group" aria-label="Meal for">
-                {meals.map((m) => <button key={m.value} onClick={() => { haptic(); setMeal(m.value); }} aria-pressed={meal === m.value} className={cx('h-9 rounded-full px-2.5 text-[13px] font-semibold', meal === m.value ? 'bg-primary text-on-primary' : 'bg-raised')}>{m.label}</button>)}
-                <AddMealChip onAdded={setMeal} className="h-9 rounded-full px-2.5 text-[13px] font-semibold" />
-              </div>
-            </div>
+          <div className="mt-4 rounded-3xl bg-surface px-3 py-1" style={{ boxShadow: ready && !meal ? '0 0 0 2px rgb(var(--accent) / .6)' : 'var(--shadow)' }}>
+            <MealPicker value={meal} onChange={(m) => setMeal(m)} options={meals} className="!min-h-11 !px-1" />
           </div>
 
           {lines.length > 0 && (

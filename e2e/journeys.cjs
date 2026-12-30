@@ -104,7 +104,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   await go(p, '/history');
   await p.getByText(/jollof/i).first().click(); await p.waitForTimeout(1000);
   await p.locator('#grams').fill('123');
-  const brunch = p.getByRole('radio', { name: 'Brunch' }); if (await brunch.count()) await brunch.first().click();
+  await p.getByTestId('meal-field').first().click(); const brunch = p.getByRole('radio', { name: 'Brunch' }); if (await brunch.count()) await brunch.first().click();
   await p.getByLabel('Time eaten').fill('11:15');
   await p.getByRole('button', { name: 'Save changes' }).click(); await p.waitForTimeout(1000);
   st = await state(p);
@@ -122,7 +122,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   await p.getByRole('button', { name: /Change amounts/i }).first().click(); await p.waitForTimeout(500);
   const inputs = p.locator('[data-testid="saved-meal-items"] input');
   await inputs.nth(0).fill('50');
-  await p.getByText('Lunch', { exact: true }).first().click(); // a saved meal goes to the meal you pick
+  await p.getByTestId('meal-field').first().click(); await p.getByRole('radio', { name: 'Lunch' }).click(); // a saved meal goes to the meal you pick
   await p.locator('button.btn-primary').filter({ hasText: /Log to/ }).first().click(); await p.waitForTimeout(1000);
   st = await state(p);
   const eggE = st.entries.find((e) => e.foodId === 'u:egg'), riceE = st.entries.find((e) => e.foodId === 'u:rice');
@@ -173,7 +173,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   await p.getByRole('button', { name: /Yes, log what I ate/ }).click(); await p.waitForTimeout(1000);
   check('then offers to log it', (await p.locator('[data-testid="coach-log"]').count()) > 0);
   // The meal is never guessed: pick it, then log.
-  await p.locator('[data-testid="coach-log"]').getByText('Lunch', { exact: true }).first().click();
+  await p.locator('[data-testid="coach-log"]').getByTestId('meal-field').click(); await p.getByRole('radio', { name: 'Lunch' }).click();
   await p.locator('[data-testid="coach-log"] button.btn-primary').click(); await p.waitForTimeout(800);
   st = await state(p);
   check('coach logged jollof only after confirming', st.entries.some((e) => /jollof/i.test(e.food?.name ?? '') && !e.planned));

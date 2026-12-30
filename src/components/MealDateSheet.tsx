@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Sheet, cx } from '@/components/ui';
 import { haptic } from '@/components/fx';
 import { isMeal, useMealOptions } from '@/lib/meals';
-import { AddMealChip } from './AddMeal';
+import { MealPicker } from './MealPicker';
 import { addDays, formatDay, todayKey } from '@/lib/dates';
 import type { Meal } from '@/lib/types';
 
@@ -33,13 +33,7 @@ export function MealDateSheet({ open, onClose, title, cta, date: date0, meal: me
     <Sheet open={open} onClose={onClose} title={title}>
       <div className="" data-testid="meal-date-sheet">
         {children}
-        <p className="text-[14px] font-semibold">Which meal?</p>
-        <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Meal">
-          {meals.map((m) => (
-            <button key={m.value} role="radio" aria-checked={meal === m.value} onClick={() => { haptic(); setMeal(m.value); }} className={cx('chip !h-10 text-[14px]', meal === m.value && 'chip-on')}>{m.label}</button>
-          ))}
-          <AddMealChip onAdded={setMeal} />
-        </div>
+        <MealPicker value={meal} onChange={(m) => setMeal(m)} options={meals} />
         <p className="mt-4 text-[14px] font-semibold">Which day?</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {days.map((d) => (
