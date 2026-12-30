@@ -17,6 +17,10 @@ export function scale(per100: number | null, grams: number): number | null {
 type Summed = 'kcal' | 'fat' | 'carbs' | 'fiber' | ExtraKey;
 const SUMMED: Summed[] = ['kcal', 'fat', 'carbs', 'fiber', ...EXTRA_KEYS];
 
+/** The most one food can weigh in one go (10 kg). A slip like 99999999 g must never reach the diary. */
+export const MAX_GRAMS = 10000;
+export const safeGrams = (g: number): number => (Number.isFinite(g) ? Math.min(MAX_GRAMS, Math.max(0, g)) : 0);
+
 export type Totals = { protein: number } & Record<Summed, number> & {
   /** True when at least one entry lacked a value for that nutrient, so the total is a lower bound. */
   incomplete: Record<Summed, boolean>;

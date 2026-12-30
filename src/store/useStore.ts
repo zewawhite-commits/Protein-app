@@ -9,7 +9,7 @@ import type { Recipe } from '@/lib/recipe';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { DayNote, FavWorkout, SleepEntry, CustomFood, Food, LogEntry, Meal, Profile, ProgressPhoto, SavedMeal, SavedPlan, Settings, WeightEntry, MeasurementEntry } from '@/lib/types';
-import { dailyGoal } from '@/lib/nutrition';
+import { dailyGoal, safeGrams } from '@/lib/nutrition';
 import { todayKey } from '@/lib/dates';
 import { deletePhoto } from '@/lib/photos';
 import { dayPartNow, type DayPart, type WaterDrink } from '@/lib/water';
@@ -420,7 +420,7 @@ export const useStore = create<State>()(
             ref: food.ref,
             sourceNote: food.sourceNote,
           },
-          grams,
+          grams: safeGrams(grams),
           photoId,
           note,
           ...(planned && { planned: true }),
@@ -439,7 +439,7 @@ export const useStore = create<State>()(
         set((s) => {
           const old = s.entries.find((e) => e.id === id);
           if (old?.photoId && 'photoId' in patch && patch.photoId !== old.photoId) void deletePhoto(old.photoId);
-          return { entries: s.entries.map((e) => (e.id === id ? { ...e, ...patch, updatedAt: Date.now() } : e)) };
+          return { entries: s.entries.map((e) => (e.id === id ? { ...e, ...patch, ...(patch.grams != null && { grams: safeGrams(patch.grams) }), updatedAt: Date.now() } : e)) };
         }),
 
       removeEntry: (id, opts) =>

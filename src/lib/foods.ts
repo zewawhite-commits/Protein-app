@@ -202,7 +202,7 @@ function toIndexed(food: Food): Indexed {
 /** Everyday words → the vocabulary USDA uses. */
 const SYNONYMS: Record<string, string> = {
   chickpea: 'chickpeas', mince: 'ground', egushi: 'egusi', agushi: 'egusi', jolof: 'jollof', moin: 'moi', garri: 'gari', minced: 'ground', prawn: 'shrimp', prawns: 'shrimp',
-  yoghurt: 'yogurt', courgette: 'squash', aubergine: 'eggplant', eggs: 'egg', oat: 'oats',
+  yoghurt: 'yogurt', courgette: 'zucchini', courgettes: 'zucchini', brinjal: 'eggplant', aubergine: 'eggplant', eggs: 'egg', oat: 'oats',
 };
 
 export interface SearchOptions {
@@ -231,6 +231,64 @@ const EXACT: Record<string, string> = { wele: 'cow skin boiled', ponmo: 'cow ski
  * (found in the audit: "fried egg" used to find fried eggplant, "porridge" dry oats, "uncooked pasta" fresh pasta).
  */
 const COOKED: [RegExp, string][] = [
+  [/^((whole )?milk powder|powdered milk)$/, "=Milk, cow, powder, whole, unfortified"],
+  [/^((skimmed|skim) milk powder)$/, "=Milk, cow, powder, skim"],
+  [/^((apple )?cider vinegar)$/, "=Vinegar, cider"],
+  [/^(tomato sauce|pasta sauce|marinara( sauce)?)$/, "=Sauce, tomato based, homemade"],
+  [/^(almond (flour|meal)|ground almonds)$/, "=Nut, almond meal"],
+  [/^(chicken (stock|broth))$/, "=Soup, chicken broth, ready-to-serve"],
+  [/^(beef (stock|broth))$/, "=Soup, beef broth or bouillon canned, ready-to-serve"],
+  [/^((vegetable|veg) (stock|broth))$/, "=Soup, vegetable broth, ready to serve"],
+  [/^((dried )?egg powder|dried egg)$/, "=Egg, whole, dried"],
+  // Found by the food audit: the plain food people mean, not a dish made with it ("nutella" gave Nutella toast).
+  [/^((grilled )?hall?oumi( cheese)?)$/, "=Cheese, Halloumi"],
+  [/^(parmesan( cheese)?)$/, "=Cheese, Parmesan, hard"],
+  [/^(ice ?creams?)$/, "=Ice cream, NFS"],
+  [/^(maple syrup)$/, "=Syrup, maple, pure"],
+  [/^((bbq|barbecue|barbeque) sauce)$/, "=Barbecue sauce"],
+  [/^((plain |white |wheat |all[- ]purpose )?flour)$/, "=Flour, wheat, white, plain"],
+  [/^(self[- ]rais?ing flour)$/, "=Flour, wheat, white, self-raising"],
+  [/^(((canned|tinned) )?corned beef)$/, "=Corned beef, canned"],
+  [/^(rotisserie chicken)$/, "=Chicken breast, rotisserie, skin eaten"],
+  [/^(roast(ed)? beef)$/, "=Beef, roast"],
+  [/^(smoked salmon)$/, "=Salmon, smoked (cold-smoked)"],
+  [/^((satsumas?|mandarins?|mandarin oranges?|tangerines?|easy peelers?))$/, "=Tangerine, raw"],
+  [/^(melons?)$/, "=Cantaloupe, raw"],
+  [/^(((baked|roast|roasted) )?butternut( squash)?)$/, "=Squash, winter, butternut, cooked, baked, without salt"],
+  [/^(jalape[nñ]os?( peppers?)?)$/, "=Peppers, jalapeno, raw"],
+  [/^(((boiled|cooked) )?butter ?beans?)$/, "=Beans, butter, dried, boiled in unsalted water"],
+  [/^((pickled )?gherkins?)$/, "=Gherkins, pickled, drained"],
+  [/^(((boiled|cooked) )?wild rice)$/, "=Wild rice, cooked"],
+  [/^(((boiled|cooked) )?rice noodles?)$/, "=Rice noodles, cooked"],
+  [/^(garlic bread)$/, "=Garlic bread, NFS"],
+  [/^(tortilla (chips|crisps))$/, "=Tortilla chips, plain"],
+  [/^(rice cakes?)$/, "=Rice cake"],
+  [/^((marmite|yeast extract))$/, "=Yeast extract, Marmite"],
+  [/^((nutella|(chocolate )?hazelnut spread|chocolate spread))$/, "=Chocolate hazelnut spread"],
+  [/^(rice (krispies|crispies))$/, "=Cereal, rice crispy, plain"],
+  [/^((vegetable|veg|veggie) soup)$/, "=Soup, vegetable"],
+  [/^(butter chicken)$/, "=Chicken makhani"],
+  [/^((buttered toast|toast (and|with|&) butter))$/, "=Toast with butter (buttered toast)"],
+  [/^((sparkling|soda|fizzy|carbonated) water)$/, "=Water, carbonated, plain"],
+  [/^((diet|zero|sugar[- ]free) (coke|cola|pepsi)|(coke|coca[- ]cola|pepsi|cola) (zero|diet|max)( sugar)?|diet coca[- ]cola)$/, "=Soft drink, cola, diet"],
+  [/^(brown bread)$/, "=Bread, brown, average"],
+  [/^(whole ?wheat bread)$/, "=Bread, whole wheat"],
+  [/^(mange ?-?tout)$/, "=Peas, mange-tout, boiled in unsalted water"],
+  [/^(((grilled|cooked) )?haddock)$/, "=Haddock, flesh only, grilled"],
+  [/^((raw )?red cabbage)$/, "=Cabbage, red, raw"],
+  [/^((raw )?red onions?)$/, "=Onion, mature, red skinned, raw"],
+  [/^((raw )?(celery|celery sticks?))$/, "=Celery, raw"],
+  [/^(curd)$/, "=Yogurt, plain, whole milk"],
+  [/^((candy ?floss|cotton candy))$/, "=Candy, cotton"],
+  [/^((scallions?|spring onions?))$/, "=Onions, spring or scallions (includes tops and bulb), raw"],
+  [/^((raw )?(courgettes?|zucchinis?))$/, "=Squash, summer, zucchini, includes skin, raw"],
+  [/^(oj)$/, "=Orange juice, 100%, NFS"],
+  [/^((beef )?mince)$/, "=Beef, ground, 90% lean meat / 10% fat, crumbles, cooked, pan-browned"],
+  [/^(double cream)$/, "=Cream, fresh, double, including Jersey cream"],
+  [/^(single cream)$/, "=Cream, fresh, single"],
+  [/^((whey )?protein powder|whey( protein)?)$/, "=Beverages, Protein powder whey based"],
+  [/^(((ready )?salted )?crisps|(plain )?potato (crisps|chips))$/, "=Potato chips, plain"],
+  [/^((cheese|cheddar) toasties?|toasted cheese sandwich)$/, "=Grilled cheese sandwich (toasted cheese sandwich)"],
   // "=" is the record with exactly this name. Found with 5,000 weighed plates: the plain food, not one made with it.
   [/^(bell peppers?|sweet peppers?)$/, '=Peppers, sweet, red, raw'],
   [/^red (bell )?peppers?$/, '=Peppers, sweet, red, raw'],
@@ -350,8 +408,23 @@ const COOKED: [RegExp, string][] = [
   [/^(dumplings?)$/, 'wonton dumpling pot sticker fried'],
 ];
 
+/** Poultry with or without its skin: the records say "skin eaten", "skin not eaten", "meat only". */
+const NO_SKIN = /\b(without|no|minus) (the |any )?skin\b|\bskin ?-?(less|off|removed)\b/, SKIN_ON = /\bwith (the |its )?skin\b|\bskin ?-?on\b/;
+
+/** The one plain record a name stands for ("nutella", "jacket potato"), when it's a hand-checked one. */
+export function plainRecord(query: string): Food | undefined {
+  const to = COOKED.find(([re]) => re.test(query.trim().toLowerCase().replace(/\s+/g, ' ')))?.[1];
+  return to?.[0] === '=' ? curated(to, {})[0] : undefined;
+}
+
 export function searchFoods(query: string, opts: SearchOptions = {}): Food[] {
   const q0 = query.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (/\b(chicken|turkey|duck)\b/.test(q0) && (NO_SKIN.test(q0) || SKIN_ON.test(q0))) {
+    const off = NO_SKIN.test(q0), want = off ? /skin not eaten|meat only|skinless/i : /skin eaten|meat and skin|with skin|lean and skin/i;
+    const plain = q0.replace(NO_SKIN, ' ').replace(SKIN_ON, ' ').replace(/\s+/g, ' ').trim();
+    const hit = searchFoods(plain, { ...opts, limit: 200 }).filter((f) => want.test(f.name) && !(off && /coated|coating|fried/i.test(f.name) && !/fried|coat|bread/.test(q0)));
+    if (hit.length) return hit.slice(0, opts.limit ?? 60);
+  }
   const cooked = COOKED.find(([re]) => re.test(q0))?.[1];
   // Alternatives from the words as said, but only real ones ("fanta" must not offer fufu via a typo fix).
   if (cooked) { const hit = curated(cooked, opts); if (hit.length) return [...hit, ...searchWith(query, opts).filter((f) => !hit.some((h) => h.id === f.id) && matchIsConfident(query, f, true))].slice(0, opts.limit ?? 60); }

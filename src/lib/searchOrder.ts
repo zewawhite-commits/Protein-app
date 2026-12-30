@@ -8,7 +8,7 @@
  * from the food database: a name with no matching record is left out, never made up. Dishes that aren't
  * listed are still found, from the database's own names, main ingredients and countries.
  */
-import { matchIsConfident, searchFoods, searchPool, type SearchOptions } from './foods';
+import { matchIsConfident, searchFoods, searchPool, type SearchOptions, plainRecord } from './foods';
 import { dishPlace, parseNote, type Region } from './recipeIndex';
 import { groupOf, varietiesFor } from './varieties';
 import { SIMPLE_GROUPS } from './foodKind';
@@ -206,7 +206,8 @@ const stem = (w: string) => w.toLowerCase().replace(/oes$/, 'o').replace(/ies$/,
  */
 export function searchSections(query: string, opts: SearchOptions = {}): OrderedSection[] | null {
   const q = query.trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!q) return null;
+  // A powder is its own food, not a kind of what it's named after ("protein powder" used to list chicken).
+  if (!q || / powder$/.test(q)) return null;
   const { exact, alias, dishes } = index();
   const group = groupOf(q);
   const found = searchFoods(q, { ...opts, limit: 400 });
@@ -236,7 +237,7 @@ export function searchSections(query: string, opts: SearchOptions = {}): Ordered
   if (g) {
     for (const t of ['basic', 'varieties', 'dishes', 'world'] as const) for (const e of g[t]) add(t, resolve(e), true);
   } else {
-    const plain = group ? (BASIC[group] ? exact.get(BASIC[group].toLowerCase()) ?? resolve(BASIC[group])?.food : undefined) : found.find((f) => f.source !== 'recipe');
+    const plain = group ? (BASIC[group] ? exact.get(BASIC[group].toLowerCase()) ?? resolve(BASIC[group])?.food : undefined) : everydayFood(q) ?? found.find((f) => f.source !== 'recipe');
     if (plain) add('basic', { food: plain });
     for (const o of group ? varietiesFor(q)!.options : []) { if (norm(o.label) === `${group} meat`) continue; const r = resolve(o.note ? o.q : o.label); if (r) { const row = o.note ? { ...r, label: o.label, near: o.note } : r; add(tierOf(row), row); } }
   }
@@ -262,7 +263,7 @@ export function searchSections(query: string, opts: SearchOptions = {}): Ordered
 
 /** One list in the same order. For a particular dish: that dish, its country versions, then everything else that matches. */
 export function searchInOrder(query: string, opts: SearchOptions = {}): Food[] {
-  const limit = opts.limit ?? 60, list = ordered(query, opts), plain = everydayFood(query);
+  const limit = opts.limit ?? 60, list = ordered(query, opts), plain = everydayFood(query) ?? (searchSections(query, opts) ? undefined : plainRecord(query));
   // "Almonds" is almonds, before almond cookies and chocolate-covered almonds.
   return plain && (!opts.state || opts.state === 'all' || plain.state === opts.state) ? [plain, ...list.filter((f) => f.id !== plain.id)].slice(0, limit) : list;
 }

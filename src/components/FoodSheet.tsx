@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Camera, ChevronDown, Heart, ImagePlus, Minus, Plus, Trash2, Copy, ArrowLeftRight, Mic, ShoppingBasket, Layers } from 'lucide-react';
 import type { CustomFood, Food, LogEntry, Meal, Per100 } from '@/lib/types';
 import { RecipeInside } from './RecipeInside';
-import { nutrientsFor, round1, scale } from '@/lib/nutrition';
+import { MAX_GRAMS, nutrientsFor, round1, scale } from '@/lib/nutrition';
 import { EXTRA_KEYS } from '@/lib/nutrients';
 import { GroupedNutrientList, MACRO_COLOR, PriorityGlance, usePriorityNutrients } from './Nutrients';
 import { useFullProduct } from '@/lib/productDetails';
@@ -207,8 +207,10 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   const size = (l: string) => (/\bmedium|regular|any size\b/i.test(l) ? 2 : /^1 \w/.test(l) && !/\b(small|large|extra|jumbo)\b/i.test(l) ? 1 : /^0?\.\d|^0\.5/.test(l) ? -1 : 0);
   const head = food.name.toLowerCase().split(/[ ,(]/)[0].replace(/(es|s)$/, '');
   const named = (l: string) => (head.length > 2 && new RegExp(`\\b${head.replace(/[^a-z]/g, '')}`, 'i').test(unitName(l)) ? 1 : 0);
-  const countable = measures.filter((p) => p.grams > 0).sort((a, b) => named(b.label) - named(a.label) || rank(b.label) - rank(a.label) || size(b.label) - size(a.label));
-  const pieceFirst = !!countable[0] && (rank(countable[0].label) === 2 || named(countable[0].label) === 1);
+  // Your own recipe is eaten in the portions you cooked it for, so it opens on "1 serving".
+  const served = (l: string) => (ownRecipe && /^1 (serving|portion)\b/i.test(l) ? 1 : 0);
+  const countable = measures.filter((p) => p.grams > 0).sort((a, b) => served(b.label) - served(a.label) || named(b.label) - named(a.label) || rank(b.label) - rank(a.label) || size(b.label) - size(a.label));
+  const pieceFirst = !!countable[0] && (served(countable[0].label) === 1 || rank(countable[0].label) === 2 || named(countable[0].label) === 1);
   const usualCount = usual && countable[0] ? Math.round((usual / countable[0].grams) * 2) / 2 : null;
   const usualFits = !!usualCount && Math.abs(usualCount * countable[0].grams - usual!) < 1;
   const [byCount, setByCount] = useState(() => !entry && pieceFirst && (!usual || usualFits));
@@ -219,7 +221,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   const own = Number(ownSize.replace(',', '.'));
   const ownPortion = own > 0 && own <= 3000 ? { label: '1 serving', grams: own, verified: false } : undefined;
   const portion = (portionIdx === -1 ? ownPortion : undefined) ?? countable[portionIdx] ?? countable[0] ?? ownPortion;
-  const applyCount = (c: string, p = portion) => { setCount(c); const n = parseQty(c); if (p && n >= 0) setGrams(toUnit(n * p.grams, unit)); };
+  const applyCount = (c: string, p = portion) => { const n = parseQty(c); if (p && n * p.grams > MAX_GRAMS) return void toast('That’s more than 10 kg. Check the amount.'); setCount(c); if (p && n >= 0) setGrams(toUnit(n * p.grams, unit)); };
   const qty = parseQty(count) || 0;
   useEffect(() => { if (byCount && count && portion) applyCount(count); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const noun = groupOf(food) === 'eggs' ? 'egg' : 'piece';
@@ -416,7 +418,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
               ref={inputRef}
               inputMode="decimal"
               value={grams}
-              onChange={(e) => setGrams(e.target.value.replace(/[^\d.,]/g, ''))}
+              onChange={(e) => { const v = e.target.value.replace(/[^\d.,]/g, ''); if ((Number(v.replace(',', '.')) || 0) * gPer(unit) <= MAX_GRAMS) setGrams(v); else toast('That’s more than 10 kg. Check the amount.'); }}
               onFocus={(e) => e.target.select()}
               placeholder="0"
               autoFocus={!entry}

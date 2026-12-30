@@ -153,4 +153,6 @@ export const dietForAi = (diet?: Diet, prefs?: string[]) => [diet && diet !== 'a
 export const plantLevel = (diet?: Diet): 'vegan' | 'vegetarian' | null => (diet === 'vegan' || diet === 'plant-based' ? 'vegan' : diet === 'vegetarian' || diet === 'lacto-vegetarian' || diet === 'ovo-vegetarian' ? 'vegetarian' : null);
 
 /** "Vegan" / "Vegetarian" label for a food, or null. */
-export const dietLabel = (food: Parameters<typeof fitsDiet>[0]): 'Vegan' | 'Vegetarian' | null => (fitsDiet(food, 'vegan') ? 'Vegan' : fitsDiet(food, 'vegetarian') ? 'Vegetarian' : null);
+export const dietLabel = (food: Parameters<typeof fitsDiet>[0]): 'Vegan' | 'Vegetarian' | null =>
+  // A person's own food with no ingredients listed: its name alone can't promise it's vegan.
+  food.source === 'custom' && !food.recipe?.ingredients.length && !/\b(vegan|vegetarian|plant-based)\b/i.test(food.name) ? null : (fitsDiet(food, 'vegan') ? 'Vegan' : fitsDiet(food, 'vegetarian') ? 'Vegetarian' : null);

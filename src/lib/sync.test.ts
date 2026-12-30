@@ -50,3 +50,21 @@ describe('settings sync', () => {
     expect((mergeSnapshots(local, { settings: { accent: 'green', updatedAt: 5000 } }, 1500, 3000).settings as { accent: string }).accent).toBe('green');
   });
 });
+
+describe('two devices, food diary', () => {
+  it('syncing back and forth never doubles food, whichever device goes first', () => {
+    let phone: Parameters<typeof mergeSnapshots>[0] = { entries: [e('a', now - 9000), e('b', now - 8000)] }, tablet: typeof phone = { entries: [e('a', now - 9000), e('c', now - 7000)] };
+    for (let i = 0; i < 6; i++) { phone = mergeSnapshots(phone, tablet, now - 100 + i, now - 90 + i, now); tablet = mergeSnapshots(tablet, phone, now - 80 + i, now - 70 + i, now); }
+    for (const x of [phone, tablet]) expect(x.entries!.map((y) => y.id).sort()).toEqual(['a', 'b', 'c']);
+  });
+  it('food added offline on both, one edited and one deleted, all settle the same way on both', () => {
+    const phone = { entries: [e('a', now - 9000, { grams: 250, updatedAt: now - 200 }), e('off1', now - 500)], deleted: { gone: now - 300 } };
+    const tablet = { entries: [e('a', now - 9000, { grams: 180, updatedAt: now - 900 }), e('gone', now - 9000), e('off2', now - 400)] };
+    const x = mergeSnapshots(phone, tablet, now - 200, now - 400, now), y = mergeSnapshots(tablet, phone, now - 400, now - 200, now);
+    for (const m of [x, y]) { expect(m.entries!.map((z) => z.id).sort()).toEqual(['a', 'off1', 'off2']); expect((m.entries!.find((z) => z.id === 'a') as unknown as { grams: number }).grams).toBe(250); }
+  });
+  it('a planned meal eaten on one device is eaten on the other, once', () => {
+    const plan = e('p', now - 9000, { planned: true }), eaten = e('p', now - 9000, { updatedAt: now - 50 });
+    const m = mergeSnapshots({ entries: [plan] }, { entries: [eaten] }, now - 60, now - 50, now); expect(m.entries).toEqual([eaten]);
+  });
+});

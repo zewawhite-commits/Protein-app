@@ -35,3 +35,8 @@ describe('custom allergies typed by the person', () => {
     expect(allergensIn('Rice, white', ['Okra'])).toEqual([]);
   });
 });
+
+describe('names found missing in the food audit', () => {
+  it.each([['Buttermilk pancakes', 'Dairy'], ['Chicken in buttermilk', 'Dairy'], ['Crème fraîche', 'Dairy'], ['Mango lassi', 'Dairy'], ['Skyr', 'Dairy'], ['sodium caseinate', 'Dairy'], ['Soybeans, boiled', 'Soy'], ['Roasted soyabean', 'Soy'], ['Hollandaise sauce', 'Eggs'], ['Hoisin sauce', 'Soy']])('%s has %s', (text, a) => expect(allergensIn(text, [a])).toEqual([a]));
+  it.each([['Soybean oil', 'Soy'], ['Oil, vegetable, soybean, refined', 'Soy'], ['Coconut milk', 'Dairy'], ['Until tender', 'Sesame'], ['Peanut butter', 'Dairy']])('%s has no %s', (text, a) => expect(allergensIn(text, [a])).toEqual([]));
+});
