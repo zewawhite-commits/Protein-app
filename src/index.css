@@ -114,6 +114,8 @@
   .pt-safe { padding-top: max(env(safe-area-inset-top), 1.25rem); }
 }
 
+/* A sheet's buttons stay in view: this covers the strip of list that would show underneath them. */
+.sheet-foot { box-shadow: 0 3rem 0 theme('colors.bg'); }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 

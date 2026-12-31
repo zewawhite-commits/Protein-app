@@ -169,7 +169,7 @@ function FilterSheet({ open, onClose, pool, filters, setFilters, diet, setDiet }
           </div>
         </section>
         {group('Food source', 'src', SOURCE)}
-        <div className="sticky bottom-0 -mx-5 flex gap-2 bg-bg/95 px-5 pb-1 pt-3 backdrop-blur-xl">
+        <div className="sheet-foot sticky bottom-0 -mx-5 flex gap-2 bg-bg px-5 pb-1 pt-3">
           <button onClick={() => { haptic(); setFilters(NO_FILTERS); setDiet('all'); }} disabled={!total} className="btn-ghost !h-12 flex-1 text-[15px] disabled:opacity-40" data-testid="filter-clear">Clear all</button>
           <button onClick={onClose} className="btn-primary !h-12 flex-[1.6] text-[15px]" data-testid="filter-apply">Show {matches.toLocaleString()} result{matches === 1 ? '' : 's'}</button>
         </div>

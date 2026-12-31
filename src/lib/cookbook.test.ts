@@ -17,7 +17,7 @@ const row = {
 
 describe('recipes from the database', () => {
   it('builds a card with per-serving calories and protein', () => {
-    expect(toCard(row)).toEqual({ id: 'nutivili:42', name: 'Lemon chicken with rice', meal: 'dinner', minutes: 35, servings: 2, kcal: 600, protein: 50, image: null, plus: false, source: 'nutivili' });
+    expect(toCard(row)).toEqual({ id: 'nutivili:42', name: 'Lemon chicken with rice', meal: 'dinner', minutes: 35, servings: 2, kcal: 600, protein: 50, carbs: 56, fiber: 4, image: null, plus: false, source: 'nutivili' });
     expect(toCard({ ...row, source: 'usda' })).toBeNull();
   });
 
@@ -30,15 +30,15 @@ describe('recipes from the database', () => {
 
   it('only searches our own and Wikibooks recipes, with safe parameters', async () => {
     let sql = ''; let params: unknown[] = [];
-    const out = await listRecipes("salmon'; drop", 'dinner', 1, 20, async (t, p) => { sql = t; params = p; return [row]; });
+    const out = await listRecipes("salmon'; drop", { meal: 'dinner' }, 1, 20, async (t, p) => { sql = t; params = p; return [row]; });
     expect(out?.recipes).toHaveLength(1);
     expect(params[0]).toEqual(['recipe:nutivili', 'recipe:wikibooks']);
     expect(sql).not.toContain('salmon');
-    expect(await listRecipes('', 'dinner', 1, 20, null)).toBeNull();
-    await listRecipes('', '', 1, 20, async (t) => { sql = t; return []; }, 'vegetarian');
-    expect(sql).toMatch(/ingredients::text !~\* '\\m\(chicken\|/);
-    await listRecipes('', '', 1, 20, async (t) => { sql = t; return []; }, "x'; drop");
-    expect(sql).not.toContain('drop');
+    expect(await listRecipes('', { meal: 'dinner' }, 1, 20, null)).toBeNull();
+    // Word lists and typed-in words travel as parameters, never inside the query text.
+    await listRecipes('', { diet: 'vegetarian', without: ['mango'] }, 1, 20, async (t, p) => { sql = t; params = p; return []; });
+    expect(sql).not.toMatch(/chicken|mango/);
+    expect(params.join(' ')).toMatch(/chicken.*mango/s);
   });
 });
 

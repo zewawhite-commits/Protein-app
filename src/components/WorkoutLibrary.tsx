@@ -83,7 +83,7 @@ export function WorkoutLibrary({ extra = [], onOffline }: { extra?: FilterGroup[
   const pick = (k: keyof typeof f) => (v: string[]) => setF((x) => ({ ...x, [k]: v[0] ?? '' }));
   return (
     <section aria-label="Workout library" className="space-y-3" data-testid="workout-library">
-      <SearchAndFilter q={q} setQ={setQ} placeholder="Search workouts" label="Search workouts" title="Filter workouts" groups={[
+      <SearchAndFilter q={q} setQ={setQ} placeholder="Search workouts" label="Search workouts" title="Filter workouts" quick={[['Goal', 'strength'], ['Goal', 'fat_loss'], ['Where', 'home_bodyweight'], ['Length', '10-15'], ['Level', 'beginner'], ['Goal', 'mobility'], ['Where', 'gym']]} groups={[
         ...extra,
         { title: 'Goal', options: some(GOALS), value: one(f.goal), onChange: pick('goal') },
         { title: 'Body part', options: some(FOCI), value: one(f.focus), onChange: pick('focus') },

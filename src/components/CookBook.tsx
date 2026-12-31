@@ -1,4 +1,8 @@
-import { SearchAndFilter } from '@/components/FilterMenu';
+import { ResultBar, SearchAndFilter } from '@/components/FilterMenu';
+import { AllergyGuard, useAvoid } from './Allergy';
+import { useStore } from '@/store/useStore';
+import { DIET_INFO } from '@/lib/goals';
+import { DIETS, KCAL, LIMITS_NOTE, NO_FILTERS, NUTRITION, SORTS, TIME, WITHOUT, dietFilter, filterQuery, type RecipeFilters } from '@/lib/recipeFilters';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarPlus, ChefHat, Clock, Flame, Heart, Lock, ShoppingBasket, Minus, Plus, Thermometer, Users } from 'lucide-react';
@@ -18,7 +22,7 @@ import { EXTRA_KEYS, type ExtraKey } from '@/lib/nutrients';
 import { GroupedNutrientList, usePriorityNutrients } from './Nutrients';
 
 /** Recipes with full steps, served from the food database (/api/recipes). */
-export interface CookCard { id: string; name: string; meal: string; minutes: number | null; servings: number | null; kcal: number | null; protein: number | null; image: string | null; plus: boolean; source: string }
+export interface CookCard { id: string; name: string; meal: string; minutes: number | null; servings: number | null; kcal: number | null; protein: number | null; carbs?: number | null; fiber?: number | null; /** At least this much: one ingredient has no fibre value. */ fiberMin?: boolean; image: string | null; plus: boolean; source: string }
 /** One ingredient; `per100` is the matched USDA food's values, so amounts can be changed and the dish recounted. */
 export interface CookIngredient { text: string; grams: number | null; food?: string; per100?: { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; fiber: number | null } & Partial<Record<ExtraKey, number | null>> }
 export interface CookStep { text: string; minutes?: number; heat?: string; oven_c?: number }
@@ -31,7 +35,8 @@ export interface CookRecipe extends CookCard {
 }
 
 const MEALS: [string, string][] = [['', 'All'], ['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snacks'], ['starter', 'Starters'], ['dessert', 'Desserts'], ['drink', 'Drinks']];
-const COLLECTIONS: [string, string][] = [['high_protein', 'High protein'], ['quick', 'Quick (20 min)'], ['low_calorie', 'Under 400 kcal'], ['vegetarian', 'Vegetarian']];
+/** The filters most people want, one tap away. */
+const QUICK: [string, string][] = [['Nutrition', 'high_protein'], ['Nutrition', 'low_carb'], ['Nutrition', 'high_fibre'], ['Calories', '400'], ['Time', '15'], ['Diet', 'vegetarian'], ['Diet', 'vegan'], ['Nutrition', 'low_fat']];
 /** Where a logged serving goes: the day and meal the person came from (Diary → Add food → Choose recipe). */
 export interface LogTo { date: string; meal?: Meal; /** Opened from the planner: the recipe is planned, not logged. */ plan?: boolean }
 
@@ -106,14 +111,16 @@ export function groceryName(text: string): string {
   return text.replace(/^[\d.¼½¾⅓⅔⅛]+\s*(g|ml|tsp|tbsp|cloves?|large|medium|small)?\s+/i, '').replace(/^(a few pinches|a pinch) of\s+/i, '').split(',')[0].replace(/\s*\(.*?\)/g, '').trim();
 }
 
-export function CookRow({ r, onOpen, locked }: { r: CookCard; onOpen: () => void; locked: boolean }) {
+/** `show` adds the number a filter is about ("6 g carbs"), so people can see why the recipe is there. */
+export function CookRow({ r, onOpen, locked, show = [] }: { r: CookCard; onOpen: () => void; locked: boolean; show?: string[] }) {
+  const extra = [show.includes('low_carb') && r.carbs != null ? `${fmt(r.carbs)} g carbs` : '', show.includes('high_fibre') && r.fiber != null ? `${fmt(r.fiber)}${r.fiberMin ? '+' : ''} g fibre` : ''].filter(Boolean);
   return (
     <button onClick={() => { haptic(); onOpen(); }} className="card flex w-full items-center gap-3 p-3 text-left transition active:scale-[.99]">
       {r.image ? <img src={r.image} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-2xl object-cover" /> : <FoodVisual name={r.name} size={64} dish />}
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[15px] font-bold leading-snug">{r.name}</span>
         <span className="num mt-0.5 block text-[13px] font-semibold">{r.kcal != null ? `${fmt(r.kcal)} kcal` : ''}{r.protein != null ? ` · ${fmt(r.protein)} g protein` : ''}</span>
-        <span className="block text-[13px] text-silver">{[r.minutes ? `${r.minutes} min` : '', r.servings ? `Serves ${r.servings}` : ''].filter(Boolean).join(' · ')}</span>
+        <span className="block text-[13px] text-silver">{[...extra, r.minutes ? `${r.minutes} min` : '', r.servings ? `Serves ${r.servings}` : ''].filter(Boolean).join(' · ')}</span>
       </span>
       {locked && <Lock size={15} className="shrink-0 text-silver" aria-label="Plus" />}
     </button>
@@ -121,8 +128,10 @@ export function CookRow({ r, onOpen, locked }: { r: CookCard; onOpen: () => void
 }
 
 export function CookBook({ logTo }: { logTo?: LogTo } = {}) {
-  const [meal, setMeal] = useState(logTo?.meal && ['breakfast', 'lunch', 'dinner', 'snack'].includes(logTo.meal) ? logTo.meal : '');
-  const [collection, setCollection] = useState('');
+  const profileDiet = useStore((s) => s.profile?.diet), mine = dietFilter(profileDiet);
+  const avoid = useAvoid();
+  const [f, setF] = useState<RecipeFilters>(() => ({ ...NO_FILTERS, diet: mine, meal: logTo?.meal && ['breakfast', 'lunch', 'dinner', 'snack'].includes(logTo.meal) ? logTo.meal : '' }));
+  const [count, setCount] = useState<{ key: string; total: number; more: boolean } | null>(null);
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [list, setList] = useState<CookCard[] | null>(null);
@@ -133,32 +142,52 @@ export function CookBook({ logTo }: { logTo?: LogTo } = {}) {
   const plus = useHasTier('plus');
   const seq = useRef(0);
   useEffect(() => { const t = setTimeout(() => setQuery(q.trim()), 350); return () => clearTimeout(t); }, [q]);
+  const key = (() => { const p = filterQuery(f, avoid); if (query) p.set('q', query); return p.toString(); })();
+  const sortless = (() => { const p = new URLSearchParams(key); p.delete('sort'); return p.toString(); })();
+  const [asked, setAsked] = useState(key);
+  // A new search starts from its first page.
+  if (asked !== key) { setAsked(key); setPage(1); }
   useEffect(() => {
     const n = ++seq.current;
     setErr(false);
     if (page === 1) setList(null);
-    api(`/api/recipes?meal=${meal}&collection=${collection}&q=${encodeURIComponent(query)}&page=${page}&size=20`)
+    api(`/api/recipes?${key}${key ? '&' : ''}page=${page}&size=20`)
       .then((d: { recipes: CookCard[]; hasMore: boolean }) => { if (n !== seq.current) return; setList((l) => (page === 1 ? d.recipes : [...(l ?? []), ...d.recipes])); setMore(d.hasMore); })
       .catch(() => { if (n === seq.current) { setErr(true); if (page === 1) setList([]); } });
-  }, [meal, collection, query, page]);
-  useEffect(() => setPage(1), [meal, collection, query]);
+  }, [key, page]);
+  // The count is a nicety: without it the list still works.
+  useEffect(() => {
+    let live = true;
+    api(`/api/recipes?${sortless}${sortless ? '&' : ''}count=1`).then((d: { total?: number; more?: boolean }) => { if (live && typeof d.total === 'number') setCount({ key: sortless, total: d.total, more: !!d.more }); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [sortless]);
+  const total = count?.key === sortless ? `${count.total.toLocaleString()}${count.more ? '+' : ''} recipe${count.total === 1 ? '' : 's'}` : '';
+  const set = (x: Partial<RecipeFilters>) => setF((v) => ({ ...v, ...x }));
+  // Someone who is, say, lacto-vegetarian also sees their own way of eating as a choice.
+  const diets = mine && !DIETS.some(([d]) => d === mine) ? [[mine, DIET_INFO[mine as keyof typeof DIET_INFO].label] as [string, string], ...DIETS] : DIETS;
+  const one = (v: string) => (v ? [v] : []);
 
   return (
     <section aria-label="Recipes with steps" className="mt-4">
-      <SearchAndFilter q={q} setQ={setQ} placeholder="Search recipes" label="Search recipes" title="Filter recipes" groups={[
-        { title: 'Meal', options: MEALS.filter(([v]) => v), value: meal ? [meal] : [], onChange: (v) => setMeal(v[0] ?? '') },
-        { title: 'Nutrition and time', options: COLLECTIONS, value: collection ? [collection] : [], onChange: (v) => setCollection(v[0] ?? '') },
+      <SearchAndFilter q={q} setQ={setQ} placeholder="Search recipes" label="Search recipes" title="Filter recipes" quick={QUICK} result={!total ? undefined : count?.total ? `Show ${total}` : 'No matches'} groups={[
+        { title: 'Nutrition', multi: true, options: NUTRITION, value: f.nutrition, onChange: (nutrition) => set({ nutrition }), note: LIMITS_NOTE },
+        { title: 'Calories', options: KCAL, value: one(f.kcal), onChange: (v) => set({ kcal: v[0] ?? '' }) },
+        { title: 'Time', options: TIME, value: one(f.time), onChange: (v) => set({ time: v[0] ?? '' }) },
+        { title: 'Diet', options: diets, value: one(f.diet), onChange: (v) => set({ diet: v[0] ?? '' }) },
+        { title: 'Leave out', multi: true, options: WITHOUT, value: f.without, onChange: (without) => set({ without }), note: 'Checked against the ingredient list. Always read the pack if you have an allergy.' },
+        { title: 'Meal', options: MEALS.filter(([v]) => v), value: one(f.meal), onChange: (v) => set({ meal: v[0] ?? '' }) },
       ]} />
+      <AllergyGuard className="mt-2" />
+      <ResultBar text={err ? '' : !list ? 'Loading recipes…' : total} sort={f.sort} setSort={(sort) => set({ sort })} options={SORTS} />
       {err && <p className="mt-4 text-sm text-silver">Couldn’t load recipes. Check your connection and try again.</p>}
-      {!list && !err && <p className="mt-4 text-sm text-silver">Loading recipes…</p>}
-      <ul className="mt-3 grid gap-2.5" data-testid="cook-list">
+      <ul className="mt-1 grid gap-2.5" data-testid="cook-list">
         {(list ?? []).map((r) => (
           <li key={r.id}>
-            <CookRow r={r} onOpen={() => setOpen(r)} locked={r.plus && !plus} />
+            <CookRow r={r} show={f.nutrition} onOpen={() => setOpen(r)} locked={r.plus && !plus} />
           </li>
         ))}
       </ul>
-      {list && !list.length && !err && <p className="mt-4 text-sm text-silver">No recipes match.</p>}
+      {list && !list.length && !err && <p className="mt-4 text-sm text-silver">No recipes match. Try fewer filters.</p>}
       {more && <button onClick={() => { haptic(); setPage((p) => p + 1); }} className="btn-ghost mt-3 w-full">Show more</button>}
       <CookSheet card={open} locked={!!open?.plus && !plus} logTo={logTo} onClose={() => setOpen(null)} />
     </section>

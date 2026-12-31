@@ -14,7 +14,7 @@ import { BookOpen, CalendarPlus, ChefHat, Download, Heart, Plus, ShoppingBasket 
 import { useAllFoods } from '@/lib/hooks';
 import { useStore } from '@/store/useStore';
 import { todayKey } from '@/lib/dates';
-import { fitsDiet, plantLevel } from '@/lib/goals';
+import { DIET_INFO, fitsDiet } from '@/lib/goals';
 import { foodAllergens } from '@/lib/allergens';
 import { CUISINES, MEAL_TYPES, cuisinesOf, buildIndex, type IndexedRecipe, type MealType } from '@/lib/recipeIndex';
 import { loadLibrary, RecipeSheet, type LibraryRecipe } from '@/components/RecipeLibrary';
@@ -22,7 +22,8 @@ import { DishPhoto } from '@/components/FoodIcon';
 import { FoodSheet } from '@/components/FoodSheet';
 import { AllergyGuard, useAvoid } from '@/components/Allergy';
 import { Segmented, Sheet, fmt } from '@/components/ui';
-import { SearchAndFilter } from '@/components/FilterMenu';
+import { ResultBar, SearchAndFilter } from '@/components/FilterMenu';
+import { DIETS, KCAL, LIMITS_NOTE, NUTRITION, SORTS, dietFilter, fitsNutrition } from '@/lib/recipeFilters';
 import { haptic, toast } from '@/components/fx';
 import type { Food } from '@/lib/types';
 
@@ -99,14 +100,24 @@ export default function Recipes() {
   );
 }
 
+/** What one serving of a dish has; a value the records don't have stays empty. */
+function perServing(r: IndexedRecipe) {
+  const g = (r.food.portions?.[0]?.grams ?? 300) / 100, of = (v: number | null | undefined) => (v == null ? null : v * g), p = r.food.per100;
+  return { kcal: of(p.kcal), protein: of(p.protein), carbs: of(p.carbs), fat: of(p.fat), fiber: of(p.fiber), iron: of(p.iron) };
+}
+
 function Discover({ index, writtenByName, onOpen, saved, onSave }: { index: IndexedRecipe[] | null; writtenByName: Map<string, LibraryRecipe>; onOpen: (r: IndexedRecipe) => void; saved: string[]; onSave: (id: string) => void }) {
   const diet = useStore((s) => s.profile?.diet);
   const avoid = useAvoid();
   const [q, setQ] = useState('');
   const [region, setRegion] = useState('All');
   const [type, setType] = useState<MealType | 'All'>('All');
-  const [quick, setQuick] = useState<string[]>([]);
-  const [mineDiet, setMineDiet] = useState(!!plantLevel(diet));
+  const mine = dietFilter(diet);
+  const [nutrition, setNutrition] = useState<string[]>([]);
+  const [kcal, setKcal] = useState('');
+  const [eat, setEat] = useState<string>(mine);
+  const [other, setOther] = useState<string[]>([]);
+  const [sort, setSort] = useState('');
   const list = useMemo(() => {
     if (!index) return [];
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -114,40 +125,43 @@ function Discover({ index, writtenByName, onOpen, saved, onSave }: { index: Inde
       if (region !== 'All' && !cuisinesOf(r.country, r.cuisine).includes(region)) return false;
       if (type !== 'All' && r.type !== type) return false;
       if (words.length && !words.every((w) => `${r.name} ${r.country ?? ''} ${r.cuisine} ${r.ingredients.map((i) => i.name).join(' ')}`.toLowerCase().includes(w))) return false;
-      const serv = r.food.portions?.[0]?.grams ?? 300;
-      if (quick.includes('High protein') && r.food.per100.protein * serv / 100 < 25) return false;
-      // Quick: 5 ingredients or fewer and not a long-simmered soup or stew (recipes carry no cooking times).
-      if (quick.includes('Quick meals') && (r.ingredients.length > 5 || r.type === 'Soups & stews')) return false;
-      if (quick.includes('Under 500 kcal') && (r.food.per100.kcal ?? 0) * serv / 100 >= 500) return false;
-      if (quick.includes('Vegan') && !fitsDiet(r.food, 'vegan')) return false;
-      if (quick.includes('Vegetarian') && !fitsDiet(r.food, 'vegetarian')) return false;
-      if (quick.includes('Pescatarian') && !fitsDiet(r.food, 'pescatarian')) return false;
-      if (quick.includes('With method') && !writtenByName.has(r.name.toLowerCase())) return false;
-      if (mineDiet && diet && !fitsDiet(r.food, diet)) return false;
+      if (!fitsNutrition(perServing(r), nutrition, kcal)) return false;
+      if (other.includes('few') && r.ingredients.length > 5) return false;
+      if (other.includes('method') && !writtenByName.has(r.name.toLowerCase())) return false;
+      if (eat && !fitsDiet(r.food, eat as Parameters<typeof fitsDiet>[1])) return false;
       return !foodAllergens(r.food, avoid).length;
     });
+    if (sort) return out.map((r) => ({ r, v: perServing(r)[sort === 'kcal' ? 'kcal' : 'protein'] })).sort((a, b) => (a.v == null ? 1 : b.v == null ? -1 : sort === 'kcal' ? a.v - b.v : b.v - a.v)).map((x) => x.r);
     if (!words.length) return region === 'All' ? worldMix(out) : out;
     // Searching: dishes named for it first ("fried rice" → Egg fried rice, Nasi goreng…), then ones that only use it.
     const phrase = words.join(' ');
     const rank = (r: IndexedRecipe) => { const n = `${r.name} ${(r.food.name.match(/\(([^)]*)\)/)?.[1] ?? '')}`.toLowerCase(); return n.includes(phrase) ? 0 : words.every((w) => n.includes(w)) ? 1 : 2; };
     return out.map((r, i) => ({ r, i, k: rank(r) })).sort((a, b) => a.k - b.k || a.i - b.i).map((x) => x.r);
-  }, [index, q, region, type, quick, mineDiet, diet, avoid, writtenByName]);
+  }, [index, q, region, type, nutrition, kcal, eat, other, sort, avoid, writtenByName]);
   return (
     <section className="mt-4" data-testid="recipe-discover">
-      <SearchAndFilter q={q} setQ={setQ} placeholder="Search dishes or ingredients" label="Search recipes" title="Filter dishes" groups={[
-        { title: 'Meal', options: MEAL_TYPES.map((t) => [t, t === 'Mains' ? 'Lunch & dinner' : t] as [string, string]), value: type === 'All' ? [] : [type], onChange: (v) => setType((v[0] as MealType | undefined) ?? 'All') },
-        { title: 'Nutrition and diet', multi: true, options: [...(diet && diet !== 'all' ? [['mine', 'Fits my diet'] as [string, string]] : []), ...['High protein', 'Under 500 kcal', 'Quick meals', 'Vegetarian', 'Vegan', 'Pescatarian', 'With method'].map((f) => [f, f === 'With method' ? 'With cooking steps' : f] as [string, string])], value: [...(mineDiet && diet && diet !== 'all' ? ['mine'] : []), ...quick], onChange: (v) => { setMineDiet(v.includes('mine')); setQuick(v.filter((x) => x !== 'mine')); } },
-        { title: 'Cuisine', options: CUISINES.map(([c]) => [c, c] as [string, string]), value: region === 'All' ? [] : [region], onChange: (v) => setRegion(v[0] ?? 'All') },
-      ]} />
+      <SearchAndFilter q={q} setQ={setQ} placeholder="Search dishes or ingredients" label="Search recipes" title="Filter dishes"
+        quick={[['Nutrition', 'high_protein'], ['Nutrition', 'low_carb'], ['Nutrition', 'high_fibre'], ['Calories', '400'], ['Diet', 'vegetarian'], ['Diet', 'vegan'], ['Nutrition', 'low_fat']]}
+        result={!index ? undefined : list.length ? `Show ${list.length.toLocaleString()} dish${list.length === 1 ? '' : 'es'}` : 'No matches'} groups={[
+          { title: 'Nutrition', multi: true, options: NUTRITION, value: nutrition, onChange: setNutrition, note: LIMITS_NOTE },
+          { title: 'Calories', options: KCAL, value: kcal ? [kcal] : [], onChange: (v) => setKcal(v[0] ?? '') },
+          { title: 'Diet', options: mine && !DIETS.some(([d]) => d === mine) ? [[mine, DIET_INFO[mine as keyof typeof DIET_INFO].label], ...DIETS] : DIETS, value: eat ? [eat] : [], onChange: (v) => setEat(v[0] ?? '') },
+          { title: 'Meal', options: MEAL_TYPES.map((t) => [t, t === 'Mains' ? 'Lunch & dinner' : t] as [string, string]), value: type === 'All' ? [] : [type], onChange: (v) => setType((v[0] as MealType | undefined) ?? 'All') },
+          { title: 'Cooking', multi: true, options: [['few', '5 ingredients or fewer'], ['method', 'With cooking steps']], value: other, onChange: setOther },
+          { title: 'Cuisine', options: CUISINES.map(([c]) => [c, c] as [string, string]), value: region === 'All' ? [] : [region], onChange: (v) => setRegion(v[0] ?? 'All') },
+        ]} />
       <AllergyGuard className="mt-2" />
-      {index && !q && region === 'All' && type === 'All' && !quick.length && <Shelves index={index} diet={diet} onOpen={onOpen} />}
-      <p className="mt-3 px-1 text-[13px] text-silver">{index ? `${list.length.toLocaleString()} dishes` : 'Loading dishes…'}</p>
-      <List items={list} empty="No recipes match. Try fewer filters." onOpen={onOpen} saved={saved} onSave={onSave} hasMethod={(r) => writtenByName.has(r.name.toLowerCase())} />
+      {index && !q && region === 'All' && type === 'All' && !nutrition.length && !kcal && !other.length && eat === mine && !sort && <Shelves index={index} diet={diet} onOpen={onOpen} />}
+      <ResultBar text={index ? `${list.length.toLocaleString()} dish${list.length === 1 ? '' : 'es'}` : 'Loading dishes…'} sort={sort} setSort={setSort} options={SORTS.filter(([v]) => v !== 'time')} />
+      <List items={list} empty={index ? 'No dishes match. Try fewer filters.' : ''} show={nutrition} onOpen={onOpen} saved={saved} onSave={onSave} hasMethod={(r) => writtenByName.has(r.name.toLowerCase())} />
     </section>
   );
 }
 
-function List({ items, empty, onOpen, saved, onSave, hasMethod }: { items: IndexedRecipe[]; empty: string; onOpen: (r: IndexedRecipe) => void; saved: string[]; onSave: (id: string) => void; hasMethod: (r: IndexedRecipe) => boolean }) {
+/** The number a filter is about, shown on the row so people can see why a dish is there. */
+const NUMBER_FOR = [['low_carb', 'carbs', 'g carbs'], ['high_fibre', 'fiber', 'g fibre'], ['low_fat', 'fat', 'g fat'], ['high_iron', 'iron', 'mg iron']] as const;
+
+function List({ items, empty, onOpen, saved, onSave, hasMethod, show = [] }: { show?: string[]; items: IndexedRecipe[]; empty: string; onOpen: (r: IndexedRecipe) => void; saved: string[]; onSave: (id: string) => void; hasMethod: (r: IndexedRecipe) => boolean }) {
   const [shown, setShown] = useState(30);
   useEffect(() => setShown(30), [items]);
   if (!items.length) return empty ? <p className="card mt-3 p-5 text-[15px] text-silver">{empty}</p> : null;
@@ -163,7 +177,7 @@ function List({ items, empty, onOpen, saved, onSave, hasMethod }: { items: Index
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[17px] font-bold">{r.name}</span>
                   <span className="block truncate text-[13px] text-silver">{r.country ?? r.cuisine} · {r.type} · {hasMethod(r) ? 'full method' : 'ingredients only'}</span>
-                  {serv && <span className="num mt-0.5 block text-[13px] font-semibold">{fmt(((r.food.per100.kcal ?? 0) * serv.grams) / 100)} kcal · {fmt((r.food.per100.protein * serv.grams) / 100)} g protein <span className="font-normal text-silver">per {serv.label}</span></span>}
+                  {serv && <span className="num mt-0.5 block text-[13px] font-semibold">{fmt(((r.food.per100.kcal ?? 0) * serv.grams) / 100)} kcal · {fmt((r.food.per100.protein * serv.grams) / 100)} g protein{NUMBER_FOR.filter(([k, f]) => show.includes(k) && perServing(r)[f] != null).map(([, f, l]) => ` · ${fmt(perServing(r)[f]!, f === 'iron' ? 1 : 0)} ${l}`).join('')} <span className="font-normal text-silver">per {serv.label.replace(/^1 /, '')}</span></span>}
                 </span>
               </button>
               <button onClick={() => onSave(r.food.id)} aria-label={saved.includes(r.food.id) ? 'Remove from saved' : 'Save recipe'} className="grid h-10 w-10 shrink-0 place-items-center rounded-full"><Heart size={19} className={saved.includes(r.food.id) ? 'fill-accent text-accent' : 'text-dim'} /></button>

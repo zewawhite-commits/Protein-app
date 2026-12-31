@@ -6,24 +6,68 @@
  *   GET /api/recipes?id=nutivili:123              → { recipe: RecipeFull }
  */
 import { foodDb, searchKey, type Query } from './foodDb.js';
+import { allergenPattern } from '../../src/lib/allergens.js';
+import { DIET_WORDS } from '../../src/lib/goals.js';
+import { KCAL, LIMITS, NO_FILTERS, SORTS, TIME, type RecipeFilters } from '../../src/lib/recipeFilters.js';
 
 export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack', 'starter', 'dessert', 'drink'] as const;
-/** Meat and fish words: a recipe whose ingredients name none of these is vegetarian (eggs and dairy allowed). */
-const MEAT = 'chicken|turkey|beef|steak|minced (beef|lamb|pork|meat)|pork|bacon|ham|sausage|chorizo|salami|pepperoni|prosciutto|lamb|mutton|goat|veal|duck|venison|'
-  + 'fish|salmon|tuna|cod|haddock|tilapia|mackerel|sardine|anchov|trout|prawn|shrimp|crab|lobster|mussel|clam|oyster|squid|scallop|'
-  + 'gelatin|gelatine|lard|suet|worcestershire|bone broth';
-/** Ready-made collections: per serving for protein and calories. */
-export const COLLECTIONS: Record<string, string> = {
-  high_protein: '(f.protein_100g * f.serving_size_g / 100) >= 30',
-  quick: 'd.prep_minutes <= 20',
-  low_calorie: '(f.kcal_100g * f.serving_size_g / 100) <= 400',
-  vegetarian: `d.ingredients::text !~* '\\m(${MEAT})'`,
+/** One serving's value of a per-100 g column. */
+const serving = (col: string) => `(${col} * f.serving_size_g / 100)`;
+/** Fibre in one serving. When an ingredient has no fibre value the total is unknown, but what the others add up to is a safe minimum. */
+const FIBRE = `COALESCE(${serving('f.fiber_100g')}, (SELECT sum((i->>'grams')::numeric * (i#>>'{per100,fiber}')::numeric) FROM jsonb_array_elements(d.ingredients) i) / 100 * f.serving_size_g / NULLIF(d.total_weight_g, 0))`;
+const NUTRITION_SQL: Record<string, string> = {
+  high_protein: `${serving('f.protein_100g')} >= ${LIMITS.protein}`, low_carb: `${serving('f.carbs_100g')} <= ${LIMITS.carbs}`, low_fat: `${serving('f.fat_100g')} <= ${LIMITS.fat}`,
+  high_iron: `${serving("(d.nutrients->>'iron')::numeric")} >= ${LIMITS.iron}`, high_fibre: `${FIBRE} >= ${LIMITS.fibre}`,
 };
+const SORT_SQL: Record<string, string> = { protein: `${serving('f.protein_100g')} DESC NULLS LAST, f.id`, kcal: `${serving('f.kcal_100g')} ASC NULLS LAST, f.id`, time: 'd.prep_minutes ASC NULLS LAST, f.id' };
+/** What the dish is made of as its cook wrote it, and the matched food names too (an allergy check would rather warn once too often). */
+const MADE_OF = "SELECT string_agg(i->>'text', '; ') AS made, f.name || '; ' || string_agg(COALESCE(i->>'text', '') || '; ' || COALESCE(i->>'food', ''), '; ') AS all_of FROM jsonb_array_elements(d.ingredients) i";
+/** The app's own word lists in Postgres spelling. */
+const pg = (source: string) => source.replace(/\\b/g, '\\y');
+
+/** Filters from the address: only known names and plain words get through, and every pattern goes in as a parameter. */
+export function readFilters(p: URLSearchParams): RecipeFilters {
+  const list = (k: string) => (p.get(k) ?? '').split(',').map((x) => x.trim()).filter(Boolean), known = (o: [string, string][], v: string | null) => (v && o.some(([k]) => k === v) ? v : '');
+  const f: RecipeFilters = {
+    meal: p.get('meal') ?? '', nutrition: list('nutrition').filter((n) => n in NUTRITION_SQL), kcal: known(KCAL, p.get('kcal')), time: known(TIME, p.get('time')),
+    diet: ['vegetarian', 'vegan', 'pescatarian', 'lacto-vegetarian', 'ovo-vegetarian'].includes(p.get('diet') ?? '') ? p.get('diet')! : '',
+    without: [...new Set(list('without'))].filter((w) => w.length > 1 && w.length <= 30 && /^[\p{L}\p{N} '’-]+$/u.test(w)).slice(0, 20), sort: known(SORTS, p.get('sort')),
+  };
+  // Older copies of the app ask for a ready-made collection.
+  const old = p.get('collection');
+  if (old === 'high_protein') f.nutrition.push('high_protein'); else if (old === 'quick') f.time = '15'; else if (old === 'low_calorie') f.kcal = '400'; else if (old === 'vegetarian') f.diet = 'vegetarian';
+  return f;
+}
+
+/** `quick` filters read a number from the row; `deep` ones read the ingredient list, so they run last and only on as many rows as needed. */
+function filterSql(f: RecipeFilters, params: unknown[]): { quick: string[]; deep: string[] } {
+  const add = (v: unknown) => { params.push(v); return `$${params.length}`; }, quick: string[] = [], deep: string[] = [];
+  if ((MEALS as readonly string[]).includes(f.meal)) quick.push(`f.meal_type = ${add(f.meal)}::meal_type`);
+  for (const n of f.nutrition) (n === 'high_fibre' ? deep : quick).push(NUTRITION_SQL[n]);
+  if (f.kcal) quick.push(`${serving('f.kcal_100g')} < ${Number(f.kcal)}`);
+  if (f.time) quick.push(`d.prep_minutes <= ${Number(f.time)}`);
+  if (f.diet) {
+    // As in fitsDiet: "Vegan tigelle" is judged by what's in it, not by the dish it's named after.
+    const text = `regexp_replace(CASE WHEN f.name ~* '^(vegan|vegetarian)\\y' THEN '' ELSE f.name END || '; ' || COALESCE(m.made, ''), ${add(pg(DIET_WORDS.PLANT_ALIKE.source))}, ' ', 'gi')`;
+    const no = (re: RegExp) => deep.push(`${text} !~* ${add(pg(re.source))}`);
+    no(DIET_WORDS.MEAT);
+    if (f.diet !== 'pescatarian') no(DIET_WORDS.FISH);
+    if (f.diet === 'vegan') no(DIET_WORDS.ANIMAL);
+    if (f.diet === 'lacto-vegetarian') no(DIET_WORDS.EGG);
+    if (f.diet === 'ovo-vegetarian') no(DIET_WORDS.DAIRY);
+  }
+  for (const w of f.without) {
+    const { hit, skip } = allergenPattern(w);
+    deep.push(`${skip ? `regexp_replace(COALESCE(m.all_of, f.name), ${add(pg(skip))}, ' ', 'gi')` : 'COALESCE(m.all_of, f.name)'} !~* ${add(pg(hit))}`);
+  }
+  return { quick, deep };
+}
 const SOURCES = ['nutivili', 'wikibooks'];
 
 export interface RecipeCard {
   id: string; name: string; meal: string; minutes: number | null; servings: number | null;
-  kcal: number | null; protein: number | null; image: string | null; plus: boolean; source: string;
+  kcal: number | null; protein: number | null; carbs?: number | null; fiber?: number | null; /** The fibre is at least this much: an ingredient has no value for it. */ fiberMin?: boolean;
+  image: string | null; plus: boolean; source: string;
 }
 /** One ingredient: its weight and, when it was matched to a USDA food, that food's values per 100 g. */
 export interface Ingredient { text: string; grams: number | null; food?: string; per100?: Macros & Partial<Record<(typeof EXTRA)[number], number | null>> }
@@ -46,7 +90,7 @@ const num = (v: string | null | undefined) => (v == null || v === '' || !Number.
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
 const CARD = `f.name, f.meal_type::text AS meal, f.source, f.source_id, f.kcal_100g, f.protein_100g, f.serving_size_g, f.image_url, f.is_plus,
-  d.prep_minutes, d.servings`;
+  d.prep_minutes, d.servings, f.carbs_100g, f.fiber_100g`;
 
 export function toCard(r: Record<string, string | null>): RecipeCard | null {
   const src = (r.source ?? '').replace(/^recipe:/, '');
@@ -55,9 +99,11 @@ export function toCard(r: Record<string, string | null>): RecipeCard | null {
   const per = (v: string | null) => { const x = num(v); return g != null && x != null ? (x * g) / 100 : null; };
   const kcal = per(r.kcal_100g);
   const protein = per(r.protein_100g);
+  const one = (v: number | null) => (v == null ? null : r1(v));
   return {
     id: `${src}:${r.source_id}`, name: r.name, meal: r.meal ?? 'any', minutes: num(r.prep_minutes), servings: num(r.servings),
-    kcal: kcal == null ? null : Math.round(kcal), protein: protein == null ? null : r1(protein), image: r.image_url || null,
+    kcal: kcal == null ? null : Math.round(kcal), protein: protein == null ? null : r1(protein), carbs: one(per(r.carbs_100g ?? null)), fiber: one(per(r.fiber_100g ?? null) ?? num(r.fibre_min)),
+    ...(r.fiber_100g == null && num(r.fibre_min) != null && { fiberMin: true }), image: r.image_url || null,
     plus: r.is_plus === 't' || r.is_plus === 'true', source: src,
   };
 }
@@ -91,38 +137,43 @@ export function toFull(r: Record<string, string | null>): RecipeFull | null {
   };
 }
 
-export async function listRecipes(q: string, meal: string, page: number, size: number, run: Query | null, collection = ''): Promise<{ recipes: RecipeCard[]; hasMore: boolean } | null> {
+/** The rows that match, in order: sorted on the quick filters first, then the ingredient lists are read one by one until there are enough. */
+function matching(q: string, f: RecipeFilters) {
+  const params: unknown[] = [SOURCES.map((s) => `recipe:${s}`)], { quick, deep } = filterSql(f, params), where = ['f.source = ANY($1)', ...quick];
+  const key = searchKey(q), words = key.split(' ').filter((w) => w.length > 1).slice(0, 5);
+  for (const w of words) { params.push(`%${w}%`); where.push(`f.search_name LIKE $${params.length}`); }
+  let order = SORT_SQL[f.sort] ?? 'f.id';
+  if (words.length && !SORT_SQL[f.sort]) { params.push(`${key}%`); order = `(f.search_name LIKE $${params.length}) DESC, length(f.search_name), f.id`; }
+  const rows = `FROM foods f JOIN recipe_details d ON d.food_id = f.id WHERE ${where.join(' AND ')}`;
+  if (!deep.length) return { params, sql: rows, order: ` ORDER BY ${order}` };
+  return {
+    params, order: '', // already in order from the inner list
+    sql: `FROM (SELECT f.id ${rows} ORDER BY ${order} OFFSET 0) s CROSS JOIN LATERAL (SELECT * FROM foods WHERE id = s.id OFFSET 0) f
+      CROSS JOIN LATERAL (SELECT * FROM recipe_details WHERE food_id = s.id OFFSET 0) d CROSS JOIN LATERAL (${MADE_OF} OFFSET 0) m WHERE ${deep.join(' AND ')}`,
+  };
+}
+
+export async function listRecipes(q: string, f: Partial<RecipeFilters>, page: number, size: number, run: Query | null): Promise<{ recipes: RecipeCard[]; hasMore: boolean } | null> {
   if (!run) return null;
-  const params: unknown[] = [SOURCES.map((s) => `recipe:${s}`)];
-  const where = ['f.source = ANY($1)'];
-  if ((MEALS as readonly string[]).includes(meal)) {
-    params.push(meal);
-    where.push(`f.meal_type = $${params.length}::meal_type`);
-  }
-  if (COLLECTIONS[collection]) where.push(COLLECTIONS[collection]);
-  const key = searchKey(q);
-  const words = key.split(' ').filter((w) => w.length > 1).slice(0, 5);
-  for (const w of words) {
-    params.push(`%${w}%`);
-    where.push(`f.search_name LIKE $${params.length}`);
-  }
-  let order = 'f.id';
-  if (words.length) {
-    params.push(`${key}%`);
-    order = `(f.search_name LIKE $${params.length}) DESC, length(f.search_name), f.id`;
-  }
+  const filters = { ...NO_FILTERS, ...f }, { params, sql, order } = matching(q, filters);
   params.push(size + 1, (page - 1) * size);
-  const rows = await run(`SELECT ${CARD} FROM foods f JOIN recipe_details d ON d.food_id = f.id WHERE ${where.join(' AND ')}
-    ORDER BY ${order} LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
-  const recipes = rows.slice(0, size).map(toCard).filter((x): x is RecipeCard => !!x);
-  return { recipes, hasMore: rows.length > size };
+  const rows = await run(`SELECT ${CARD}${filters.nutrition.includes('high_fibre') ? `, ${FIBRE} AS fibre_min` : ''} ${sql}${order} LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+  return { recipes: rows.slice(0, size).map(toCard).filter((x): x is RecipeCard => !!x), hasMore: rows.length > size };
+}
+
+/** How many recipes match, up to 200 ("200+"). */
+export const COUNT_CAP = 200;
+export async function countRecipes(q: string, f: Partial<RecipeFilters>, run: Query): Promise<number> {
+  const { params, sql } = matching(q, { ...NO_FILTERS, ...f });
+  const rows = await run(`SELECT count(*) AS n FROM (SELECT 1 ${sql} LIMIT ${COUNT_CAP + 1}) x`, params);
+  return Number(rows[0]?.n ?? 0);
 }
 
 export async function recipeById(id: string, run: Query | null): Promise<RecipeFull | null> {
   if (!run) return null;
   const m = /^([a-z]+):([\w.-]{1,40})$/.exec(id);
   if (!m || !SOURCES.includes(m[1])) return null;
-  const rows = await run(`SELECT ${CARD}, f.carbs_100g, f.fat_100g, f.fiber_100g, d.ingredients::text AS ingredients, d.instructions::text AS instructions,
+  const rows = await run(`SELECT ${CARD}, f.fat_100g, d.ingredients::text AS ingredients, d.instructions::text AS instructions,
     d.total_weight_g, d.source_url, d.nutrition_note, d.difficulty, d.image_credit, (to_jsonb(d) -> 'nutrients')::text AS nutrients
     FROM foods f JOIN recipe_details d ON d.food_id = f.id WHERE f.source = $1 AND f.source_id = $2 LIMIT 1`, [`recipe:${m[1]}`, m[2]]);
   return rows[0] ? toFull(rows[0]) : null;
@@ -141,9 +192,11 @@ export async function recipesHandler(request: Request, f: typeof fetch = fetch):
       const recipe = await recipeById(id, run);
       return recipe ? reply({ recipe }) : reply({ error: 'Recipe not found.' }, 404, 'public, s-maxage=300');
     }
+    const q = (p.get('q') ?? '').slice(0, 80), filters = readFilters(p);
+    if (p.get('count')) { const n = await countRecipes(q, filters, run); return reply({ total: Math.min(n, COUNT_CAP), more: n > COUNT_CAP }); }
     const page = Math.max(1, Math.min(500, Number(p.get('page')) || 1));
     const size = Math.max(5, Math.min(40, Number(p.get('size')) || 20));
-    const out = await listRecipes((p.get('q') ?? '').slice(0, 80), p.get('meal') ?? '', page, size, run, p.get('collection') ?? '');
+    const out = await listRecipes(q, filters, page, size, run);
     return reply(out ?? { recipes: [], hasMore: false });
   } catch {
     return reply({ error: 'Recipes are busy. Try again in a moment.' }, 503, 'no-store');

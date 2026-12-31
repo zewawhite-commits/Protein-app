@@ -14,11 +14,11 @@ const RULES: Record<string, Rule> = {
   Peanuts: { words: ['peanut', 'groundnut', 'kuli kuli', 'kuli-kuli', 'satay', 'suya', 'yaji', 'arachis', 'monkey nut', 'gado gado', 'gado-gado', 'kare-kare', 'maafe', 'mafe', 'domoda', 'nkatenkwan'] },
   'Tree nuts': {
     words: ['almond', 'cashew', 'walnut', 'pecan', 'hazelnut', 'pistachio', 'macadamia', 'brazil nut', 'pine nut', 'praline', 'marzipan', 'nutella', 'nut', 'mixed nuts', 'nut butter', 'baklava', 'pesto', 'badam', 'kaju', 'akhrot', 'pista'],
-    except: ['peanut', 'groundnut', 'coconut', 'doughnut', 'donut', 'nutmeg', 'butternut', 'water chestnut', 'tiger nut', 'nutrition', 'nutritional'],
+    except: ['nuts, coconut', 'peanut', 'groundnut', 'coconut', 'doughnut', 'donut', 'nutmeg', 'butternut', 'water chestnut', 'tiger nut', 'nutrition', 'nutritional'],
   },
   Dairy: {
     words: ['milk', 'cheese', 'butter', 'cream', 'yogurt', 'yoghurt', 'whey', 'casein', 'ghee', 'paneer', 'custard', 'kefir', 'lactose', 'ice cream', 'curd', 'mozzarella', 'cheddar', 'parmesan', 'feta', 'ricotta', 'mascarpone', 'latte', 'cappuccino', 'milkshake', 'labneh', 'wara', 'nono', 'kindirmo', 'wagashi', 'dahi', 'lassi', 'raita', 'kheer', 'payesh', 'kulfi', 'rasmalai', 'rasgulla', 'sandesh', 'malai', 'khoya', 'khoa', 'doodh', 'queso', 'creme fraiche', 'crème fraîche', 'buttermilk', 'fromage frais', 'quark', 'skyr', 'ayran', 'doogh', 'burrata', 'camembert', 'brie', 'gouda', 'gruyere', 'gruyère', 'halloumi', 'haloumi', 'provolone', 'pecorino', 'edam', 'emmental', 'stilton', 'roquefort', 'gorgonzola', 'dulce de leche', 'cotija', 'mawa', 'gelato', 'milk powder', 'caseinate', 'sodium caseinate', 'lactalbumin', 'bechamel', 'béchamel', 'filmjolk', 'ryazhenka', 'smetana'],
-    except: ['coconut milk', 'almond milk', 'soy milk', 'soya milk', 'oat milk', 'rice milk', 'cashew milk', 'peanut butter', 'nut butter', 'butter beans', 'butter bean', 'cocoa butter', 'shea butter', 'butternut', 'dairy-free', 'dairy free', 'non-dairy', 'cream crackers', 'cream of tartar', 'bean curd', 'soy curd', 'milk thistle', 'groundnut butter', 'apple butter', 'butterfish', 'vegan buttermilk'],
+    except: ['sesame butter', 'almond butter', 'cashew butter', 'sunflower butter', 'seed butter', 'nutmeg butter', 'coconut milk', 'almond milk', 'soy milk', 'soya milk', 'oat milk', 'rice milk', 'cashew milk', 'peanut butter', 'nut butter', 'butter beans', 'butter bean', 'cocoa butter', 'shea butter', 'butternut', 'dairy-free', 'dairy free', 'non-dairy', 'cream crackers', 'cream of tartar', 'bean curd', 'soy curd', 'milk thistle', 'groundnut butter', 'apple butter', 'butterfish', 'vegan buttermilk'],
   },
   Eggs: { words: ['egg', 'omelet', 'omelette', 'mayonnaise', 'mayo', 'meringue', 'frittata', 'quiche', 'eggnog', 'custard', 'shakshuka', 'scotch egg', 'aioli', 'anda', 'huevo', 'tamago', 'mayonesa', 'aïoli', 'hollandaise', 'bearnaise', 'béarnaise', 'carbonara', 'pavlova', 'albumen', 'egg white', 'ovalbumin'], except: ['eggplant', 'egg-free', 'egg free', 'eggless'] },
   Fish: {
@@ -30,7 +30,7 @@ const RULES: Record<string, Rule> = {
   Molluscs: { words: ['oyster', 'mussel', 'clam', 'scallop', 'squid', 'calamari', 'octopus', 'cuttlefish', 'periwinkle', 'cockle', 'whelk', 'snail', 'escargot', 'abalone', 'conch', 'igbin', 'isam', 'shellfish', 'seafood', 'paella', 'bouillabaisse', 'cioppino'] },
   Gluten: {
     words: ['wheat', 'bread', 'barley', 'rye', 'pasta', 'spaghetti', 'macaroni', 'noodle', 'couscous', 'semolina', 'seitan', 'bulgur', 'cracker', 'biscuit', 'cake', 'pastry', 'pizza', 'bun', 'bagel', 'croissant', 'chin chin', 'puff puff', 'puff-puff', 'meat pie', 'doughnut', 'donut', 'pancake', 'waffle', 'beer', 'soy sauce', 'malt', 'flour', 'dumpling', 'tortilla', 'pita', 'chapati', 'roti', 'naan', 'samosa', 'spelt', 'farro', 'breadcrumb', 'crouton', 'cookie', 'muffin', 'brownie', 'cereal', 'shawarma', 'burger', 'sandwich', 'wrap', 'semovita', 'udon', 'ramen', 'atta', 'maida', 'suji', 'sooji', 'durum', 'paratha', 'puri', 'freekeh', 'kamut', 'triticale'],
-    except: ['gluten-free', 'gluten free', 'rice noodle', 'rice noodles', 'glass noodle', 'buckwheat', 'corn tortilla', 'tortilla, corn', 'cassava flour', 'rice flour', 'corn flour', 'maize flour', 'plantain flour', 'yam flour', 'almond flour', 'coconut flour', 'chickpea flour', 'gram flour', 'tapioca flour', 'sorghum flour', 'millet flour', 'teff flour', 'breadfruit', 'rice cake', 'corn bread', 'cornbread'],
+    except: ['gluten-free', 'gluten free', 'rice noodle', 'rice noodles', 'glass noodle', 'buckwheat', 'corn tortilla', 'tortilla, corn', 'cassava flour', 'flour, almond', 'rice flour', 'corn flour', 'maize flour', 'plantain flour', 'yam flour', 'almond flour', 'coconut flour', 'chickpea flour', 'gram flour', 'tapioca flour', 'sorghum flour', 'millet flour', 'teff flour', 'breadfruit', 'rice cake', 'corn bread', 'cornbread'],
   },
   Soy: { words: ['soy', 'soya', 'tofu', 'tempeh', 'edamame', 'miso', 'natto', 'soy sauce', 'teriyaki', 'tamari', 'beske', 'awara', 'shoyu', 'doenjang', 'yuba', 'okara', 'soybean', 'soybeans', 'soyabean', 'soyabeans', 'soya bean', 'soya beans', 'soy bean', 'soy beans', 'soy protein', 'soy lecithin', 'tvp', 'textured vegetable protein', 'koya', 'tauchu', 'tauco', 'gochujang', 'ssamjang', 'hoisin'], except: ['soy-free', 'soy free', 'soybean oil', 'soyabean oil', 'oil, soybean', 'vegetable, soybean', 'oil, soya', 'soya oil', 'soy oil'] },
   Sesame: { words: ['sesame', 'tahini', 'hummus', 'houmous', 'halva', 'halwa', 'benne', 'beniseed', 'gomasio', 'za\'atar', 'zaatar', 'gingelly', 'tahina', 'sesame oil', 'simsim', 'furikake', 'dukkah'] },
@@ -77,6 +77,9 @@ function compiled(name: string) {
   }
   return c;
 }
+
+/** The patterns behind one avoid-list item, for the recipe search on the server. */
+export const allergenPattern = (name: string): { hit: string; skip: string | null } => { const c = compiled(name); return { hit: c.hit.source, skip: c.skip?.source ?? null }; };
 
 /** Which of the given avoid-list items a piece of text (a food or dish name) may contain. */
 export function allergensIn(text: string, avoid: string[]): string[] {

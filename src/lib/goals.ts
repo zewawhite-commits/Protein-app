@@ -1,4 +1,4 @@
-import { allergensIn } from './allergens';
+import { allergensIn } from './allergens.js';
 /**
  * Protein target suggestion from onboarding answers. A starting point the user can
  * change — not medical advice. Reference points:
@@ -11,7 +11,7 @@ import { allergensIn } from './allergens';
  *    Bauer et al., J Am Med Dir Assoc 2013)
  *  - 1.1 g/kg: RDA during pregnancy and breastfeeding (US National Academies, DRI 2005)
  */
-import type { ActivityLevel, Diet, FitnessGoal, Food } from './types';
+import type { ActivityLevel, Diet, FitnessGoal, Food } from './types.js';
 
 const BY_ACTIVITY: Record<ActivityLevel, number> = { sedentary: 0.8, light: 1.2, active: 1.6, athlete: 1.8 };
 const GOAL_FLOOR: Record<FitnessGoal, number> = { muscle: 1.6, fatloss: 1.8, performance: 1.6, maintain: 0, health: 0 };
@@ -130,6 +130,9 @@ export function fitsDiet(food: Pick<Food, 'name'> & { category?: string; source?
 const EGG = /\b(eggs?|meringues?|mayo|mayonnaise|custard|omelett?es?|frittata|quiche)\b/i;
 const DAIRY = /\b(milk|cheeses?|yogh?urts?|whey|casein|cream|butter|ghee|paneer|kefir|buttermilk|lactose|lassi|tzatziki|labneh|ricotta|mozzarella|feta|parmesan|custard|ice cream)\b/i;
 /** A food's name and (for dishes) its ingredients, with plant foods named like animal ones taken out. */
+/** The word lists behind fitsDiet for something with an ingredient list, for the recipe search on the server. */
+export const DIET_WORDS = { MEAT, FISH, ANIMAL, PLANT_ALIKE, EGG, DAIRY };
+
 function dietText(food: Parameters<typeof fitsDiet>[0]): string {
   const ingredients = food.recipe ? food.recipe.ingredients.map((i) => i.name).join('; ') : /standard recipe|^Your recipe/i.test(food.sourceNote ?? '') ? (food.sourceNote ?? '').replace(/\([^)]*(version of|served with) [^)]*\)/, '') : '';
   return `${food.name}; ${ingredients}`.replace(PLANT_ALIKE, ' ');
