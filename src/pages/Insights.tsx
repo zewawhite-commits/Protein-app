@@ -272,7 +272,7 @@ function BarChart({ series, unit, highlight }: { series: { date: string; protein
         {series.some((s) => s.goal > 0) && <path d={goalLine} fill="none" stroke="rgb(var(--silver))" strokeWidth="1.5" strokeDasharray="5 5" />}
         {pts.length > 1 && <path d={`${line} L${x(pts[pts.length - 1].i)},${H - P} L${x(pts[0].i)},${H - P} Z`} fill="url(#ag)" />}
         {pts.length > 1 && <path d={line} fill="none" stroke="rgb(var(--accent))" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />}
-        {series.map((s, i) => <rect key={s.date} x={x(i) - (W / Math.max(n, 1)) / 2} y={0} width={W / Math.max(n, 1)} height={H} fill="transparent" onMouseEnter={() => setActive(i)} onClick={() => setActive(i)} aria-label={`${s.date}: ${Math.round(s.protein)} ${unit}`} />)}
+        {series.map((s, i) => <rect key={s.date} x={x(i) - (W / Math.max(n, 1)) / 2} y={0} width={W / Math.max(n, 1)} height={H} fill="transparent" onMouseEnter={() => setActive(i)} onClick={() => setActive(i)} role="img" aria-label={`${s.date}: ${Math.round(s.protein)} ${unit}`} />)}
         {pts.map((p) => {
           const hit = highlight && p.goal > 0 && p.protein >= p.goal;
           return <circle key={p.date} className="pointer-events-none" cx={x(p.i)} cy={y(p.protein)} r={active === p.i ? 5.5 : n > 30 ? 2.5 : 4} fill={hit ? 'rgb(var(--accent))' : 'rgb(var(--surface))'} stroke="rgb(var(--accent))" strokeWidth="2.2" />;

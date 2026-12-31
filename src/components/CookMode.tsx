@@ -90,7 +90,7 @@ export function CookMode({ title, servings, ingredients, steps, onClose }: { tit
               </button>
               {(step.heat || step.oven_c) && (
                 <div className="mt-3 flex flex-wrap gap-2 pl-11">
-                  {step.heat && HEAT[step.heat] && <span className="rounded-2xl bg-raised px-3 py-1.5 text-[14px] font-semibold">🔥 {HEAT[step.heat].name} · dial {HEAT[step.heat].dial} of 9 · pan ~{HEAT[step.heat].panC}°C</span>}
+                  {step.heat && HEAT[step.heat] && <span className="rounded-2xl bg-raised px-3 py-1.5 text-[14px] font-semibold">{HEAT[step.heat].name} · dial {HEAT[step.heat].dial} of 9 · pan ~{HEAT[step.heat].panC}°C</span>}
                   {step.oven_c ? <span className="inline-flex items-center gap-1 rounded-full bg-raised px-3 py-1 text-[14px] font-semibold"><Thermometer size={14} /> Oven {step.oven_c}°C</span> : null}
                 </div>
               )}

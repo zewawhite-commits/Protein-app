@@ -127,7 +127,7 @@ export default function Messages() {
   );
 }
 
-const preview = (m: DM) => (m.attachment ? (m.attachment.type.startsWith('image/') ? '📷 Photo' : m.attachment.type.startsWith('video/') ? '🎬 Video' : `📄 ${m.attachment.name}`) : m.recipe ? `Recipe: ${m.recipe.name}` : m.shared_post ? `Post: ${m.shared_post.title}` : m.body ?? '');
+const preview = (m: DM) => (m.attachment ? (m.attachment.type.startsWith('image/') ? 'Photo' : m.attachment.type.startsWith('video/') ? 'Video' : `File: ${m.attachment.name}`) : m.recipe ? `Recipe: ${m.recipe.name}` : m.shared_post ? `Post: ${m.shared_post.title}` : m.body ?? '');
 
 function Avatar({ p, size = 44 }: { p?: PublicProfile; size?: number }) {
   return <span className="grid shrink-0 place-items-center overflow-hidden rounded-full bg-raised font-bold" style={{ width: size, height: size }}>{p?.photoUrl ? <img src={p.photoUrl} alt="" className="h-full w-full object-cover" /> : (p?.display_name ?? '?').slice(0, 1)}</span>;

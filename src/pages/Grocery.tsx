@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { LayoutList, Leaf, Apple, Archive, CalendarDays, CalendarPlus, Carrot, Check, ChevronDown, ChevronRight, Copy, CupSoda, Cookie, Drumstick, Eraser, Fish, Home as HomeIcon, Lightbulb, ListChecks, Milk, Minus, MoreHorizontal, Package, Pencil, Plus, RefreshCw, RotateCcw, Search, Share2, ShoppingBasket, SlidersHorizontal, Trash2, UtensilsCrossed, Wheat, type LucideIcon } from 'lucide-react';
+import { Download, LayoutList, Leaf, Apple, Archive, CalendarDays, CalendarPlus, Carrot, Check, ChevronDown, ChevronRight, Copy, CupSoda, Cookie, Drumstick, Eraser, Fish, Home as HomeIcon, Lightbulb, ListChecks, Milk, Minus, MoreHorizontal, Package, Pencil, Plus, RefreshCw, RotateCcw, Search, Share2, ShoppingBasket, SlidersHorizontal, Trash2, UtensilsCrossed, Wheat, type LucideIcon } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { splitName } from '@/lib/foods';
 import { addDays, formatDay, todayKey, weekOf } from '@/lib/dates';
@@ -11,7 +11,7 @@ import { mealTypeOf } from '@/lib/recipeIndex';
 import { useMealOptions } from '@/lib/meals';
 import { AISLE_ORDER, type Aisle } from '@/lib/mealPlan';
 import { BrowseSheet, SeasoningTips, useListEdits } from '@/components/grocery/Browse';
-import { PERIOD_LABEL, SOURCE_LABEL, UNITS, groupedByMeal, lineCost, applyDiff, applyPantry, planDiff, planKey, type PlanDiff, copyList, everyday, fmtQty, grouped, listText, mergeItems, needsFromPlanned, newList, outstanding, periodRange, periodText, purchased, reuseList, sourcesOf, toBuy, type GroceryItem, type GroceryList, type GroceryUnit, type ListPeriod } from '@/lib/grocery';
+import { PERIOD_LABEL, SOURCE_LABEL, UNITS, groupedByMeal, workedOut, lineCost, applyDiff, applyPantry, planDiff, planKey, type PlanDiff, copyList, everyday, fmtQty, grouped, listText, mergeItems, needsFromPlanned, newList, outstanding, periodRange, periodText, purchased, reuseList, sourcesOf, toBuy, type GroceryItem, type GroceryList, type GroceryUnit, type ListPeriod } from '@/lib/grocery';
 import { HelpPlan } from '@/components/grocery/HelpPlan';
 import { AiList } from '@/components/grocery/AiList';
 import { ManualAdd, UNIT_PICK } from '@/components/grocery/ManualAdd';
@@ -20,7 +20,7 @@ import { GroceryShell, outline } from '@/components/grocery/Shell';
 import { Amount } from '@/components/grocery/Amount';
 import { costWith, estimate, useShopPrices } from '@/lib/shopPrices';
 import type { ShopPrice } from '@/lib/priceTags';
-import { PRICED_COUNTRIES, inCountry, money, moneySign, perText, pricesFor, type ShopCountry } from '@/lib/shopCountry';
+import { PRICED_COUNTRIES, inCountry, money, moneySign, perText, pricesFor, type ShopCountry, CURRENCIES, inCurrency } from '@/lib/shopCountry';
 import { Empty, Sheet, cx } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import type { CustomFood, Meal } from '@/lib/types';
@@ -151,6 +151,15 @@ function ListMenu({ list, onClose }: { list: GroceryList | null; onClose: () => 
   );
 }
 
+/** The list as a plain text file, for printing or keeping. */
+function saveListFile(list: GroceryList) {
+  const url = URL.createObjectURL(new Blob(['\ufeff', listText(list)], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = `${list.name.replace(/[^\p{L}\d -]+/gu, '').trim() || 'Shopping list'}.txt`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  toast('Saved to your downloads');
+}
 async function shareList(list: GroceryList) {
   const text = listText(list);
   try { if (navigator.share) { await navigator.share({ title: list.name, text }); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; }
@@ -209,7 +218,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
   const [dates, setDates] = useState(false);
   const [closed, setClosed] = useState<string[]>([]);
   const [by, setBy] = useState<'section' | 'meal' | 'az'>('section');
-  const country = pricesFor(useStore((s) => s.settings.shopCountry), useStore((s) => s.profile?.country));
+  const country = inCurrency(pricesFor(useStore((s) => s.settings.shopCountry), useStore((s) => s.profile?.country)), useStore((s) => s.settings.currency));
   const priceOk = !!useStore((s) => s.settings.priceNoteAt);
   // Shop prices are estimates: they show once the person has confirmed they understand that.
   const found = useShopPrices(list.items, country);
@@ -367,7 +376,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
                 {g.items.map((x) => {
                   const ev = everyday(x);
                   const own = country ? lineCost(x, country.cur) : null, sp = shop.get(x.id);
-                  const c = own ?? (sp ? estimate(x, sp) : null);
+                  const c = own ?? (sp && sp.cur === country?.cur ? estimate(x, sp) : null);
                   return (
                     <li key={x.id} className="flex items-center gap-1 py-1" data-testid="grocery-item">
                       <button onClick={() => { haptic(); patch(x.id, { bought: !x.bought }); }} role="checkbox" aria-checked={!!x.bought} aria-label={`Bought ${x.name}`} className="-ml-2 grid h-11 w-11 shrink-0 place-items-center" data-testid="grocery-tick"><span className={cx('grid h-7 w-7 place-items-center rounded-md border-2', x.bought ? 'border-accent bg-primary text-on-primary' : 'border-line')}>{x.bought && <Check size={15} strokeWidth={3} />}</span></button>
@@ -403,6 +412,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
           <MenuItem icon={Lightbulb} label="Organise with AI (optional)" onClick={() => { setMenu(false); nav(`/grocery?list=${list.id}&ai=1`); }} testId="menu-ai" />
           <MenuItem icon={Copy} label="Duplicate list" testId="menu-copy" onClick={() => { const c = copyList(list); save(c); setMenu(false); toast('Copy saved', { action: { label: 'Open', run: () => nav(`/grocery?list=${c.id}`) } }); }} />
           <MenuItem icon={Share2} label="Share" onClick={() => { setMenu(false); shareList(list); }} />
+          <MenuItem icon={Download} label="Save as a file" testId="menu-file" onClick={() => { setMenu(false); saveListFile(list); }} />
           {list.status === 'active' ? <MenuItem icon={Check} label="Mark as completed" onClick={() => { setMenu(false); complete(); }} /> : <MenuItem icon={RotateCcw} label="Reopen" onClick={() => { save({ ...list, status: 'active' }); setMenu(false); }} />}
           {list.status !== 'archived' && <MenuItem icon={Archive} label="Archive" onClick={() => { save({ ...list, status: 'archived' }); setMenu(false); toast('Archived. Find it under Your saved lists'); onBack(); }} />}
           <MenuItem icon={Trash2} label="Delete list" danger testId="menu-delete" onClick={() => { setMenu(false); setDeleting(true); }} />
@@ -645,7 +655,8 @@ function ItemSheet({ list, id, shop, onClose, onPatch, onRemove }: { list: Groce
   const chosen = useStore((s) => s.settings.shopCountry), home = useStore((s) => s.profile?.country);
   const updateSettings = useStore((s) => s.updateSettings);
   const priceOk = !!useStore((s) => s.settings.priceNoteAt);
-  const country = pricesFor(chosen, home);
+  const currency = useStore((s) => s.settings.currency);
+  const country = inCurrency(pricesFor(chosen, home), currency);
   useEffect(() => { if (x) { setNm(x.name); setNote(x.note ?? ''); } }, [x?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const ev = x ? everyday(x) : null, sp = x ? shop.get(x.id) : undefined;
   const row = (k: string, v: ReactNode) => <div className="flex items-center justify-between gap-3 py-2.5"><span className="text-[14px] text-silver">{k}</span><span className="text-right text-[14px] font-semibold">{v}</span></div>;
@@ -671,18 +682,22 @@ function ItemSheet({ list, id, shop, onClose, onPatch, onRemove }: { list: Groce
           </div>
           {country && <label className="mt-2 flex items-center justify-between gap-2 px-1 text-[13px] text-silver">
             <span>Price is what you paid or expect to pay for this amount.</span>
-            <select value={country.code} onChange={(e) => updateSettings({ shopCountry: e.target.value })} className="field !h-11 !w-32 shrink-0 !px-2 !py-0 text-[13px]" aria-label="Country you shop in" data-testid="shop-country">{PRICED_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
+            <select value={country.code} onChange={(e) => updateSettings({ shopCountry: e.target.value, currency: undefined })} className="field !h-11 !w-32 shrink-0 !px-2 !py-0 text-[13px]" aria-label="Country you shop in" data-testid="shop-country">{PRICED_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
           </label>}
           {country && (sp && sp.cur === country.cur
             ? <p className="mt-2 rounded-xl bg-raised px-3 py-2 text-[13px] text-silver" data-testid="shop-price">{sp.official ? <><b>Estimate.</b> Average price in {inCountry(country)}: about <b>{perText(sp)}</b> ({sp.basis}). {sp.official}, {monthOf(sp.to)}. Your shop may charge more or less. A price you type is used instead.</> : <><b>Estimate.</b> Recent shop price: about <b>{perText(sp)}</b>, most between {money(sp.low, sp.cur)} and {money(sp.high, sp.cur)}. From {sp.count} prices shoppers in {inCountry(country)} recorded ({monthOf(sp.from)} to {monthOf(sp.to)}, <a className="underline" href="https://prices.openfoodfacts.org" target="_blank" rel="noreferrer">Open Prices</a>). Your shop may charge more or less. A price you type is used instead.</>}</p>
             : !x.price && priceOk && <p className="mt-2 px-1 text-[13px] text-silver" data-testid="no-shop-price">No reliable shop price for this in {inCountry(country)} yet, so we don’t guess one.</p>)}
+          {country && <label className="mt-2 flex items-center justify-between gap-2 px-1 text-[13px] text-silver">
+            <span>Currency{country.cur !== pricesFor(chosen, home)?.cur ? '. Average shop prices only show in your country’s own money.' : ''}</span>
+            <select value={country.cur} onChange={(e) => updateSettings({ currency: e.target.value })} className="field !h-11 !w-32 shrink-0 !px-2 !py-0 text-[13px]" aria-label="Currency" data-testid="shop-currency">{CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+          </label>}
           {x.price && country && x.price.cur !== country.cur && <p className="mt-1 px-1 text-[13px] text-silver">You saved {money(x.price.amount, x.price.cur)} for this before. It isn’t converted.</p>}
           <label className="mt-4 block text-[13px] font-semibold text-silver">What’s it for?
             <input value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== (x.note ?? '') && onPatch(x.id, { note: note.trim() || undefined })} maxLength={60} placeholder="e.g. Sunday dinner" className="field mt-1 !h-11" data-testid="item-note" />
           </label>
           <p className="mt-4 text-[14px] font-semibold">Where it’s from</p>
-          <ul className="mt-1.5 space-y-1.5" data-testid="item-sources">{sourcesOf(x, list).map((s) => <li key={s} className="rounded-xl bg-raised px-3 py-2 text-[14px]">{s}</li>)}</ul>
-          {!x.manual && x.from && x.from.length > 1 && <p className="mt-2 text-[13px] text-dim">Amounts for all {x.from.length} meals are added together.</p>}
+          <ul className="mt-1.5 space-y-1.5" data-testid="item-sources">{workedOut(x) ? workedOut(x)!.map((p) => <li key={p.from} className="flex justify-between gap-3 rounded-xl bg-raised px-3 py-2 text-[14px]"><span className="min-w-0">{p.from}</span><b className="num shrink-0">{fmtQty({ qty: p.qty, unit: x.unit })}</b></li>) : sourcesOf(x, list).map((s) => <li key={s} className="rounded-xl bg-raised px-3 py-2 text-[14px]">{s}</li>)}</ul>
+          {!x.manual && x.from && x.from.length > 1 && <p className="mt-2 text-[13px] text-dim" data-testid="worked-out">{workedOut(x) ? `Added together: ${fmtQty({ qty: x.qty, unit: x.unit })}.` : x.edited ? 'You changed this amount yourself.' : `Amounts for all ${x.from.length} meals are added together.`}</p>}
           <div className="mt-4 grid grid-cols-2 gap-2 text-[13px]">
             <button onClick={() => onPatch(x.id, { bought: !x.bought })} className={cx('btn-ghost !h-11', x.bought && 'text-accent')}><Check size={15} /> {x.bought ? 'Purchased' : 'Mark purchased'}</button>
             <button onClick={() => onPatch(x.id, { atHome: !x.atHome })} className={cx('btn-ghost !h-11', x.atHome && 'text-accent')} data-testid="item-have"><HomeIcon size={15} /> {x.atHome ? 'Have it' : 'Already have it'}</button>

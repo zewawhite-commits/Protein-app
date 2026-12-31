@@ -2,7 +2,7 @@ import { allMeals, mealLabel, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
 import { DiaryOrPlan, planDay } from './DiaryOrPlan';
 import { useMemo, useState } from 'react';
-import { Bookmark, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Bookmark, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { todayKey } from '@/lib/dates';
 import { useStore } from '@/store/useStore';
 import { Link } from 'react-router-dom';
@@ -58,6 +58,7 @@ export function SavedMealsList({ date: startDate, meal: preMeal, plan: startPlan
   const addEntry = useStore((s) => s.addEntry);
   const removeEntry = useStore((s) => s.removeEntry);
   const removeSavedMeal = useStore((s) => s.removeSavedMeal);
+  const saveMeal = useStore((s) => s.saveMeal);
   const [meal, setMeal] = useState<Meal | undefined>(preMeal);
   const [date, setDate] = useState(startDate);
   const [plan, setPlan] = useState(!!startPlan || startDate > todayKey());
@@ -106,7 +107,8 @@ export function SavedMealsList({ date: startDate, meal: preMeal, plan: startPlan
                 <p className="truncate text-[15px] font-semibold">{m.name}</p>
                 <p className="num text-xs text-silver">{m.items.length} food{m.items.length > 1 ? 's' : ''} · {fmt(t.kcal * mult)} kcal · {fmt(t.protein * mult, 1)} g protein</p>
               </div>
-              <button onClick={() => { removeSavedMeal(m.id); toast('Saved meal removed'); }} className="grid h-9 w-9 place-items-center rounded-full bg-raised text-silver" aria-label={`Delete ${m.name}`}><Trash2 size={15} /></button>
+              <button onClick={() => { haptic(); const c = saveMeal(`${m.name} (copy)`, m.items.map((i) => ({ foodId: i.foodId, food: i.food, grams: i.grams, ...(i.unit && { plate: { unit: i.unit } }) })) as LogEntry[], m.plate); toast('Copy made', { action: { label: 'Undo', run: () => removeSavedMeal(c.id) } }); }} className="grid h-11 w-11 place-items-center rounded-full bg-raised text-silver" aria-label={`Duplicate ${m.name}`}><Copy size={16} /></button>
+              <button onClick={() => { removeSavedMeal(m.id); toast('Saved meal removed'); }} className="grid h-11 w-11 place-items-center rounded-full bg-raised text-silver" aria-label={`Delete ${m.name}`}><Trash2 size={15} /></button>
             </div>
             {edit[m.id] ? (
               <ul className="mt-2 space-y-1.5" data-testid="saved-meal-items">

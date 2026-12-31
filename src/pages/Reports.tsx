@@ -105,7 +105,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
     ['Protein', now.protein == null ? '—' : `${fmt(now.protein)} g`, delta(now.protein, before.protein, ' g'), st.profile && now.protein ? now.protein / dailyGoal(st.profile) : null],
     ['Carbs', now.carbs == null ? '—' : `${fmt(now.carbs)} g`, delta(now.carbs, before.carbs, ' g'), targets?.carbs && now.carbs ? now.carbs / targets.carbs : null],
     ['Fat', now.fat == null ? '—' : `${fmt(now.fat)} g`, delta(now.fat, before.fat, ' g'), targets?.fat && now.fat ? now.fat / targets.fat : null],
-    ['Fiber', now.fiber == null ? '—' : `${fmt(now.fiber)} g`, delta(now.fiber, before.fiber, ' g'), now.fiber ? now.fiber / 30 : null],
+    ['Fibre', now.fiber == null ? '—' : `${fmt(now.fiber)} g`, delta(now.fiber, before.fiber, ' g'), now.fiber ? now.fiber / 30 : null],
     ['Water', now.water == null ? '—' : `${fmt(now.water / 1000, 1)} L`, null, now.water ? now.water / waterGoal(st.profile?.bodyWeightKg, st.settings.waterGoalMl) : null],
     ['Sleep', now.sleep == null ? '—' : fmtSleep(now.sleep), null, now.sleep ? now.sleep / (st.settings.sleepGoalH ?? 8) : null],
     ['Steps', now.steps == null ? '—' : fmt(now.steps), null, now.steps ? now.steps / (st.settings.stepGoal ?? 8000) : null],

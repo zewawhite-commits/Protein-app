@@ -4,9 +4,9 @@ import { makeItem } from '@/lib/grocery';
 import { useAddToGrocery } from '@/components/grocery/AddToGrocery';
 import { splitName } from '@/lib/foods';
 import { RecipeView } from '@/components/RecipeView';
-import { CookBook, CookRow, CookSheet, recentlyViewed, useSavedCook, type CookCard } from '@/components/CookBook';
+import { CookBook, CookRow, CookSheet, cardOf, recentlyViewed, useSavedCook, type CookCard } from '@/components/CookBook';
 import { useHasTier } from '@/lib/perks';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
@@ -26,10 +26,12 @@ import { ResultBar, SearchAndFilter } from '@/components/FilterMenu';
 import { DIETS, KCAL, LIMITS_NOTE, NUTRITION, SORTS, dietFilter, fitsNutrition } from '@/lib/recipeFilters';
 import { haptic, toast } from '@/components/fx';
 import type { Food } from '@/lib/types';
+import type { CookSave } from '@/lib/schedule';
+import { AddToCollection, CollectionList } from '@/components/Collections';
 
 type Tab = 'cook' | 'discover' | 'mine' | 'saved' | 'ai';
-const SAVED_KEY = 'nutivili-saved-recipes';
-const readSaved = (): string[] => { try { return JSON.parse(localStorage.getItem(SAVED_KEY) ?? '[]'); } catch { return []; } };
+const perServ = (f: Food, k: 'kcal' | 'protein') => (f.per100[k] == null ? null : ((f.per100[k] ?? 0) * (f.portions?.[0]?.grams ?? 100)) / 100);
+const dishCard = (r: IndexedRecipe): Omit<CookSave, 'createdAt'> => ({ id: r.food.id, name: r.name, kind: 'dish', kcal: perServ(r.food, 'kcal'), protein: perServ(r.food, 'protein') });
 
 /** Recipes: browse 12,000+ measured dishes from every region, your own recipes and saved favourites. Free for everyone. */
 export default function Recipes() {
@@ -42,9 +44,13 @@ export default function Recipes() {
   const [written, setWritten] = useState<LibraryRecipe[]>([]);
   useEffect(() => { loadLibrary().then(setWritten, () => undefined); }, []);
   const writtenByName = useMemo(() => new Map(written.map((r) => [r.name.toLowerCase(), r])), [written]);
-  const [saved, setSaved] = useState<string[]>(readSaved);
+  const savedAll = useStore((s) => s.savedCooks);
+  const saved = useMemo(() => savedAll.filter((x) => x.kind === 'dish').map((x) => x.id), [savedAll]);
   const savedCook = useSavedCook();
-  const toggleSave = (id: string) => setSaved((s) => { const n = s.includes(id) ? s.filter((x) => x !== id) : [id, ...s]; try { localStorage.setItem(SAVED_KEY, JSON.stringify(n)); } catch { /* storage blocked */ } toast(s.includes(id) ? 'Removed from saved recipes' : 'Saved to your recipes'); return n; });
+  const toggleSaveCook = useStore((s) => s.toggleSavedCook);
+  const toggleSave = (id: string) => { const r = index?.find((x) => x.food.id === id); toast(saved.includes(id) ? 'Removed from saved recipes' : 'Saved. Find it under Saved.'); toggleSaveCook(r ? dishCard(r) : { id, name: '', kind: 'dish' }); };
+  const plus = useHasTier('plus');
+  const [openCook, setOpenCook] = useState<CookCard | null>(null);
   const [open, setOpen] = useState<IndexedRecipe | null>(null);
   // Opened from a link (Home recipe ideas): show that dish.
   useEffect(() => { const id = params.get('open'); if (id && index) { const r = index.find((x) => x.food.id === id); if (r) { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); } } }, [index, params, writtenByName]);
@@ -52,6 +58,16 @@ export default function Recipes() {
   const allCustom = useStore((s) => s.customFoods);
   const custom = useMemo(() => allCustom.filter((c) => c.recipe && !c.archived), [allCustom]);
   const aiSaved = useStore((s) => s.savedRecipes);
+  const show = (r: IndexedRecipe) => { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); };
+  const resolveCard = useCallback((id: string) => {
+    const r = index?.find((x) => x.food.id === id); if (r) return dishCard(r);
+    const c = custom.find((x) => x.id === id); return c ? { id, name: c.name, kind: 'mine' as const, kcal: perServ(c, 'kcal'), protein: perServ(c, 'protein') } : undefined;
+  }, [index, custom]);
+  const openCard = (c: CookSave) => {
+    if (c.kind === 'mine') { if (custom.some((x) => x.id === c.id)) nav(`/my/${encodeURIComponent(c.id)}`); else toast('You deleted this recipe'); return; }
+    if (c.kind === 'dish') { const r = index?.find((x) => x.food.id === c.id); if (r) show(r); else toast(index ? 'This dish isn’t in the app any more' : 'Still loading. Try again in a moment.'); return; }
+    setOpenCook(cardOf(c));
+  };
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-24">
       <header className="pt-safe flex items-center gap-3 pb-3">
@@ -66,9 +82,10 @@ export default function Recipes() {
           <button onClick={() => { setAdding(false); setParams({ tab: 'ai' }, { replace: true }); }} className="flex min-h-14 w-full items-center gap-3 text-left font-semibold"><ChefHat size={19} className="text-accent" /> Create with AI <span className="ml-auto text-[12px] font-bold text-accent">PLUS</span></button>
         </div>
       </Sheet>
-      <div><Segmented<Tab> full value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[{ value: 'cook', label: 'Recipes' }, { value: 'discover', label: 'Dishes' }, { value: 'mine', label: `My recipes${custom.length + aiSaved.length ? ` (${custom.length + aiSaved.length})` : ''}` }, { value: 'saved', label: `Saved${saved.length + savedCook.length ? ` (${saved.length + savedCook.length})` : ''}` }]} /></div>
+      <div><Segmented<Tab> full value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={[{ value: 'cook', label: 'Recipes' }, { value: 'discover', label: 'Dishes' }, { value: 'mine', label: 'My recipes' }, { value: 'saved', label: `Saved${saved.length + savedCook.length ? ` (${saved.length + savedCook.length})` : ''}` }]} /></div>
       {tab === 'cook' && <CookBook />}
       {tab === 'discover' && <Discover index={index} writtenByName={writtenByName} onOpen={(r) => { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); }} saved={saved} onSave={toggleSave} />}
+      {tab === 'saved' && <CollectionList resolve={resolveCard} onOpen={openCard} />}
       {tab === 'saved' && <SavedCook />}
       {tab === 'saved' && <List items={(index ?? []).filter((r) => saved.includes(r.food.id))} empty={savedCook.length ? '' : 'Tap the heart on any recipe to keep it here.'} onOpen={(r) => { const w = writtenByName.get(r.name.toLowerCase()); if (w) setOpenWritten(w); else setOpen(r); }} saved={saved} onSave={toggleSave} hasMethod={(r) => writtenByName.has(r.name.toLowerCase())} />}
       {tab === 'ai' && <div className="mt-4"><RecipeView aiOnly /></div>}
@@ -96,6 +113,7 @@ export default function Recipes() {
       )}
       {open && <DishSheet r={open} onClose={() => setOpen(null)} saved={saved.includes(open.food.id)} onSave={() => toggleSave(open.food.id)} />}
       <RecipeSheet recipe={openWritten} onClose={() => setOpenWritten(null)} />
+      <CookSheet card={openCook} locked={!!openCook?.plus && !plus} onClose={() => setOpenCook(null)} />
     </div>
   );
 }
@@ -226,6 +244,7 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
         <button onClick={() => setLog({ food: r.food, plan: true })} className="btn-ghost !h-12 text-sm"><CalendarPlus size={16} /> Plan</button>
         <button onClick={onSave} className="btn-ghost !h-12 text-sm"><Heart size={16} className={saved ? 'fill-accent text-accent' : ''} /> {saved ? 'Saved' : 'Save'}</button>
       </div>
+      <AddToCollection card={dishCard(r)} />
       <p className="mt-5 text-[17px] font-bold">Ingredients{r.yieldGrams ? ` (whole recipe, ${fmt(r.yieldGrams)} g cooked)` : ''}</p>
       <ul className="mt-2 divide-y divide-line text-[15px]">
         {r.ingredients.map((i, k) => <li key={k} className="flex justify-between gap-3 py-2"><span className="min-w-0">{i.name.split(',').slice(0, 3).join(',')}</span><span className="num shrink-0 text-silver">{fmt(i.grams)} g</span></li>)}

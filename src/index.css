@@ -15,16 +15,18 @@
   --pick: 255 255 255;      /* the chosen tab */
   --ink: 15 23 19;          /* near black */
   --silver: 78 89 83;       /* secondary text */
-  --dim: 104 115 109;       /* tertiary text */
+  --dim: 96 107 101;        /* tertiary text */
   --primary: 11 125 86;     /* green: buttons, + (white text reads clearly on it) */
   --on-primary: 255 255 255;
-  --accent: 11 125 86;
+  --accent: 8 104 71;       /* a shade deeper than the buttons, so green words read clearly on pale green */
   --glow: 190 240 120;
   --good: 11 125 86;        /* green: goals reached, eaten, complete (beside pink) */
   --danger: 205 54 45;
   --warn: 180 102 14;
   --carbs: 232 148 36;      /* amber */
   --fat: 226 96 84;         /* coral */
+  --carbs-ink: 150 84 6;    /* the same two, for words and numbers */
+  --fat-ink: 186 58 46;
   --hero-a: 16 138 97; --hero-b: 10 112 78; --hero-c: 7 88 62;
   --shadow: 0 0 0 1px rgb(15 23 19 / 0.05), 0 1px 2px rgb(15 23 19 / 0.04);
   color-scheme: light;
@@ -48,6 +50,8 @@
   --warn: 236 176 90;
   --carbs: 246 172 76;
   --fat: 250 130 116;
+  --carbs-ink: 246 172 76;
+  --fat-ink: 250 130 116;
   --hero-a: 16 138 97; --hero-b: 10 112 78; --hero-c: 7 88 62;
   --shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
   color-scheme: dark;
@@ -57,7 +61,7 @@
 /* The second selector covers pages with their own light or dark wrapper, like the website. */
 [data-accent='pink'][data-theme='light'], [data-accent='pink'] [data-theme='light'], :root[data-accent='pink']:not([data-theme='dark']) {
   --primary: 200 36 117;
-  --accent: 190 32 111;
+  --accent: 168 26 97;
   --glow: 255 190 220;
   --hero-a: 219 58 138; --hero-b: 192 36 113; --hero-c: 158 24 92;
 }

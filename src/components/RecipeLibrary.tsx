@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChefHat, Clock, Lock, MessageCircle, Minus, Plus, Search, Users } from 'lucide-react';
+import { ChefHat, Clock, Heart, Lock, MessageCircle, Minus, Plus, Search, Users } from 'lucide-react';
 import { useFoodDb } from '@/lib/hooks';
 import { foodById } from '@/lib/foods';
 import { useHasTier } from '@/lib/perks';
@@ -9,7 +9,9 @@ import type { Food } from '@/lib/types';
 import { FoodVisual } from './FoodIcon';
 import { FoodSheet } from './FoodSheet';
 import { LoadError, Sheet, cx, fmt } from './ui';
-import { haptic } from './fx';
+import { haptic, toast } from './fx';
+import { useStore } from '@/store/useStore';
+import { AddToCollection } from './Collections';
 
 export interface LibraryRecipe {
   id: string; name: string; cuisine: string; minutes: number; steps: string[];
@@ -112,6 +114,19 @@ export function RecipeLibrary() {
   );
 }
 
+/** Keep a dish under Saved, and in a collection. */
+function SaveDish({ id, name, kcal, protein }: { id: string; name: string; kcal: number | null; protein: number | null }) {
+  const on = useStore((s) => s.savedCooks.some((x) => x.id === id));
+  const toggle = useStore((s) => s.toggleSavedCook);
+  const card = { id, name, kind: 'dish' as const, kcal, protein };
+  return (
+    <div className="mt-2 grid grid-cols-2 gap-2">
+      <button onClick={() => { haptic(); toggle(card); toast(on ? 'Removed from saved recipes' : 'Saved. Find it under Saved.'); }} aria-pressed={on} className="btn-ghost !h-12 text-[15px]" data-testid="save-dish"><Heart size={16} className={on ? 'fill-accent text-accent' : ''} /> {on ? 'Saved' : 'Save'}</button>
+      <AddToCollection card={card} className="!mt-0" />
+    </div>
+  );
+}
+
 export function RecipeSheet({ recipe, onClose }: { recipe: LibraryRecipe | null; onClose: () => void }) {
   const nav = useNavigate();
   const plus = useHasTier('plus');
@@ -150,6 +165,7 @@ export function RecipeSheet({ recipe, onClose }: { recipe: LibraryRecipe | null;
             ? <button onClick={() => { haptic(); nav(`/coach?ask=${encodeURIComponent(ask)}`); }} className="btn-ghost !h-12 text-[15px]"><MessageCircle size={16} /> Make it mine</button>
             : <Link to="/premium?tier=pro" aria-label="Make it mine, with Plus" className="btn-ghost !h-12 text-[15px]"><Lock size={15} /> Make it mine</Link>}
         </div>
+        <SaveDish id={`recipe:${recipe.id}`} name={recipe.name} kcal={n?.kcal ?? null} protein={n?.protein ?? null} />
         {!plus && <p className="mt-1.5 text-center text-xs text-silver">With Plus, your coach adapts any recipe to your targets, diet and what’s in your kitchen.</p>}
 
         <div className="mt-6 flex items-center justify-between">

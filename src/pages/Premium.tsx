@@ -283,7 +283,7 @@ function Welcome({ tier, onDone }: { tier: Tier; onDone: () => void }) {
           <li><b className="text-ink">2.</b> Change the title or words if you like, and add a photo or today’s meal.</li>
           <li><b className="text-ink">3.</b> Tap <b className="text-ink">Post</b>. Friends can react, comment and cheer you on.</li>
         </ol>
-        <button onClick={() => nav(`/feed?post=${encodeURIComponent(`Just joined Nutivili AI ${name}`)}&text=${encodeURIComponent('Starting my goal today — wish me luck! 💪')}`)} className="btn-primary mt-4 w-full">Share on the feed</button>
+        <button onClick={() => nav(`/feed?post=${encodeURIComponent(`Just joined Nutivili AI ${name}`)}&text=${encodeURIComponent('Starting my goal today — wish me luck!')}`)} className="btn-primary mt-4 w-full">Share on the feed</button>
       </div>
       <div className="mt-4 grid gap-2">
         <Link to="/snap" className="btn-ghost"><Camera size={18} /> Snap your first meal</Link>

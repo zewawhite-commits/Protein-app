@@ -31,6 +31,10 @@ export function pricesFor(chosen: string | undefined, home: string | undefined):
 }
 export { PRICED_COUNTRIES };
 
+/** The money the person counts in: their country's, unless they chose another. Typed prices are in this currency and never converted. */
+export const inCurrency = (c: ShopCountry | undefined, chosen: string | undefined): ShopCountry | undefined => (c && chosen && CURRENCIES.includes(chosen) ? { ...c, cur: chosen } : c);
+export const CURRENCIES = [...new Set(SHOP_COUNTRIES.map((c) => c.cur))].sort();
+
 /** A price as people there say it: per pound in the USA, per kilo elsewhere. */
 export const perText = (p: { amount: number; per: 'kg' | 'L' | 'each'; cur: string }): string =>
   p.per === 'each' ? `${money(p.amount, p.cur)} each` : p.per === 'kg' && p.cur === 'USD' ? `${money(p.amount * 0.45359237, p.cur)} per lb` : `${money(p.amount, p.cur)} per ${p.per}`;

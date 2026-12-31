@@ -22,6 +22,7 @@ import { ActivitySummary } from '@/components/Movement';
 import { haptic, toast } from '@/components/fx';
 import { ExerciseSearchAll, LibraryWorkoutSheet, WorkoutLibrary } from '@/components/WorkoutLibrary';
 import { HeartButton } from '@/components/HeartButton';
+import { TriPlan } from '@/components/TriPlan';
 import { sleepTotal } from '@/lib/sleep';
 
 type Tab = 'workouts' | 'exercises' | 'saved' | 'history';
@@ -62,7 +63,7 @@ export default function Train() {
       <Segmented<Tab> full value={tab} onChange={(v) => { haptic(); setParams({ tab: v }, { replace: true }); }} options={[{ value: 'workouts', label: 'Workouts' }, { value: 'exercises', label: 'Exercises' }, { value: 'saved', label: 'Saved' }, { value: 'history', label: 'History' }]} />
       {err && <LoadError what="exercises" onRetry={retry} className="mt-4" />}
       <div className="mt-4">
-        {tab === 'workouts' ? <><AiPlanToggle /><LibrarySwitch all={all} /></> : tab === 'exercises' ? <ExercisesTab all={all} /> : tab === 'saved' ? <SavedTab all={all} /> : <><ActivitySummary date={todayKey()} /><HistoryTab /></>}
+        {tab === 'workouts' ? <><AiPlanToggle /><div className="mb-4"><TriPlan /></div><LibrarySwitch all={all} /></> : tab === 'exercises' ? <ExercisesTab all={all} /> : tab === 'saved' ? <SavedTab all={all} /> : <><ActivitySummary date={todayKey()} /><HistoryTab /></>}
       </div>
     </div>
   );

@@ -51,6 +51,8 @@ export interface GroceryItem {
   manual?: boolean;
   /** Which planned meals or recipes need it (names, for "why is this here?"). */
   from?: string[];
+  /** How much each of those needs, in this item's unit: how the amount was worked out. */
+  parts?: { from: string; qty: number }[];
   /** Added by hand: picked from Nutivili's food database, typed in, or an AI suggestion the person accepted. */
   via?: 'db' | 'typed' | 'ai';
   /** What it's for ("Breakfast oats"): from an AI suggestion, or written by the person. */
@@ -118,7 +120,21 @@ const uid = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? cry
 
 export function makeItem(name: string, qty: number, unit: GroceryUnit = 'g', extra: Partial<GroceryItem> = {}): GroceryItem {
   const n = clean(name);
-  return { id: uid(), name: n.charAt(0).toUpperCase() + n.slice(1), qty: Math.max(0, qty), unit, aisle: aisleOf(n), ...extra };
+  return { id: uid(), name: n.charAt(0).toUpperCase() + n.slice(1), qty: Math.max(0, qty), unit, aisle: aisleOf(n), ...(extra.from?.length === 1 && qty > 0 && { parts: [{ from: extra.from[0], qty }] }), ...extra };
+}
+
+/** Two records of what each meal needs, added up (the second converted to the first's unit). */
+function addParts(a: GroceryItem['parts'], b: GroceryItem['parts'], f: number): GroceryItem['parts'] {
+  if (!b?.length) return a;
+  const out = (a ?? []).map((x) => ({ ...x }));
+  for (const p of b) { const had = out.find((x) => x.from === p.from); if (had) had.qty += p.qty * f; else out.push({ from: p.from, qty: p.qty * f }); }
+  return out;
+}
+/** "Chicken stew: 300 g, Curry: 200 g", only when the parts really add up to the amount shown (an amount someone typed isn't explained by meals). */
+export function workedOut(x: GroceryItem): { from: string; qty: number }[] | null {
+  if (!x.parts?.length || x.edited || x.manual) return null;
+  const sum = x.parts.reduce((t, p) => t + p.qty, 0);
+  return Math.abs(sum - x.qty) <= Math.max(1, x.qty * 0.01) ? x.parts : null;
 }
 
 /**
@@ -131,7 +147,7 @@ export function mergeItems(base: GroceryItem[], add: GroceryItem[]): GroceryItem
     const k = itemKey(a.name, a.unit);
     const cur = out.find((x) => itemKey(x.name, x.unit) === k);
     // 500 g + 1 kg of rice = 1.5 kg: amounts are converted to the unit already on the list.
-    if (cur) { cur.qty += (a.qty * unitBase(a.unit)[1]) / unitBase(cur.unit)[1]; cur.from = [...new Set([...(cur.from ?? []), ...(a.from ?? [])])]; }
+    if (cur) { const f = unitBase(a.unit)[1] / unitBase(cur.unit)[1]; cur.parts = addParts(cur.parts, a.parts, f); cur.qty += a.qty * f; cur.from = [...new Set([...(cur.from ?? []), ...(a.from ?? [])])]; }
     else out.push({ ...a });
   }
   return out;
@@ -149,8 +165,8 @@ export function refreshFromNeeds(list: GroceryItem[], needs: GroceryItem[], key:
     const k = key(x);
     const n = needed.get(k);
     // Your own items, and amounts you changed, stay exactly as you set them (and aren't added twice).
-    if (x.manual || x.edited) { out.push(n && !x.manual ? { ...x, from: n.from } : x); needed.delete(k); continue; }
-    if (n) { out.push({ ...x, qty: x.bought ? Math.max(x.qty, n.qty) : n.qty, from: n.from }); needed.delete(k); continue; }
+    if (x.manual || x.edited) { out.push(n && !x.manual ? { ...x, from: n.from, parts: n.parts } : x); needed.delete(k); continue; }
+    if (n) { out.push({ ...x, qty: x.bought ? Math.max(x.qty, n.qty) : n.qty, from: n.from, parts: n.parts }); needed.delete(k); continue; }
     if (x.bought || x.atHome) out.push(x);
   }
   for (const n of needed.values()) out.push(n);
@@ -377,7 +393,7 @@ export function planDiff(items: GroceryItem[], needs: GroceryItem[], key: (x: Gr
   const need = new Map(needs.map((n) => [key(n), n]));
   const have = new Map(items.map((x) => [key(x), x]));
   const added = needs.filter((n) => !have.has(key(n)));
-  const changed = items.filter((x) => !x.manual && !x.edited && need.has(key(x)) && Math.abs(need.get(key(x))!.qty - x.qty) > 0.5).map((x) => ({ item: x, qty: need.get(key(x))!.qty, from: need.get(key(x))!.from }));
+  const changed = items.filter((x) => !x.manual && !x.edited && need.has(key(x)) && Math.abs(need.get(key(x))!.qty - x.qty) > 0.5).map((x) => ({ item: x, qty: need.get(key(x))!.qty, from: need.get(key(x))!.from, parts: need.get(key(x))!.parts }));
   const removed = items.filter((x) => !x.manual && !x.edited && !x.bought && !x.atHome && !need.has(key(x)));
   return { added, changed, removed, count: added.length + changed.length + removed.length };
 }
@@ -394,7 +410,7 @@ export function applyDiff(l: GroceryList, d: PlanDiff, off: Set<string>, key: (x
   const keepRemoved = new Set(d.removed.filter((x) => off.has(x.id)).map((x) => x.id));
   const items = l.items
     .filter((x) => !drop.has(x.id))
-    .map((x) => (changed.has(x.id) ? { ...x, qty: x.bought ? Math.max(x.qty, changed.get(x.id)!.qty) : changed.get(x.id)!.qty, from: changed.get(x.id)!.from } : keepChanged.has(x.id) || keepRemoved.has(x.id) ? { ...x, edited: true } : x));
+    .map((x) => (changed.has(x.id) ? { ...x, qty: x.bought ? Math.max(x.qty, changed.get(x.id)!.qty) : changed.get(x.id)!.qty, from: changed.get(x.id)!.from, parts: changed.get(x.id)!.parts } : keepChanged.has(x.id) || keepRemoved.has(x.id) ? { ...x, edited: true } : x));
   const add = d.added.filter((x) => !off.has(x.id));
   const declined = d.added.filter((x) => off.has(x.id)).map(key);
   return { ...l, items: [...items, ...add], skip: [...new Set([...(l.skip ?? []), ...declined])] };

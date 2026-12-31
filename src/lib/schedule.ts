@@ -7,10 +7,16 @@ export const isOpen = (w: ScheduledWorkout) => !w.doneLogId && !w.status;
 export const isWorkout = (w: ScheduledWorkout) => !w.kind || w.kind === 'workout';
 
 /** A library recipe someone saved (id like "nutivili:123"), with enough to show it offline. */
-export interface CookSave { id: string; name: string; kcal?: number | null; protein?: number | null; minutes?: number | null; createdAt: number }
+export interface CookSave {
+  id: string; name: string; kcal?: number | null; protein?: number | null; minutes?: number | null; createdAt: number;
+  /** A measured dish (its id is a food id), one of the person's own recipes, or, with nothing set, a full recipe with steps. */
+  kind?: 'dish' | 'mine';
+  /** What the recipe's row shows. */
+  meal?: string; servings?: number | null; image?: string | null; plus?: boolean; source?: string; whole?: boolean;
+}
 
 /** The person's own collection of recipes: library ids ("nutivili:123") or their own saved recipe ids. */
-export interface RecipeCollection { id: string; name: string; recipeIds: string[]; createdAt: number; updatedAt: number }
+export interface RecipeCollection { id: string; name: string; recipeIds: string[]; /** Name and numbers of each, so a collection also opens offline and on another phone. */ cards?: CookSave[]; createdAt: number; updatedAt: number }
 
 /** What a planned item is about. Nothing set = a workout (how they were saved before the weekly planner). */
 export type PlanKind = 'workout' | 'recovery' | 'supplement' | 'wellness' | 'body' | 'prep';

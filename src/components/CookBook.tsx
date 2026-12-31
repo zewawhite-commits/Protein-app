@@ -3,7 +3,9 @@ import { AllergyGuard, useAvoid } from './Allergy';
 import { useStore } from '@/store/useStore';
 import { DIET_INFO } from '@/lib/goals';
 import { DIETS, KCAL, LIMITS_NOTE, NO_FILTERS, NUTRITION, SORTS, TIME, WITHOUT, dietFilter, filterQuery, type RecipeFilters } from '@/lib/recipeFilters';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { CookSave } from '@/lib/schedule';
+import { AddToCollection } from './Collections';
 import { Link } from 'react-router-dom';
 import { CalendarPlus, ChefHat, Clock, Flame, Heart, Lock, ShoppingBasket, Minus, Plus, Thermometer, Users } from 'lucide-react';
 import { useHasTier } from '@/lib/perks';
@@ -77,25 +79,18 @@ function HeatBadge({ heat }: { heat: string }) {
   );
 }
 
-/** Recipes the person saved, kept on this device with the card details so the Saved tab shows them offline. */
-const SAVED_COOK = 'nutivili-saved-cook';
-const savedListeners = new Set<() => void>();
-let savedCache: CookCard[] | null = null;
-function readSavedCook(): CookCard[] {
-  if (savedCache) return savedCache;
-  try { savedCache = JSON.parse(localStorage.getItem(SAVED_COOK) ?? '[]'); } catch { savedCache = []; }
-  return savedCache!;
-}
+/** Recipes the person saved. They're part of the account's data, so they follow the person to another phone. */
+export const saveOf = (c: CookCard): Omit<CookSave, 'createdAt'> => ({ id: c.id, name: c.name, kcal: c.kcal, protein: c.protein, minutes: c.minutes, meal: c.meal, servings: c.servings, image: c.image, plus: c.plus, source: c.source, ...(c.whole && { whole: true }) });
+export const cardOf = (s: CookSave): CookCard => ({ id: s.id, name: s.name, meal: s.meal ?? '', minutes: s.minutes ?? null, servings: s.servings ?? null, kcal: s.kcal ?? null, protein: s.protein ?? null, image: s.image ?? null, plus: !!s.plus, source: s.source ?? '', ...(s.whole && { whole: true }) });
 export function toggleSavedCook(card: CookCard) {
-  const now = readSavedCook();
-  const has = now.some((c) => c.id === card.id);
-  savedCache = has ? now.filter((c) => c.id !== card.id) : [card, ...now];
-  try { localStorage.setItem(SAVED_COOK, JSON.stringify(savedCache)); } catch { /* storage blocked: kept for this visit */ }
+  const st = useStore.getState();
+  const has = st.savedCooks.some((c) => c.id === card.id);
+  st.toggleSavedCook(saveOf(card));
   toast(has ? 'Removed from saved recipes' : 'Saved. Find it under Saved.');
-  savedListeners.forEach((f) => f());
 }
 export function useSavedCook(): CookCard[] {
-  return useSyncExternalStore((f) => { savedListeners.add(f); return () => savedListeners.delete(f); }, readSavedCook);
+  const saved = useStore((s) => s.savedCooks);
+  return useMemo(() => saved.filter((s) => !s.kind).map(cardOf), [saved]);
 }
 
 const RECENT = 'nutivili-recent-cook';
@@ -292,6 +287,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
             <button hidden={logTo?.plan} disabled={!food} onClick={() => { haptic(); setLog({ food: food!, plan: true }); onClose(); }} className="btn-ghost !h-12 !px-2 text-[14px]"><CalendarPlus size={16} /> Plan</button>
             <button onClick={() => { haptic(); toggleSavedCook(card); }} className="btn-ghost !h-12 !px-2 text-[14px]" aria-pressed={isSaved} aria-label={isSaved ? 'Saved' : 'Save recipe'}><Heart size={16} className={isSaved ? 'text-[#e11d48]' : ''} fill={isSaved ? 'currentColor' : 'none'} /> {isSaved ? 'Saved' : 'Save'}</button>
           </div>
+          <AddToCollection card={saveOf(card)} />
           {r.steps.length > 0 && <button onClick={() => { haptic(); setCooking(true); }} className="btn-ghost mt-2 w-full !h-12 text-[15px]" data-testid="start-cooking"><ChefHat size={17} /> Cooking mode</button>}
 
           <div className="mt-6 flex items-center justify-between">

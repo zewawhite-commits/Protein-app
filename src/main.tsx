@@ -9,8 +9,10 @@ import { loadFoodDb } from './lib/foods';
 import { installErrorReporting } from './lib/errors';
 import { registerSW } from 'virtual:pwa-register';
 import { installTapFlash } from './lib/tapFlash';
+import { moveSavedRecipes } from './lib/savedMove';
 
 installErrorReporting();
+moveSavedRecipes();
 installTapFlash();
 captureInstallPrompt();
 

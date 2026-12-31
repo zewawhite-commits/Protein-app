@@ -13,6 +13,7 @@ import { todayKey } from '@/lib/dates';
 import type { CustomFood } from '@/lib/types';
 import { fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
+import { AddToCollection } from '@/components/Collections';
 
 const n = (v: number | null | undefined) => v ?? 0;
 
@@ -89,6 +90,7 @@ export default function MyItem() {
               <button onClick={() => { haptic(); toGrocery(r.ingredients.map((i) => makeItem(i.name, i.grams * scale, 'g', { from: [item.name] })), item.name, (n) => `Ingredients for ${sv} serving${sv === 1 ? '' : 's'} added to “${n}”`); }} className="btn-ghost !h-11 text-[14px]" data-testid="my-recipe-grocery"><ShoppingBasket size={15} /> Grocery list</button>
               <button onClick={() => setPrep(true)} className="btn-ghost !h-11 text-[14px]" data-testid="my-recipe-prep"><CalendarPlus size={15} /> Meal prep</button>
             </div>
+            <AddToCollection card={{ id: item.id, name: item.name, kind: 'mine', kcal: per('kcal', serving.grams), protein: per('protein', serving.grams) }} />
             <MealPrepSheet food={item} servingGrams={serving.grams} maxServings={r.servings} open={prep} onClose={() => setPrep(false)} />
             {grocerySheet}
             <p className="mt-1 px-1 text-[13px] text-dim">Ingredient weights are as added (raw). The finished dish weighs {fmt(r.cookedGrams * scale)} g for {sv} serving{sv === 1 ? '' : 's'}.</p>

@@ -8,7 +8,8 @@ import { fromTrash, toTrash } from '@/lib/trash';
 import type { WorkoutPlan } from '@/lib/workout';
 import type { Recipe } from '@/lib/recipe';
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { safeStorage } from '@/lib/safeStorage';
 import type { DayNote, FavWorkout, SleepEntry, CustomFood, Food, LogEntry, Meal, Profile, ProgressPhoto, SavedMeal, SavedPlan, Settings, WeightEntry, MeasurementEntry } from '@/lib/types';
 import { dailyGoal, safeGrams } from '@/lib/nutrition';
 import { todayKey } from '@/lib/dates';
@@ -532,6 +533,7 @@ export const useStore = create<State>()(
     {
       name: 'protein-app',
       version: 2,
+      storage: createJSONStorage(() => safeStorage),
       // v2: personal AI keys are no longer supported; remove any saved on this device.
       migrate: (persisted, from) => {
         const s = (persisted ?? {}) as { settings?: Record<string, unknown> };
@@ -579,7 +581,7 @@ export function exportData() {
 
 // Look-only mode (sign-up code not entered yet): saving is blocked and the code sheet opens.
 {
-  const WRITES = ['addEntry', 'updateEntry', 'removeEntry', 'restoreEntry', 'addExercise', 'updateExercise', 'logWeight', 'addMeasurement', 'saveMeal', 'updateSavedMeal', 'savePlan', 'saveRecipe', 'upsertCustomFood', 'addWater', 'saveRoutine', 'saveCustomExercise', 'addProgressPhoto', 'toggleFavorite', 'setActiveWorkout', 'logSleep', 'addNap', 'toggleFavWorkout', 'removeDrink', 'setSteps', 'startFast', 'endFast'] as const;
+  const WRITES = ['addEntry', 'updateEntry', 'removeEntry', 'restoreEntry', 'addExercise', 'updateExercise', 'logWeight', 'addMeasurement', 'saveMeal', 'updateSavedMeal', 'savePlan', 'saveRecipe', 'upsertCustomFood', 'addWater', 'saveRoutine', 'saveCustomExercise', 'addProgressPhoto', 'toggleFavorite', 'setActiveWorkout', 'logSleep', 'addNap', 'toggleFavWorkout', 'removeDrink', 'setSteps', 'startFast', 'endFast', 'toggleSavedCook', 'saveRecipeCollection'] as const;
   const s = useStore.getState() as unknown as Record<string, unknown>;
   const patch: Record<string, unknown> = {};
   for (const k of WRITES) {

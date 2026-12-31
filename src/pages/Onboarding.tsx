@@ -579,8 +579,8 @@ export default function Onboarding() {
               <EditTile big icon={Flame} tone="text-ink" label="Calories" unit="kcal" value={targets?.kcal} onChange={(v) => setKcalOverride(v)} min={1200} max={8000} />
               <div className="mt-6 grid grid-cols-3 divide-x divide-line">
                 <EditTile icon={Drumstick} tone="text-accent" label="Protein" unit="g" value={total} onChange={(v) => setProteinOverride(v)} min={20} max={400} />
-                <EditTile icon={Wheat} tone="text-[rgb(var(--carbs))]" label="Carbs" unit="g" value={targets?.carbs} />
-                <EditTile icon={Droplet} tone="text-[rgb(var(--fat))]" label="Fat" unit="g" value={targets?.fat} />
+                <EditTile icon={Wheat} tone="text-[rgb(var(--carbs-ink))]" label="Carbs" unit="g" value={targets?.carbs} />
+                <EditTile icon={Droplet} tone="text-[rgb(var(--fat-ink))]" label="Fat" unit="g" value={targets?.fat} />
               </div>
               <p className="mt-3 text-sm leading-relaxed text-silver">{suggestionReason(goal ?? 'health', activity ?? 'light', suggestGramsPerKg(goal ?? 'health', activity ?? 'light', person), person)}</p>
               

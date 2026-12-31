@@ -85,7 +85,7 @@ export default function NutrientsPage() {
               const info = k in BASE ? null : NUTRIENTS[k as keyof typeof NUTRIENTS];
               return (
                 <button key={k} aria-pressed={on} onClick={() => toggle(k)} className={cx('chip !h-10', on && 'chip-on')} data-testid={`nutrient-${k}`}>
-                  {on && <Check size={14} strokeWidth={3} />}{nutrientLabel(k)}{info && <span className="text-xs font-medium text-dim">{info.unit}</span>}
+                  {on && <Check size={14} strokeWidth={3} />}{nutrientLabel(k)}{info && <span className="text-xs font-medium">{info.unit}</span>}
                 </button>
               );
             })}

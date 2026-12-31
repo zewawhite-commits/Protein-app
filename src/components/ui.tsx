@@ -68,17 +68,33 @@ const sheetStack: object[] = [];
 
 export function Sheet({ open, onClose, children, title, action }: { open: boolean; onClose: () => void; children: ReactNode; title?: string; action?: ReactNode }) {
   const close = useRef(onClose);
+  const panel = useRef<HTMLDivElement>(null);
   close.current = onClose;
   useEffect(() => {
     if (!open) return;
     const me = {};
     sheetStack.push(me);
+    // Screen readers and keyboards start inside the sheet, stay in it, and go back to the button that opened it.
+    const from = document.activeElement as HTMLElement | null;
+    if (panel.current && !panel.current.contains(from)) panel.current.focus({ preventScroll: true });
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || sheetStack[sheetStack.length - 1] !== me || !panel.current) return;
+      const all = [...panel.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]')].filter((x) => x.offsetParent);
+      if (!all.length) return;
+      const at = document.activeElement, first = all[0], last = all[all.length - 1];
+      if (!panel.current.contains(at) || (e.shiftKey && (at === first || at === panel.current))) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onTab);
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && sheetStack[sheetStack.length - 1] === me && close.current();
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onTab);
+      // (not to a text box: that would pop the phone's keyboard up again)
+      if (from?.isConnected && from !== document.body && !/^(INPUT|TEXTAREA|SELECT)$/.test(from.tagName)) from.focus({ preventScroll: true });
       sheetStack.splice(sheetStack.indexOf(me), 1);
       document.body.style.overflow = sheetStack.length ? 'hidden' : prev;
     };
@@ -86,9 +102,10 @@ export function Sheet({ open, onClose, children, title, action }: { open: boolea
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
-      <button aria-label="Close" className="absolute inset-0 animate-fade bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
+      <button aria-label="Close" tabIndex={-1} className="absolute inset-0 animate-fade bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
       <div
-        className="relative max-h-[94dvh] w-full max-w-lg animate-sheet-up overflow-y-auto rounded-t-[24px] bg-bg no-scrollbar"
+        ref={panel} tabIndex={-1}
+        className="relative max-h-[94dvh] outline-none w-full max-w-lg animate-sheet-up overflow-y-auto rounded-t-[24px] bg-bg no-scrollbar"
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1.25rem)' }}
       >
         <div className="sticky top-0 z-10 bg-bg/90 px-5 pb-3 pt-2.5 backdrop-blur-xl">

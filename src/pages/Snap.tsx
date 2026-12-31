@@ -1,4 +1,5 @@
 import type { RecognitionResult } from '@/lib/recognition';
+import { plainError } from '@/lib/plainError';
 import { asRecognition, gramsFor, lastAmount, parseSaid } from '@/lib/describe';
 import { photoFingerprint, recall, remember } from '@/lib/scanMemory';
 import { MenuFits } from '@/components/MenuFits';
@@ -183,7 +184,7 @@ export default function Snap() {
       else if (e instanceof PremiumRequiredError) { setError(e.message); setPhase('premium'); }
       else if (e instanceof ScanLimitError) { setError(e.message || 'AI scans used up.'); setPhase('limit'); }
       else if (e instanceof RecognitionUnavailableError) setPhase('unavailable');
-      else { setError((e as Error).message || 'Something went wrong.'); setPhase('error'); }
+      else { setError(plainError(e, 'Something went wrong.')); setPhase('error'); }
     }
   }
 
@@ -204,7 +205,7 @@ export default function Snap() {
     } catch (e) {
       if (e instanceof SignInRequiredError) setPhase('signin');
       else if (e instanceof PremiumRequiredError) { setError(e.message); setPhase('premium'); }
-      else { setError((e as Error).message || 'Couldn’t read that menu.'); setPhase('error'); }
+      else { setError(plainError(e, 'Couldn’t read that menu.')); setPhase('error'); }
     }
   }
 
@@ -275,7 +276,7 @@ export default function Snap() {
       else {
         // Network or server trouble: the photo is kept on the phone, so it can be tried again.
         const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-        setError(offline ? 'You’re offline. Your photo is saved — try again when you’re connected.' : (e as Error).message || 'Something went wrong.');
+        setError(offline ? 'You’re offline. Your photo is saved — try again when you’re connected.' : plainError(e, 'Something went wrong.'));
         setRetryable(true);
         setPhase('error');
       }
@@ -403,7 +404,7 @@ export default function Snap() {
             toast('Updated');
             return true;
           } catch (e) {
-            toast(e instanceof SignInRequiredError ? 'Sign in to ask about your meal.' : e instanceof RecognitionUnavailableError ? 'Follow-ups need a connection to the server.' : (e as Error).message || 'Couldn’t update. Try again.');
+            toast(e instanceof SignInRequiredError ? 'Sign in to ask about your meal.' : e instanceof RecognitionUnavailableError ? 'Follow-ups need a connection to the server.' : plainError(e, 'Couldn’t update. Try again.'));
             return false;
           }
         }}
@@ -1172,7 +1173,7 @@ function PlateWeight({ matches, onApply, onLeftovers }: { matches: MatchedItem[]
     try {
       const img = await resizeImage(file).catch(() => file);
       onLeftovers(await recognizeLeftovers(img, matches.map((m) => ({ name: m.item.name, grams: m.item.estimatedGrams || 0 }))));
-    } catch (e) { setErr((e as Error).message || 'Couldn’t read that photo. Try again.'); }
+    } catch (e) { setErr(plainError(e, 'Couldn’t read that photo. Try again.')); }
     finally { setBusy(false); if (after.current) after.current.value = ''; }
   };
   const [g, setG] = useState('');
@@ -1259,9 +1260,9 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
   const step = (d: number) => { haptic(); setServings((x) => Math.min(10, Math.max(0.5, Math.round((x + d) * 2) / 2))); };
   const tiles = [
     { label: 'Calories', value: fmt(t.kcal), icon: Flame, tone: 'text-ink' },
-    { label: 'Carbs', value: `${fmt(t.carbs)}g`, icon: Wheat, tone: 'text-[rgb(var(--carbs))]' },
+    { label: 'Carbs', value: `${fmt(t.carbs)}g`, icon: Wheat, tone: 'text-[rgb(var(--carbs-ink))]' },
     { label: 'Protein', value: `${fmt(t.protein)}g`, icon: Drumstick, tone: 'text-accent' },
-    { label: 'Fat', value: `${fmt(t.fat)}g`, icon: Droplet, tone: 'text-[rgb(var(--fat))]' },
+    { label: 'Fat', value: `${fmt(t.fat)}g`, icon: Droplet, tone: 'text-[rgb(var(--fat-ink))]' },
   ];
   const glass = 'grid h-11 w-11 place-items-center rounded-full bg-black/35 text-white backdrop-blur-md';
   return (

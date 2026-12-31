@@ -77,8 +77,11 @@ export function sourceInfo(food: Pick<Food, 'source' | 'fdcId' | 'ref' | 'source
 export function productName(food: Pick<Food, 'name' | 'brand'>): string {
   const b = food.brand?.trim();
   if (!b) return food.name;
-  const tail = `, ${b}`;
-  const base = food.name.toLowerCase().endsWith(tail.toLowerCase()) ? food.name.slice(0, -tail.length) : food.name;
+  // Some records already carry the brand after a dash or dot, or twice: "Greek Yogurt, Zoi · Zoi".
+  let base = food.name.trim();
+  const end = new RegExp(`\\s*[,·–|-]\\s*${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+  while (end.test(base)) base = base.replace(end, '').trim();
+  if (!base) return b;
   return base.toLowerCase().includes(b.toLowerCase()) ? base : `${base} – ${b}`;
 }
 

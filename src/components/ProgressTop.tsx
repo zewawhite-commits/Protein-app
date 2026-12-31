@@ -56,9 +56,9 @@ export function WeightAndStreak() {
           </button>
         </div>
         <div className="card flex flex-col items-center justify-center p-4 text-center">
-          <span className="grid h-14 w-14 place-items-center rounded-full bg-[rgb(var(--carbs))]/12 text-[rgb(var(--carbs))]"><Flame size={28} fill="currentColor" fillOpacity={0.25} strokeWidth={2.2} /></span>
-          <p className="num -mt-1 text-[22px] font-extrabold text-[rgb(var(--carbs))]">{week.filter((d) => days.has(d)).length}<span className="text-base"> of 7</span></p>
-          <p className="text-sm font-bold text-[rgb(var(--carbs))]">days this week</p>
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-[rgb(var(--carbs))]/12 text-[rgb(var(--carbs-ink))]"><Flame size={28} fill="currentColor" fillOpacity={0.25} strokeWidth={2.2} /></span>
+          <p className="num -mt-1 text-[22px] font-extrabold text-[rgb(var(--carbs-ink))]">{week.filter((d) => days.has(d)).length}<span className="text-base"> of 7</span></p>
+          <p className="text-sm font-bold text-[rgb(var(--carbs-ink))]">days this week</p>
           <p className="num mt-0.5 text-xs font-semibold text-dim">{!gentle && streak > 1 ? `${streak}-day streak` : 'Every logged day counts'}</p>
           <div className="mt-2 grid grid-cols-7 gap-1">
             {week.map((d) => (

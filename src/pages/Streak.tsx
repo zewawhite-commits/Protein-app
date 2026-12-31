@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { Check } from 'lucide-react';
+import { Check, Flame } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
 import { loggedDays, loggingStreak } from '@/lib/streak';
@@ -31,7 +31,7 @@ export default function Streak() {
         </div>
 
         <div className="mt-7 text-center">
-          <p className="flex items-center justify-center gap-3 text-[40px] font-extrabold leading-none"><span aria-hidden>🔥</span><span className="num text-accent">{unit(s.current)}</span></p>
+          <p className="flex items-center justify-center gap-3 text-[40px] font-extrabold leading-none"><Flame aria-hidden size={38} className="text-[rgb(var(--carbs))]" fill="currentColor" fillOpacity={0.25} /><span className="num text-accent">{unit(s.current)}</span></p>
           <p className="mt-3 text-[15px] text-silver">Your current logging streak</p>
           <p className="mt-3 text-[22px] font-extrabold">{s.current === 0 ? 'Build your consistency!' : s.loggedToday ? 'Keep it going!' : 'Don’t break the chain!'}</p>
           <p className="mt-1 text-[17px] text-silver">

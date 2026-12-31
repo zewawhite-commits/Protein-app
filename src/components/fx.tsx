@@ -97,7 +97,7 @@ export function Toaster() {
         >
           <span className="flex-1">{t.text}</span>
           {t.action && (
-            <button onClick={() => { t.action!.run(); dismiss(t.id); haptic(); }} className="rounded-full bg-on-primary/15 px-3 py-1 text-xs font-semibold">
+            <button onClick={() => { t.action!.run(); dismiss(t.id); haptic(); }} className="-my-1 min-h-11 shrink-0 rounded-full bg-on-primary/15 px-4 text-[14px] font-semibold">
               {t.action.label}
             </button>
           )}

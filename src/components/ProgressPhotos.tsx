@@ -20,7 +20,8 @@ export function ProgressPhotos() {
 
   async function onFile(f?: File) {
     if (!f) return;
-    const photoId = await savePhoto(f);
+    let photoId: string;
+    try { photoId = await savePhoto(f); } catch { toast('That photo wasn’t saved. Check your phone has space and try again.', { action: { label: 'Try again', run: () => void onFile(f) }, ms: 8000 }); return; }
     const today = todayKey();
     const kg = weights.find((w) => w.date === today)?.kg ?? weights[weights.length - 1]?.kg ?? profileKg ?? undefined;
     add({ photoId, date: today, kg });

@@ -370,7 +370,7 @@ function GroupView({ group, groups, avatar, onAvatar, onSwitch, onChanged, onEdi
               <span className="num w-6 text-center font-bold text-silver">{i + 1}</span>
               <Avatar name={m.display_name} color={m.avatar} photoUrl={m.photoUrl} size={44} />
               <div className="min-w-0 flex-1"><p className="truncate font-bold">{m.user_id === me ? 'You' : m.display_name}</p><p className="truncate text-sm text-silver">{m.username ? `@${m.username}` : ''}{m.role === 'owner' ? ' · owner' : ''}</p></div>
-              <span className="num flex items-center gap-1 font-bold"><Flame size={15} className="text-[rgb(var(--carbs))]" />{m.streak}</span>
+              <span className="num flex items-center gap-1 font-bold"><Flame size={15} className="text-[rgb(var(--carbs-ink))]" />{m.streak}</span>
             </button>
           ))}
           <button onClick={() => setSettings(true)} className="btn-ghost m-2 !h-12 w-[calc(100%-1rem)]"><Share2 size={17} /> Invite friends</button>
@@ -473,7 +473,7 @@ function PostCard({ post, me, onReact, onOpen, onDelete, onAuthor, follow }: { f
       {post.recipe && <SharedRecipeCard recipe={post.recipe} />}
       {post.kcal != null && (
         <div className="num mt-3 grid grid-cols-4 gap-2 px-4">
-          {([['Calories', post.kcal, '', Flame, 'text-ink'], ['Protein', post.protein, 'g', Drumstick, 'text-accent'], ['Carbs', post.carbs, 'g', Wheat, 'text-[rgb(var(--carbs))]'], ['Fats', post.fat, 'g', Droplet, 'text-[rgb(var(--fat))]']] as const).map(([l, v, u, Icon, c]) => (
+          {([['Calories', post.kcal, '', Flame, 'text-ink'], ['Protein', post.protein, 'g', Drumstick, 'text-accent'], ['Carbs', post.carbs, 'g', Wheat, 'text-[rgb(var(--carbs-ink))]'], ['Fats', post.fat, 'g', Droplet, 'text-[rgb(var(--fat-ink))]']] as const).map(([l, v, u, Icon, c]) => (
             <div key={l}>
               <p className={cx('flex items-center gap-1 text-xs font-semibold', c)}><Icon size={12} />{l}</p>
               <p className="text-[17px] font-bold">{v == null ? '—' : `${fmt(Number(v))}${u}`}</p>
