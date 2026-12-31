@@ -223,7 +223,8 @@ export async function workoutsHandler(request: Request, f: typeof fetch = fetch,
     }
     if (p.get('exercises')) return reply(await searchExercises(p, run));
     return reply(await listWorkouts(p, run));
-  } catch {
+  } catch (e) {
+    console.error('workouts service:', (e as Error).message); // so the cause shows in the server log
     return reply({ error: 'Workouts are busy. Try again in a moment.' }, 503, 'no-store');
   }
 }

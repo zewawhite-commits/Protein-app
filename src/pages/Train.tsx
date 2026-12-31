@@ -16,7 +16,7 @@ import type { LiveExercise } from '@/lib/liveWorkout';
 import { allMeals, mealLabel } from '@/lib/meals';
 import { nutrientsFor } from '@/lib/nutrition';
 import { todayKey } from '@/lib/dates';
-import { Segmented, Sheet, cx, fmt } from '@/components/ui';
+import { LoadError, Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { SearchAndFilter, type FilterGroup } from '@/components/FilterMenu';
 import { ActivitySummary } from '@/components/Movement';
 import { haptic, toast } from '@/components/fx';
@@ -30,8 +30,9 @@ const LEVELS: [0 | 1 | 2 | 3, string][] = [[0, 'Any level'], [1, 'Beginner'], [2
 function useExercises() {
   const [all, setAll] = useState<Exercise[] | null>(null);
   const [err, setErr] = useState(false);
-  useEffect(() => { loadExercises().then(setAll, () => setErr(true)); }, []);
-  return { all, err };
+  const [turn, setTurn] = useState(0);
+  useEffect(() => { setErr(false); loadExercises().then(setAll, () => setErr(true)); }, [turn]);
+  return { all, err, retry: () => setTurn((t) => t + 1) };
 }
 const findIn = (all: Exercise[] | null, name: string) => all?.find((e) => e.name.toLowerCase() === name.toLowerCase());
 
@@ -51,7 +52,7 @@ export default function Train() {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'workouts';
-  const { all, err } = useExercises();
+  const { all, err, retry } = useExercises();
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-24">
       <header className="pt-safe flex items-center gap-3 pb-3">
@@ -59,7 +60,7 @@ export default function Train() {
         <h1 className="flex-1 page-title">Workouts</h1>
       </header>
       <Segmented<Tab> full value={tab} onChange={(v) => { haptic(); setParams({ tab: v }, { replace: true }); }} options={[{ value: 'workouts', label: 'Workouts' }, { value: 'exercises', label: 'Exercises' }, { value: 'saved', label: 'Saved' }, { value: 'history', label: 'History' }]} />
-      {err && <p className="mt-4 text-sm text-silver">Couldn’t load exercises. Check your connection and try again.</p>}
+      {err && <LoadError what="exercises" onRetry={retry} className="mt-4" />}
       <div className="mt-4">
         {tab === 'workouts' ? <><AiPlanToggle /><LibrarySwitch all={all} /></> : tab === 'exercises' ? <ExercisesTab all={all} /> : tab === 'saved' ? <SavedTab all={all} /> : <><ActivitySummary date={todayKey()} /><HistoryTab /></>}
       </div>

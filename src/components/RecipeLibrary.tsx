@@ -8,7 +8,7 @@ import { todayKey } from '@/lib/dates';
 import type { Food } from '@/lib/types';
 import { FoodVisual } from './FoodIcon';
 import { FoodSheet } from './FoodSheet';
-import { Sheet, cx, fmt } from './ui';
+import { LoadError, Sheet, cx, fmt } from './ui';
 import { haptic } from './fx';
 
 export interface LibraryRecipe {
@@ -52,7 +52,8 @@ export function RecipeLibrary() {
   const [open, setOpen] = useState<LibraryRecipe | null>(null);
   const [shown, setShown] = useState(12);
   useEffect(() => setShown(12), [q, region, quick]);
-  useEffect(() => { loadLibrary().then(setAll, () => setErr(true)); }, []);
+  const [turn, setTurn] = useState(0);
+  useEffect(() => { setErr(false); loadLibrary().then(setAll, () => setErr(true)); }, [turn]);
 
   const list = useMemo(() => {
     if (!all) return [];
@@ -85,7 +86,7 @@ export function RecipeLibrary() {
       <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Recipe filters">
         {QUICK.map((f) => <button key={f} onClick={() => setQuick((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f]))} className={cx('chip !h-8 !px-3 text-[13px]', quick.includes(f) && 'chip-on')}>{f}</button>)}
       </div>
-      {err && <p className="mt-4 text-sm text-silver">Couldn’t load recipes. Check your connection and try again.</p>}
+      {err && <LoadError what="recipes" onRetry={() => setTurn((t) => t + 1)} className="mt-4" />}
       {!all && !err && <p className="mt-4 text-sm text-silver">Loading recipes…</p>}
       <ul className="mt-3 grid gap-2.5">
         {list.slice(0, shown).map((r) => {

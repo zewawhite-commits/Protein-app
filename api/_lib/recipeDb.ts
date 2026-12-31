@@ -206,7 +206,8 @@ export async function recipesHandler(request: Request, f: typeof fetch = fetch):
     const size = Math.max(5, Math.min(40, Number(p.get('size')) || 20));
     const out = await listRecipes(q, filters, page, size, run);
     return reply(out ?? { recipes: [], hasMore: false });
-  } catch {
+  } catch (e) {
+    console.error('recipes service:', (e as Error).message); // so the cause shows in the server log
     return reply({ error: 'Recipes are busy. Try again in a moment.' }, 503, 'no-store');
   }
 }

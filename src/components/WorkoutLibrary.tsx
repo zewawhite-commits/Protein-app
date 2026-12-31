@@ -4,7 +4,8 @@ import { Bookmark, CalendarDays, ChevronRight, Clock, Dumbbell, Flame, Lock, Pla
 import { SearchAndFilter, type FilterGroup } from '@/components/FilterMenu';
 import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
-import { Segmented, Sheet, cx, fmt } from '@/components/ui';
+import { getJson as readJson } from '@/lib/getJson';
+import { LoadError, Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import { HeartButton } from '@/components/HeartButton';
 import { easier, minutesOf, shorten, toActive, type PlanRow } from '@/lib/adaptWorkout';
@@ -34,11 +35,7 @@ interface LibDetail extends LibCard { exact_timer_seconds: number; exercise_coun
 async function who(): Promise<Record<string, string>> {
   try { const { aiHeaders } = await import('@/lib/premium'); return await aiHeaders(); } catch { return {}; }
 }
-export async function getJson<T>(url: string, auth = false): Promise<T> {
-  const r = await fetch(url, auth ? { headers: await who() } : undefined);
-  if (!r.ok) throw new Error(String(r.status));
-  return r.json() as Promise<T>;
-}
+export const getJson = <T,>(url: string, auth = false) => readJson<T>(url, auth ? who : undefined);
 
 /** A photo that disappears (instead of showing a broken box) when it can't load. */
 function Img({ src, className, alt = '' }: { src: string; className: string; alt?: string }) {
@@ -62,12 +59,13 @@ export function WorkoutLibrary({ extra = [], onOffline }: { extra?: FilterGroup[
   const [list, setList] = useState<LibCard[] | null>(null);
   const [more, setMore] = useState(false);
   const [err, setErr] = useState(false);
+  const [turn, setTurn] = useState(0);
   const [params] = useSearchParams();
   // ?lib=<id> opens that workout (e.g. from a planned workout).
   const [open, setOpen] = useState<number | null>(() => Number(params.get('lib')) || null);
   const [busy, setBusy] = useState(true);
   const seq = useRef(0);
-  useEffect(() => { const t = setTimeout(() => setF((x) => ({ ...x, q })), 350); return () => clearTimeout(t); }, [q]);
+  useEffect(() => { const t = setTimeout(() => setF((x) => (x.q === q ? x : { ...x, q })), 350); return () => clearTimeout(t); }, [q]);
   useEffect(() => setPage(1), [f]);
   useEffect(() => {
     const n = ++seq.current;
@@ -79,7 +77,7 @@ export function WorkoutLibrary({ extra = [], onOffline }: { extra?: FilterGroup[
       .finally(() => { if (n === seq.current) setBusy(false); })
       .then((d) => { if (n !== seq.current) return; setList((l) => (page === 1 ? d.workouts : [...(l ?? []), ...d.workouts])); setMore(d.hasMore); })
       .catch(() => { if (n === seq.current) { setErr(true); if (page === 1) setList([]); } });
-  }, [f, page, kg]);
+  }, [f, page, kg, turn]);
   const pick = (k: keyof typeof f) => (v: string[]) => setF((x) => ({ ...x, [k]: v[0] ?? '' }));
   return (
     <section aria-label="Workout library" className="space-y-3" data-testid="workout-library">
@@ -91,7 +89,7 @@ export function WorkoutLibrary({ extra = [], onOffline }: { extra?: FilterGroup[
         { title: 'Level', options: some(LEVELS), value: one(f.level), onChange: pick('level') },
         { title: 'Where', options: some(PLACES), value: one(f.place), onChange: pick('place') },
       ]} />
-      {err && <div className="card p-4 text-center"><p className="text-[15px] text-silver">Couldn’t load workouts. Check your connection.</p>{onOffline && <button onClick={() => { haptic(); onOffline(); }} className="btn-ghost mt-3 w-full !h-12" data-testid="offline-workouts">Show workouts that work offline</button>}</div>}
+      {err && <div className="card p-4 text-center"><LoadError what="workouts" onRetry={() => setTurn((t) => t + 1)} className="!text-[15px]" />{onOffline && <button onClick={() => { haptic(); onOffline(); }} className="btn-ghost mt-3 w-full !h-12" data-testid="offline-workouts">Show workouts that work offline</button>}</div>}
       {!list && !err && <p className="text-sm text-silver">Loading workouts…</p>}
       <ul className={cx('grid grid-cols-1 gap-2.5 transition-opacity', busy && list && 'opacity-50')} aria-busy={busy}>
         {(list ?? []).map((w) => (
@@ -128,6 +126,7 @@ export function LibraryWorkoutSheet({ id, onClose }: { id: number | null; onClos
   const schedule = useStore((s) => s.scheduleWorkout);
   const [d, setD] = useState<LibDetail | null>(null);
   const [err, setErr] = useState(false);
+  const [turn, setTurn] = useState(0);
   const [mode, setMode] = useState<Mode>('plan');
   const [minutes, setMinutes] = useState(0);
   const [swapped, setSwapped] = useState<Record<number, LibRow>>({});
@@ -140,8 +139,10 @@ export function LibraryWorkoutSheet({ id, onClose }: { id: number | null; onClos
   useEffect(() => {
     setD(null); setErr(false); setMode('plan'); setSwapped({}); setPlanOpen(false);
     if (id == null) return;
-    getJson<LibDetail>(`/api/workouts?id=${id}&kg=${kg}`, true).then((x) => { setD(x); setMinutes(Math.max(10, Math.round(x.exact_timer_seconds / 60) - 10)); }, () => setErr(true));
-  }, [id, kg]);
+    let live = true;
+    getJson<LibDetail>(`/api/workouts?id=${id}&kg=${kg}`, true).then((x) => { if (!live) return; setD(x); setMinutes(Math.max(10, Math.round(x.exact_timer_seconds / 60) - 10)); }, () => live && setErr(true));
+    return () => { live = false; };
+  }, [id, kg, turn]);
   const rows: LibRow[] = useMemo(() => {
     if (!d || d.locked) return d?.exercises ?? [];
     const base = d.exercises.map((r) => swapped[r.position] ?? r);
@@ -201,7 +202,7 @@ export function LibraryWorkoutSheet({ id, onClose }: { id: number | null; onClos
   return (
     <>
       <Sheet open onClose={onClose} title={d?.name ?? 'Workout'}>
-        {err && <p className="text-sm text-silver">Couldn’t load this workout. Check your connection and try again.</p>}
+        {err && <LoadError what="this workout" onRetry={() => setTurn((t) => t + 1)} />}
         {!d && !err && <p className="text-sm text-silver">Loading…</p>}
         {d && (
           <div data-testid="library-workout">
@@ -297,12 +298,20 @@ export function ExerciseInfoSheet({ id, onClose }: { id: number | null; onClose:
   const [e, setE] = useState<ExInfo | null>(null);
   const [cur, setCur] = useState<number | null>(id);
   useEffect(() => setCur(id), [id]);
-  useEffect(() => { setE(null); if (cur != null) getJson<ExInfo>(`/api/workouts?exercise=${cur}`, true).then(setE, () => setE(null)); }, [cur]);
+  const [err, setErr] = useState(false);
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    setE(null); setErr(false);
+    if (cur == null) return;
+    let live = true;
+    getJson<ExInfo>(`/api/workouts?exercise=${cur}`, true).then((x) => live && setE(x), () => live && setErr(true));
+    return () => { live = false; };
+  }, [cur, turn]);
   if (id == null) return null;
   const photos = e ? [e.image_url, ...e.photo_urls].filter(Boolean) as string[] : [];
   return (
     <Sheet open onClose={onClose} title={e?.name ?? 'Exercise'}>
-      {!e ? <p className="text-sm text-silver">Loading…</p> : (
+      {err ? <LoadError what="this exercise" onRetry={() => setTurn((t) => t + 1)} /> : !e ? <p className="text-sm text-silver">Loading…</p> : (
         <div className="space-y-3 text-[15px]" data-testid="exercise-info">
           {photos.length > 0 && <div className="-mx-5 flex gap-2 overflow-x-auto px-5 no-scrollbar">{photos.slice(0, 3).map((u) => <Img key={u} src={u} alt={e.name} className="h-40 w-40 shrink-0 rounded-2xl object-cover" />)}</div>}
           <p className="text-silver">{[cap(e.level === 'expert' ? 'advanced' : e.level), e.equipment ? cap(e.equipment) : 'No equipment', e.mechanic && cap(e.mechanic), movementPattern(e)].filter(Boolean).join(' · ')}</p>
@@ -352,6 +361,7 @@ export function ExerciseSearchAll({ extra = [] }: { extra?: FilterGroup[] }) {
   const [list, setList] = useState<ExCard[] | null>(null);
   const [more, setMore] = useState(false);
   const [err, setErr] = useState(false);
+  const [turn, setTurn] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
   const seq = useRef(0);
   useEffect(() => { const t = setTimeout(() => setKey(q.trim()), 350); return () => clearTimeout(t); }, [q]);
@@ -364,7 +374,7 @@ export function ExerciseSearchAll({ extra = [] }: { extra?: FilterGroup[] }) {
     getJson<{ exercises: ExCard[]; hasMore: boolean }>(`/api/workouts?${p}`)
       .then((d) => { if (n !== seq.current) return; setList((l) => (page === 1 ? d.exercises : [...(l ?? []), ...d.exercises])); setMore(d.hasMore); })
       .catch(() => { if (n === seq.current) { setErr(true); setList([]); } });
-  }, [key, cat, muscle, originals, page]);
+  }, [key, cat, muscle, originals, page, turn]);
   return (
     <section aria-label="All exercises" className="space-y-3" data-testid="exercise-search-all">
       <SearchAndFilter q={q} setQ={setQ} placeholder="Search exercises" label="Search all exercises" title="Filter exercises" groups={[
@@ -373,7 +383,7 @@ export function ExerciseSearchAll({ extra = [] }: { extra?: FilterGroup[] }) {
         { title: 'Muscle', options: MUSCLES.filter(Boolean).map((m) => [m, cap(m)] as [string, string]), value: one(muscle), onChange: (v) => setMuscle(v[0] ?? '') },
         { title: 'Show', options: [['versions', 'Versions too (tempo, grip, intervals)']], value: originals ? [] : ['versions'], onChange: (v) => setOriginals(!v.length) },
       ]} />
-      {err && <p className="text-sm text-silver">Couldn’t load exercises. Check your connection and try again.</p>}
+      {err && <LoadError what="exercises" onRetry={() => setTurn((t) => t + 1)} />}
       {!list && !err && <p className="text-sm text-silver">Loading…</p>}
       <ul className="divide-y divide-line">
         {(list ?? []).map((e) => (

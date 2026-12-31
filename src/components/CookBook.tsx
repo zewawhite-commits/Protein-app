@@ -15,7 +15,8 @@ import { MealPrepSheet } from './MealPrep';
 import { CookMode } from './CookMode';
 import { FoodVisual, RecipePhoto } from './FoodIcon';
 import { FoodSheet } from './FoodSheet';
-import { Sheet, fmt } from './ui';
+import { LoadError, Sheet, fmt } from './ui';
+import { getJson } from '@/lib/getJson';
 import { haptic, toast } from './fx';
 import { HEAT, heatText } from '@/lib/heat';
 import { EXTRA_KEYS, type ExtraKey } from '@/lib/nutrients';
@@ -40,7 +41,7 @@ const QUICK: [string, string][] = [['Nutrition', 'high_protein'], ['Nutrition', 
 /** Where a logged serving goes: the day and meal the person came from (Diary → Add food → Choose recipe). */
 export interface LogTo { date: string; meal?: Meal; /** Opened from the planner: the recipe is planned, not logged. */ plan?: boolean }
 
-const api = (path: string) => fetch(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
+const api = <T,>(path: string) => getJson<T>(path);
 
 const FRAC: Record<string, number> = { '¼': 0.25, '½': 0.5, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125 };
 const NICE: [number, string][] = [[0.25, '¼'], [1 / 3, '⅓'], [0.5, '½'], [2 / 3, '⅔'], [0.75, '¾']];
@@ -138,6 +139,7 @@ export function CookBook({ logTo }: { logTo?: LogTo } = {}) {
   const [more, setMore] = useState(false);
   const [page, setPage] = useState(1);
   const [err, setErr] = useState(false);
+  const [turn, setTurn] = useState(0);
   const [open, setOpen] = useState<CookCard | null>(null);
   const plus = useHasTier('plus');
   const seq = useRef(0);
@@ -151,14 +153,14 @@ export function CookBook({ logTo }: { logTo?: LogTo } = {}) {
     const n = ++seq.current;
     setErr(false);
     if (page === 1) setList(null);
-    api(`/api/recipes?${key}${key ? '&' : ''}page=${page}&size=20`)
-      .then((d: { recipes: CookCard[]; hasMore: boolean }) => { if (n !== seq.current) return; setList((l) => (page === 1 ? d.recipes : [...(l ?? []), ...d.recipes])); setMore(d.hasMore); })
+    api<{ recipes: CookCard[]; hasMore: boolean }>(`/api/recipes?${key}${key ? '&' : ''}page=${page}&size=20`)
+      .then((d) => { if (n !== seq.current) return; setList((l) => (page === 1 ? d.recipes : [...(l ?? []), ...d.recipes])); setMore(d.hasMore); })
       .catch(() => { if (n === seq.current) { setErr(true); if (page === 1) setList([]); } });
-  }, [key, page]);
+  }, [key, page, turn]);
   // The count is a nicety: without it the list still works.
   useEffect(() => {
     let live = true;
-    api(`/api/recipes?${sortless}${sortless ? '&' : ''}count=1`).then((d: { total?: number; more?: boolean }) => { if (live && typeof d.total === 'number') setCount({ key: sortless, total: d.total, more: !!d.more }); }).catch(() => undefined);
+    api<{ total?: number; more?: boolean }>(`/api/recipes?${sortless}${sortless ? '&' : ''}count=1`).then((d) => { if (live && typeof d.total === 'number') setCount({ key: sortless, total: d.total, more: !!d.more }); }).catch(() => undefined);
     return () => { live = false; };
   }, [sortless]);
   const total = count?.key === sortless ? `${count.total.toLocaleString()}${count.more ? '+' : ''} recipe${count.total === 1 ? '' : 's'}` : '';
@@ -179,7 +181,7 @@ export function CookBook({ logTo }: { logTo?: LogTo } = {}) {
       ]} />
       <AllergyGuard className="mt-2" />
       <ResultBar text={err ? '' : !list ? 'Loading recipes…' : total} sort={f.sort} setSort={(sort) => set({ sort })} options={SORTS} />
-      {err && <p className="mt-4 text-sm text-silver">Couldn’t load recipes. Check your connection and try again.</p>}
+      {err && <LoadError what="recipes" onRetry={() => setTurn((t) => t + 1)} className="mt-4" />}
       <ul className="mt-1 grid gap-2.5" data-testid="cook-list">
         {(list ?? []).map((r) => (
           <li key={r.id}>
@@ -210,6 +212,7 @@ export function editableRecipe(r: CookRecipe): RecipeDef | undefined {
 }
 
 export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | null; locked: boolean; onClose: () => void; logTo?: LogTo }) {
+  const [turn, setTurn] = useState(0);
   const [r, setR] = useState<CookRecipe | null>(null);
   const [err, setErr] = useState(false);
   const [servings, setServings] = useState(1);
@@ -226,9 +229,9 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
     rememberViewed(card);
     if (locked) return;
     let live = true;
-    api(`/api/recipes?id=${encodeURIComponent(card.id)}`).then((d: { recipe: CookRecipe }) => { if (live) { setR(d.recipe); setServings(d.recipe.servings ?? 1); } }).catch(() => live && setErr(true));
+    api<{ recipe: CookRecipe }>(`/api/recipes?id=${encodeURIComponent(card.id)}`).then((d) => { if (live) { setR(d.recipe); setServings(d.recipe.servings ?? 1); } }).catch(() => live && setErr(true));
     return () => { live = false; };
-  }, [card, locked]);
+  }, [card, locked, turn]);
   if (!card) return <FoodSheet food={log?.food ?? null} date={logTo?.date ?? todayKey()} preset={log ? { grams: log.food.portions?.[0]?.grams, meal: logTo?.meal, plan: log.plan || logTo?.plan } : undefined} onClose={() => setLog(null)} />;
   const isSaved = saved.some((c) => c.id === card.id);
   const base = r?.servings ?? 1;
@@ -249,7 +252,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
           <p className="mt-2 text-[15px] font-semibold">This recipe is part of Plus</p>
           <Link to="/premium" className="btn-primary mt-4 inline-flex !h-12 px-6">See Plus</Link>
         </div>
-      ) : err ? <p className="text-sm text-silver">Couldn’t load this recipe. Try again.</p> : !r ? <p className="text-sm text-silver">Loading…</p> : (
+      ) : err ? <LoadError what="this recipe" onRetry={() => setTurn((t) => t + 1)} /> : !r ? <p className="text-sm text-silver">Loading…</p> : (
         <>
           {r.image ? (
             <figure className="-mx-1 mb-3">

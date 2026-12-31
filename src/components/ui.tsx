@@ -179,6 +179,11 @@ export function Empty({ icon, title, body, action }: { icon: ReactNode; title: s
 }
 
 /** A section that stays out of the way until it's wanted: its title is always visible, its contents open on tap. */
+/** "Couldn't load" with a button that really tries again. */
+export function LoadError({ what, onRetry, className }: { what: string; onRetry: () => void; className?: string }) {
+  return <p role="alert" className={cx('text-sm text-silver', className)}>Couldn’t load {what}. <button onClick={onRetry} className="hit font-semibold text-accent" data-testid="try-again">Try again</button></p>;
+}
+
 export function Fold({ title, children, open: start = false, testId }: { title: string; children: ReactNode; open?: boolean; testId?: string }) {
   const [open, setOpen] = useState(start);
   useEffect(() => { if (start) setOpen(true); }, [start]);
