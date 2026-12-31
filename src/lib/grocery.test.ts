@@ -123,10 +123,10 @@ describe('grocery lists: periods, units and copies', () => {
 import { aisleOf, AISLE_ORDER as ORDER, isStaple } from './mealPlan';
 import { planKey, planNeeds, PLAN_OPTS } from './grocery';
 describe('grocery spec: categories and Week Plan choices', () => {
-  it('uses the ten categories from the spec', () => {
-    expect(ORDER).toEqual(['Fruits', 'Vegetables', 'Meat', 'Fish and seafood', 'Dairy', 'Grains', 'Pantry', 'Snacks', 'Beverages', 'Other']);
+  it('uses the ten categories from the spec, with herbs and spices on their own shelf', () => {
+    expect(ORDER).toEqual(['Fruits', 'Vegetables', 'Meat', 'Fish and seafood', 'Dairy', 'Grains', 'Herbs and spices', 'Pantry', 'Snacks', 'Beverages', 'Other']);
     const cases: [string, string][] = [['Bananas', 'Fruits'], ['Tomatoes', 'Vegetables'], ['Chicken breast', 'Meat'], ['Salmon', 'Fish and seafood'], ['Prawns', 'Fish and seafood'],
-      ['Greek yogurt', 'Dairy'], ['Eggs', 'Dairy'], ['Brown rice', 'Grains'], ['Olive oil', 'Pantry'], ['Lentils', 'Pantry'], ['Fish sauce', 'Pantry'], ['Chicken stock cubes', 'Pantry'],
+      ['Greek yogurt', 'Dairy'], ['Eggs', 'Dairy'], ['Brown rice', 'Grains'], ['Olive oil', 'Pantry'], ['Lentils', 'Pantry'], ['Fish sauce', 'Pantry'], ['Chicken stock cubes', 'Herbs and spices'], ['Salt', 'Herbs and spices'], ['Cumin', 'Herbs and spices'], ['Tofu, firm', 'Dairy'], ['Sugars, granulated', 'Pantry'], ['Cocoa, dry powder', 'Pantry'],
       ['Almonds', 'Snacks'], ['Dark chocolate', 'Snacks'], ['Orange juice', 'Beverages'], ['Coffee', 'Beverages'], ['Green beans', 'Vegetables'], ['Foil', 'Other']];
     for (const [n, a] of cases) expect([n, aisleOf(n)]).toEqual([n, a]);
     expect(isStaple('Salt')).toBe(true);

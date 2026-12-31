@@ -19,18 +19,42 @@ const DENSITY: [RegExp, number, string][] = [
   [/\b(oil|ghee)\b/i, 0.92, 'oil'],
   [/\b(honey|syrup|molasses|treacle)\b/i, 1.4, 'syrup'],
   [/\b(milk|kefir|buttermilk|cream|custard|yogh?urt drink|ayran)\b/i, 1.03, 'milk'],
-  [/\b(juice|smoothie|shake|nectar|squash)\b/i, 1.04, 'juice'],
-  [/\b(soda|cola|soft drink|lemonade|beer|cider|wine|zobo|kunu|chapman|tea|coffee|latte|water|drink|beverage)\b/i, 1.0, 'drink'],
+  [/\b(juice|smoothie|shake|nectar|(orange|lemon|lime|blackcurrant|fruits?|apple|peach|mango|tropical|citrus|barley) squash)\b/i, 1.04, 'juice'],
+  [/\b(soda|cola|soft drink|lemonade|beer|cider|wine|zobo|kunu|chapman|horchata|licuado|fanta|sprite|pepsi|coca-cola|red bull|7 ?up|lucozade|gatorade|powerade|dr\.? pepper|mountain dew|irn-bru|tea|coffee|latte|water|drink|beverage)\b/i, 1.0, 'drink'],
   [/\b(soup|broth|stock|consomm[eé])\b/i, 1.0, 'soup'],
   [/\b(sauce|ketchup|mayonnaise|mayo|dressing|vinegar|soy sauce|gravy)\b/i, 1.05, 'sauce'],
 ];
 /** Things that sound liquid but aren't (powders, mixes, solids made from milk). */
 const NOT_LIQUID = /\b(powder|powdered|dry|dried|mix|bar|chocolate|cheese|butter|bread|cake|biscuit|cookie|candy|ice cream|solids|granules|leaves|bag)\b/i;
 
-export function densityOf(food: Pick<Food, 'name' | 'category'>): { gPerMl: number; kind: string } | null {
-  const text = `${food.name} ${food.category ?? ''}`;
-  if (NOT_LIQUID.test(food.name)) return null;
-  for (const [re, d, kind] of DENSITY) if (re.test(text)) return { gPerMl: d, kind };
+/** Drunk rather than spooned: what "100 ml" is an everyday measure of. */
+export const isLiquidKind = (kind: string) => kind === 'milk' || kind === 'juice' || kind === 'drink';
+
+/**
+ * What the food is, without what it was cooked, packed or served in: "Beans, boiled in water" are beans and
+ * "Tuna, canned in oil" is tuna, so neither is measured like water or oil.
+ */
+const itself = (name: string) => name.replace(/\([^)]*\)/g, ' ').replace(/[,\s]+(with|without|in|from|for|made|prepared|boiled|stewed|poached|steamed|simmered|cooked|packed|water added|-- water|juice pack|canned, juice|and water product)\b.*$/i, '').trim() || name;
+/** Thick enough to spoon: measured by the spoon or cup, never as "100 ml" of a drink. */
+const SPOONED = /\b(yogh?urts?|sour cream|cream, sour|whipp?(ed|ing)|topping|custard|cr[eè]me fra[iî]che|clotted|condensed)\b/i;
+const NOT_DRUNK = /\b(bitter cola|(cola|kola) nuts?|water (yam|chest?nuts?|cress|melon)|cream (puffs?|crackers?|of (wheat|rice|tartar))|not reconstituted|undiluted|concentrates?|cordial base|beer salami|frozen novelt|popsicle|bars?|pie|squash,|seeds?)\b/i;
+
+export function densityOf(food: Pick<Food, 'name' | 'category'> & { source?: Food['source'] }): { gPerMl: number; kind: string } | null {
+  if (NOT_LIQUID.test(food.name) || NOT_DRUNK.test(food.name)) return null;
+  if (/\b(coffee|tea|cocoa)\b.*\binstant\b/i.test(food.name) && !/reconstituted|prepared|made|iced|brewed|liquid/i.test(food.name)) return null; // The dry granules.
+  const own = itself(food.name), text = `${own} ${food.category ?? ''}`;
+  // A drink's label gives its numbers per 100 ml, so on a product 100 ml is exactly what the record says.
+  const label = food.source === 'off' || food.source === 'usda-branded';
+  for (const [re, d, kind] of DENSITY) {
+    if (!re.test(isLiquidKind(kind) ? text : own)) continue;
+    if (!isLiquidKind(kind)) return { gPerMl: d, kind };
+    if (SPOONED.test(own)) return { gPerMl: d, kind: 'sauce' };
+    // A drink word isn't enough: the food itself has to be a drink, or milk or cream.
+    const group = groupOf({ name: own, category: food.category, source: food.source ?? 'custom' }), first = own.split(',')[0].trim();
+    const named = /\b(squash|fanta|sprite|pepsi|coca-cola|red bull|7 ?up|lucozade|gatorade|powerade|dr\.? pepper|mountain dew|irn-bru|horchata|licuado)\b/i.test(own);
+    if (group !== 'beverages' && !named && !(group === 'dairy' && /(^|\b)(milks?|kefir|buttermilk|cream|lassi|ayran|half and half|creamer)$/i.test(first))) return null;
+    return { gPerMl: label ? 1 : d, kind };
+  }
   return null;
 }
 

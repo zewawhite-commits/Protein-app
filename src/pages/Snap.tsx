@@ -1420,7 +1420,7 @@ function ScanHistorySheet({ open, onClose, onAdd, onPlan, onSave }: { open: bool
                     <button onClick={() => { removeScan(r.id); setList(scanHistory()); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-dim" aria-label={`Remove ${r.dish} from scan history`}><Trash2 size={15} /></button>
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2">
-                    <button onClick={() => onAdd(r)} className="flex h-10 items-center justify-center rounded-full bg-accent text-[13px] font-semibold text-black" data-testid="history-add">{r.status?.kind === 'logged' ? 'Add again' : 'Add to diary'}</button>
+                    <button onClick={() => onAdd(r)} className="flex h-10 items-center justify-center rounded-full bg-primary text-[13px] font-semibold text-on-primary" data-testid="history-add">{r.status?.kind === 'logged' ? 'Add again' : 'Add to diary'}</button>
                     <button onClick={() => onPlan(r)} className="flex h-10 items-center justify-center rounded-full bg-raised text-[13px] font-semibold">Plan it</button>
                     <button onClick={() => { onSave(r); setList(scanHistory()); }} className="flex h-10 items-center justify-center rounded-full bg-raised text-[13px] font-semibold">Save meal</button>
                   </div>

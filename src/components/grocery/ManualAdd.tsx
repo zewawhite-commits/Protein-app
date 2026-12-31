@@ -5,32 +5,15 @@ import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { splitName } from '@/lib/foods';
 import { searchInOrder } from '@/lib/searchOrder';
 import { UNITS, applyPantry, buyAgain, fmtQty, frequentItems, makeItem, mergeItems, newList, sameItem, unitWord, type GroceryList, type GroceryUnit } from '@/lib/grocery';
+import { listed, searchCatalog } from '@/lib/groceryCatalog';
 import { haptic, toast } from '@/components/fx';
 import { AISLE_ORDER, aisleOf, type Aisle } from '@/lib/mealPlan';
 import { GroceryShell, outline } from './Shell';
+import { BrowseSheet, useListEdits } from './Browse';
 
 /** How each unit reads in the Unit menu. */
 export const UNIT_PICK: Record<GroceryUnit, string> = { pcs: 'item', g: 'g', kg: 'kg', ml: 'ml', L: 'L', dozen: 'dozen', tsp: 'tsp', tbsp: 'tbsp', cup: 'cup', pack: 'pack', tin: 'tin', jar: 'jar', bottle: 'bottle', bag: 'bag', bunch: 'bunch' };
 const PICK_ORDER: GroceryUnit[] = ['pcs', ...UNITS.filter((u) => u !== 'pcs')];
-
-/** Bought by the bunch, bottle, jar, tin or pack: picked for you when you choose one of these (you can change it). */
-const BY_UNIT: [RegExp, GroceryUnit][] = [
-  [/^(bread|tortillas|stock cubes|tea|coffee|pasta|noodles)$/i, 'pack'], [/^(tuna, canned|sardines, canned|tomatoes, canned|beans, canned|chickpeas, canned)$/i, 'tin'],
-  [/^(spinach|basil|coriander|parsley|spring onions|mint)$/i, 'bunch'], [/^(milk|soy milk|oat milk|olive oil|vegetable oil|soy sauce|vinegar)$/i, 'bottle'], [/^(honey|peanut butter|jam|mustard)$/i, 'jar'],
-];
-
-/** Common groceries for suggestions while typing (anything else can be typed in as it is). */
-const COMMON = [
-  'Tomatoes', 'Onions', 'Spinach', 'Carrots', 'Bell peppers', 'Broccoli', 'Cabbage', 'Cucumber', 'Lettuce', 'Garlic', 'Ginger', 'Potatoes', 'Sweet potatoes', 'Mushrooms', 'Courgettes', 'Green beans', 'Okra',
-  'Bananas', 'Apples', 'Oranges', 'Lemons', 'Avocados', 'Berries', 'Grapes', 'Mangoes', 'Pineapple', 'Watermelon', 'Plantains',
-  'Chicken breast', 'Chicken thighs', 'Whole chicken', 'Beef mince', 'Beef steak', 'Turkey mince', 'Lamb', 'Goat meat',
-  'Salmon', 'Tuna, canned', 'Cod', 'Tilapia', 'Mackerel', 'Sardines, canned', 'Prawns',
-  'Rice', 'Oats', 'Pasta', 'Bread', 'Quinoa', 'Couscous', 'Flour', 'Tortillas', 'Noodles',
-  'Milk', 'Greek yogurt', 'Eggs', 'Cheddar cheese', 'Cottage cheese', 'Butter', 'Soy milk', 'Oat milk',
-  'Salt', 'Black pepper', 'Curry powder', 'Thyme', 'Paprika', 'Cumin', 'Olive oil', 'Vegetable oil', 'Soy sauce', 'Tomato paste', 'Vinegar', 'Stock cubes', 'Honey', 'Sugar',
-  'Lentils', 'Chickpeas', 'Black beans', 'Kidney beans', 'Tofu', 'Almonds', 'Peanuts', 'Peanut butter', 'Cashews', 'Chia seeds',
-  'Crackers', 'Dark chocolate', 'Popcorn', 'Orange juice', 'Coffee', 'Tea', 'Sparkling water',
-];
 
 /**
  * "Add groceries": type an item (suggestions are optional; anything can be typed), how many and the
@@ -56,6 +39,8 @@ export function ManualAdd({ list, draft, onList, onView }: {
   const [unit, setUnit] = useState<GroceryUnit>('pcs');
   const [unitSet, setUnitSet] = useState(false);
   const [focus, setFocus] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
+  const edits = useListEdits(list);
   const [more, setMore] = useState(false);
   const [aisle, setAisle] = useState<Aisle | ''>('');
   const [note, setNote] = useState('');
@@ -69,21 +54,21 @@ export function ManualAdd({ list, draft, onList, onView }: {
   const results = useMemo(() => (db && q.length > 1 ? searchInOrder(q, { limit: 8, custom: custom.filter((c) => !c.archived) }) : []), [db, all, q, custom]); // eslint-disable-line react-hooks/exhaustive-deps
   const suggestions = useMemo(() => {
     if (!q) return [];
-    const starts = (n: string) => n.toLowerCase().startsWith(q);
     const has = (n: string) => n.toLowerCase().includes(q);
-    const names = [...often.filter(has), ...COMMON.filter(starts), ...COMMON.filter((n) => has(n) && !starts(n)), ...results.map((f) => splitName(f.name).title)];
+    const names = [...often.filter(has), ...searchCatalog(q, 6).map((i) => i.name), ...results.map((f) => splitName(f.name).title)];
     const seen = new Set<string>();
     return names.filter((n) => { const k = n.toLowerCase(); if (seen.has(k) || k === q) return false; seen.add(k); return true; }).slice(0, 6);
   }, [q, often, results]);
 
-  const usualUnit = (n: string): GroceryUnit => BY_UNIT.find(([re]) => re.test(n))?.[1] ?? 'pcs';
+  /** How it's usually sold: a jar of cumin, a bunch of parsley, a tin of tuna. */
+  const usualUnit = (n: string): GroceryUnit => listed(n)?.unit ?? 'pcs';
   const rename = () => { const t = title.trim(); if (list && t && t !== list.name) save({ ...list, name: t }); if (!t) setTitle(list?.name ?? 'My grocery list'); };
   const pick = (n: string) => {
     setName(n); setVia('db'); setFocus(false);
     if (!unitSet) setUnit(usualUnit(n));
   };
   /** Adds what's typed, or `quick`: a "Buy again" item, one of it in its usual unit. */
-  const add = (quick?: string) => {
+  const add = (quick?: string, silent?: boolean) => {
     const n = (quick ?? name).trim();
     if (!n) return;
     const amount = !quick && Number(qty) > 0 ? Number(qty) : 1;
@@ -97,7 +82,7 @@ export function ManualAdd({ list, draft, onList, onView }: {
     else { const l = newList(title.trim() || 'My grocery list', 'manual', applyPantry([item], pantry), { ...(draft?.period && { period: draft.period, from: draft.from, to: draft.to }) }); save(l); id = l.id; onList(l.id); }
     haptic();
     const now = had && useStore.getState().groceryLists.find((x) => x.id === id)?.items.find((x) => x.id === had.id);
-    toast(now ? `${had.name} was already on your list. Now ${now.unit === 'pcs' ? `${fmtQty(now)} ${unitWord('pcs', now.qty)}` : fmtQty(now)}` : `${item.name} added`, { action: { label: 'Undo', run: () => { const cur = useStore.getState().groceryLists.find((x) => x.id === id); if (cur) save({ ...cur, items: before }); } } });
+    if (!silent) toast(now ? `${had.name} was already on your list. Now ${now.unit === 'pcs' ? `${fmtQty(now)} ${unitWord('pcs', now.qty)}` : fmtQty(now)}` : `${item.name} added`, { action: { label: 'Undo', run: () => { const cur = useStore.getState().groceryLists.find((x) => x.id === id); if (cur) save({ ...cur, items: before }); } } });
     if (quick) return;
     setName(''); setQty('1'); setVia('typed'); setUnitSet(false); setUnit('pcs'); setAisle(''); setNote('');
     quiet.current = true; setFocus(false);
@@ -140,6 +125,7 @@ export function ManualAdd({ list, draft, onList, onView }: {
             </div>
           )}
         </div>
+        <button type="button" onClick={() => setBrowsing(true)} className={`${outline} w-full`} data-testid="manual-browse">Browse ingredients and seasonings</button>
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
             <span className="text-[17px] font-semibold text-silver">Quantity</span>
@@ -167,6 +153,7 @@ export function ManualAdd({ list, draft, onList, onView }: {
         )}
         <button disabled={!name.trim()} className="btn-primary w-full" data-testid="manual-add-item">Add item to list</button>
       </form>
+      <BrowseSheet open={browsing} onClose={() => setBrowsing(false)} names={(list?.items ?? []).map((x) => x.name)} onAdd={(i) => add(i.name, true)} onRemove={edits.remove} />
       <button onClick={view} className={`${outline} mt-3 w-full`} data-testid="manual-view">View my list ({count})</button>
     </GroceryShell>
   );

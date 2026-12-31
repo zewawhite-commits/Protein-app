@@ -18,7 +18,8 @@ const PLAN = { title: 'High protein day', tips: [], meals: [
 const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredients: [{ name: 'chicken breast', searchQueries: ['chicken breast raw'], grams: 300, original: '300 g chicken breast', guessed: false }, { name: 'broccoli', searchQueries: ['broccoli raw'], grams: 200, original: '200 g broccoli', guessed: false }, { name: 'vegetable oil', searchQueries: ['vegetable oil'], grams: 15, original: '1 tbsp oil', guessed: true }], steps: ['Slice the chicken.', 'Stir fry with broccoli in oil.'], note: '' };
 (async () => {
   const b = await chromium.launch();
-  if (!process.env.SKIP) for (const [label, dev] of [['phone', devices['iPhone 14']], ['desktop', { viewport: { width: 1366, height: 860 } }]]) {
+  // Phone and desktop side by side. SKIP leaves the sweep out; SWEEP runs only the sweep.
+  if (!process.env.SKIP) await Promise.all([['phone', devices['iPhone 14']], ['desktop', { viewport: { width: 1366, height: 860 } }]].map(async ([label, dev]) => {
     const ctx = await b.newContext(dev); const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     await inApp(p); await p.goto(U + '/'); await seed(p);
     const bad = [];
@@ -31,7 +32,8 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
     check(`${label}: 30 screens open, no sideways scroll, not blank`, !bad.length, bad.join(' ; '));
     check(`${label}: no page errors on sweep`, !errs.length, errs.join(' | '));
     await ctx.close();
-  }
+  }));
+  if (process.env.SWEEP) { await b.close(); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); }
   const ctx = await b.newContext(devices['iPhone 14']); const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.route('**/api/plan', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PLAN) }));
   await p.route('**/api/recipe', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(IMPORT) }));

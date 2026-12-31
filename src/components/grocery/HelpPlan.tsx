@@ -220,7 +220,7 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
             {GOALS.map((g) => (
               <button key={g.id} onClick={() => { haptic(); setGoal(g.id); }} aria-pressed={goal === g.id} className={cx('card flex w-full items-center gap-3 p-4 text-left', goal === g.id && 'ring-2 ring-accent')} data-testid={`help-goal-${g.id}`}>
                 <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{g.title}</span></span>
-                <span className={cx('grid h-6 w-6 place-items-center rounded-full border-2', goal === g.id ? 'border-accent bg-accent text-black' : 'border-line')}>{goal === g.id && <Check size={13} strokeWidth={3} />}</span>
+                <span className={cx('grid h-6 w-6 place-items-center rounded-full border-2', goal === g.id ? 'border-accent bg-primary text-on-primary' : 'border-line')}>{goal === g.id && <Check size={13} strokeWidth={3} />}</span>
               </button>
             ))}
           </div>
@@ -278,7 +278,7 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
                     {p.dish && <span className="block truncate text-[13px] text-silver">{[p.dish.kcal != null ? `${p.dish.kcal} kcal` : '', p.dish.protein != null ? `${p.dish.protein} g protein` : 'protein unknown', 'a serving'].filter(Boolean).join(' · ')}</span>}
                   </button>
                   {p.dish && goal !== 'specific' && <button onClick={() => { haptic(); swap(i); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-raised" aria-label={`Swap ${p.dish.name}`} data-testid="help-swap"><Repeat size={15} /></button>}
-                  {p.dish && <button onClick={() => { haptic(); setPicks((ps) => ps.map((x, j) => (j === i ? { ...x, on: !x.on } : x))); }} role="checkbox" aria-checked={p.on} aria-label={`Keep ${p.dish.name}`} className={cx('grid h-7 w-7 shrink-0 place-items-center rounded-lg border-2', p.on ? 'border-accent bg-accent text-black' : 'border-line')} data-testid="help-keep">{p.on && <Check size={15} strokeWidth={3} />}</button>}
+                  {p.dish && <button onClick={() => { haptic(); setPicks((ps) => ps.map((x, j) => (j === i ? { ...x, on: !x.on } : x))); }} role="checkbox" aria-checked={p.on} aria-label={`Keep ${p.dish.name}`} className={cx('grid h-7 w-7 shrink-0 place-items-center rounded-lg border-2', p.on ? 'border-accent bg-primary text-on-primary' : 'border-line')} data-testid="help-keep">{p.on && <Check size={15} strokeWidth={3} />}</button>}
                   {!p.dish && <button onClick={() => setPicks((ps) => ps.filter((_, j) => j !== i))} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-dim" aria-label="Remove this meal"><X size={16} /></button>}
                 </li>
               ))}
@@ -329,7 +329,7 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
 
       {step === 'saved' && saved && (
         <section className="pt-6 text-center" data-testid="help-step-saved">
-          <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-accent text-black"><CircleCheck size={40} /></span>
+          <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-primary text-on-primary"><CircleCheck size={40} /></span>
           <h1 className="mt-4 text-[22px] font-extrabold tracking-tight">Shopping list saved!</h1>
           <p className="mx-auto mt-1 max-w-xs text-[14px] text-silver">“{saved.name}” is in your Grocery List. You can view, edit and tick off items any time.</p>
           <ul className="card mx-auto mt-5 divide-y divide-line px-4 text-left text-[15px]">
@@ -364,7 +364,7 @@ function PantryStep({ have, setHave, onNext }: { have: Record<string, { on: bool
           const v = have[n];
           return (
             <li key={n} className="flex items-center gap-3 py-2.5" data-testid="pantry-row">
-              <button onClick={() => setHave((h) => ({ ...h, [n]: { ...v, on: !v.on } }))} role="checkbox" aria-checked={v.on} aria-label={`Have ${n}`} className={cx('grid h-7 w-7 shrink-0 place-items-center rounded-lg border-2', v.on ? 'border-accent bg-accent text-black' : 'border-line')}>{v.on && <Check size={15} strokeWidth={3} />}</button>
+              <button onClick={() => setHave((h) => ({ ...h, [n]: { ...v, on: !v.on } }))} role="checkbox" aria-checked={v.on} aria-label={`Have ${n}`} className={cx('grid h-7 w-7 shrink-0 place-items-center rounded-lg border-2', v.on ? 'border-accent bg-primary text-on-primary' : 'border-line')}>{v.on && <Check size={15} strokeWidth={3} />}</button>
               <FoodVisual name={n} size={36} />
               <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{n}</span>
               {v.on && (

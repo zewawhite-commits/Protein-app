@@ -10,7 +10,8 @@ import { Bookmark, BookOpen, Camera, ChevronDown, Heart, Loader2, Mic, Pencil, S
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { haptic, tappedTwice, toast } from '@/components/fx';
 import { useAllFoods, useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks';
-import { servingText, usualServing } from '@/lib/usualServing';
+import { dbServing } from '@/lib/dbServing';
+import { AddOrCustomise, RowActions, quickAdd as quickAddFood } from '@/components/QuickAdd';
 import { splitName, groupDuplicates, hasCoreNutrition, productName } from '@/lib/foods';
 import { inEnglish } from '@/lib/foodWords';
 import { packCode } from '@/lib/packPhotos';
@@ -67,7 +68,10 @@ export default function AddFood() {
   const [sort, setSort] = useState<Sort>('recent');
   const entries = useStore((s) => s.entries);
   const [tab, setTab] = useState<Tab>((params.get('tab') as Tab | null) ?? (recentIds.length ? 'recent' : 'picks'));
-  const [selected, setSelected] = useState<Food | null>(null);
+  const [selected, setSelectedFood] = useState<Food | null>(null);
+  const [customise, setCustomise] = useState(false);
+  const setSelected = useCallback((f: Food | null) => { setCustomise(false); setSelectedFood(f); }, []);
+  const openCustomise = (f: Food) => { useStore.getState().rememberFood(f); setCustomise(true); setSelectedFood(f); };
   // Several foods for one meal: stay here after adding, with a Done bar, instead of jumping back each time.
   const [added, setAdded] = useState<{ count: number; meal?: Meal }>({ count: 0 });
   const searching = !!dq.trim();
@@ -146,7 +150,11 @@ export default function AddFood() {
   const moreList = searching && <MoreResults foods={extra} state={more} kind={kind} empty={!list.length} onPick={setSelected} />;
   const snapUrl = `/snap${date !== todayKey() ? `?date=${date}` : ''}`;
 
+  const toMeal = (params.get('meal') as Meal | null) ?? undefined;
+  const rowActions = { customise: openCustomise, add: (f: Food) => { if (quickAddFood(f, { date, meal: toMeal, plan: params.get('plan') === '1', photoId })) setAdded((a) => ({ count: a.count + 1, meal: toMeal ?? a.meal })); else openCustomise(f); } };
+
   return (
+    <RowActions.Provider value={rowActions}>
     <div className="animate-fade-up">
       {voice && <VoiceSheet date={date} meal={(params.get('meal') as Meal | null) ?? undefined} plan={params.get('plan') === '1'} onClose={() => setVoice(false)} onSearch={(t) => setQ(t)} />}
       <QuickCalories open={quickAdd} onClose={() => setQuickAdd(false)} date={date} />
@@ -329,8 +337,9 @@ export default function AddFood() {
       <Sheet open={choosingRecipe} onClose={() => setChoosingRecipe(false)} title="Choose recipe">
         {choosingRecipe && <div className="-mt-4"><CookBook logTo={{ date, meal: (params.get('meal') as Meal | null) ?? undefined, plan: params.get('plan') === '1' }} /></div>}
       </Sheet>
-      <FoodSheet food={selected} date={date} preset={photoId || params.get('meal') || params.get('plan') ? { ...(photoId ? { photoId } : {}), ...(params.get('meal') ? { meal: params.get('meal') as Meal } : {}), ...(params.get('plan') === '1' ? { plan: true } : {}) } : undefined} onClose={() => setSelected(null)} onSaved={(m) => { setAdded((a) => ({ count: a.count + 1, meal: m ?? a.meal })); setQ(''); }} onSwitchFood={setSelected} />
+      <FoodSheet food={selected} date={date} preset={photoId || customise || params.get('meal') || params.get('plan') ? { ...(photoId ? { photoId } : {}), ...(customise ? { customise: true } : {}), ...(params.get('meal') ? { meal: params.get('meal') as Meal } : {}), ...(params.get('plan') === '1' ? { plan: true } : {}) } : undefined} onClose={() => setSelected(null)} onSaved={(m) => { setAdded((a) => ({ count: a.count + 1, meal: m ?? a.meal })); setQ(''); }} onSwitchFood={setSelectedFood} />
     </div>
+    </RowActions.Provider>
   );
 }
 
@@ -424,8 +433,8 @@ function FoodRow({ food, onClick, label, sub }: { food: Food; onClick: () => voi
   const toggleFavorite = useStore((s) => s.toggleFavorite);
   const rememberFood = useStore((s) => s.rememberFood);
   const [share, setShare] = useState(false);
-  // Calories for a normal serving ("105 kcal, 1 medium"), like a food diary shows them; 100 g when there is none.
-  const portion = usualServing(food);
+  // The record's own serving, always named beside its calories; other amounts are under Customise.
+  const portion = dbServing(food);
   const kcal = food.per100.kcal != null ? (food.per100.kcal * portion.grams) / 100 : null;
   const protein = (food.per100.protein * portion.grams) / 100;
   return (
@@ -435,8 +444,8 @@ function FoodRow({ food, onClick, label, sub }: { food: Food; onClick: () => voi
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 text-[15px] font-bold leading-snug">{title}</p>
         {detail && <p className="truncate text-[13px] text-silver">{detail}</p>}
-        <p className="num text-[14px] font-semibold">{kcal != null ? `${fmt(kcal)} kcal` : '– kcal'} · <span className="text-accent">{fmt(protein, protein < 10 ? 1 : 0)} g protein</span></p>
-        <p className="num truncate text-[13px] text-silver">{servingText(portion)}</p>
+        <p className="num text-[14px] font-semibold" data-testid="row-serving">{portion.text} · {kcal != null ? `${fmt(kcal)} kcal` : '– kcal'}</p>
+        <p className="num text-[13px] font-semibold text-accent">{fmt(protein, protein < 10 ? 1 : 0)} g protein</p>
         {/* Labels wrap onto a second line rather than spill into the buttons. */}
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden">
           {(() => { const l = dietLabel(food); return l ? <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[12px] font-semibold text-accent">{l}</span> : null; })()}
@@ -463,10 +472,7 @@ function FoodRow({ food, onClick, label, sub }: { food: Food; onClick: () => voi
     >
       <Heart size={18} fill={isFav ? 'currentColor' : 'none'} />
     </button>)}
-    {/* + opens the portion editor (amount, unit, meal) — it never logs straight away. */}
-    <button onClick={() => { haptic(); rememberFood(food); onClick(); }} className="mr-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised text-accent transition active:scale-90" aria-label={`Choose a portion of ${title}`} data-testid="food-plus">
-      <Plus size={22} strokeWidth={2.5} />
-    </button>
+    <AddOrCustomise food={food} title={title} />
     </div>
   );
 }

@@ -3,13 +3,14 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { Apple, Archive, CalendarDays, CalendarPlus, Carrot, Check, ChevronDown, ChevronRight, Copy, CupSoda, Cookie, Drumstick, Eraser, Fish, Home as HomeIcon, Lightbulb, ListChecks, Milk, Minus, MoreHorizontal, Package, Pencil, Plus, RefreshCw, RotateCcw, Search, Share2, ShoppingBasket, SlidersHorizontal, Trash2, UtensilsCrossed, Wheat, type LucideIcon } from 'lucide-react';
+import { LayoutList, Leaf, Apple, Archive, CalendarDays, CalendarPlus, Carrot, Check, ChevronDown, ChevronRight, Copy, CupSoda, Cookie, Drumstick, Eraser, Fish, Home as HomeIcon, Lightbulb, ListChecks, Milk, Minus, MoreHorizontal, Package, Pencil, Plus, RefreshCw, RotateCcw, Search, Share2, ShoppingBasket, SlidersHorizontal, Trash2, UtensilsCrossed, Wheat, type LucideIcon } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { splitName } from '@/lib/foods';
 import { addDays, formatDay, todayKey, weekOf } from '@/lib/dates';
 import { mealTypeOf } from '@/lib/recipeIndex';
 import { useMealOptions } from '@/lib/meals';
 import { AISLE_ORDER, type Aisle } from '@/lib/mealPlan';
+import { BrowseSheet, SeasoningTips, useListEdits } from '@/components/grocery/Browse';
 import { PERIOD_LABEL, SOURCE_LABEL, UNITS, groupedByMeal, lineCost, applyDiff, applyPantry, planDiff, planKey, type PlanDiff, copyList, everyday, fmtQty, grouped, listText, mergeItems, needsFromPlanned, newList, outstanding, periodRange, periodText, purchased, reuseList, sourcesOf, toBuy, type GroceryItem, type GroceryList, type GroceryUnit, type ListPeriod } from '@/lib/grocery';
 import { HelpPlan } from '@/components/grocery/HelpPlan';
 import { AiList } from '@/components/grocery/AiList';
@@ -27,7 +28,7 @@ import type { CustomFood, Meal } from '@/lib/types';
 const short = (d: string) => formatDay(d, { day: 'numeric', month: 'short' });
 const dayOf = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const SHELF_ICON: Record<Aisle, LucideIcon> = {
-  Fruits: Apple, Vegetables: Carrot, Meat: Drumstick, 'Fish and seafood': Fish, Dairy: Milk, Grains: Wheat, Pantry: Package, Snacks: Cookie, Beverages: CupSoda, Other: ShoppingBasket,
+  Fruits: Apple, Vegetables: Carrot, Meat: Drumstick, 'Fish and seafood': Fish, Dairy: Milk, Grains: Wheat, 'Herbs and spices': Leaf, Pantry: Package, Snacks: Cookie, Beverages: CupSoda, Other: ShoppingBasket,
 };
 const DEFAULT_NAME = 'My grocery list';
 type Dates = { period?: ListPeriod; from?: string; to?: string };
@@ -197,6 +198,8 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
   const save = useStore((s) => s.saveGroceryList);
   const remove = useStore((s) => s.removeGroceryList);
   const [filter, setFilter] = useState<'all' | 'needed' | 'bought'>('all');
+  const [browsing, setBrowsing] = useState(false);
+  const edits = useListEdits(list);
   const [q, setQ] = useState('');
   const [renaming, setRenaming] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -276,7 +279,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
       {tab && list.status === 'active' && (
         <div className="mb-3 grid grid-cols-3 gap-1 rounded-full bg-surface p-1" style={{ boxShadow: 'var(--shadow)' }} data-testid="week-tabs">
           {([['this', 'This week'], ['next', 'Next week'], ['custom', 'Custom']] as const).map(([k, label]) => (
-            <button key={k} onClick={() => (k === 'this' ? goWeek(thisWeek) : k === 'next' ? goWeek(nextWeek) : setDates(true))} aria-pressed={tab === k} className={cx('h-9 rounded-full text-[14px] font-semibold', tab === k ? 'bg-accent text-black' : 'text-silver')} data-testid={`week-${k}`}>{label}</button>
+            <button key={k} onClick={() => (k === 'this' ? goWeek(thisWeek) : k === 'next' ? goWeek(nextWeek) : setDates(true))} aria-pressed={tab === k} className={cx('h-9 rounded-full text-[14px] font-semibold', tab === k ? 'bg-primary text-on-primary' : 'text-silver')} data-testid={`week-${k}`}>{label}</button>
           ))}
         </div>
       )}
@@ -333,6 +336,10 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
         <button onClick={addMore} className="btn-primary !h-11 shrink-0 !px-4 text-[14px]" data-testid="grocery-add"><Plus size={17} /> Add item</button>
       </div>
 
+      <button onClick={() => setBrowsing(true)} className="mt-1 flex min-h-11 items-center gap-1.5 text-[14px] font-semibold text-accent" data-testid="list-browse"><LayoutList size={16} /> Browse ingredients and seasonings</button>
+      <BrowseSheet open={browsing} onClose={() => setBrowsing(false)} names={list.items.map((x) => x.name)} onAdd={edits.add} onRemove={edits.remove} />
+      <SeasoningTips list={list} />
+
       {n > 1 && (
         <label className="mt-2 flex items-center justify-end gap-1 text-[14px] text-silver">Show by
           <select value={by} onChange={(e) => { setBy(e.target.value as typeof by); setClosed([]); }} className="h-11 bg-transparent font-semibold text-ink outline-none" data-testid="list-by"><option value="section">store section</option><option value="meal">meal</option><option value="az">name, A to Z</option></select>
@@ -363,7 +370,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
                   const c = own ?? (sp ? estimate(x, sp) : null);
                   return (
                     <li key={x.id} className="flex items-center gap-1 py-1" data-testid="grocery-item">
-                      <button onClick={() => { haptic(); patch(x.id, { bought: !x.bought }); }} role="checkbox" aria-checked={!!x.bought} aria-label={`Bought ${x.name}`} className="-ml-2 grid h-11 w-11 shrink-0 place-items-center" data-testid="grocery-tick"><span className={cx('grid h-7 w-7 place-items-center rounded-md border-2', x.bought ? 'border-accent bg-accent text-black' : 'border-line')}>{x.bought && <Check size={15} strokeWidth={3} />}</span></button>
+                      <button onClick={() => { haptic(); patch(x.id, { bought: !x.bought }); }} role="checkbox" aria-checked={!!x.bought} aria-label={`Bought ${x.name}`} className="-ml-2 grid h-11 w-11 shrink-0 place-items-center" data-testid="grocery-tick"><span className={cx('grid h-7 w-7 place-items-center rounded-md border-2', x.bought ? 'border-accent bg-primary text-on-primary' : 'border-line')}>{x.bought && <Check size={15} strokeWidth={3} />}</span></button>
                       <button onClick={() => setDetail(x.id)} className="min-h-11 min-w-0 flex-1 py-1 text-left" aria-label={`${x.name}: change or see details`} data-testid="grocery-item-open">
                         <span className={cx('block text-[15px] font-semibold leading-snug', (x.bought || x.atHome) && 'text-silver line-through')}>{x.name}</span>
                         <span className="line-clamp-2 block text-[13px] text-silver" data-testid="grocery-item-for">{x.from?.length ? `Used for: ${x.from.join(', ')}` : sourcesOf(x, list)[0]}</span>
@@ -384,7 +391,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
 
       <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg px-5 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-3" style={{ background: 'linear-gradient(to top, rgb(var(--bg)) 70%, transparent)' }}>
         <div className="grid grid-cols-3 gap-1 rounded-full bg-surface p-1" style={{ boxShadow: 'var(--shadow)' }} data-testid="list-filter">
-          {([['all', `All items (${n})`], ['needed', `Needed (${left})`], ['bought', `Purchased (${got})`]] as const).map(([k, label]) => <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={cx('h-10 rounded-full text-[13px] font-semibold', filter === k ? 'bg-accent text-black' : 'text-silver')} data-testid={`filter-${k}`}>{label}</button>)}
+          {([['all', `All items (${n})`], ['needed', `Needed (${left})`], ['bought', `Purchased (${got})`]] as const).map(([k, label]) => <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={cx('h-10 rounded-full text-[13px] font-semibold', filter === k ? 'bg-primary text-on-primary' : 'text-silver')} data-testid={`filter-${k}`}>{label}</button>)}
         </div>
       </div>
 
@@ -435,7 +442,7 @@ function PlanDiffSheet({ open, list, diff, onClose }: { open: boolean; list: Gro
   const row = (id: string, name: string, detail: string, testId: string) => (
     <li key={id}>
       <button onClick={() => flip(id)} role="checkbox" aria-checked={!off.has(id)} className="flex w-full items-center gap-3 py-2.5 text-left" data-testid={testId}>
-        <span className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md border-2', !off.has(id) ? 'border-accent bg-accent text-black' : 'border-line')}>{!off.has(id) && <Check size={14} strokeWidth={3} />}</span>
+        <span className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md border-2', !off.has(id) ? 'border-accent bg-primary text-on-primary' : 'border-line')}>{!off.has(id) && <Check size={14} strokeWidth={3} />}</span>
         <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{name}</span><span className="block truncate text-[13px] text-silver">{detail}</span></span>
       </button>
     </li>
@@ -463,7 +470,7 @@ function PeriodPicker({ value, onChange, optional }: { value: { period?: ListPer
   return (
     <div data-testid="period-picker">
       <div className="grid grid-cols-4 gap-1 rounded-full bg-surface p-1" style={{ boxShadow: 'var(--shadow)' }}>
-        {(['day', 'week', 'month', 'custom'] as const).map((p) => <button key={p} type="button" onClick={() => pick(value.period === p && optional ? undefined : p, start, p === 'custom' ? value.to ?? addDays(start, 2) : undefined)} aria-pressed={value.period === p} className={cx('h-9 rounded-full text-[13px] font-semibold', value.period === p ? 'bg-accent text-black' : 'text-silver')} data-testid={`period-${p}`}>{p === 'custom' ? 'Custom' : PERIOD_LABEL[p]}</button>)}
+        {(['day', 'week', 'month', 'custom'] as const).map((p) => <button key={p} type="button" onClick={() => pick(value.period === p && optional ? undefined : p, start, p === 'custom' ? value.to ?? addDays(start, 2) : undefined)} aria-pressed={value.period === p} className={cx('h-9 rounded-full text-[13px] font-semibold', value.period === p ? 'bg-primary text-on-primary' : 'text-silver')} data-testid={`period-${p}`}>{p === 'custom' ? 'Custom' : PERIOD_LABEL[p]}</button>)}
       </div>
       {value.period && (
         <div className="mt-2.5 flex items-center gap-2">

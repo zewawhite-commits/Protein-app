@@ -22,7 +22,7 @@ export function EntryRow({ entry, onClick, deletable = true, compact, selected, 
   }
   return (
     <div className="flex items-center" data-testid="entry-row">
-    {onSelect && <button onClick={() => { haptic(); onSelect(); }} role="checkbox" aria-checked={!!selected} aria-label={`Select ${title}`} className={cx('ml-2 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2', selected ? 'border-accent bg-accent text-black' : 'border-line')}>{selected && <Check size={15} strokeWidth={3} />}</button>}
+    {onSelect && <button onClick={() => { haptic(); onSelect(); }} role="checkbox" aria-checked={!!selected} aria-label={`Select ${title}`} className={cx('ml-2 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2', selected ? 'border-accent bg-primary text-on-primary' : 'border-line')}>{selected && <Check size={15} strokeWidth={3} />}</button>}
     <button onClick={onSelect ?? onClick} className={cx('flex min-w-0 flex-1 items-center text-left transition active:scale-[.99] active:bg-raised/60', compact ? 'gap-3 rounded-2xl px-3 py-2' : 'gap-3 rounded-3xl py-3 pl-1 pr-1', entry.planned && 'opacity-60')}>
       <FoodVisual name={entry.food.name} category={lookup(entry.foodId)?.category} photoId={entry.photoId} barcode={packCode(entry.food)} fdcId={entry.food.fdcId} size={compact ? 36 : 48} />
       <div className="min-w-0 flex-1">

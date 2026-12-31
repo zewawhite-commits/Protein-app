@@ -8,7 +8,8 @@ import { useStore, goalOn } from '@/store/useStore';
 import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { confidentMatch, splitName } from '@/lib/foods';
 import { searchInOrder } from '@/lib/searchOrder';
-import { servingText, usualServing } from '@/lib/usualServing';
+import { dbServing } from '@/lib/dbServing';
+import { AddOrCustomise, RowActions, quickAdd } from '@/components/QuickAdd';
 import { buildIndex, CUISINES, type IndexedRecipe } from '@/lib/recipeIndex';
 import { gramsFor } from '@/lib/describe';
 import { sumEntries } from '@/lib/nutrition';
@@ -76,7 +77,7 @@ export default function SearchPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [comparing, setComparing] = useState<Food[] | null>(null);
   const [picked, setPicked] = useState<Food[]>([]);
-  const [open, setOpen] = useState<{ food: Food; grams?: number } | null>(null);
+  const [open, setOpen] = useState<{ food: Food; grams?: number; customise?: boolean } | null>(null);
   const [history, setHistory] = useState(searchHistory);
   const [listening, setListening] = useState(false);
   const rec = useRef<Recognizer | null>(null);
@@ -209,7 +210,10 @@ export default function SearchPage() {
   const products = results && (tab === 'all' || tab === 'foods') && (
     <div data-testid="search-online"><WorldProducts query={(parsed.query || q).trim()} onPick={(f) => openFood(f)} have={results.foods} /></div>
   );
+  const openCustomise = (f: Food) => { openFood(f); setOpen((o) => ({ food: f, grams: o?.grams, customise: true })); };
+  const rowActions = { customise: openCustomise, add: (f: Food) => { if (parsed.amount || !quickAdd(f, { date: todayKey() })) openCustomise(f); } };
   return (
+    <RowActions.Provider value={rowActions}>
     <div className="mx-auto max-w-lg animate-fade-up px-5 pb-32" data-testid="universal-search">
       <header className="pt-safe sticky top-0 z-20 -mx-5 bg-bg/95 px-5 pb-2 pt-3 backdrop-blur">
         <div className="flex items-center gap-2">
@@ -218,7 +222,7 @@ export default function SearchPage() {
             <SearchIcon size={18} className="shrink-0 text-silver" />
             <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={dbMode ? 'Search the food database' : 'Search everything'} enterKeyHint="search" className="h-full min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-dim" aria-label="Search Nutivili" data-testid="search-input" />
             {text && <button type="button" onClick={() => setText('')} className="grid h-8 w-8 place-items-center rounded-full text-dim" aria-label="Clear search"><X size={16} /></button>}
-            <button type="button" onClick={listen} className={cx('grid h-9 w-9 place-items-center rounded-full', listening ? 'bg-accent text-black' : 'bg-raised text-ink')} aria-label={listening ? 'Stop listening' : 'Search by voice'}><Mic size={17} /></button>
+            <button type="button" onClick={listen} className={cx('grid h-9 w-9 place-items-center rounded-full', listening ? 'bg-primary text-on-primary' : 'bg-raised text-ink')} aria-label={listening ? 'Stop listening' : 'Search by voice'}><Mic size={17} /></button>
           </form>
         </div>
         {dbMode && <h1 className="mt-3 text-[22px] font-extrabold tracking-tight" data-testid="food-db-title">Food database</h1>}
@@ -307,8 +311,9 @@ export default function SearchPage() {
       )}
       <CompareSheet foods={comparing} onClose={() => setComparing(null)} />
       <FiltersSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} value={filters} onChange={setFilters} />
-      <FoodSheet food={open?.food ?? null} date={todayKey()} preset={open?.grams ? { grams: open.grams } : undefined} onClose={() => setOpen(null)} onSaved={() => setOpen(null)} onSwitchFood={(f) => setOpen({ food: f })} />
+      <FoodSheet food={open?.food ?? null} date={todayKey()} preset={open?.grams ? { grams: open.grams } : open?.customise ? { customise: true } : undefined} onClose={() => setOpen(null)} onSaved={() => setOpen(null)} onSwitchFood={(f) => setOpen((o) => ({ food: f, customise: o?.customise }))} />
     </div>
+    </RowActions.Provider>
   );
 }
 
@@ -331,20 +336,22 @@ function Badge({ children }: { children: React.ReactNode }) {
 function FoodRow({ food, badge, onOpen, fav, onFav, extra, pick }: { food: Food; badge: string; onOpen: () => void; fav?: boolean; onFav?: () => void; extra?: React.ReactNode; pick?: { on: boolean; toggle: () => void } }) {
   const n = food.per100;
   const { title, detail } = splitName(food.name);
-  const sv = usualServing(food), k = sv.grams / 100;
+  const sv = dbServing(food), k = sv.grams / 100;
   return (
     <div className="flex items-center gap-2 px-1.5 py-1.5" data-testid="search-food">
-      {pick && <button onClick={pick.toggle} role="checkbox" aria-checked={pick.on} aria-label={`Compare ${title}`} className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 text-[13px] font-bold', pick.on ? 'border-accent bg-accent text-black' : 'border-line')}>{pick.on ? '✓' : ''}</button>}
+      {pick && <button onClick={pick.toggle} role="checkbox" aria-checked={pick.on} aria-label={`Compare ${title}`} className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 text-[13px] font-bold', pick.on ? 'border-accent bg-primary text-on-primary' : 'border-line')}>{pick.on ? '✓' : ''}</button>}
       <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <FoodVisual name={food.name} category={food.category} image={food.image} barcode={packCode(food)} fdcId={food.fdcId} size={48} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5"><span className="truncate text-[15px] font-semibold">{title}</span><Badge>{badge}</Badge></span>
+          <span className="line-clamp-2 block text-[15px] font-semibold leading-snug">{title}{/^(My food|Favourite)$/.test(badge) && <> <Badge>{badge}</Badge></>}</span>
           {detail && <span className="block truncate text-[13px] text-dim">{detail}</span>}
-          <span className="num block text-[13px] text-silver">{n.kcal == null ? '— kcal' : `${fmt(n.kcal * k)} kcal`} · <span className="text-accent">{fmt(n.protein * k, 1)} g protein</span> · {servingText(sv)}</span>
+          <span className="num block text-[13px] text-silver">{sv.text} · {n.kcal == null ? '— kcal' : `${fmt(n.kcal * k)} kcal`}</span>
+          <span className="num block text-[13px] text-accent">{fmt(n.protein * k, 1)} g protein</span>
           {extra && <span className="mt-1.5 block">{extra}</span>}
         </span>
       </button>
       {onFav && <button onClick={onFav} className="grid h-9 w-9 shrink-0 place-items-center rounded-full" aria-label={fav ? `Remove ${title} from favourites` : `Add ${title} to favourites`}><Heart size={16} className={fav ? 'fill-accent text-accent' : 'text-dim'} /></button>}
+      {!pick && <AddOrCustomise food={food} title={title} />}
     </div>
   );
 }

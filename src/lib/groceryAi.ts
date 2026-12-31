@@ -11,7 +11,7 @@ import { CHAT_MODEL } from './coach.js';
 import { AI_TASTE } from './tastes.js';
 import type { CoachContext } from './coach.js';
 
-export const AI_SHELVES = ['Fruits', 'Vegetables', 'Meat', 'Fish and seafood', 'Dairy', 'Grains', 'Pantry', 'Snacks', 'Beverages', 'Other'] as const;
+export const AI_SHELVES = ['Fruits', 'Vegetables', 'Meat', 'Fish and seafood', 'Dairy', 'Grains', 'Herbs and spices', 'Pantry', 'Snacks', 'Beverages', 'Other'] as const;
 /** What the person wants the list to help with (AI grocery assistant). */
 export const AI_GOALS = { balanced: 'Balanced eating', protein: 'Higher protein', fibre: 'More fibre', weight: 'Weight management', own: 'My own preferences' } as const;
 export type AiGoal = keyof typeof AI_GOALS;

@@ -210,7 +210,7 @@ export function WeekPlanList({ draft, week, onSaved, onHelp }: {
                 return (
                   <li key={x.id} className={cx('py-2.5', !r.on && 'opacity-50')} data-testid="plan-item">
                     <div className="flex items-center gap-2">
-                      <button onClick={() => setRows((rs) => rs && rs.map((y) => (y === r ? { ...y, on: !y.on } : y)))} role="checkbox" aria-checked={r.on} aria-label={`Include ${x.name}`} className={cx('grid h-7 w-7 shrink-0 place-items-center rounded-md border-2', r.on ? 'border-accent bg-accent text-black' : 'border-line')} data-testid="plan-item-keep">{r.on && <Check size={15} strokeWidth={3} />}</button>
+                      <button onClick={() => setRows((rs) => rs && rs.map((y) => (y === r ? { ...y, on: !y.on } : y)))} role="checkbox" aria-checked={r.on} aria-label={`Include ${x.name}`} className={cx('grid h-7 w-7 shrink-0 place-items-center rounded-md border-2', r.on ? 'border-accent bg-primary text-on-primary' : 'border-line')} data-testid="plan-item-keep">{r.on && <Check size={15} strokeWidth={3} />}</button>
                       <input value={x.name} onChange={(e) => edit(r, { name: e.target.value })} className={cx('min-w-0 flex-1 bg-transparent text-[15px] font-semibold outline-none', (!r.on || r.have) && 'line-through')} aria-label="Ingredient name" data-testid="plan-item-name" />
                       <button onClick={() => setRows((rs) => rs && (r.mine ? rs.filter((y) => y !== r) : rs.map((y) => (y === r ? { ...y, on: false, gone: true } : y))))} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-dim" aria-label={`Remove ${x.name}`} data-testid="plan-item-remove"><Trash2 size={15} /></button>
                     </div>
@@ -279,7 +279,7 @@ export function WeekPlanList({ draft, week, onSaved, onHelp }: {
                     const on = !skipMeals.includes(e.id);
                     return (
                       <button key={e.id} onClick={() => setSkipMeals((s) => (on ? [...s, e.id] : s.filter((x) => x !== e.id)))} role="checkbox" aria-checked={on} className="flex w-full items-center gap-3 py-2 text-left" data-testid="plan-meal-row">
-                        <span className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md border-2', on ? 'border-accent bg-accent text-black' : 'border-line')}>{on && <Check size={14} strokeWidth={3} />}</span>
+                        <span className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-md border-2', on ? 'border-accent bg-primary text-on-primary' : 'border-line')}>{on && <Check size={14} strokeWidth={3} />}</span>
                         <span className="min-w-0 flex-1 truncate text-[15px]"><span className="text-silver">{mealName(e.meal)} · </span>{splitName(e.food.name).title}</span>
                       </button>
                     );

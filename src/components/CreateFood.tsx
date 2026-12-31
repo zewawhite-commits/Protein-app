@@ -72,7 +72,7 @@ export function CreateFood({ open, onClose, from, onSaved, initialName, onQuick,
             {HOWS.map(({ value, title, text, Icon }) => (
               <button key={value} type="button" role="radio" aria-checked={how === value} data-testid={`create-how-${value}`} onClick={() => { haptic(); setHow(value); }}
                 className={cx('flex w-full items-start gap-3 rounded-2xl border px-3.5 py-3 text-left transition', how === value ? 'border-accent bg-accent/10' : 'border-line bg-raised')}>
-                <span className={cx('mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full', how === value ? 'bg-accent text-black' : 'bg-surface text-silver')}><Icon size={18} /></span>
+                <span className={cx('mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full', how === value ? 'bg-primary text-on-primary' : 'bg-surface text-silver')}><Icon size={18} /></span>
                 <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{title}</span><span className="mt-0.5 block text-[13px] leading-snug text-silver">{text}</span></span>
               </button>
             ))}
