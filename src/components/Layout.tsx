@@ -68,12 +68,19 @@ export function Layout({ loading }: { loading?: React.ReactNode }) {
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }}
         aria-label="Main"
       >
-        <div className="card relative flex h-[68px] flex-1 items-center justify-around !rounded-full px-1">
-          {/* A small + on the top edge, just above Coach, which stays level with the other tabs. The Coach chat has no +, so nothing ever covers a message. */}
+        <div className="nav-shape relative flex h-[68px] flex-1 items-center justify-around px-1" data-testid="nav-bar">
+          <span className="absolute inset-0 rounded-full border border-line bg-surface" aria-hidden />
+          {/* The bar rises in one smooth curve above Coach and holds the +. The Coach chat has no +, so nothing ever covers a message. */}
           {plus && (
-            <button onClick={() => setMenu(true)} className="absolute -top-[32px] left-1/2 grid h-[42px] w-[42px] -translate-x-1/2 place-items-center rounded-full bg-primary text-on-primary ring-[3px] ring-surface transition active:scale-95" aria-label="Log food" data-testid="nav-plus">
-              <Plus size={22} strokeWidth={2.6} />
-            </button>
+            <>
+              <svg className="pointer-events-none absolute -top-[42px] left-1/2 h-[45px] w-[120px] -translate-x-1/2 overflow-visible" viewBox="0 0 120 45" aria-hidden data-testid="nav-rise">
+                <path d="M0 42.5C22 42.5 28 27.5 39.5 11.2A25 25 0 0 1 80.5 11.2C92 27.5 98 42.5 120 42.5V45H0Z" className="fill-surface" />
+                <path d="M0 42.5C22 42.5 28 27.5 39.5 11.2A25 25 0 0 1 80.5 11.2C92 27.5 98 42.5 120 42.5" fill="none" className="stroke-line" />
+              </svg>
+              <button onClick={() => setMenu(true)} className="absolute -top-[37px] left-1/2 grid h-[40px] w-[40px] -translate-x-1/2 place-items-center rounded-full bg-primary text-on-primary transition active:scale-95" aria-label="Log food" data-testid="nav-plus">
+                <Plus size={22} strokeWidth={2.6} />
+              </button>
+            </>
           )}
           {tabs.map((t) => (
             <NavLink
@@ -81,7 +88,7 @@ export function Layout({ loading }: { loading?: React.ReactNode }) {
               to={t.to}
               end={t.to === '/'}
               data-testid={`nav-${t.label.toLowerCase()}`}
-              className={({ isActive }) => cx('flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition min-[360px]:text-[12px]', isActive ? 'text-ink' : 'text-dim')}
+              className={({ isActive }) => cx('relative flex h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition min-[360px]:text-[12px]', isActive ? 'text-ink' : 'text-dim')}
             >
               {({ isActive }) => (
                 <>

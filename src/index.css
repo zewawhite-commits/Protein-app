@@ -126,6 +126,7 @@
   .label { @apply block text-sm font-semibold mb-2; }
   .eyebrow { @apply text-[13px] font-semibold text-silver; }
   .num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .nav-shape { filter: drop-shadow(0 4px 12px rgb(0 0 0 / .08)); }
   .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom) + 8rem); }
   /* Android keyboard open: the bar steps aside and typing boxes sit on the keyboard. */
   .above-bar { bottom: calc(env(safe-area-inset-bottom) + 5.75rem); }
