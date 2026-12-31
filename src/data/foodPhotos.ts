@@ -237,8 +237,10 @@ export interface FoodPhoto { url: string; author: string | null; authorUrl: stri
 
 // Photos are asked for in small batches (all the foods on screen at once) and remembered on the
 // phone for a week, so scrolling a list costs one request, not one per food.
-const KEY = 'nutivili-photos-v4';
-const WEEK = 7 * 864e5;
+const KEY = 'nutivili-photos-v5';
+const DAY = 864e5, WEEK = 7 * DAY;
+/** "No photo" is asked again the next day, as photos are added. */
+const keepFor = (p: FoodPhoto | null) => (p ? WEEK : DAY);
 type Cached = { p: FoodPhoto | null; t: number };
 let cache: Record<string, Cached> = {};
 try { cache = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { /* storage blocked */ }
@@ -261,7 +263,7 @@ function flush() {
       for (const k of keys) {
         if (k in (d.photos ?? {})) cache[k] = { p: d.photos![k], t: now };
         // Not looked up yet (the server finds a few at a time): ask again soon.
-        else cache[k] = { p: null, t: now - WEEK + 60_000 };
+        else cache[k] = { p: null, t: now - DAY + 60_000 };
         listeners.get(k)?.forEach((f) => f());
       }
       save();
@@ -273,7 +275,7 @@ function flush() {
 export function photoFor(key: string | undefined): FoodPhoto | null | undefined {
   if (!key) return null;
   const c = cache[key];
-  if (c && Date.now() - c.t < WEEK) return c.p;
+  if (c && Date.now() - c.t < keepFor(c.p)) return c.p;
   queue.add(key);
   if (!timer) timer = setTimeout(flush, 60);
   return c?.p ?? undefined;

@@ -15,7 +15,8 @@ import { PHOTO_QUERIES } from '../src/data/photoQueries.js';
 import { foodsHandler } from './_lib/foodSearch.js';
 import { workoutsHandler } from './_lib/workoutDb.js';
 import { recipesHandler } from './_lib/recipeDb.js';
-import { FREE_PHOTOS } from './_lib/freePhotos.js';
+import { FREE_PHOTOS, type FreePhoto } from './_lib/freePhotos.js';
+import { RECIPE_PHOTOS } from './_lib/recipePhotos.js';
 
 interface Row { key: string; url: string | null; author: string | null; author_url: string | null; photo_page: string | null; blur_color: string | null; licence?: string | null; licence_url?: string | null; tried_at: string }
 const UTM = 'utm_source=nutivili_ai&utm_medium=referral';
@@ -138,18 +139,21 @@ export async function GET(request: Request): Promise<Response> {
   if (db && params.get('review')) return review(request, db, params);
   // Only photos a person has checked show the right food: ones picked in the Owner dashboard (database),
   // else the checked free-licence photos bundled with the app. Everything else gets a plain tile.
-  const free = (k: string) => (FREE_PHOTOS[k] ? { url: FREE_PHOTOS[k].url, author: FREE_PHOTOS[k].author, authorUrl: FREE_PHOTOS[k].authorUrl ?? null, page: FREE_PHOTOS[k].page ?? null, color: null, licence: FREE_PHOTOS[k].licence, licenceUrl: FREE_PHOTOS[k].licenceUrl ?? null } : null);
+  const shown = (p?: FreePhoto) => (p ? { url: p.url, author: p.author, authorUrl: p.authorUrl ?? null, page: p.page ?? null, color: null, licence: p.licence, licenceUrl: p.licenceUrl ?? null } : null);
+  const free = (k: string) => shown(FREE_PHOTOS[k]);
   if (params.get('all')) {
     const { data } = db ? await db.from('food_photos').select('*').eq('verified', true).not('url', 'is', null).order('key') : { data: [] };
-    return json({ photos: { ...Object.fromEntries(Object.keys(FREE_PHOTOS).map((k) => [k, free(k)])), ...Object.fromEntries(((data ?? []) as Row[]).map((r) => [r.key, out(r)])) } });
+    return json({ photos: { ...Object.fromEntries(Object.keys(FREE_PHOTOS).map((k) => [k, free(k)])), ...Object.fromEntries(Object.keys(RECIPE_PHOTOS).map((k) => [`look:${k}`, shown(RECIPE_PHOTOS[k])])), ...Object.fromEntries(((data ?? []) as Row[]).map((r) => [r.key, out(r)])) } });
   }
   // Recipe dishes: "dish:<name>" keys, matched automatically (once) from Pexels/Unsplash and then cached.
   const dishes = [...new Set((params.get('keys') ?? '').split(',').map((k) => k.trim()).filter((k) => /^dish:[\w\u00c0-\u024f' -]{2,80}$/i.test(k)))].slice(0, 30);
   const keys = [...new Set((params.get('keys') ?? '').split(',').map((k) => k.trim()).filter((k) => PHOTO_QUERIES[k]))].slice(0, 40);
+  // Recipes: "look:<kind of dish>" keys, one photo each, checked by eye (no search, no database).
+  const looks = Object.fromEntries((params.get('keys') ?? '').split(',').map((k) => k.trim()).filter((k) => /^look:[a-z-]{2,40}$/.test(k)).slice(0, 40).map((k) => [k, shown(RECIPE_PHOTOS[k.slice(5)])]));
   if (dishes.length && !keys.length) {
     const { data } = db ? await db.from('food_photos').select('*').in('key', dishes) : { data: [] };
     const have = new Map(((data ?? []) as Row[]).map((r) => [r.key, r]));
-    const photos: Record<string, ReturnType<typeof out>> = {};
+    const photos: Record<string, ReturnType<typeof out>> = { ...looks };
     const canSearch = !!(process.env.PEXELS_API_KEY || process.env.UNSPLASH_ACCESS_KEY);
     let looked = 0, busy = false;
     for (const k of dishes) {
@@ -168,10 +172,10 @@ export async function GET(request: Request): Promise<Response> {
     }
     return json({ photos }, 200, busy ? 'no-store' : 'public, max-age=300, s-maxage=86400');
   }
-  if (!keys.length) return json({ photos: {} });
+  if (!keys.length) return json({ photos: looks });
   const { data } = db ? await db.from('food_photos').select('*').in('key', keys).eq('verified', true) : { data: [] };
   const have = new Map(((data ?? []) as Row[]).map((r) => [r.key, r]));
-  const photos: Record<string, ReturnType<typeof out>> = {};
+  const photos: Record<string, ReturnType<typeof out>> = { ...looks };
   for (const k of keys) { const r = have.get(k); photos[k] = r ? out(r) : free(k); }
   return json({ photos }, 200, 'public, max-age=300, s-maxage=600');
 }

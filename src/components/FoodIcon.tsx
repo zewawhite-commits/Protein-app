@@ -2,6 +2,7 @@ import { usePhotoUrl } from '@/lib/hooks';
 import { useState, useSyncExternalStore } from 'react';
 import { Package, Utensils } from 'lucide-react';
 import { usePackPhoto } from '@/lib/packPhotos';
+import { recipeLook } from '@/lib/recipeLook';
 import { dishKey, photoFor, photoKeyFor, sizedPhoto, subscribePhoto } from '@/data/foodPhotos';
 import { cx } from './ui';
 
@@ -10,14 +11,13 @@ import { cx } from './ui';
  * photograph (Unsplash, photographer credited). No cartoons: while a photo loads, or if none
  * exists, it shows a plain tile.
  */
-export function FoodVisual({ name, category, photoId, image, barcode, size = 52, className, dish }: { name: string; category?: string; photoId?: string; /** a photo of the product's own pack */ image?: string; /** a packaged product's barcode (lib/packPhotos packCode): shows its own pack */ barcode?: string; fdcId?: number; size?: number; className?: string; /** a recipe dish: use its own matched photo */ dish?: boolean }) {
+export function FoodVisual({ name, category, photoId, image, barcode, size = 52, className, dish, recipe }: { name: string; category?: string; photoId?: string; /** a photo of the product's own pack */ image?: string; /** a packaged product's barcode (lib/packPhotos packCode): shows its own pack */ barcode?: string; fdcId?: number; size?: number; className?: string; /** a recipe dish: use its own matched photo */ dish?: boolean; /** one of our written recipes: a checked photo of that kind of dish */ recipe?: boolean }) {
   const [noPack, setNoPack] = useState<string | null>(null);
   const found = usePackPhoto(image || photoId ? undefined : barcode);
   const wanted = image ?? found;
   const pack = wanted && noPack !== wanted ? wanted : undefined;
   const own = usePhotoUrl(photoId);
-  const key = own ? undefined : photoKeyFor(name, category) ?? (dish ? dishKey(name) : undefined);
-  const photo = useSyncExternalStore((f) => (key ? subscribePhoto(key, f) : () => undefined), () => photoFor(key));
+  const { key, photo } = usePhoto(own ? undefined : recipe ? recipePhotoKey(name) : photoKeyFor(name, category) ?? (dish ? dishKey(name) : undefined), recipe && !own ? dishKey(name) : undefined);
   // A photo that fails to load shows the plain tile, never a broken image.
   const [failed, setFailed] = useState<string | null>(null);
   const showPhoto = photo && failed !== photo.url;
@@ -45,5 +45,31 @@ export function DishPhoto({ name, category, className, width = 320, fallback = n
     <div className={cx('overflow-hidden bg-raised', className)}>
       <img src={sizedPhoto(photo.url, width)} onError={() => setFailed(true)} alt="" className="h-full w-full object-cover" loading="lazy" />
     </div>
+  );
+}
+
+/** Which photo one of our written recipes uses: its kind of dish, else its own name. */
+/** The photo for a key; when there is none, the one for the second key (a recipe's own photo, if one was found before). */
+function usePhoto(first?: string, second?: string) {
+  const a = useSyncExternalStore((f) => (first ? subscribePhoto(first, f) : () => undefined), () => photoFor(first));
+  const next = a === null && second !== first ? second : undefined;
+  const b = useSyncExternalStore((f) => (next ? subscribePhoto(next, f) : () => undefined), () => photoFor(next));
+  return next ? { key: next, photo: b } : { key: first, photo: a };
+}
+
+export const recipePhotoKey = (name: string) => { const look = recipeLook(name); return look ? `look:${look}` : dishKey(name); };
+
+const HOST: [RegExp, string][] = [[/pexels/, 'Pexels'], [/pixabay/, 'Pixabay'], [/wikimedia/, 'Wikimedia Commons'], [/flickr/, 'Flickr'], [/unsplash/, 'Unsplash']];
+/** The photo at the top of a recipe, saying honestly that it shows a similar dish. Nothing when there's no photo. */
+export function RecipePhoto({ name }: { name: string }) {
+  const { photo } = usePhoto(recipePhotoKey(name), dishKey(name));
+  const [failed, setFailed] = useState(false);
+  if (!photo || failed) return null;
+  const host = HOST.find(([re]) => re.test(photo.url))?.[1];
+  return (
+    <figure className="-mx-1 mb-3">
+      <img src={sizedPhoto(photo.url, 720)} onError={() => setFailed(true)} alt="" className="h-52 w-full rounded-2xl bg-raised object-cover" />
+      <figcaption className="mt-1 text-[12px] text-dim">Photo of a similar dish{photo.author ? <>, by {photo.page ? <a href={photo.page} target="_blank" rel="noreferrer" className="underline">{photo.author}</a> : photo.author}{host ? ` on ${host}` : ''}{photo.licence ? ` · ${photo.licence}` : ''}</> : ''}</figcaption>
+    </figure>
   );
 }

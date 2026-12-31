@@ -13,7 +13,7 @@ import { makeItem } from '@/lib/grocery';
 import { useAddToGrocery } from './grocery/AddToGrocery';
 import { MealPrepSheet } from './MealPrep';
 import { CookMode } from './CookMode';
-import { FoodVisual } from './FoodIcon';
+import { FoodVisual, RecipePhoto } from './FoodIcon';
 import { FoodSheet } from './FoodSheet';
 import { Sheet, fmt } from './ui';
 import { haptic, toast } from './fx';
@@ -116,7 +116,7 @@ export function CookRow({ r, onOpen, locked, show = [] }: { r: CookCard; onOpen:
   const extra = [show.includes('low_carb') && r.carbs != null ? `${fmt(r.carbs)} g carbs` : '', show.includes('high_fibre') && r.fiber != null ? `${fmt(r.fiber)}${r.fiberMin ? '+' : ''} g fibre` : ''].filter(Boolean);
   return (
     <button onClick={() => { haptic(); onOpen(); }} className="card flex w-full items-center gap-3 p-3 text-left transition active:scale-[.99]">
-      {r.image ? <img src={r.image} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-2xl object-cover" /> : <FoodVisual name={r.name} size={64} dish />}
+      {r.image ? <img src={r.image} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-2xl object-cover" /> : <FoodVisual name={r.name} size={64} recipe />}
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[15px] font-bold leading-snug">{r.name}</span>
         <span className="num mt-0.5 block text-[13px] font-semibold">{r.kcal != null ? `${fmt(r.kcal)} kcal` : ''}{r.protein != null ? ` · ${fmt(r.protein)} g protein` : ''}</span>
@@ -251,12 +251,12 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
         </div>
       ) : err ? <p className="text-sm text-silver">Couldn’t load this recipe. Try again.</p> : !r ? <p className="text-sm text-silver">Loading…</p> : (
         <>
-          {r.image && (
+          {r.image ? (
             <figure className="-mx-1 mb-3">
               <img src={r.image} alt={r.name} className="max-h-64 w-full rounded-2xl object-cover" />
               {r.imageCredit && <figcaption className="mt-1 text-[12px] text-dim">Photo: {r.imageCredit}</figcaption>}
             </figure>
-          )}
+          ) : <RecipePhoto name={r.name} />}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-silver">
             {r.minutes ? <span className="flex items-center gap-1.5"><Clock size={14} /> {r.minutes} min</span> : null}
             {r.servings ? <span className="flex items-center gap-1.5"><Users size={14} /> Serves {r.servings}</span> : null}
