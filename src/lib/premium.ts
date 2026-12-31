@@ -6,6 +6,7 @@
  */
 import { useStore } from '@/store/useStore';
 import { accessToken } from './account';
+import { NATIVE } from './web';
 
 export type Tier = 'plus' | 'pro';
 export type PlanId = `${Tier}_${'monthly' | 'yearly'}`;
@@ -34,6 +35,8 @@ export class PaymentsUnavailableError extends Error {
 
 /** Plans with live prices, or null when payments aren't set up on this deployment. */
 export async function fetchPlans(): Promise<{ plans: PlanInfo[]; accountRequired: boolean } | null> {
+  // The app stores only allow buying through their own payment systems, which aren't set up yet.
+  if (NATIVE) return null;
   try {
     const r = await call<{ enabled: boolean; plans: PlanInfo[]; accountRequired?: boolean }>('plans');
     return r.enabled && r.plans.length ? { plans: r.plans, accountRequired: !!r.accountRequired } : null;

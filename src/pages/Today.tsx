@@ -107,7 +107,7 @@ export default function Today() {
       </header>
 
       {(goal > 400 || (profileWeight ?? 0) > 300) && (
-        <Link to="/profile?edit=1" className="mb-4 flex items-center gap-3 rounded-3xl bg-danger/10 p-4 text-danger">
+        <Link to="/settings?s=you&edit=1" className="mb-4 flex items-center gap-3 rounded-3xl bg-danger/10 p-4 text-danger">
           <span className="flex-1 text-sm font-medium">Your daily target ({fmt(goal)} g) looks too high — your body weight may be mistyped. Tap to fix it.</span>
           <span className="rounded-full bg-danger px-3 py-1.5 text-xs font-semibold text-white">Fix</span>
         </Link>
@@ -227,7 +227,7 @@ function HeroCard({ totals, goal, targets, burned = 0, addBurned }: { totals: To
               </dl>
             </>
           ) : (
-            <Link to="/profile?edit=1" className="block text-sm font-semibold underline">Add height & age for a calorie goal</Link>
+            <Link to="/settings?s=you&edit=1" className="block text-sm font-semibold underline">Add height & age for a calorie goal</Link>
           )}
         </div>
       </div>
@@ -428,7 +428,7 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
       ))}
       <Link to={`/history?date=${date}&focus=nutrients`} className="mt-4 flex h-12 items-center justify-center gap-1.5 rounded-full bg-accent/10 text-[15px] font-bold text-accent transition active:scale-[.98]" data-testid="view-all-nutrients">See all vitamins and minerals <ChevronRight size={17} /></Link>
       <div className="mt-3 flex items-center justify-center text-[14px] font-semibold text-silver">
-        <Link to="/settings?edit=1" className="hit">Edit targets</Link>
+        <Link to="/settings?s=you&edit=1" className="hit">Edit targets</Link>
       </div>
       {!simple && (
         <>

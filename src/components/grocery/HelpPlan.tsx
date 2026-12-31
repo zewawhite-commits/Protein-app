@@ -248,7 +248,7 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
             {DIETS.map((d) => <button key={d} onClick={() => setDiets((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x.filter((y) => !(DIET_OF[d] && DIET_OF[y])), d]))} aria-pressed={diets.includes(d)} className={cx('chip !h-10 text-[14px]', diets.includes(d) && 'chip-on')}>{diets.includes(d) && <Check size={14} />} {d}</button>)}
             <button onClick={() => setDiets([])} aria-pressed={!diets.length} className={cx('chip !h-10 text-[14px]', !diets.length && 'chip-on')}>None</button>
           </div>
-          {allergies.length > 0 && <p className="mt-3 flex items-start gap-2 rounded-2xl bg-raised px-3 py-2.5 text-[13px] text-silver"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-accent" /><span><b className="text-ink">Always left out: {allergies.join(', ')}.</b> Your allergies come from your profile. <Link to="/profile?edit=1" className="font-semibold text-accent">Change</Link></span></p>}
+          {allergies.length > 0 && <p className="mt-3 flex items-start gap-2 rounded-2xl bg-raised px-3 py-2.5 text-[13px] text-silver"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-accent" /><span><b className="text-ink">Always left out: {allergies.join(', ')}.</b> Your allergies come from your profile. <Link to="/settings?s=you&edit=1" className="font-semibold text-accent">Change</Link></span></p>}
           <label className="mt-4 block text-[15px] font-semibold">Anything else to avoid? <span className="font-normal text-dim">(optional)</span>
             <input value={avoidText} onChange={(e) => setAvoidText(e.target.value)} placeholder="e.g. fish, mushrooms, pork" className="field mt-1.5" data-testid="help-avoid" />
           </label>

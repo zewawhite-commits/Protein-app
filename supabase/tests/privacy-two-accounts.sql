@@ -53,11 +53,14 @@ select 'B notified of block (expect 0 new): ' || count(*) from notifications whe
 select 'B can read reactions on A post (expect 0): ' || count(*) from reactions;
 \echo '--- 6. C cannot read A-B files or messages (no URL guessing)'
 reset role; insert into storage.objects (bucket_id, name, owner) values ('dm-files','aaaaaaaa-0000-0000-0000-000000000000/cccccccc-0000-0000-0000-000000000000/p.jpg','aaaaaaaa-0000-0000-0000-000000000000');
-set role authenticated; select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000000');
+insert into dm_accepts (owner, other) values ('cccccccc-0000-0000-0000-000000000000','aaaaaaaa-0000-0000-0000-000000000000');
+set role authenticated; select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000000');
+insert into direct_messages (recipient, attachment) values ('cccccccc-0000-0000-0000-000000000000','{"path":"aaaaaaaa-0000-0000-0000-000000000000/cccccccc-0000-0000-0000-000000000000/p.jpg","type":"image/jpeg","name":"p","size":1}');
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000000');
 select 'B sees A->C file (expect 0): ' || count(*) from storage.objects where bucket_id = 'dm-files';
 select pg_temp.as_user('cccccccc-0000-0000-0000-000000000000');
 select 'C sees A->C file (expect 1): ' || count(*) from storage.objects where bucket_id = 'dm-files';
-select 'C sees A-B messages (expect 0): ' || count(*) from direct_messages;
+select 'C sees A-B messages (expect 0): ' || count(*) from direct_messages where 'bbbbbbbb-0000-0000-0000-000000000000' in (sender, recipient);
 \echo '--- 7. Reports: can file, cannot read'
 insert into reports (target_type, target_id, target_user, category) values ('user','aaaaaaaa','aaaaaaaa-0000-0000-0000-000000000000','spam');
 select 'C reads reports (expect 0): ' || count(*) from reports;
@@ -71,7 +74,8 @@ select 'trusted after unblock (expect f): ' || pg_temp.trusted('aaaaaaaa-0000-00
 \echo '--- 9. Delete conversation for me only'
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000000');
 insert into dm_cleared (other) values ('bbbbbbbb-0000-0000-0000-000000000000');
-select 'A sees after clearing (expect 0): ' || count(*) from direct_messages;
+select 'A sees after clearing (expect 0): ' || count(*) from direct_messages where 'bbbbbbbb-0000-0000-0000-000000000000' in (sender, recipient);
+select 'A still has the chat with C (expect 1): ' || count(*) from direct_messages where recipient = 'cccccccc-0000-0000-0000-000000000000';
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000000');
 select 'B still sees (expect >0): ' || count(*) from direct_messages;
 \echo '--- 10. Reactions on a message'
@@ -83,6 +87,9 @@ update privacy_settings set private_profile = true;
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000000');
 select 'B (not following) sees private posts (expect 0): ' || count(*) from posts;
 insert into follows (followee) values ('aaaaaaaa-0000-0000-0000-000000000000');
+select 'B (asked, waiting) sees posts (expect 0): ' || count(*) from posts;
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000000'); select 'A accepts: ' || accept_follow('bbbbbbbb-0000-0000-0000-000000000000');
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000000');
 select 'B (following) sees posts (expect 1): ' || count(*) from posts;
 \echo '--- 12. Abuse filter and hidden streak'
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000000');

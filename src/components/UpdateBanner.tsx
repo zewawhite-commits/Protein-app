@@ -1,3 +1,4 @@
+import { NATIVE } from '@/lib/web';
 import { useEffect, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { haptic, toast } from '@/components/fx';
@@ -32,7 +33,7 @@ export function VersionLine() {
   return (
     <div className="pt-3 text-center" data-testid="version-line">
       <p className="text-[13px] font-medium text-dim">Nutivili AI {__APP_VERSION__} · build {__BUILD_ID__}</p>
-      <button
+      {!NATIVE && <button
         disabled={busy}
         onClick={async () => {
           haptic(); setBusy(true);
@@ -45,7 +46,7 @@ export function VersionLine() {
         data-testid="check-updates"
       >
         <RefreshCw size={13} className={busy ? 'animate-spin' : ''} /> {busy ? 'Checking…' : 'Check for updates'}
-      </button>
+      </button>}
     </div>
   );
 }

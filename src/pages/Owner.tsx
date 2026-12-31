@@ -14,7 +14,7 @@ export default function Owner() {
   return (
     <div className="mx-auto max-w-lg px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-4">
-        <BackButton to="/profile" />
+        <BackButton to="/settings" />
         <h1 className="page-title">Owner dashboard</h1>
       </header>
       {admin === false && <p className="card p-5 text-sm leading-relaxed text-silver">This page is only for the app owner. Sign in with the email you put in <b className="text-ink">ADMIN_EMAILS</b> in Vercel (Settings → Environment Variables), then open it again.</p>}

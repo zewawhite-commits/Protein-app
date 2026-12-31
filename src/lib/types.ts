@@ -311,7 +311,7 @@ export interface Settings {
   mealsPerDay?: number;
   /** Daily water goal in ml (unset = worked out from body weight). */
   waterGoalMl?: number;
-  /** Optional period tracker (Profile → Wellness). Off unless the person switches it on. */
+  /** Optional period tracker (Settings → Wellness). Off unless the person switches it on. */
   cycle?: import('./cycle.js').CycleSettings;
   /** Workouts per week to aim for (unset or 0 = no goal). */
   workoutsPerWeek?: number;
@@ -325,7 +325,7 @@ export interface Settings {
   homeNutrients?: HomeNutrient[];
   /** Optional budget for AI meal plans, in their own words (no currency assumed). */
   planBudget?: string;
-  /** Nutrients the person chose to follow, most important first (Profile → Nutrients I track). */
+  /** Nutrients the person chose to follow, most important first (Settings → Nutrients I track). */
   priorityNutrients?: HomeNutrient[];
   /** Parts of Home the person switched off (see lib/homeSections). */
   homeHidden?: string[];

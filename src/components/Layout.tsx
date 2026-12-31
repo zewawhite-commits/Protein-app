@@ -8,7 +8,7 @@ import { BarChart3, Camera, House, MessageCircle, Plus, UserRound, Users, Utensi
 import { cx } from './ui';
 import { BrandName } from './fx';
 
-/** Bottom bar: Home, Feed, Coach, Progress, Profile, with the + in the middle of the bar. Home's header keeps only the streak and notifications. */
+/** Bottom bar: Home, Feed, Coach, Progress, Profile, with a small + on its top edge in the middle. Home's header keeps only the streak and notifications. */
 const tabs = [
   { to: '/', label: 'Home', icon: House },
   { to: '/feed', label: 'Feed', icon: Users },
@@ -28,6 +28,7 @@ export function Layout({ loading }: { loading?: React.ReactNode }) {
   const day = new URLSearchParams(loc.search).get('date');
   const q = day ? `?date=${day}` : '';
   const [menu, setMenu] = useState(false);
+  const plus = loc.pathname !== '/coach';
   // A new screen starts at the top (going back still restores where you were, via the browser).
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   return (
@@ -61,31 +62,26 @@ export function Layout({ loading }: { loading?: React.ReactNode }) {
       <UpgradePrompt />
 
       {/* Bottom bar (phones and tablets) */}
-      <div className="bottom-bar pointer-events-none fixed inset-x-0 bottom-0 z-30 h-24 bg-gradient-to-t from-bg via-bg/90 to-transparent" />
+      <div className="bottom-bar pointer-events-none fixed inset-x-0 bottom-0 z-30 h-28 bg-gradient-to-t from-bg via-bg/90 to-transparent" />
       <nav
         className="bottom-bar fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-lg items-center gap-3 px-3 min-[380px]:px-5"
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 1rem)' }}
         aria-label="Main"
       >
         <div className="card relative flex h-[68px] flex-1 items-center justify-around !rounded-full px-1">
-          {/* The + sits in the bar itself, so it never covers a message, a button or a list. */}
-          {[tabs[0], tabs[1], null, tabs[2], tabs[3], tabs[4]].map((t) => !t ? (
-            <button
-              key="add"
-              onClick={() => setMenu(true)}
-              className="mx-0.5 grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary text-on-primary transition active:scale-95 min-[380px]:h-[52px] min-[380px]:w-[52px]"
-              aria-label="Log food"
-              data-testid="nav-plus"
-            >
-              <Plus size={26} strokeWidth={2.6} />
+          {/* A small + on the top edge, just above Coach, which stays level with the other tabs. The Coach chat has no +, so nothing ever covers a message. */}
+          {plus && (
+            <button onClick={() => setMenu(true)} className="absolute -top-[32px] left-1/2 grid h-[42px] w-[42px] -translate-x-1/2 place-items-center rounded-full bg-primary text-on-primary ring-[3px] ring-surface transition active:scale-95" aria-label="Log food" data-testid="nav-plus">
+              <Plus size={22} strokeWidth={2.6} />
             </button>
-          ) : (
+          )}
+          {tabs.map((t) => (
             <NavLink
               key={t.to}
               to={t.to}
               end={t.to === '/'}
               data-testid={`nav-${t.label.toLowerCase()}`}
-              className={({ isActive }) => cx('flex h-14 min-w-0 flex-auto flex-col items-center justify-center gap-1 text-[11px] font-semibold transition min-[360px]:text-[12px]', isActive ? 'text-ink' : 'text-dim')}
+              className={({ isActive }) => cx('flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition min-[360px]:text-[12px]', isActive ? 'text-ink' : 'text-dim')}
             >
               {({ isActive }) => (
                 <>

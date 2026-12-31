@@ -1,20 +1,25 @@
-import { useState } from 'react';
-import { setFollow } from '@/lib/social';
+import { useFollows, useFollowState } from '@/lib/follows';
 import { cx } from './ui';
 import { haptic, toast } from './fx';
 
-/** The one follow button: on posts, in Find people and on profiles. Switches back if saving fails. */
-export function FollowButton({ id, name, on, onChange, big }: { id: string; name: string; on: boolean; onChange: (on: boolean) => void; big?: boolean }) {
-  const [busy, setBusy] = useState(false);
-  const flip = async () => {
+/** The one follow button: on posts, in search and Discover, and on profiles. They all read the same state. */
+export function FollowButton({ id, name, big }: { id: string; name: string; big?: boolean }) {
+  const state = useFollowState(id);
+  const busy = useFollows((s) => s.busy.has(id));
+  const tap = async () => {
     if (busy) return;
-    haptic(); setBusy(true); onChange(!on);
-    try { await setFollow(id, !on); toast(on ? 'Unfollowed' : `Following ${name}`); } catch (e) { onChange(on); toast((e as Error).message); } finally { setBusy(false); }
+    haptic();
+    try {
+      const now = await useFollows.getState().set(id, state === 'none');
+      toast(now === 'following' ? `Following ${name}` : now === 'requested' ? `Request sent to ${name}` : state === 'requested' ? 'Request cancelled' : 'Unfollowed');
+    } catch (e) { toast((e as Error).message); }
   };
+  const label = state === 'following' ? 'Following' : state === 'requested' ? 'Requested' : 'Follow';
   return (
-    <button type="button" onClick={() => void flip()} aria-pressed={on} aria-label={on ? `Following ${name}. Tap to unfollow` : `Follow ${name}`}
-      className={big ? cx(on ? 'btn-ghost' : 'btn-primary') : cx('h-9 shrink-0 rounded-full px-3.5 text-[14px] font-semibold transition active:scale-95', on ? 'bg-raised text-silver' : 'bg-accent/10 text-accent')} data-testid="follow">
-      {on ? 'Following' : 'Follow'}
+    <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); void tap(); }} aria-pressed={state !== 'none'} aria-busy={busy}
+      aria-label={state === 'following' ? `Following ${name}. Tap to unfollow` : state === 'requested' ? `Requested to follow ${name}. Tap to cancel` : `Follow ${name}`}
+      className={big ? cx(state === 'none' ? 'btn-primary' : 'btn-ghost', 'w-full') : cx('h-9 shrink-0 rounded-full px-3.5 text-[14px] font-semibold transition active:scale-95', state === 'none' ? 'bg-accent/10 text-accent' : 'bg-raised text-silver')} data-testid="follow">
+      {label}
     </button>
   );
 }

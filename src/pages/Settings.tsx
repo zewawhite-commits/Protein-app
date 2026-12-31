@@ -1,0 +1,605 @@
+import { NATIVE } from '@/lib/web';
+import { HomeSections } from '@/components/HomeSections';
+import { InstallRow } from '@/components/InstallApp';
+import { VersionLine } from '@/components/UpdateBanner';
+import { DIET_INFO, DIETS_ORDER } from '@/lib/goals';
+import { AutoBackups, ShareReportRow } from '@/components/DataTools';
+import { SignInButtons } from '@/components/SignIn';
+import { useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackButton } from '@/components/BackHeader';
+import { goBack } from '@/lib/back';
+import { useEffect } from 'react';
+import { Beef, UserRound, Bell, Type, CalendarHeart, Target, Utensils, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, XCircle, Plus } from 'lucide-react';
+import { useStore, exportData } from '@/store/useStore';
+import { cancelSubscription, fetchBilling, isPremiumActive, manageSubscription, type Billing } from '@/lib/premium';
+import { SUPPORT_EMAIL } from '@/lib/support';
+import { ImportHistoryRow } from '@/components/ImportHistory';
+import { setMarketingOptIn } from '@/lib/account';
+import { accountsEnabled, cleanPhone, deleteAccount, setPhoneNumber, signOut, syncNow, useSession, useSyncStatus, validPhone } from '@/lib/account';
+import { useOnline } from '@/lib/online';
+import { usePendingSync } from '@/components/NetStatus';
+import { toast } from '@/components/fx';
+
+import { allPhotoIds, deletePhoto } from '@/lib/photos';
+import type { Theme } from '@/lib/types';
+import { ProfileForm } from '@/components/ProfileForm';
+import { MyNumbers } from '@/components/MyNumbers';
+import { InviteCard, InviteRow, TrialCard } from '@/components/FreePro';
+import { CreditsCard } from '@/components/CreditsCard';
+import { Segmented, Sheet, cx, fmt } from '@/components/ui';
+import { MealSectionsSheet } from '@/components/MealSections';
+import { ReminderSettings } from '@/components/Notifications';
+import { calorieGoal } from '@/lib/energy';
+
+const SETTINGS_SECTIONS: [string, string, string][] = [
+  ['you', 'My details and goals', 'Age, height, weight, targets, goals'],
+  ['diet', 'Food and diet', 'What you eat and avoid'],
+  ['tracking', 'Tracking and nutrition', 'Units, meals, nutrients'],
+  ['notifications', 'Notifications and reminders', 'Alerts, meals, water'],
+  ['plan', 'Subscription and invites', 'Your plan, credits, friends'],
+  ['appearance', 'Appearance', 'Theme, colour, text size and Home'],
+  ['privacy', 'Privacy', 'Private profile, messages, blocked'],
+  ['account', 'Account', 'Sign-in, password, delete account'],
+  ['data', 'Your data', 'Download, backup, restore'],
+  ['help', 'Help & legal', 'Support, privacy policy, terms'],
+  ['about', 'About', 'Where our nutrition data comes from'],
+  ['admin', 'Administration', 'Owner tools'],
+];
+
+const SECTION_ICON: Record<string, React.ReactNode> = {
+  you: <Target size={18} />, plan: <Crown size={18} />,
+  diet: <Utensils size={18} />, appearance: <Palette size={18} />, tracking: <SlidersHorizontal size={18} />, notifications: <Bell size={18} />,
+  privacy: <Lock size={18} />, account: <UserRound size={18} />, data: <Download size={18} />, help: <LifeBuoy size={18} />, about: <FileText size={18} />, admin: <ShieldCheck size={18} />,
+};
+
+/** Everything private: your details, goals, food, reminders, plan, account and data. Your public profile is pages/Profile. */
+export default function SettingsPage() {
+  const [sections, setSections] = useState(false);
+  // Links like /settings#notifications open at that section.
+  useEffect(() => { const id = location.hash.slice(1); if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 50); }, []);
+  const navigate = useNavigate();
+  const profile = useStore((s) => s.profile)!;
+  const settings = useStore((s) => s.settings);
+  const updateSettings = useStore((s) => s.updateSettings);
+  const importData = useStore((s) => s.importData);
+  const resetAll = useStore((s) => s.resetAll);
+  const [params, setParams] = useSearchParams();
+  const [editing, setEditingState] = useState(params.get('edit') === '1');
+  const setEditing = (v: boolean) => { setEditingState(v); if (!v && params.get('edit')) setParams({ s: 'you' }, { replace: true }); };
+  const [msg, setMsg] = useState<string | null>(null);
+  // Admin tools only for the owner account (the server decides, from ADMIN_EMAILS).
+  const isOwner = useIsOwner();
+  const dailyKcal = calorieGoal(profile)?.kcal;
+  const goalCount = useStore((s) => Object.values(s.settings.goals ?? {}).filter((g) => g?.on && !g.paused && !g.done).length);
+
+  const fileRef = useRef<HTMLInputElement>(null);
+  // Settings is a short menu; each part opens on its own (old #notifications / #diet links still work).
+  const hashSec = ({ notifications: 'notifications', diet: 'diet' } as Record<string, string>)[location.hash.slice(1)];
+  const sec = params.get('s') ?? hashSec ?? null;
+  const show = (k: string) => sec === k;
+  const secTitle = SETTINGS_SECTIONS.find(([k]) => k === sec)?.[1];
+
+
+  /** Food history as a CSV that opens in Excel, Numbers or Google Sheets — easy to share with a coach or dietitian. */
+  function downloadCsv() {
+    const s = useStore.getState();
+    const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const n = (v: number | null | undefined, g: number) => (v == null ? '' : Math.round((v * g) / 100 * 10) / 10);
+    const rows = [...s.entries].sort((a, b) => a.date.localeCompare(b.date)).map((e) =>
+      [e.date, e.meal, q(e.food.name), e.grams, n(e.food.per100.kcal, e.grams), n(e.food.per100.protein, e.grams), n(e.food.per100.carbs, e.grams), n(e.food.per100.fat, e.grams), n(e.food.per100.fiber, e.grams), n(e.food.per100.sugar, e.grams), n(e.food.per100.sodium, e.grams), q(e.food.source), q(e.note ?? '')].join(','));
+    const weights = s.weights.map((w) => [w.date, 'weight', '"Body weight (kg)"', w.kg, '', '', '', '', '', '', '', '', ''].join(','));
+    const workouts = s.exercises.map((x) => [x.date, 'exercise', q(`${x.type} (${x.minutes} min, ${x.intensity})`), '', -x.kcal, '', '', '', '', '', '', '', ''].join(','));
+    const csv = ['Date,Meal,Food,Grams,Calories (kcal),Protein (g),Carbs (g),Fat (g),Fibre (g),Sugar (g),Sodium (mg),Source,Note', ...rows, ...weights, ...workouts].join('\n');
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `nutivili-food-log-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setMsg(rows.length ? `Downloaded ${rows.length} food entries.` : 'Downloaded — your log is empty so far.');
+  }
+
+  function download() {
+    const blob = new Blob([JSON.stringify(exportData(), null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `protein-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setMsg('Backup downloaded. Photos are not included in backups yet.');
+  }
+
+  async function upload(file?: File) {
+    if (!file) return;
+    try {
+      importData(JSON.parse(await file.text()));
+      setMsg('Backup restored.');
+    } catch (e) {
+      setMsg((e as Error).message || 'Could not read that file.');
+    }
+  }
+
+  async function reset() {
+    if (!confirm('Delete all entries, custom foods, photos and your profile from this device? This cannot be undone.')) return;
+    for (const id of await allPhotoIds()) await deletePhoto(id);
+    resetAll();
+  }
+
+  return (
+    <div className="animate-fade-up">
+      <header className="pt-safe flex items-center gap-3 pb-2">
+        <BackButton onClick={() => goBack(navigate, sec ? '/settings' : '/profile')} />
+        <h1 className="page-title">{secTitle ?? 'Settings'}</h1>
+      </header>
+
+      {!sec && <SettingsMenu isOwner={isOwner} />}
+
+      {sec && (
+        <>
+      {show('you') && <>
+        <MyNumbers onEdit={() => setEditing(true)} />
+        <PersonalDetails profile={profile} unit={settings.bodyUnit} dailyKcal={dailyKcal} onEdit={() => setEditing(true)} />
+        <Group title="Goals and health">
+          <Link to="/goals" className="block"><Row icon={<Target size={18} />} label="My goals" chevron><span className="text-sm text-silver">{goalCount ? `${goalCount} active` : ''}</span></Row></Link>
+          <Link to="/goals" className="block" data-testid="wellness-iron"><Row icon={<Beef size={18} />} label="Iron support" chevron><span className="text-sm text-silver">{profile.iron?.low || profile.iron?.heavyPeriods || profile.iron?.plantBased ? 'On' : 'Off'}</span></Row></Link>
+          {profile.sex !== 'male' && <Link to="/wellness/cycle" className="block" data-testid="wellness-cycle"><Row icon={<CalendarHeart size={18} />} label="Period tracker" chevron><span className="text-sm text-silver">{settings.cycle?.on ? 'On' : 'Off'}</span></Row></Link>}
+        </Group>
+        <PreferencesCard onEdit={() => setEditing(true)} />
+      </>}
+
+      {show('plan') && <>
+        <SubscriptionGroup />
+        <CreditsCard />
+        <TrialCard className="mt-5" />
+        <div className="card mt-5 p-1.5"><InviteRow /></div>
+        <InviteCard className="mt-5" />
+      </>}
+
+      {show('diet') && <Group title="Food preference">
+        <div id="diet" className="px-4 py-3">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Dietary preference">{DIETS_ORDER.map((d) => <button key={d} role="radio" aria-checked={(profile.diet ?? 'all') === d} onClick={() => { useStore.getState().saveProfile({ ...profile, diet: d }); toast(d === 'all' ? 'No dietary restriction' : `${DIET_INFO[d].label}: search, suggestions, recipes and plans now fit this`); }} className={cx('chip !h-9', (profile.diet ?? 'all') === d && 'chip-on')}>{d === 'all' ? 'No restriction' : DIET_INFO[d].label}</button>)}</div>
+          <Link to="/plants" className="mt-3 flex items-center justify-between rounded-2xl bg-raised px-4 py-3 text-[14px] font-semibold" data-testid="plants-link">Plant-based: protein finder, world dishes and guide<ChevronRight size={16} className="text-dim" /></Link>
+        </div>
+      </Group>}
+
+      {show('appearance') && <Group title="Appearance">
+        <Row icon={settings.theme === 'light' ? <Sun size={18} /> : <Moon size={18} />} label="Theme">
+          <Segmented<Theme> value={settings.theme} onChange={(t) => updateSettings({ theme: t })} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'Auto' }]} />
+        </Row>
+        <Row icon={<Palette size={18} />} label="Colour">
+          <Segmented<'green' | 'pink'> value={settings.accent ?? 'green'} onChange={(a) => updateSettings({ accent: a })} options={[{ value: 'green', label: 'Green' }, { value: 'pink', label: 'Pink' }]} />
+        </Row>
+        <Row icon={<Type size={18} />} label="Text size">
+          <Segmented<'md' | 'lg' | 'xl'> value={settings.textSize ?? 'md'} onChange={(t) => updateSettings({ textSize: t })} options={[{ value: 'md', label: 'Aa' }, { value: 'lg', label: 'Aa+' }, { value: 'xl', label: 'Aa++' }]} />
+        </Row>
+      </Group>}
+
+      {show('appearance') && <Group title="What shows on Home"><div className="px-4 py-1"><HomeSections /></div></Group>}
+
+      {show('tracking') && <><Group title="Tracking">
+        <Row icon={<Scale size={18} />} label="Weight unit">
+          <Segmented value={settings.bodyUnit} onChange={(u) => updateSettings({ bodyUnit: u })} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} />
+        </Row>
+        <Row icon={<SlidersHorizontal size={18} />} label="Tracking style" />
+        <div className="px-3 pb-2">
+          <Segmented full value={settings.tracking ?? 'detailed'} onChange={(t) => updateSettings({ tracking: t })} options={[{ value: 'simple', label: 'Simple' }, { value: 'detailed', label: 'Detailed' }, { value: 'photo', label: 'Photo diary' }]} />
+          <p className="mt-2 text-xs leading-relaxed text-dim">{(settings.tracking ?? 'detailed') === 'simple' ? 'Calories and protein only, for a clean, quick log.' : (settings.tracking ?? 'detailed') === 'detailed' ? 'Calories, protein, carbs, fat, fibre, sugar, vitamins and minerals.' : 'Save meal photos by date and meal, and work out the nutrition later if you want.'} Switching never changes what you’ve logged.</p>
+        </div>
+        <Row icon={<Utensils size={18} />} label="Meals per day" />
+        <div className="px-3 pb-2">
+          <Segmented full value={String(settings.mealsPerDay ?? 4)} onChange={(v) => updateSettings({ mealsPerDay: Number(v) })} options={['4', '5', '6', '7'].map((n) => ({ value: n, label: n }))} />
+          <p className="mt-2 text-xs leading-relaxed text-dim">4 is breakfast, snack, lunch and dinner. More adds afternoon and evening snacks and a late meal.{settings.mealSetup ? ' You use your own sections, so this is not used.' : ''}</p>
+          <button onClick={() => setSections(true)} className="mt-2 text-[14px] font-semibold text-accent" data-testid="settings-sections">Name, order and time your own meal sections →</button>
+          <MealSectionsSheet open={sections} onClose={() => setSections(false)} />
+        </div>
+      </Group>
+
+      <Group title="Nutrition">
+        <Link to="/nutrients" className="block" data-testid="profile-nutrients"><Row icon={<SlidersHorizontal size={18} />} label="Nutrients I track" chevron></Row></Link>
+        <Row icon={<Flame size={18} />} label="Add exercise calories to my budget">
+          <Toggle on={!!settings.addBurned} onChange={(v) => updateSettings({ addBurned: v })} label="Add exercise calories" />
+        </Row>
+        {settings.addBurned && (
+          <div className="px-4 pb-3" data-testid="burned-pct">
+            <p className="text-[13px] text-silver">How much of it to add</p>
+            <div className="mt-1.5 flex gap-1.5">
+              {[25, 50, 75, 100].map((n) => <button key={n} onClick={() => updateSettings({ burnedPct: n })} aria-pressed={(settings.burnedPct ?? 100) === n} className={cx('chip !h-9 flex-1 justify-center text-[14px]', (settings.burnedPct ?? 100) === n && 'chip-on')}>{n}%</button>)}
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-dim">Burn estimates from exercise are rough, so many people add only half.</p>
+          </div>
+        )}
+        <Row icon={<CalendarDays size={18} />} label="More calories on training days">
+          <Toggle on={!!settings.trainingDays?.length} onChange={(v) => updateSettings(v ? { trainingDays: [1, 3, 5], trainingExtraKcal: settings.trainingExtraKcal || 250 } : { trainingDays: [] })} label="More calories on training days" />
+        </Row>
+        {!!settings.trainingDays?.length && (
+          <div className="px-4 pb-3" data-testid="training-days">
+            <div className="flex gap-1">
+              {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => { const on = settings.trainingDays!.includes(i); return <button key={i} aria-pressed={on} aria-label={['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][i]} onClick={() => { const next = on ? settings.trainingDays!.filter((x) => x !== i) : [...settings.trainingDays!, i].sort(); updateSettings({ trainingDays: next }); }} className={cx('chip !h-9 flex-1 justify-center !px-0 text-[14px]', on && 'chip-on')}>{d}</button>; })}
+            </div>
+            <div className="mt-2 flex gap-1.5">
+              {[150, 250, 400, 600].map((n) => <button key={n} onClick={() => updateSettings({ trainingExtraKcal: n })} aria-pressed={settings.trainingExtraKcal === n} className={cx('chip !h-9 flex-1 justify-center !px-0 text-[14px]', settings.trainingExtraKcal === n && 'chip-on')}>+{n}</button>)}
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-dim">Extra kcal added to your daily goal on the days you pick; rest days stay as they are.</p>
+          </div>
+        )}
+        <Row icon={<HeartHandshake size={18} />} label="Gentle mode">
+          <Toggle on={!!settings.gentle} onChange={(v) => updateSettings({ gentle: v })} label="Gentle mode" />
+        </Row>
+      </Group>
+
+      </>}
+
+      {show('notifications') && <section id="notifications" className="mt-6 scroll-mt-6">
+        <p className="mb-3 px-1 text-sm font-semibold text-silver">Notifications and reminders</p>
+        <div className="card px-5 pb-5 [&>section]:mt-0 [&>section]:pt-5"><ReminderSettings /></div>
+        <div className="card mt-2.5 p-1.5"><MarketingRow /></div>
+      </section>}
+
+      {show('account') && <AccountCard />}
+
+      {show('data') && <><Group title="Your data">
+        <p className="px-4 pb-1 pt-3 text-sm leading-relaxed text-silver">Your data is never sold. What you send to AI features is used only to answer you, not to train AI models.</p>
+        <button onClick={downloadCsv} className="w-full"><Row icon={<Table size={18} />} label="Download food log" chevron /></button>
+        <ShareReportRow Row={Row} />
+        <button onClick={download} className="w-full"><Row icon={<Download size={18} />} label="Export backup" chevron /></button>
+        <button onClick={() => fileRef.current?.click()} className="w-full"><Row icon={<Upload size={18} />} label="Restore backup" chevron /></button>
+        <ImportHistoryRow Row={Row} />
+        <AutoBackups />
+        <button onClick={() => { if (confirm('Answer the setup questions again? Your food log and history stay.')) useStore.setState({ profile: null }); }} className="w-full"><Row icon={<RotateCcw size={18} />} label="Update your preferences" chevron /></button>
+        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
+        <button onClick={reset} className="w-full"><Row icon={<Trash2 size={18} />} label="Delete all data" danger /></button>
+      </Group>
+      {msg && <p className="mt-2 px-1 text-sm font-semibold text-silver">{msg}</p>}</>}
+
+      {show('help') && <><Group title="Help and support">
+        <Link to="/help" className="block"><Row icon={<LifeBuoy size={18} />} label="Help and support" chevron /></Link>
+        {SUPPORT_EMAIL && <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Nutivili AI support')}`} className="block"><Row icon={<Mail size={18} />} label="Contact support" chevron /></a>}
+        {!NATIVE && <InstallRow />}
+      </Group>
+
+      <Group title="Legal">
+        <Link to="/privacy" className="block"><Row icon={<Lock size={18} />} label="Privacy policy" chevron /></Link>
+        <Link to="/terms" className="block"><Row icon={<FileText size={18} />} label="Terms and conditions" chevron /></Link>
+        <Link to="/refunds" className="block"><Row icon={<FileText size={18} />} label="Cancellation and refunds" chevron /></Link>
+      </Group></>}
+
+      {show('admin') && isOwner && (
+        <Group title="Administration">
+          <Row icon={<ShieldCheck size={18} />} label="Admin mode">
+            <Toggle on={settings.adminMode} onChange={(v) => updateSettings({ adminMode: v })} label="Admin mode" />
+          </Row>
+          {settings.adminMode && (
+            <Link to="/admin" className="block"><Row icon={<Database size={18} />} label="Nutrition records" chevron /></Link>
+          )}
+        </Group>
+      )}
+
+      {show('about') && <Group title="About Nutivili">
+        <div className="px-3.5 py-3 text-sm font-medium leading-relaxed text-silver">
+          <p className="flex items-center gap-2 font-semibold text-ink"><Database size={16} className="text-accent" /> Nutrition data</p>
+          <p className="mt-1.5">
+            USDA FoodData Central — SR Legacy (2018) and FNDDS (2024). UK: McCance and Widdowson’s CoFID 2021 (Open Government Licence v3.0). Australia: FSANZ Australian Food Composition Database Release 3 (CC BY 4.0). FAO/INFOODS Food Composition Table for Western Africa (2019), © FAO, used with acknowledgement for non-commercial use. Packaged products: Open Food Facts (ODbL), label data and pack photos contributed by its community (photos CC BY-SA). Shop prices (USA, Canada and UAE): averages from the U.S. Bureau of Labor Statistics, Statistics Canada and the UAE Ministry of Economy and Tourism, and Open Prices (ODbL), recorded by shoppers. Values are per 100 g and are copied from these tables; world dishes not in any table are calculated from their listed ingredient records.
+          </p>
+          <p className="mt-3">Food photos: <Link to="/credits" className="font-semibold text-accent">photographer credits</Link>.</p>
+        </div>
+      </Group>}
+        </>
+      )}
+
+      <Sheet open={editing} onClose={() => setEditing(false)} title="My details">
+        <ProfileForm initial={profile} submitLabel="Save" onSaved={() => setEditing(false)} />
+        <p className="mt-3 text-xs text-dim">Goal changes apply from today. Past days keep the goal they had.</p>
+      </Sheet>
+    </div>
+  );
+}
+
+
+function PersonalDetails({ profile, unit, dailyKcal, onEdit }: { profile: import("@/lib/types").Profile; unit: 'kg' | 'lb'; dailyKcal?: number; onEdit: () => void }) {
+  const w = (kg?: number | null) => (kg ? `${fmt(unit === 'lb' ? kg * 2.20462 : kg, 1)} ${unit}` : 'Add');
+  // The newest weigh-in (kept in date order), the same number as the top of the page.
+  const newest = useStore((s) => s.weights[s.weights.length - 1]?.kg);
+  const cells: [string, string][] = [
+    ['Age', profile.age ? `${profile.age}` : 'Add'],
+    ['Height', profile.heightCm ? (unit === 'lb' ? `${Math.floor(profile.heightCm / 2.54 / 12)} ft ${Math.round((profile.heightCm / 2.54) % 12)} in` : `${profile.heightCm} cm`) : 'Add'],
+    ['Weight', w(newest ?? profile.bodyWeightKg)],
+  ];
+  return (
+    <section className="mt-6" data-testid="personal-details">
+      <div className="mb-3 flex items-center justify-between px-1">
+        <p className="text-sm font-semibold text-silver">Personal details</p>
+        <button onClick={onEdit} className="hit text-sm font-semibold text-accent">Edit</button>
+      </div>
+      <button onClick={onEdit} className="card grid w-full grid-cols-3 divide-x divide-line py-4 text-center" aria-label={`Personal details: ${cells.map(([l, v]) => `${l} ${v}`).join(', ')}. Edit`}>
+        {cells.map(([label, value]) => <span key={label} className="px-1"><span className={cx('block text-[17px] font-bold', value === 'Add' && 'text-accent')}>{value}</span><span className="block text-[13px] text-silver">{label}</span></span>)}
+      </button>
+      {!dailyKcal && <p className="mt-2 px-1 text-[13px] text-silver">Add your height and age to get a daily calorie goal.</p>}
+    </section>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-6">
+      <p className="mb-3 px-1 text-sm font-semibold text-silver">{title}</p>
+      <div className="card overflow-hidden p-1.5">{children}</div>
+    </section>
+  );
+}
+
+function Row({ icon, label, children, chevron, danger }: { icon: React.ReactNode; label: string; children?: React.ReactNode; chevron?: boolean; danger?: boolean }) {
+  return (
+    <div className={cx('flex min-h-[60px] items-center gap-3.5 rounded-3xl px-3 py-2 text-left', danger && 'text-danger')}>
+      <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-full bg-raised', danger ? 'text-danger' : 'text-ink')}>{icon}</span>
+      <span className="min-w-0 shrink font-semibold leading-snug">{label}</span>
+      <span className="ml-auto flex min-w-0 shrink justify-end pl-2 text-right leading-snug">{children}</span>
+      {chevron && <ChevronRight size={16} className="shrink-0 text-dim" />}
+    </div>
+  );
+}
+
+export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={cx('relative h-8 w-[52px] rounded-full transition', on ? 'bg-accent' : 'bg-line')}>
+      <span className={cx('absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all', on ? 'left-[24px]' : 'left-1')} />
+    </button>
+  );
+}
+
+
+function AccountCard() {
+  const session = useSession();
+  const premiumActive = useStore((s) => isPremiumActive(s.premium));
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!accountsEnabled) return null;
+  const run = async (fn: () => Promise<void>, ok?: string) => {
+    setBusy(true); setNote('');
+    try { await fn(); if (ok) setNote(ok); } catch (e) { setNote((e as Error).message); } finally { setBusy(false); }
+  };
+  // Still checking who is signed in: show nothing (never flash the sign-in box at signed-in people).
+  if (session === undefined) return null;
+  if (!session) {
+    return (
+      <section className="mt-6">
+        <p className="mb-3 px-1 text-sm font-semibold text-silver">Account</p>
+        <div className="card p-5">
+          <p className="font-semibold">Save your data to an account</p>
+          <div className="mt-3"><SignInButtons /></div>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <Group title="Account">
+      <Row icon={<Cloud size={18} />} label="Signed in as">
+        <span className="truncate text-sm font-semibold text-silver">{session.user.email}</span>
+      </Row>
+      <SyncRow userId={session.user.id} />
+      <PhoneRow saved={(session.user.user_metadata?.phone_number as string | undefined) ?? ''} />
+      <button onClick={() => { if (confirm('Sign out? Your log is saved to your account and removed from this phone.')) signOut().catch((e) => alert((e as Error).message)); }} className="w-full"><Row icon={<LogOut size={18} />} label="Sign out" chevron /></button>
+      <button
+        disabled={busy}
+        onClick={() => {
+          if (premiumActive && !confirm('You have an active subscription. Cancel it first under Settings → Subscription, or you may still be charged. Continue anyway?')) return;
+          if (!confirm('Delete your account? Your log, photos, posts and profile are removed for good. This cannot be undone.')) return;
+          void run(deleteAccount);
+        }}
+        className="w-full"
+      >
+        <Row icon={<Trash2 size={18} />} label={busy ? 'Deleting…' : 'Delete account'} danger />
+      </button>
+      {note && <p className="px-4 pb-3 text-sm text-silver">{note}</p>}
+    </Group>
+  );
+}
+
+/** Plan, renewal date and card on file, with manage / cancel / restore. */
+function SubscriptionGroup() {
+  const premium = useStore((s) => s.premium);
+  const active = isPremiumActive(premium);
+  const [billing, setBilling] = useState<Billing | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  useEffect(() => { if (active) void fetchBilling().then(setBilling); }, [active]);
+
+  async function manage() {
+    setBusy(true);
+    setNote('');
+    try { await manageSubscription(); } catch (e) { setNote((e as Error).message); } finally { setBusy(false); }
+  }
+  const date = (v: string | number) => new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  /** One tap plus a confirm: no hoops. Plus stays on until the paid period ends. */
+  async function cancel() {
+    const end = date(billing?.nextPayment ?? premium!.exp);
+    if (!confirm(`Cancel Plus? You keep Plus until ${end}, then move to Free. You won’t be charged again and none of your data is lost.`)) return;
+    setBusy(true); setNote('');
+    try {
+      await cancelSubscription();
+      setBilling((b) => (b ? { ...b, status: 'non-renewing' } : b));
+      toast(`Cancelled. Plus stays on until ${end}.`);
+      void fetchBilling().then(setBilling);
+    } catch (e) { setNote(`${(e as Error).message} You can also cancel on the payment page:`); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <Group title="Subscription">
+      <Row icon={<Crown size={18} />} label="Plan">
+        <span className="text-sm font-semibold text-silver">{active ? `Plus${billing?.interval ? ` · ${billing.interval === 'annually' ? 'yearly' : billing.interval}` : ''}` : 'Free'}</span>
+      </Row>
+      {active && billing?.status === 'attention' && (
+        <div role="alert" className="mx-4 my-2 rounded-2xl bg-warn/10 p-3.5 text-[14px] leading-relaxed">
+          <p className="font-semibold text-warn">Your last payment didn’t go through</p>
+          <p className="text-ink/80">Your plan stays on for a few days while you update your card. Nothing is lost if it lapses — you move to Free.</p>
+          <button onClick={() => void manageSubscription()} className="mt-2 font-semibold text-accent">Update card</button>
+        </div>
+      )}
+      {active && billing?.status === 'non-renewing' && (
+        <p className="mx-4 my-2 rounded-2xl bg-raised p-3.5 text-[14px] text-silver">Cancelled — you keep your plan until the date below, then move to Free. You won’t be charged again.</p>
+      )}
+      {active ? (
+        <>
+          <Row icon={<Receipt size={18} />} label={billing?.status === 'non-renewing' ? 'Ends on' : 'Renews on'}>
+            <span className="text-sm font-semibold text-silver">{date(billing?.nextPayment ?? premium!.exp)}</span>
+          </Row>
+          <button onClick={manage} disabled={busy} className="w-full">
+            <Row icon={<CreditCard size={18} />} label="Payment method" chevron>
+              <span className="text-sm font-semibold text-silver">{billing?.card ? `${billing.card.brand.replace(/^\w/, (c) => c.toUpperCase())} •••• ${billing.card.last4}` : 'Update card'}</span>
+            </Row>
+          </button>
+          {billing?.status !== 'non-renewing' && <button onClick={() => void cancel()} disabled={busy} className="w-full"><Row icon={<XCircle size={18} />} label="Cancel subscription" chevron /></button>}
+        </>
+      ) : (
+        <>
+          <Link to="/premium" className="block"><Row icon={<CreditCard size={18} />} label="See what Plus includes" chevron><span className="text-sm font-semibold text-accent">$44.99/year</span></Row></Link>
+          <Link to="/premium?restore=1" className="block"><Row icon={<RotateCcw size={18} />} label="Restore purchase" chevron /></Link>
+        </>
+      )}
+      {note && <p className="px-4 pb-3 text-sm text-silver">{note} {note.includes("payment page") && <button onClick={manage} className="font-semibold text-accent">Open it</button>}</p>}
+      <p className="px-4 pb-3 pt-1 text-xs text-dim">Payments are processed securely by Paystack. We never see or store your full card number.</p>
+    </Group>
+  );
+}
+
+const DIET_LABEL: Record<string, string> = Object.fromEntries(Object.entries(DIET_INFO).map(([k, v]) => [k, k === 'all' ? 'Eats everything' : v.label]));
+const ACTIVITY_LABEL: Record<string, string> = { sedentary: '0 workouts a week', light: '1–2 workouts a week', active: '3–5 workouts a week', athlete: '6+ workouts a week' };
+
+/** Everything they picked in onboarding, visible and editable. */
+function PreferencesCard({ onEdit }: { onEdit: () => void }) {
+  const p = useStore((s) => s.profile);
+  if (!p) return null;
+  const rows: [string, string[], string?][] = [
+    ['Exercise', [...(p.activity ? [ACTIVITY_LABEL[p.activity]] : []), ...(p.training ?? [])]],
+    ['How you eat', [...(p.diet ? [DIET_LABEL[p.diet]] : []), ...(p.dietPrefs ?? [])]],
+    ['Cuisines', p.cuisines ?? []],
+    ['Avoids', p.avoid ?? [], 'danger'],
+    ['Challenges', p.obstacles ?? []],
+  ];
+  return (
+    <section className="mt-6">
+      <div className="mb-3 flex items-center justify-between px-1">
+        <p className="text-sm font-semibold text-silver">How you eat and train</p>
+        <button onClick={onEdit} className="hit text-sm font-semibold text-accent">Edit</button>
+      </div>
+      <div className="card space-y-4 p-5">
+        {rows.filter(([, items]) => items.length).map(([label, items, tone]) => (
+          <div key={label}>
+            <p className="text-xs font-semibold uppercase tracking-wide text-dim">{label}</p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {items.map((i) => <span key={i} className={cx('rounded-full px-3 py-1 text-[13px] font-semibold', tone ? 'bg-danger/10 text-danger' : 'bg-raised')}>{i}</span>)}
+              </div>
+          </div>
+        ))}
+        {rows.some(([, items]) => !items.length) && <button onClick={onEdit} className="flex min-h-11 items-center gap-2 text-[15px] font-semibold text-accent" data-testid="add-preferences"><Plus size={17} /> Add your food preferences</button>}
+      </div>
+    </section>
+  );
+}
+
+/** Optional contact phone number on the account (sign-in stays by email or Google). */
+function PhoneRow({ saved }: { saved: string }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState(saved);
+  const [current, setCurrent] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const tel = cleanPhone(value);
+  const ok = !value.trim() || validPhone(tel);
+  return (
+    <>
+      <button onClick={() => setOpen((v) => !v)} className="w-full">
+        <Row icon={<Smartphone size={18} />} label="Phone number" chevron><span className="text-sm font-semibold text-silver">{current || 'Add'}</span></Row>
+      </button>
+      {open && (
+        <div className="px-3 pb-3">
+          <div className="flex gap-2">
+            <input type="tel" inputMode="tel" autoComplete="tel" aria-label="Phone number" className={cx('field flex-1', !ok && '!ring-2 !ring-danger')} placeholder="Phone number" value={value} onChange={(e) => setValue(e.target.value)} />
+            <button disabled={busy || !ok} onClick={async () => {
+              setBusy(true);
+              try { const v = value.trim() ? tel : ''; await setPhoneNumber(v); setCurrent(v); setOpen(false); toast(v ? 'Phone number saved' : 'Phone number removed'); } catch (e) { toast((e as Error).message); } finally { setBusy(false); }
+            }} className="btn-primary !px-5">Save</button>
+          </div>
+          {!ok && <p className="mt-1.5 px-1 text-[13px] text-danger">Add your country code with + at the start.</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Tips and offers by email — only for signed-in people, off unless they turn it on. */
+function MarketingRow() {
+  const session = useSession();
+  const [on, setOn] = useState<boolean>(session?.user.user_metadata?.marketing_opt_in !== false);
+  if (!session) return null;
+  return (
+    <>
+      <Row icon={<Mail size={18} />} label="Tips & offers by email">
+        <Toggle on={on} onChange={(v) => { setOn(v); setMarketingOptIn(v).then(() => toast(v ? 'You’ll get tips and offers by email' : 'Unsubscribed from tips and offers'), (e: Error) => { setOn(!v); toast(e.message); }); }} label="Tips and offers by email" />
+      </Row>
+    </>
+  );
+}
+
+/** When this phone last matched the account, and a button to sync now. */
+function SyncRow({ userId }: { userId: string }) {
+  const online = useOnline();
+  const pending = usePendingSync();
+  const { syncing, failed, syncedAt } = useSyncStatus();
+  const label = !online ? (pending ? 'Offline · will sync later' : 'Offline') : syncing ? 'Syncing…' : failed ? 'Not synced · tap to retry' : pending ? 'Changes waiting' : syncedAt ? `Synced ${new Date(syncedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Not synced yet';
+  return (
+    <button disabled={!online || syncing} onClick={() => void syncNow(userId).catch(() => undefined)} className="w-full">
+      <Row icon={<RefreshCw size={18} className={syncing ? 'animate-spin' : ''} />} label="Sync">
+        <span className={`text-sm font-semibold ${failed || (!online && pending) ? 'text-danger' : 'text-silver'}`}>{label}</span>
+      </Row>
+    </button>
+  );
+}
+
+/** True only for the owner account (server says admin). */
+function useIsOwner(): boolean {
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => { void import('@/lib/premium').then((m) => m.fetchUsage()).then((u) => setAdmin(!!u?.admin)).catch(() => undefined); }, []);
+  return admin;
+}
+
+/** Only the owner sees the link to their dashboard. */
+function OwnerLink() {
+  const admin = useIsOwner();
+  if (!admin) return null;
+  return (
+    <Group title="Owner">
+      <Link to="/owner" className="block"><Row icon={<Lightbulb size={18} />} label="Owner dashboard" chevron></Row></Link>
+    </Group>
+  );
+}
+
+/** Settings: one card per section — icon, title, description and chevron — then Sign out and the app version. */
+function SettingsMenu({ isOwner }: { isOwner: boolean }) {
+  const session = useSession();
+  return (
+    <div className="mt-1" data-testid="settings-menu">
+      <div className="card divide-y divide-line overflow-hidden">
+        {SETTINGS_SECTIONS.filter(([k]) => k !== 'admin' || isOwner).map(([k, label, sub]) => (
+          <Link key={k} to={k === 'privacy' ? '/privacy-settings' : `/settings?s=${k}`} className="flex items-center gap-3.5 px-4 py-3 transition active:bg-raised" data-testid="settings-row">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-raised">{SECTION_ICON[k]}</span>
+            <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-snug">{label}</span><span className="block truncate text-[13px] leading-snug text-silver">{sub}</span></span>
+            <ChevronRight size={18} className="shrink-0 text-dim" />
+          </Link>
+        ))}
+      </div>
+      {accountsEnabled && session && (
+        <button
+          onClick={() => { if (confirm('Sign out? Your log is saved to your account and removed from this phone.')) signOut().catch((e) => alert((e as Error).message)); }}
+          className="card mt-3 flex w-full items-center gap-3.5 px-4 py-3 text-left transition active:bg-raised"
+          data-testid="settings-signout"
+        >
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-danger/10 text-danger"><LogOut size={18} /></span>
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-snug text-danger">Sign out</span><span className="block text-[13px] leading-snug text-silver">Your diary stays saved to your account</span></span>
+        </button>
+      )}
+      <OwnerLink />
+      <VersionLine />
+    </div>
+  );
+}

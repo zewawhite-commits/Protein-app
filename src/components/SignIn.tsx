@@ -160,7 +160,7 @@ export function EmailAuth({ start = 'signup', quick = true, onBack, onPreview }:
           {usePw ? 'Email me a code instead' : 'Log in with a password instead'}
         </button>
       )}
-      {pwLogin && <p className="-mt-1 text-center text-[13px] text-dim">Forgot it, or never set one? Use the code instead, then set a password in Profile → Settings.</p>}
+      {pwLogin && <p className="-mt-1 text-center text-[13px] text-dim">Forgot it, or never set one? Use the code instead, then set a password in Settings → Account.</p>}
       <p className="text-center text-sm text-silver">
         {signup ? 'Already have an account? ' : 'New here? '}
         <button type="button" onClick={() => { setSignup(!signup); setErr(''); setUsePw(false); }} className="font-semibold text-accent">{signup ? 'Log in' : 'Create an account'}</button>

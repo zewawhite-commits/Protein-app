@@ -18,11 +18,13 @@ import { Layout } from './components/Layout';
 import { VerifyGate } from './components/VerifyGate';
 import { NetStatus } from './components/NetStatus';
 import { ResumeRoute } from './lib/resume';
+import { useActivitySync } from './lib/activitySync';
 import Today from './pages/Today';
 import AddFood from './pages/AddFood';
 // The screens people open next: fetched as soon as Home is up, so tapping one never waits.
 const next = { History: () => import('./pages/History'), Goals: () => import('./pages/Goals'), Profile: () => import('./pages/Profile') };
 const History = lazy(next.History), Goals = lazy(next.Goals), Profile = lazy(next.Profile);
+const Settings = lazy(() => import('./pages/Settings'));
 const Onboarding = lazy(() => import('./pages/Onboarding'));
 const Cycle = lazy(() => import('./pages/Cycle'));
 const Grocery = lazy(() => import('./pages/Grocery'));
@@ -43,7 +45,6 @@ const Snap = lazy(() => import('./pages/Snap'));
 const Premium = lazy(() => import('./pages/Premium'));
 const Coach = lazy(() => import('./pages/Coach'));
 const Barcode = lazy(() => import('./pages/Barcode'));
-const Groups = lazy(() => import('./pages/Groups'));
 const RecipeBuilder = lazy(() => import('./pages/RecipeBuilder'));
 const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacy })));
 const Terms = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Terms })));
@@ -56,7 +57,9 @@ const PrivacySettings = lazy(() => import('./pages/PrivacySettings'));
 const LiveWorkout = lazy(() => import('./pages/LiveWorkout'));
 const Train = lazy(() => import('./pages/Train'));
 const SharedRecipePage = lazy(() => import('./pages/SharedRecipePage'));
-const Feed = lazy(() => import('./pages/Groups').then((m) => ({ default: m.CommunityFeedPage })));
+const Feed = lazy(() => import('./pages/Feed'));
+const CreatePost = lazy(() => import('./pages/CreatePost')), PostPage = lazy(() => import('./pages/PostPage'));
+const People = lazy(() => import('./pages/People')), Person = lazy(() => import('./pages/Person'));
 
 /** While a screen's code loads: quiet shapes, never an empty page (index.html shows the logo before this). */
 function Booting() {
@@ -78,6 +81,7 @@ export default function App() {
   const session = useCloudSync();
   usePerksSync();
   useMealReminders();
+  useActivitySync();
   useAdaptiveTarget();
   const profile = useStore((s) => s.profile);
   // Legal pages open from the welcome screen too, before a profile exists.
@@ -116,10 +120,10 @@ export default function App() {
           <Route path="insights/history" element={<Navigate to="/insights?tab=history" replace />} />
           <Route path="planner" element={<Navigate to="/coach?view=plan&sub=week" replace />} />
           <Route path="coach" element={<Coach />} />
-          <Route path="groups" element={<Groups />} />
+          <Route path="groups" element={<Navigate to="/feed" replace />} />
           <Route path="feed" element={<Feed />} />
           <Route path="profile" element={<Profile />} />
-          <Route path="settings" element={<Profile mode="settings" />} />
+          <Route path="settings" element={<Settings />} />
           <Route path="admin" element={<Admin />} />
         </Route>
         <Route path="snap" element={<Snap />} />
@@ -147,6 +151,11 @@ export default function App() {
         <Route path="search" element={<SearchPage />} />
         <Route path="owner" element={<Owner />} />
         <Route path="messages" element={<Messages />} />
+        <Route path="post/new" element={<CreatePost />} />
+        <Route path="post/:id" element={<PostPage />} />
+        <Route path="post/:id/edit" element={<CreatePost />} />
+        <Route path="people" element={<People />} />
+        <Route path="u/:who" element={<Person />} />
         <Route path="privacy-settings" element={<PrivacySettings />} />
         <Route path="add" element={<div className="mx-auto max-w-lg px-5 pb-16"><AddFood /></div>} />
         <Route path="*" element={<Navigate to="/" replace />} />

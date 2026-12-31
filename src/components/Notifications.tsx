@@ -1,3 +1,4 @@
+import { NATIVE } from '@/lib/web';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarClock, Bell, BellRing, ChevronRight, Droplet, Dumbbell, Flame, Heart, Lightbulb, MessageCircle, MessageSquareText, PartyPopper, Scale, TriangleAlert, UserPlus, Utensils } from 'lucide-react';
@@ -46,10 +47,10 @@ function useNudges(): Nudge[] {
       const name = (n: Notice) => n.who?.display_name ?? 'Someone';
       setSocial(list.slice(0, 20).map((n) => ({
         id: `n-${n.id}`, kind: 'win' as const, at: new Date(n.created_at).getTime(), read: !!n.read_at,
-        icon: n.kind === 'like' ? 'like' as const : n.kind === 'comment' || n.kind === 'reply' ? 'comment' as const : n.kind === 'follow' ? 'follow' as const : 'message' as const,
-        title: n.kind === 'message' ? `${name(n)} sent you a message` : n.kind === 'request' ? `${name(n)} wants to message you` : n.kind === 'request_accepted' ? `${name(n)} accepted your message request` : n.kind === 'follow' ? `${name(n)} started following you` : n.kind === 'like' ? `${name(n)} ${n.ref?.includes('#') ? 'liked your comment' : 'reacted to your post'}` : n.kind === 'reply' ? `${name(n)} replied to your comment` : n.kind === 'comment' ? `${name(n)} commented on your post` : n.body ?? 'Account notice',
-        body: (n.kind === 'comment' || n.kind === 'reply') && n.body ? `“${n.body}”` : n.kind === 'like' ? (n.ref?.includes('#') ? 'Tap to see the comments.' : 'Tap to see your post.') : n.kind === 'follow' ? 'Tap to see their profile.' : n.kind === 'message' ? 'Open the conversation.' : '',
-        link: n.kind === 'message' || n.kind === 'request_accepted' ? `/messages?with=${n.actor}` : n.kind === 'request' ? '/messages?tab=requests' : n.kind === 'follow' && n.actor ? `/feed?user=${n.actor}` : (n.kind === 'like' || n.kind === 'comment' || n.kind === 'reply') && n.ref ? `/feed?open=${n.ref.split('#')[0]}` : '/feed',
+        icon: n.kind === 'like' ? 'like' as const : n.kind === 'comment' || n.kind === 'reply' ? 'comment' as const : n.kind.startsWith('follow') ? 'follow' as const : 'message' as const,
+        title: n.kind === 'message' ? `${name(n)} sent you a message` : n.kind === 'request' ? `${name(n)} wants to message you` : n.kind === 'request_accepted' ? `${name(n)} accepted your message request` : n.kind === 'follow' ? `${name(n)} started following you` : n.kind === 'follow_request' ? `${name(n)} asked to follow you` : n.kind === 'follow_accepted' ? `${name(n)} accepted your follow request` : n.kind === 'like' ? `${name(n)} ${n.ref?.includes('#') ? 'liked your comment' : 'reacted to your post'}` : n.kind === 'reply' ? `${name(n)} replied to your comment` : n.kind === 'comment' ? `${name(n)} commented on your post` : n.body ?? 'Account notice',
+        body: (n.kind === 'comment' || n.kind === 'reply') && n.body ? `“${n.body}”` : n.kind === 'like' ? (n.ref?.includes('#') ? 'Tap to see the comments.' : 'Tap to see your post.') : n.kind === 'follow_request' ? 'Tap to answer.' : n.kind.startsWith('follow') ? 'Tap to see their profile.' : n.kind === 'message' ? 'Open the conversation.' : '',
+        link: n.kind === 'message' || n.kind === 'request_accepted' ? `/messages?with=${n.actor}` : n.kind === 'request' ? '/messages?tab=requests' : n.kind === 'follow_request' ? '/people' : (n.kind === 'follow' || n.kind === 'follow_accepted') && n.actor ? `/u/${n.actor}` : (n.kind === 'like' || n.kind === 'comment' || n.kind === 'reply') && n.ref ? `/post/${n.ref.split('#')[0]}` : '/feed',
       })));
     }, () => undefined);
     void pull();
@@ -247,7 +248,7 @@ export function ReminderSettings() {
     // Without system notifications, reminders still show in the bell while the app is open.
     if (!supported) { set({ enabled: true }); return toast('Meal reminders on'); }
     const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-    if (perm !== 'granted') return toast('Notifications are blocked — allow them in your browser settings.');
+    if (perm !== 'granted') return toast(`Notifications are blocked. Allow them in your ${NATIVE ? 'phone’s' : 'browser'} settings.`);
     set({ enabled: true });
     toast('Meal reminders on');
   }
@@ -319,6 +320,7 @@ export function ReminderSettings() {
 export function useMealReminders() {
   const reminders = useStore((s) => s.settings.reminders);
   useEffect(() => {
+    if (NATIVE) return; // the phone sends them itself, even with the app closed (src/native/after.ts)
     if (!(reminders?.enabled || reminders?.workoutOn || reminders?.weighOn || reminders?.planOn) || !('Notification' in window)) return;
     const check = async () => {
       if (Notification.permission !== 'granted') return;

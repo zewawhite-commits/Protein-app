@@ -113,7 +113,7 @@ export function AllergyGuard({ className }: { className?: string }) {
   const avoid = useAvoid();
   if (!avoid.length) return null;
   return (
-    <Link to="/profile?edit=1" className={cx('flex items-start gap-2.5 rounded-2xl bg-raised px-3.5 py-2.5 text-[13px]', className)} data-testid="allergy-guard">
+    <Link to="/settings?s=you&edit=1" className={cx('flex items-start gap-2.5 rounded-2xl bg-raised px-3.5 py-2.5 text-[13px]', className)} data-testid="allergy-guard">
       <ShieldCheck size={16} className="mt-0.5 shrink-0 text-accent" />
       <span className="min-w-0"><b className="text-ink">Allergy guard on:</b> <span className="text-silver">{avoid.join(', ')}. Hidden from suggestions and plans, flagged everywhere else. Checks names and ingredients, not cross-contact: always read labels.</span></span>
     </Link>

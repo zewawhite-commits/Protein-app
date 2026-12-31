@@ -1,7 +1,7 @@
 /**
  * DELETE /api/account (x-user-token: Supabase access token)
  * Permanently deletes the signed-in account: the sign-in itself and everything linked
- * to it (log, posts, comments, groups they own, profile, usage counts).
+ * to it (log, posts, comments, messages, files, profile, usage counts).
  *
  * Phone alerts while the app is closed (_lib/alerts.ts):
  * GET /api/account?alerts=1 → { key } the app's public push key, or { key: null } while alerts aren't set up.
@@ -22,9 +22,12 @@ export async function DELETE(request: Request): Promise<Response> {
     // Stored photos: avatars sit in a folder named after the user; post photos are listed on their posts.
     const { data: avatars } = await db.storage.from('avatars').list(user.id, { limit: 1000 });
     if (avatars?.length) await db.storage.from('avatars').remove(avatars.map((f) => `${user.id}/${f.name}`));
-    const { data: posts } = await db.from('posts').select('photo_path').eq('user_id', user.id).not('photo_path', 'is', null);
-    const paths = (posts ?? []).map((r) => r.photo_path as string).filter(Boolean);
-    if (paths.length) await db.storage.from('post-photos').remove(paths);
+    const remove = async (bucket: string, paths: (string | null | undefined)[]) => { const list = [...new Set(paths.filter((x): x is string => !!x))]; for (let i = 0; i < list.length; i += 500) await db.storage.from(bucket).remove(list.slice(i, i + 500)); };
+    const { data: posts } = await db.from('posts').select('*').eq('user_id', user.id).limit(10000);
+    await remove('post-photos', (posts ?? []).flatMap((r) => [r.photo_path as string, ...((r.media ?? []) as { path?: string; thumb?: string }[]).flatMap((m) => [m.path, m.thumb])]));
+    // Files in their chats, both sent and received: the messages go with the account.
+    const { data: dms } = await db.from('direct_messages').select('attachment').or(`sender.eq.${user.id},recipient.eq.${user.id}`).not('attachment', 'is', null).limit(10000);
+    await remove('dm-files', (dms ?? []).map((r) => (r.attachment as { path?: string } | null)?.path));
     // Everything else references auth.users with ON DELETE CASCADE.
     const { error } = await db.auth.admin.deleteUser(user.id);
     if (error) return json({ error: error.message }, 500);

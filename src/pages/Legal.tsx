@@ -37,7 +37,7 @@ function Page({ title, children }: { title: string; children: React.ReactNode })
 }
 
 const H = ({ children }: { children: React.ReactNode }) => <h2 className="pt-2 text-[17px] font-bold text-ink">{children}</h2>;
-const contact = SUPPORT_EMAIL ? <a className="font-semibold text-accent" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> : 'the support contact in the app (Profile → Contact support)';
+const contact = SUPPORT_EMAIL ? <a className="font-semibold text-accent" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> : 'the support contact in the app (Settings → Contact support)';
 const money = (id: string) => `$${USD_PRICES[id].toFixed(2)}`;
 
 function WhoWeAre() {
@@ -62,7 +62,9 @@ export function Privacy() {
         <li><b>Account:</b> if you sign in, your email address and, with Google, your name and profile picture. With Apple you can hide your email; Apple then gives us a private address that forwards to you.</li>
         <li><b>Photos:</b> meal photos you scan and progress photos. They’re stored on your phone, not on our servers, unless you post one to the feed. Before a photo is stored or sent anywhere, the app re-saves it, which removes hidden details such as the location it was taken.</li>
         <li><b>Community:</b> posts, comments, reactions, your username and profile photo, who you follow, and direct messages (including photos or files you send in them). Posts are visible according to your privacy settings; direct messages are visible only to the people in that conversation.</li>
-        <li><b>Phone alerts:</b> only if you switch them on, the address your browser gives us to reach this phone. It’s deleted when you switch them off or sign out. Alerts say who and what kind (“Ama sent you a message”), never what the message says.</li>
+        <li><b>Phone alerts:</b> only if you switch them on, the address your phone or browser gives us to reach it. It’s deleted when you switch them off or sign out. Alerts say who and what kind (“Ama sent you a message”), never what the message says.</li>
+        <li><b>Apple Health and Health Connect:</b> only in the phone app and only if you switch it on, we read your daily steps, walking distance and active calories to fill in your activity. They’re saved with your diary like steps you type in. We never write to your health app, and never use this for advertising or give it to anyone else. Switch it off under Steps & movement, or in your phone’s settings.</li>
+        <li><b>Camera and microphone:</b> only while you’re taking a food photo, scanning a barcode or speaking. Speech is turned into words by your phone’s or browser’s own speech service; we don’t record it.</li>
         <li><b>Safety:</b> people you block or restrict, and reports you make or that are made about content you posted, so we can review them and keep the community safe. The person you report is not told who reported them.</li>
         <li><b>Payments:</b> handled by Paystack. We receive your plan, payment status, and the card brand and last four digits — never your full card number.</li>
         <li><b>Usage counts:</b> how many AI features you used this month, to apply plan limits.</li>
@@ -88,7 +90,7 @@ export function Privacy() {
       <p>Food, weight and body details can be health information. We use it only to provide the app to you, and we never share it for advertising. {APP_NAME} gives general guidance, not medical advice.</p>
 
       <H>Your rights</H>
-      <p>You can see, export and delete your data at any time: Profile → Export backup, and Profile → Delete account, which removes your account and everything linked to it. You can also contact {contact}. Depending on where you live, data-protection law may also give you the right to correct your data, object to or restrict how it’s used, and complain to your local data-protection authority.</p>
+      <p>You can see, export and delete your data at any time: Settings → Your data, and Settings → Account, which removes your account and everything linked to it. You can also contact {contact}. Depending on where you live, data-protection law may also give you the right to correct your data, object to or restrict how it’s used, and complain to your local data-protection authority.</p>
 
       <H>How long we keep it</H>
       <p>Photos you scan or attach to the coach are sent to our AI provider to get the answer and are not stored on our servers. Photos you post or send in a message are deleted when you delete that post or message, and all of them are deleted with your account. Storage for posts and messages is private: a photo can only be opened by people allowed to see it, through short-lived links.</p>
@@ -160,7 +162,7 @@ export function Terms() {
       <p>{APP_NAME}, its design and software belong to {BUSINESS}. We give you a personal, non-transferable right to use it. Food data from public databases remains subject to its sources’ terms.</p>
 
       <H>Ending your use</H>
-      <p>You can stop using {APP_NAME} and delete your account at any time (Profile → Delete account). Deleting your account doesn’t cancel a paid plan billed by Paystack — cancel that first (see our Cancellation & Refund Policy).</p>
+      <p>You can stop using {APP_NAME} and delete your account at any time (Settings → Account). Deleting your account doesn’t cancel a paid plan billed by Paystack — cancel that first (see our Cancellation & Refund Policy).</p>
 
       <H>Availability and liability</H>
       <p>We work to keep {APP_NAME} running but can’t promise it will always be available or error-free, and features may change. We provide it “as is”. To the extent the law allows, we aren’t liable for indirect or consequential losses, or for decisions you make based on the app, and our total liability is limited to the amount you paid us in the 12 months before the claim. Nothing in these terms limits rights you have by law as a consumer.</p>
@@ -184,7 +186,7 @@ export function Refunds() {
 
       <H>Cancelling</H>
       <ul className="list-disc space-y-2 pl-5">
-        <li>You can cancel at any time: open {APP_NAME} → Profile → Subscription → Manage, change or cancel. This opens Paystack’s page for your subscription. You can also email {contact} and we’ll cancel it for you.</li>
+        <li>You can cancel at any time: open {APP_NAME} → Settings → Subscription → Manage, change or cancel. This opens Paystack’s page for your subscription. You can also email {contact} and we’ll cancel it for you.</li>
         <li>When you cancel, you won’t be charged again. You keep Plus until the end of the month or year you’ve already paid for, then your account moves to the Free plan.</li>
         <li>Your food log, history and settings stay yours on Free; nothing is deleted when a plan ends.</li>
         <li>Deleting your account doesn’t cancel a subscription by itself, so please cancel first.</li>

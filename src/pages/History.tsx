@@ -393,7 +393,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
       )}
 
       {selecting && (
-        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-30 px-4" data-testid="select-bar">
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+7.25rem)] z-30 px-4" data-testid="select-bar">
           <div className="mx-auto flex max-w-lg items-center gap-2 rounded-full bg-surface p-2 pl-4" style={{ boxShadow: 'var(--shadow)' }}>
             <span className="flex-1 text-[14px] font-semibold">{picked.length} selected</span>
             <button disabled={!picked.length} onClick={() => setTarget({ kind: 'copy', list: pickedList })} className="chip !h-9 text-[13px] disabled:opacity-40" data-testid="select-copy"><Copy size={14} /> Copy</button>

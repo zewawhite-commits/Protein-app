@@ -20,7 +20,7 @@ describe('phone alerts', () => {
   });
   it('says who and what, never the message itself', () => {
     expect(wording('message', 'Ama', 'u1', '55')).toEqual({ title: 'Ama sent you a message', link: '/messages?with=u1' });
-    expect(wording('reply', 'Ama', 'u1', 'p9#c3')?.link).toBe('/feed?post=p9');
+    expect(wording('reply', 'Ama', 'u1', 'p9#c3')?.link).toBe('/post/p9');
     expect(wording('security', 'Ama', 'u1', null)).toBeNull();
   });
   it('sends each notice to that person’s phones only, and forgets phones that are gone', async () => {

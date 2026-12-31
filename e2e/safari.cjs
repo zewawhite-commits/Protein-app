@@ -21,7 +21,7 @@ const call = async (method, path, body) => { const r = await fetch(`http://127.0
     const seen = new Map();
     for (const u of PAGES) {
       await go(u); await run("window.__e = []; addEventListener('error', (e) => __e.push(e.message)); addEventListener('unhandledrejection', (e) => __e.push(String(e.reason)));"); await wait(1100);
-      const r = await run("return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, w: innerWidth, text: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 300), errs: __e, path: location.pathname, nan: /NaN|undefined|\\[object/.test(document.body.innerText) };");
+      const r = await run("return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, w: innerWidth, text: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 300), errs: window.__e ?? ['the page reloaded itself'], path: location.pathname, nan: /NaN|undefined|\\[object/.test(document.body.innerText) };");
       if (SHOT) fs.writeFileSync(`${SHOT}/safari${u.replace(/\W/g, '_')}.png`, Buffer.from(await call('GET', `${s}/screenshot`), 'base64'));
       const same = seen.get(r.text); seen.set(r.text, u);
       ok(r.over <= 1 && r.text.length > 20 && !r.errs.length && !same && !r.nan && r.path === u.split('?')[0], `${u} (${r.w}px) ${r.over > 1 ? `too wide by ${r.over}` : ''}${same ? ` same as ${same}` : ''}${r.nan ? ' NaN shown' : ''} ${r.errs.slice(0, 2).join(' | ')} ${r.path !== u.split('?')[0] ? r.path : ''}`);

@@ -1,3 +1,4 @@
+import { NATIVE } from '@/lib/web';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchUsage, type Usage } from '@/lib/premium';
@@ -35,7 +36,7 @@ export function UsageCard() {
         })}
       </div>
       {u.tier !== 'pro' && !u.admin && (
-        <Link to="/premium" className="btn-primary mt-4 w-full">Get more with Plus — $8.99/month</Link>
+        <Link to="/premium" className="btn-primary mt-4 w-full">{NATIVE ? 'See what Plus adds' : 'Get more with Plus — $8.99/month'}</Link>
       )}
     </div>
   );

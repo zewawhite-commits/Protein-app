@@ -9,7 +9,7 @@ import { haptic, toast } from './fx';
 type RowFn = (p: { icon: ReactNode; label: string; chevron?: boolean; children?: ReactNode }) => ReactElement;
 
 /**
- * Profile → Your data → Import from another app. Reads a CSV export (MyFitnessPal, Cronometer, Lose It!…),
+ * Settings → Your data → Import from another app. Reads a CSV export (MyFitnessPal, Cronometer, Lose It!…),
  * shows what it found, and adds each row as a diary entry with exactly the file's numbers.
  */
 export function ImportHistoryRow({ Row }: { Row: RowFn }) {

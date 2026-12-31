@@ -1,3 +1,6 @@
+import { healthAdapter } from '@/lib/activity';
+import { healthOn, healthStart, healthStop } from '@/lib/healthSync';
+import { NATIVE } from '@/lib/web';
 import { useEffect, useMemo, useState } from 'react';
 import { Flame, Footprints, Route, Target, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
@@ -51,6 +54,31 @@ export function MovementCard({ date }: { date: string }) {
   );
 }
 
+/** Phone app only: fill steps in from Apple Health or Health Connect. */
+function AutoSteps() {
+  const [on, setOn] = useState(healthOn);
+  const [busy, setBusy] = useState(false);
+  const name = healthAdapter?.name ?? 'Health';
+  const flip = async () => {
+    haptic();
+    if (on) { healthStop(); setOn(false); return; }
+    setBusy(true);
+    try {
+      const r = await healthStart();
+      if (r === 'on') { setOn(true); toast('Steps will fill in by themselves'); }
+      else toast(r === 'missing' ? `${name} isn’t on this phone` : `Allow steps in ${name} to switch this on`);
+    } catch { toast(`Couldn’t reach ${name}. Try again.`); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-5 flex items-center gap-3" data-testid="auto-steps">
+      <div className="min-w-0 flex-1"><p className="text-[15px] font-semibold">Fill in automatically</p><p className="text-sm text-silver">Steps, distance and active calories from {name}. We only read them.</p></div>
+      <button onClick={() => void flip()} disabled={busy} role="switch" aria-checked={on} aria-label={`Steps from ${name}`} className={cx('relative h-8 w-14 shrink-0 rounded-full transition', on ? 'bg-accent' : 'bg-line', busy && 'opacity-60')}>
+        <span className={cx('absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all', on ? 'left-7' : 'left-1')} />
+      </button>
+    </div>
+  );
+}
+
 export function StepsSheet({ date, open, onClose }: { date: string; open: boolean; onClose: () => void }) {
   const day = useStore((s) => s.steps?.[date]);
   const save = useStore((s) => s.setSteps);
@@ -95,7 +123,7 @@ export function StepsSheet({ date, open, onClose }: { date: string; open: boolea
       </div>
       <button onClick={submit} disabled={!steps} className="btn-primary mt-5 w-full">Save</button>
       {day && <button onClick={() => { save(date, null); toast('Steps removed'); onClose(); }} className="btn-ghost mt-2 w-full"><Trash2 size={15} /> Remove this day’s steps</button>}
-      <p className="mt-4 rounded-2xl bg-raised px-4 py-3 text-[13px] leading-relaxed text-silver">Automatic syncing with Apple Health and Google Health Connect comes with the Nutivili phone apps. A web browser can’t read those, so on the web you enter steps here.</p>
+      {NATIVE ? <AutoSteps /> : <p className="mt-4 rounded-2xl bg-raised px-4 py-3 text-[13px] leading-relaxed text-silver">Automatic syncing with Apple Health and Google Health Connect comes with the Nutivili phone apps. A web browser can’t read those, so on the web you enter steps here.</p>}
     </Sheet>
   );
 }

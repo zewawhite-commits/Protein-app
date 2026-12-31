@@ -7,6 +7,7 @@ import { useStore } from '@/store/useStore';
 import { aiHeaders, fetchUsage, isPremiumActive } from './premium';
 import { useSession } from './account';
 import { toast } from '@/components/fx';
+import { webOrigin } from './web';
 
 const KEY = 'provora-invite';
 const DAY = 864e5;
@@ -41,7 +42,7 @@ export function inviteCode(userId: string): string {
   const bytes = String.fromCharCode(...hex.match(/../g)!.map((h) => parseInt(h, 16)));
   return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-export const inviteLink = (userId: string) => `${location.origin}/?ref=${inviteCode(userId)}`;
+export const inviteLink = (userId: string) => `${webOrigin()}/?ref=${inviteCode(userId)}`;
 
 export const daysLeft = (until: number) => Math.max(0, Math.ceil((until - Date.now()) / DAY));
 

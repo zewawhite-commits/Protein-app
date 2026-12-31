@@ -7,9 +7,10 @@
  * per user. Last write wins, decided by `updated_at`.
  */
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { exportData, useStore } from '@/store/useStore';
 import { fingerprint, mergeSnapshots, type SyncSnapshot } from './sync';
+import { APP_RETURN, NATIVE, openPage, webOrigin } from './web';
 export { toE164 } from './dialCodes';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -41,10 +42,43 @@ if (typeof window !== 'undefined') {
 }
 
 /** Where to land after an email/Google sign-in: the page you were on. */
-const returnUrl = () => `${window.location.origin}${window.location.pathname}${window.location.search}`;
+const returnUrl = () => `${webOrigin()}${window.location.pathname}${window.location.search}`;
+
+/**
+ * Google and Apple refuse to sign people in inside another app's window. So the phone app opens the phone's own
+ * browser, which hands back a one-time code. The code only works together with a secret kept on this phone, so another
+ * app that caught it couldn't use it. This second client holds that secret; the session itself lives in `supabase`.
+ */
+let handoff: SupabaseClient | null = null;
+const oauth = () => (handoff ??= createClient(url!, anon!, { auth: { flowType: 'pkce', storageKey: 'nutivili-handoff', persistSession: true, autoRefreshToken: false, detectSessionInUrl: false } }));
+async function throughBrowser(provider: 'google' | 'apple', link = false) {
+  const options = { redirectTo: APP_RETURN, skipBrowserRedirect: true };
+  if (link) {
+    const { data } = await supabase!.auth.getSession();
+    if (!data.session) throw new Error('Sign in first.');
+    await oauth().auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
+  }
+  const { data, error } = link ? await oauth().auth.linkIdentity({ provider, options }) : await oauth().auth.signInWithOAuth({ provider, options });
+  if (error) throw error;
+  if (data?.url) await openPage(data.url);
+}
+/** The phone's browser came back to the app. Returns what to tell the person if it didn't work. */
+export async function finishSignIn(back: { code?: string; error?: string }): Promise<string | null> {
+  if (!supabase) return null;
+  if (!back.code) return returnError(back.error ?? '') ?? 'Sign-in didn’t finish. Please try again, or use an email code.';
+  const { data, error } = await oauth().auth.exchangeCodeForSession(back.code);
+  const s = data?.session;
+  if (error || !s) return 'Sign-in didn’t finish. Please try again, or use an email code.';
+  const { error: failed } = await supabase.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
+  // Only one copy of the session is kept.
+  try { localStorage.removeItem('nutivili-handoff'); localStorage.removeItem('nutivili-handoff-user'); } catch { /* storage blocked */ }
+  handoff = null;
+  return failed ? friendly(failed.message) : null;
+}
 
 export async function signInWithGoogle() {
   if (!supabase) return;
+  if (NATIVE) return throughBrowser('google').catch((e: Error) => { throw new Error(friendly(e.message)); });
   const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnUrl() } });
   if (error) throw new Error(friendly(error.message));
 }
@@ -52,6 +86,7 @@ export async function signInWithGoogle() {
 /** Apple's own sign-in page. People can hide their real email there; Apple then passes our emails on. */
 export async function signInWithApple() {
   if (!supabase) return;
+  if (NATIVE) return throughBrowser('apple').catch((e: Error) => { throw new Error(friendly(e.message)); });
   const { error } = await supabase.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: returnUrl() } });
   if (error) throw new Error(friendly(error.message));
 }
@@ -88,13 +123,13 @@ export function returnError(href: string): string | null {
 }
 
 /**
- * Adds Google as a second way into the account they're signed in to (Profile → Account).
+ * Adds Google as a second way into the account they're signed in to (Settings → Account).
  * Google and email codes for the same address already open the same account; this is for a different Google address.
  * Needs "Manual linking" switched on in Supabase (Authentication → Sign In / Providers).
  */
 export async function linkGoogle() {
   if (!supabase) return;
-  const { error } = await supabase.auth.linkIdentity({ provider: 'google', options: { redirectTo: returnUrl() } });
+  const { error } = NATIVE ? await throughBrowser('google', true).then(() => ({ error: null }), (e: Error) => ({ error: e })) : await supabase.auth.linkIdentity({ provider: 'google', options: { redirectTo: returnUrl() } });
   if (error) throw new Error(/manual linking|not enabled|disabled/i.test(error.message) ? 'Linking another sign-in isn’t switched on yet. Please try again later.' : friendly(error.message));
 }
 
@@ -162,16 +197,20 @@ export async function signOut() {
   }
 }
 
-export function useSession(): Session | null | undefined {
-  const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null);
-  useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
-  }, []);
-  return session;
+// One answer to "who is signed in?" for the whole app. undefined = still finding out.
+let signedIn: Session | null | undefined = supabase ? undefined : null, listening = false;
+const watchers = new Set<() => void>();
+function watchSession(cb: () => void) {
+  watchers.add(cb);
+  if (supabase && !listening) {
+    listening = true;
+    const now = (s: Session | null) => { if (s === signedIn) return; signedIn = s; watchers.forEach((w) => w()); };
+    void supabase.auth.getSession().then(({ data }) => { if (signedIn === undefined) now(data.session); });
+    supabase.auth.onAuthStateChange((_e, s) => now(s));
+  }
+  return () => { watchers.delete(cb); };
 }
+export function useSession(): Session | null | undefined { return useSyncExternalStore(watchSession, () => signedIn); }
 
 /** The sign-in token for API calls, refreshed first if it has expired or is about to (e.g. after the phone slept),
  * so signed-in people are never asked to sign in again. */
@@ -344,7 +383,7 @@ export function useCloudSync() {
 /** Starts an email change: Supabase emails a confirmation to the new address. */
 export async function changeEmail(email: string) {
   if (!supabase) return;
-  const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo: `${window.location.origin}/settings` });
+  const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo: `${webOrigin()}/settings` });
   if (error) throw error;
 }
 

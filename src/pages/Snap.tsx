@@ -1,3 +1,4 @@
+import { NATIVE } from '@/lib/web';
 import type { RecognitionResult } from '@/lib/recognition';
 import { plainError } from '@/lib/plainError';
 import { asRecognition, gramsFor, lastAmount, parseSaid } from '@/lib/describe';
@@ -617,7 +618,7 @@ export default function Snap() {
           <p className="flex items-center gap-2 text-[17px] font-bold"><ScanLine size={18} className="text-accent" /> You’re out of AI scans</p>
           <p className="mt-2 text-sm leading-relaxed text-silver">{error || 'More AI scans come with Plus.'} Picking the food yourself is always free.</p>
           <div className="mt-4 grid gap-2">
-            <Link to="/premium" className="btn-primary"><Crown size={17} /> Upgrade to Plus — $8.99/month</Link>
+            <Link to="/premium" className="btn-primary"><Crown size={17} /> {NATIVE ? 'See what Plus adds' : 'Upgrade to Plus — $8.99/month'}</Link>
             <Link to={manualUrl()} className="btn-ghost">Pick food manually</Link>
           </div>
         </div>
@@ -1250,7 +1251,7 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
     const k = r.grams / 100;
     return { kcal: a.kcal + (r.food.per100.kcal ?? 0) * k, protein: a.protein + r.food.per100.protein * k, carbs: a.carbs + (r.food.per100.carbs ?? 0) * k, fat: a.fat + (r.food.per100.fat ?? 0) * k };
   }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
-  // The person's own nutrients (Profile → Nutrients I track) for the whole plate; unknown when a food has no value.
+  // The person's own nutrients (Settings → Nutrients I track) for the whole plate; unknown when a food has no value.
   const priority = usePriorityNutrients();
   const mineExtra = Object.fromEntries(EXTRA_KEYS.map((k) => {
     let sum = 0, gap = false;

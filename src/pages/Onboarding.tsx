@@ -1,3 +1,4 @@
+import { NATIVE } from '@/lib/web';
 import { AvoidPicker } from '@/components/Allergy';
 import { PickField } from '@/components/PickField';
 import { FREE_SHORT, PLUS_SHORT } from '@/lib/plans';
@@ -152,12 +153,12 @@ export default function Onboarding() {
   const [direction, setDirection] = useSaved<'lose' | 'gain' | 'maintain' | undefined>('direction', undefined);
   const wantsChange = direction ? direction !== 'maintain' : goals.includes('fatloss') || goals.includes('muscle');
   const mayBePregnant = sex === 'female' && !(ageNum > 55);
-  // One question on each screen, in four parts. Training type, challenges and reminders can be set later in Profile.
+  // One question on each screen, in four parts. Training type, challenges and reminders can be set later in Settings.
   const parts: string[][] = [
     ['buddy', 'goals', 'aim', 'obstacles'],
     ['name', 'sex', 'age', ...(mayBePregnant ? ['pregnant'] : []), 'height', 'weight', 'direction', ...(wantsChange ? ['goalweight'] : []), 'activity'],
     ['diet', 'prefs', 'country', 'cuisines', 'avoid'],
-    ['terms', 'building', 'plan', 'plate', ...(accountsEnabled ? ['tryfree'] : []), 'choose'],
+    ['terms', 'building', 'plan', 'plate', ...(accountsEnabled ? ['tryfree'] : []), ...(NATIVE ? [] : ['choose'])],
   ];
   const flow = ['welcome', ...parts.flat()];
   // Signed out and not waiting for a code: start from the welcome screen.
@@ -393,7 +394,7 @@ export default function Onboarding() {
               <p className="mt-4 font-bold text-ink">Estimates can be wrong</p>
               <p className="mt-1">Nutrition values come from official food tables, product labels and standard recipes. Photo scans, voice logging and the coach use AI and give estimates that can be wrong. Check amounts and correct anything that looks off. You use the app at your own risk.</p>
               <p className="mt-4 font-bold text-ink">Your data</p>
-              <p className="mt-1">Your food diary, weight and workouts are yours. They are saved on this phone and, when you have an account, in your private cloud copy. We never sell them. You can download everything (CSV or JSON) or delete your account at any time in Profile. Photos you scan are sent to our AI provider only to recognise the food.</p>
+              <p className="mt-1">Your food diary, weight and workouts are yours. They are saved on this phone and, when you have an account, in your private cloud copy. We never sell them. You can download everything (CSV or JSON) or delete your account at any time in Settings. Photos you scan are sent to our AI provider only to recognise the food.</p>
               <p className="mt-4 font-bold text-ink">Plans</p>
               <p className="mt-1">Free stays free. Plus costs $8.99 a month and you can cancel any time.</p>
               <p className="mt-4">Full documents: <a href="/terms" target="_blank" className="font-semibold text-accent underline">Terms of Service</a> · <a href="/privacy" target="_blank" className="font-semibold text-accent underline">Privacy Policy</a></p>

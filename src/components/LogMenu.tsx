@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowUp, BarChart3, Barcode, Camera, CalendarPlus, Bookmark, Droplet, Mic, ChefHat, Dumbbell, PenLine, Search, Trash2, BookOpen, Layers, CalendarDays, ShoppingCart, CalendarHeart, ScanText, Timer } from 'lucide-react';
+import { ArrowDown, ArrowUp, BarChart3, Barcode, Camera, CalendarPlus, Bookmark, Droplet, Mic, ChefHat, Dumbbell, PenLine, Search, Trash2, BookOpen, Layers, CalendarDays, ShoppingCart, CalendarHeart, ScanText, SquarePen, Timer } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { todayKey } from '@/lib/dates';
 import { EXERCISES, HAS_DISTANCE, HAS_STEPS, burnedKcal, parseExercise, type ExerciseType, type Intensity, type SaidExercise } from '@/lib/exercise';
@@ -32,12 +32,13 @@ export function LogMenu({ open, onClose, date }: { open: boolean; onClose: () =>
     { id: 'saved', icon: Bookmark, label: 'Saved meals', sub: 'Log in one tap', to: and('/add', 'tab=saved') },
     { id: 'workout', icon: Dumbbell, label: 'Log workout', sub: 'Start, follow or record', run: () => { haptic(); onClose(); setPick(true); } },
     { id: 'week', icon: CalendarDays, label: 'Week Plan', sub: 'Plan and organise meals', to: '/coach?view=plan&sub=week' },
+    { id: 'post', icon: SquarePen, label: 'Create a post', sub: 'Share it with the community', to: '/post/new' },
     { id: 'grocery', icon: ShoppingCart, label: 'Grocery list', sub: 'Make, save and shop your lists', to: '/grocery' },
     { id: 'voice', icon: Mic, label: 'Say what you ate', sub: 'Speak, check, log', to: and('/add', 'voice=1') },
     { id: 'label', icon: ScanText, label: 'Scan a food label', sub: 'Nutrition facts on the pack', to: and('/snap', 'mode=label') },
     { id: 'water', icon: Droplet, label: 'Log water', sub: 'Glass or bottle', to: '/?water=1' },
     { id: 'fast', icon: Timer, label: 'Fasting timer', sub: 'Start or end a fast', to: '/insights?fast=1' },
-    // Only for women who switched the period tracker on (Profile → Wellness).
+    // Only for women who switched the period tracker on (Settings → Wellness).
     ...(canPeriod ? [{ id: 'period', icon: CalendarHeart, label: 'Log period', sub: 'Dates, flow, symptoms', to: '/wellness/cycle?log=1' }] : []),
   ];
   const EXTRAS = ['voice', 'water'];

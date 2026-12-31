@@ -258,7 +258,7 @@ function Chat({ header }: { header: HTMLElement | null }) {
     let last = '';
     r.onresult = (e) => { last = Array.from(e.results).map((x) => x[0].transcript).join(' ').trim(); setText(last); };
     r.onend = () => { setListening(false); rec.current = null; if (last) { spokeLast.current = true; void sendRef.current(last); } };
-    r.onerror = (e) => { setListening(false); if (!auto && e?.error === 'not-allowed') toast('Microphone access is off — allow it in your browser settings.'); };
+    r.onerror = (e) => { setListening(false); if (!auto && e?.error === 'not-allowed') toast('Microphone access is off — allow it in your phone or browser settings.'); };
     rec.current = r;
     setListening(true);
     haptic();

@@ -42,10 +42,12 @@ export function wording(kind: string, who: string, actor: string, ref: string | 
     case 'message': return { title: `${who} sent you a message`, link: `/messages?with=${actor}` };
     case 'request': return { title: `${who} wants to message you`, link: '/messages?tab=requests' };
     case 'request_accepted': return { title: `${who} accepted your message request`, link: `/messages?with=${actor}` };
-    case 'follow': return { title: `${who} started following you`, link: `/feed?user=${actor}` };
-    case 'comment': return { title: `${who} commented on your post`, link: post ? `/feed?post=${post}` : '/feed' };
-    case 'reply': return { title: `${who} replied to your comment`, link: post ? `/feed?post=${post}` : '/feed' };
-    case 'like': return { title: `${who} liked what you shared`, link: post ? `/feed?post=${post}` : '/feed' };
+    case 'follow': return { title: `${who} started following you`, link: `/u/${actor}` };
+    case 'follow_request': return { title: `${who} asked to follow you`, link: '/people' };
+    case 'follow_accepted': return { title: `${who} accepted your follow request`, link: `/u/${actor}` };
+    case 'comment': return { title: `${who} commented on your post`, link: post ? `/post/${post}` : '/feed' };
+    case 'reply': return { title: `${who} replied to your comment`, link: post ? `/post/${post}` : '/feed' };
+    case 'like': return { title: `${who} liked what you shared`, link: post ? `/post/${post}` : '/feed' };
     default: return null;
   }
 }

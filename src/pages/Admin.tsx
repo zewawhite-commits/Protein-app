@@ -31,14 +31,14 @@ export default function Admin() {
 
   const [owner, setOwner] = useState<boolean | null>(null);
   useEffect(() => { void fetchUsage().then((u) => setOwner(!!u?.admin)).catch(() => setOwner(false)); }, []);
-  if (!admin || owner === false) return <Navigate to="/profile" replace />;
+  if (!admin || owner === false) return <Navigate to="/settings" replace />;
   if (owner === null) return null;
 
   return (
     <div className="animate-fade-up">
       <header className="pt-safe pb-5">
         <div className="flex items-center gap-3">
-          <BackButton to="/profile" />
+          <BackButton to="/settings" />
           <div>
             <p className="eyebrow">Admin</p>
             <h1 className="text-[28px] font-semibold tracking-tight">Nutrition records</h1>

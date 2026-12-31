@@ -5,18 +5,20 @@
  */
 import { tellThem } from './phoneAlerts';
 import { supabase } from './account';
+import type { PostKind } from './postKinds';
 
 export const REACTIONS = ['🔥', '💪', '👏', '😋', '❤️'] as const;
 export type Reaction = (typeof REACTIONS)[number];
 
-export interface Group { id: string; name: string; invite_code: string; created_by: string; created_at: string; is_public?: boolean; description?: string | null }
-export interface PublicGroup { id: string; name: string; description: string | null; members: number; joined: boolean }
 export interface PublicProfile { display_name: string; avatar: string; streak: number; username?: string | null; photoUrl?: string }
-export interface Member extends PublicProfile { user_id: string; role: 'owner' | 'member' }
 export interface Post {
   id: string; group_id: string; user_id: string; title: string; caption: string | null; meal: string | null;
   kcal: number | null; protein: number | null; carbs: number | null; fat: number | null;
   photo_path: string | null; created_at: string;
+  /** After supabase/social-v1.sql: type, photos/videos/voice, topics, when it was edited. */
+  kind?: PostKind | null; media?: Media[] | null; tags?: string[] | null; edited_at?: string | null;
+  /** Up to three people who liked it (never the whole list). */
+  likers?: { user_id: string; display_name: string; avatar: string; photoUrl?: string }[];
   /** A recipe attached to the post (after supabase/recipes-messages.sql has been run). */
   recipe?: SharedRecipe | null;
   author?: PublicProfile;
@@ -24,6 +26,8 @@ export interface Post {
   reactions: { emoji: Reaction; user_id: string }[];
   commentCount: number;
 }
+/** One file on a post. `path`/`thumb` live in the private post-photos bucket; `url`/`thumbUrl` are short-lived links. */
+export interface Media { path: string; type: 'image' | 'video' | 'audio'; thumb?: string; seconds?: number; label?: string; url?: string; thumbUrl?: string }
 /** A recipe as shared with others: per-100 g values from the sharer's food database. */
 export interface SharedRecipe { name: string; servings: number; cookedGrams: number; steps?: string[]; ingredients: { name: string; grams: number; per100: Record<string, number | null> }[]; per100: Record<string, number | null>; by?: string }
 export interface Comment {
@@ -54,14 +58,112 @@ export async function upsertMyProfile(p: Partial<{ display_name: string; avatar:
   fail(error);
 }
 
-export interface MyProfile { display_name: string; avatar: string; username: string | null; photoUrl?: string; photo_path: string | null }
+export interface MyProfile { display_name: string; avatar: string; username: string | null; photoUrl?: string; photo_path: string | null; bio?: string | null; interests?: string[] | null }
+/** Someone's profile page. The activity figures are 0 when they've switched them off. */
+export interface FullProfile extends MyProfile { user_id: string; streak: number; longest_streak?: number; active_days?: number; last_active?: string | null; is_private?: boolean }
+
+let rich: Promise<boolean> | null = null;
+/** Has supabase/social-v1.sql been run? Without it the app keeps to photo posts and exact username search. */
+export function richPosts(): Promise<boolean> {
+  return (rich ??= (async () => {
+    const { error } = await db().from('posts').select('kind, media').limit(1);
+    if (error) rich = null; // ask again next time
+    return !error;
+  })().catch(() => { rich = null; return false; }));
+}
 
 export async function myProfile(): Promise<MyProfile | null> {
   const uid = await myUserId();
   if (!uid) return null;
-  const { data, error } = await db().from('profiles_public').select('display_name, avatar, username, photo_path').eq('user_id', uid).maybeSingle();
+  return personById(uid);
+}
+
+export async function personById(id: string): Promise<FullProfile | null> {
+  const { data, error } = await db().from('profiles_public').select('*').eq('user_id', id).maybeSingle();
   fail(error);
-  return data ? { ...data, photoUrl: avatarUrl(data.photo_path) } as MyProfile : null;
+  if (!data) return null;
+  // The activity row only comes back when this person may see it.
+  const [priv, act] = (await richPosts()) ? await Promise.all([db().rpc('is_private_profile', { u: id }), db().from('profile_activity').select('streak, longest_streak, active_days, last_active').eq('user_id', id).maybeSingle()]) : [{ data: false }, { data: null }];
+  return { ...data, ...(act.data ?? {}), photoUrl: avatarUrl(data.photo_path), is_private: priv.data === true } as FullProfile;
+}
+/** A profile page address holds a @username, or an id for someone who hasn't picked one. */
+export async function person(key: string): Promise<FullProfile | null> {
+  if (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(key)) return personById(key);
+  const u = await findUser(key);
+  return u ? personById(u.user_id) : null;
+}
+export const personLink = (p: { user_id?: string; username?: string | null }, id = p.user_id) => `/u/${p.username || id}`;
+
+/** Save the profile text. Bio and interests are left out until the database has a place for them. */
+export async function saveMyProfile(p: { display_name: string; username: string; bio: string; interests: string[] }) {
+  const more = (await richPosts()) ? { bio: p.bio.trim().slice(0, 160) || null, interests: p.interests.slice(0, 6) } : {};
+  await upsertMyProfile({ display_name: p.display_name.trim().slice(0, 40) || 'Member', username: p.username, ...more } as Parameters<typeof upsertMyProfile>[0]);
+}
+/** Keep my activity figures true. Who may see them is decided by the database (Privacy → My streak and activity). */
+export async function saveActivity(a: { current: number; longest: number; total: number; last: string | null }) {
+  const uid = await myUserId();
+  if (!uid) return;
+  const at = new Date().toISOString();
+  const { error } = (await richPosts())
+    ? await db().from('profile_activity').upsert({ user_id: uid, streak: a.current, longest_streak: a.longest, active_days: a.total, last_active: a.last, updated_at: at })
+    : await db().from('profiles_public').update({ streak: a.current, updated_at: at }).eq('user_id', uid);
+  fail(error);
+}
+
+export interface Found extends PublicProfile { user_id: string; bio?: string | null; interests?: string[] | null; is_private?: boolean }
+/** People by name or @username; with nothing typed, people to discover. */
+export async function findPeople(q = ''): Promise<Found[]> {
+  const { data, error } = await db().rpc('find_people', { q, lim: 40 });
+  if (!error) return ((data ?? []) as (Found & { photo_path: string | null })[]).map((p) => ({ ...p, streak: 0, photoUrl: avatarUrl(p.photo_path) }));
+  // Before the database update: names and usernames with those letters, or people who posted lately.
+  const me = await myUserId(), term = q.trim().replace(/^@/, '').replace(/[%_,()\\"*]/g, (c) => (c === '_' ? '\\_' : ' ')).trim().slice(0, 60);
+  const { data: found, error: bad } = term.length >= 2 ? await db().from('profiles_public').select('user_id').not('username', 'is', null).or(`display_name.ilike.*${term}*,username.ilike.*${term}*`).limit(40)
+    : await db().from('posts').select('user_id').eq('group_id', COMMUNITY_ID).order('created_at', { ascending: false }).limit(100);
+  fail(bad);
+  return [...await profilesFor(((found ?? []) as { user_id: string }[]).map((r) => r.user_id).filter((id) => id !== me))].map(([user_id, p]) => ({ user_id, ...p }));
+}
+
+/** Posts that mention the words. */
+export async function findPosts(q: string): Promise<Post[]> {
+  const term = q.trim().replace(/[%_,()\\"*]/g, ' ').trim().slice(0, 60);
+  if (term.length < 2) return [];
+  const { data, error } = await db().from('posts').select('*').eq('group_id', COMMUNITY_ID).or(`title.ilike.*${term}*,caption.ilike.*${term}*`).order('created_at', { ascending: false }).limit(30);
+  fail(error);
+  return withDetails((data ?? []) as Post[]);
+}
+
+export type FeedTab = 'foryou' | 'following' | 'journeys' | 'meals' | 'tips' | 'questions';
+export const PAGE = 20;
+/** One page of the community feed. `before` is the date of the oldest post already shown. */
+export async function feedPage(tab: FeedTab, before?: string): Promise<Post[]> {
+  let q = db().from('posts').select('*').eq('group_id', COMMUNITY_ID);
+  if (tab === 'following') { const ids = [...await following()]; if (!ids.length) return []; q = q.in('user_id', ids.slice(0, 300)); }
+  else if (tab !== 'foryou') {
+    const ready = await richPosts();
+    if (tab === 'meals') q = ready ? q.or('kind.eq.meal,and(kind.is.null,meal.not.is.null)') : q.not('meal', 'is', null);
+    else if (!ready) return [];
+    else q = q.eq('kind', tab === 'journeys' ? 'journey' : tab === 'questions' ? 'question' : 'tip');
+  }
+  if (before) q = q.lt('created_at', before);
+  const { data, error } = await q.order('created_at', { ascending: false }).limit(PAGE);
+  fail(error);
+  return withDetails((data ?? []) as Post[]);
+}
+/** Someone's own shared posts, newest first. */
+export async function postsOf(userId: string, before?: string, videos = false): Promise<Post[]> {
+  let q = db().from('posts').select('*').eq('group_id', COMMUNITY_ID).eq('user_id', userId);
+  if (videos) q = q.contains('media', JSON.stringify([{ type: 'video' }]));
+  if (before) q = q.lt('created_at', before);
+  const { data, error } = await q.order('created_at', { ascending: false }).limit(30);
+  fail(error);
+  return withDetails((data ?? []) as Post[]);
+}
+/** May I start (or carry on) a chat with them? The database decides, from their settings and any blocks. */
+export async function canChat(other: string): Promise<boolean> {
+  const me = await myUserId();
+  if (!me) return false;
+  const { data, error } = await db().rpc('can_message', { sender: me, recipient: other });
+  return error ? true : data === true;
 }
 
 export async function usernameAvailable(name: string): Promise<boolean> {
@@ -83,39 +185,6 @@ export async function uploadAvatar(photo: Blob): Promise<string> {
   return path;
 }
 
-export async function myGroups(): Promise<Group[]> {
-  const { data, error } = await db().from('groups').select('*').order('created_at');
-  fail(error);
-  return (data ?? []) as Group[];
-}
-
-export async function createGroup(name: string, isPublic = false, description = ''): Promise<Group> {
-  const { data, error } = await db().rpc('create_group', { p_name: name.trim().slice(0, 40), p_public: isPublic, p_description: description.trim().slice(0, 140) || null });
-  fail(error);
-  return data as Group;
-}
-
-export async function joinGroup(code: string): Promise<Group> {
-  const { data, error } = await db().rpc('join_group', { p_code: code.trim().toUpperCase() });
-  fail(error);
-  return data as Group;
-}
-
-export async function leaveGroup(groupId: string) {
-  const uid = await myUserId();
-  const { error } = await db().from('group_members').delete().eq('group_id', groupId).eq('user_id', uid!);
-  fail(error);
-}
-
-export async function members(groupId: string): Promise<Member[]> {
-  const { data, error } = await db().from('group_members').select('user_id, role').eq('group_id', groupId);
-  fail(error);
-  const ids = (data ?? []).map((m) => m.user_id as string);
-  const profiles = await profilesFor(ids);
-  return (data ?? []).map((m) => ({ user_id: m.user_id, role: m.role, ...(profiles.get(m.user_id) ?? { display_name: 'Member', avatar: '', streak: 0 }) }))
-    .sort((a, b) => b.streak - a.streak);
-}
-
 export async function profilesFor(ids: string[]) {
   const map = new Map<string, PublicProfile>();
   if (!ids.length) return map;
@@ -123,15 +192,6 @@ export async function profilesFor(ids: string[]) {
   fail(error);
   for (const p of data ?? []) map.set(p.user_id, { display_name: p.display_name, avatar: p.avatar, streak: p.streak, username: p.username, photoUrl: avatarUrl(p.photo_path) });
   return map;
-}
-
-/** Latest posts in a group (optionally by one person), with authors, photos, reactions and comment counts. */
-export async function feed(groupId: string, limit = 30, userId?: string): Promise<Post[]> {
-  let q = db().from('posts').select('*').eq('group_id', groupId);
-  if (userId) q = q.eq('user_id', userId);
-  const { data, error } = await q.order('created_at', { ascending: false }).limit(limit);
-  fail(error);
-  return withDetails((data ?? []) as Post[]);
 }
 
 /** Posts the person saved, newest saved first. Ones that were deleted, or that they may no longer see, are left out. */
@@ -150,14 +210,19 @@ async function withDetails(posts: Post[]): Promise<Post[]> {
     profilesFor(posts.map((p) => p.user_id)),
     db().from('reactions').select('post_id, emoji, user_id').in('post_id', ids),
     db().from('comments').select('id, post_id').in('post_id', ids),
-    signedUrls(posts.map((p) => p.photo_path).filter(Boolean) as string[]),
+    signedUrls([...new Set(posts.flatMap((p) => [p.photo_path, ...(p.media ?? []).flatMap((m) => [m.path, m.thumb])]).filter(Boolean) as string[])]),
   ]);
   fail(reacts.error); fail(comments.error);
+  // Up to three faces per post for "Liked by …".
+  const likedBy = new Map(ids.map((id) => [id, [...new Set((reacts.data ?? []).filter((r) => r.post_id === id).map((r) => r.user_id as string))].slice(0, 3)]));
+  const faces = await profilesFor([...likedBy.values()].flat()).catch(() => new Map<string, PublicProfile>());
   const allComments = (comments.data ?? []) as { post_id: string }[];
   return posts.map((p) => ({
     ...p,
     author: profiles.get(p.user_id) ?? { display_name: 'Member', avatar: '', streak: 0 },
     photoUrl: p.photo_path ? urls.get(p.photo_path) : undefined,
+    media: p.media?.map((m) => ({ ...m, url: urls.get(m.path), thumbUrl: m.thumb ? urls.get(m.thumb) : undefined })) ?? (p.photo_path ? [{ path: p.photo_path, type: 'image' as const, url: urls.get(p.photo_path) }] : []),
+    likers: (likedBy.get(p.id) ?? []).filter((u) => faces.has(u)).map((u) => ({ user_id: u, ...faces.get(u)! })),
     reactions: (reacts.data ?? []).filter((r) => r.post_id === p.id) as Post['reactions'],
     commentCount: allComments.filter((c) => c.post_id === p.id).length,
   }));
@@ -171,32 +236,70 @@ async function signedUrls(paths: string[]): Promise<Map<string, string>> {
   return map;
 }
 
-export async function sharePost(p: {
-  groupId: string; title: string; caption?: string; meal?: string;
-  kcal?: number; protein?: number; carbs?: number; fat?: number; photo?: Blob; recipe?: SharedRecipe;
-}) {
+/** A photo, video or voice note chosen on this phone, not uploaded yet. */
+export interface NewMedia { type: Media['type']; blob: Blob; thumb?: Blob; seconds?: number; label?: string }
+export interface Draft {
+  groupId: string; title: string; caption?: string; kind?: PostKind | null; tags?: string[]; media: (Media | NewMedia)[];
+  meal?: string; kcal?: number; protein?: number; carbs?: number; fat?: number; recipe?: SharedRecipe;
+}
+const isNew = (m: Media | NewMedia): m is NewMedia => 'blob' in m;
+const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/aac': 'aac' };
+
+/** Uploads what's new and returns the list to store, plus what was uploaded (so it can be removed if saving fails). */
+async function uploadMedia(groupId: string, uid: string, list: Draft['media']): Promise<{ media: Media[]; uploaded: string[] }> {
+  const uploaded: string[] = [];
+  const put = async (b: Blob) => {
+    const type = b.type.split(';')[0] || 'image/jpeg';
+    const path = `${groupId}/${uid}/${crypto.randomUUID()}.${EXT[type] ?? 'bin'}`;
+    const { error } = await db().storage.from('post-photos').upload(path, new Blob([b], { type }), { contentType: type, upsert: false });
+    fail(error);
+    uploaded.push(path);
+    return path;
+  };
+  const media: Media[] = [];
+  try {
+    for (const m of list) {
+      const label = m.label?.trim().slice(0, 20);
+      const more = { ...(m.seconds ? { seconds: Math.round(m.seconds) } : {}), ...(label ? { label } : {}) };
+      if (isNew(m)) { const path = await put(m.blob); media.push({ path, type: m.type, ...(m.thumb ? { thumb: await put(m.thumb) } : {}), ...more }); }
+      else media.push({ path: m.path, type: m.type, ...(m.thumb ? { thumb: m.thumb } : {}), ...more });
+    }
+  } catch (e) { await removeFiles(uploaded); throw e; }
+  return { media, uploaded };
+}
+const removeFiles = async (paths: string[]) => { if (paths.length) await db().storage.from('post-photos').remove(paths).then(() => undefined, () => undefined); };
+const filesOf = (p: Pick<Post, 'media' | 'photo_path'>) => [...new Set([p.photo_path, ...(p.media ?? []).flatMap((m) => [m.path, m.thumb])].filter(Boolean) as string[])];
+/** The picture that stands for the post: its first photo, else the first video's still. */
+const cover = (media: Media[]) => media.find((m) => m.type === 'image')?.path ?? media.find((m) => m.thumb)?.thumb ?? null;
+
+/** Publish a new post, or save changes to one of mine. Returns its id. */
+export async function savePost(d: Draft, old?: Post): Promise<string> {
   const uid = await myUserId();
   if (!uid) throw new Error('Sign in first.');
-  let photo_path: string | null = null;
-  if (p.photo) {
-    photo_path = `${p.groupId}/${uid}/${crypto.randomUUID()}.jpg`;
-    const { error } = await db().storage.from('post-photos').upload(photo_path, p.photo, { contentType: 'image/jpeg', upsert: false });
-    fail(error);
-  }
+  const ready = await richPosts();
+  if (old && !ready) throw new Error('Editing posts isn’t switched on yet.');
+  if (!ready && d.media.some((m) => m.type !== 'image')) throw new Error('Videos and voice notes aren’t switched on yet. Photos work.');
+  const { media, uploaded } = await uploadMedia(d.groupId, uid, ready ? d.media : d.media.slice(0, 1));
   const round = (v?: number) => (v == null ? null : Math.round(v * 10) / 10);
-  const { error } = await db().from('posts').insert({
-    group_id: p.groupId, user_id: uid, title: p.title.slice(0, 120), caption: p.caption?.slice(0, 500) || null, meal: p.meal ?? null,
-    kcal: round(p.kcal), protein: round(p.protein), carbs: round(p.carbs), fat: round(p.fat), photo_path,
-    ...(p.recipe ? { recipe: p.recipe } : {}),
-  });
-  if (error && p.recipe && /recipe/.test(error.message)) throw new Error('Recipe sharing needs a quick database update (supabase/recipes-messages.sql).');
-  fail(error);
+  const text = { title: d.title.slice(0, 120), caption: d.caption?.slice(0, ready ? 2000 : 500) || null, photo_path: cover(media), ...(ready ? { kind: d.kind ?? null, tags: d.tags?.length ? d.tags.slice(0, 5) : null, media: media.length ? media : null } : {}) };
+  const q = old
+    ? db().from('posts').update(text).eq('id', old.id).select('id').single()
+    : db().from('posts').insert({ ...text, group_id: d.groupId, user_id: uid, meal: d.meal ?? null, kcal: round(d.kcal), protein: round(d.protein), carbs: round(d.carbs), fat: round(d.fat), ...(d.recipe ? { recipe: d.recipe } : {}) }).select('id').single();
+  const { data, error } = await q;
+  if (error) {
+    await removeFiles(uploaded);
+    if (d.recipe && /recipe/.test(error.message)) throw new Error('Recipe sharing needs a quick database update (supabase/recipes-messages.sql).');
+    throw new Error(error.message);
+  }
+  if (old) { const keep = new Set(filesOf({ media, photo_path: text.photo_path })); await removeFiles(filesOf(old).filter((f) => !keep.has(f))); }
+  return (data as { id: string }).id;
 }
 
 export async function deletePost(post: Post) {
-  if (post.photo_path) await db().storage.from('post-photos').remove([post.photo_path]);
-  const { error } = await db().from('posts').delete().eq('id', post.id);
+  const { data, error } = await db().from('posts').delete().eq('id', post.id).select('id');
   fail(error);
+  if (!data?.length) throw new Error('That post couldn’t be deleted.');
+  await removeFiles(filesOf(post));
 }
 
 export async function toggleReaction(postId: string, emoji: Reaction, on: boolean) {
@@ -280,58 +383,6 @@ export function ago(iso: string, now = Date.now()): string {
   return `${Math.floor(s / 86400)}d`;
 }
 
-// ---------- Group chat ----------
-export interface Message { id: string; group_id: string; user_id: string; body: string; created_at: string; author?: PublicProfile }
-
-/** Latest messages in a group (oldest first), with authors. */
-export async function messages(groupId: string, limit = 60): Promise<Message[]> {
-  const { data, error } = await db().from('messages').select('*').eq('group_id', groupId).order('created_at', { ascending: false }).limit(limit);
-  fail(error);
-  const list = ((data ?? []) as Message[]).reverse();
-  const profiles = await profilesFor(list.map((m) => m.user_id));
-  return list.map((m) => ({ ...m, author: profiles.get(m.user_id) ?? { display_name: 'Member', avatar: '', streak: 0 } }));
-}
-
-export async function sendMessage(groupId: string, body: string) {
-  const uid = await myUserId();
-  if (!uid) throw new Error('Sign in first.');
-  const { error } = await db().from('messages').insert({ group_id: groupId, user_id: uid, body: body.trim().slice(0, 1000) });
-  fail(error);
-}
-
-/** Live new messages for a group. Returns an unsubscribe function. */
-export function onMessages(groupId: string, cb: () => void): () => void {
-  if (!supabase) return () => undefined;
-  const channel = supabase
-    .channel(`messages:${groupId}`)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `group_id=eq.${groupId}` }, () => cb())
-    .subscribe();
-  return () => { void supabase?.removeChannel(channel); };
-}
-
-// ---------- Discover & invites ----------
-export async function publicGroups(): Promise<PublicGroup[]> {
-  const { data, error } = await db().rpc('public_groups');
-  fail(error);
-  return ((data ?? []) as PublicGroup[]).map((g) => ({ ...g, members: Number(g.members), joined: !!g.joined }));
-}
-
-export async function joinPublicGroup(id: string): Promise<Group> {
-  const { data, error } = await db().rpc('join_public_group', { p_id: id });
-  fail(error);
-  return data as Group;
-}
-
-/** Link that opens Groups and joins with this code (after sign-in if needed). */
-export const inviteUrl = (code: string) => `${location.origin}${import.meta.env.BASE_URL}groups?join=${encodeURIComponent(code)}`;
-
-const PENDING = 'provora-pending-join';
-export const pendingJoin = {
-  get: (): string | null => { try { return localStorage.getItem(PENDING); } catch { return null; } },
-  set: (code: string) => { try { localStorage.setItem(PENDING, code.toUpperCase()); } catch { /* ignore */ } },
-  clear: () => { try { localStorage.removeItem(PENDING); } catch { /* ignore */ } },
-};
-
 // ---------- Community feed ----------
 export const COMMUNITY_ID = '00000000-0000-0000-0000-00000000c0de';
 export async function joinCommunity() {
@@ -366,38 +417,11 @@ export async function conversations(): Promise<Conversation[]> {
   void theirs;
 }
 
-export async function thread(other: string): Promise<DirectMessage[]> {
-  const me = await myUserId();
-  if (!me) return [];
-  const { data, error } = await db().from('direct_messages').select('*')
-    .or(`and(sender.eq.${me},recipient.eq.${other}),and(sender.eq.${other},recipient.eq.${me})`).order('created_at', { ascending: true }).limit(300);
-  setupHint(error);
-  const msgs = (data ?? []) as DirectMessage[];
-  const unread = msgs.filter((m) => m.recipient === me && !m.read_at).map((m) => m.id);
-  if (unread.length) void db().from('direct_messages').update({ read_at: new Date().toISOString() }).in('id', unread).then(() => undefined);
-  return msgs;
-}
-
-export async function sendDirect(to: string, body: string, recipe?: SharedRecipe) {
-  const { error } = await db().from('direct_messages').insert({ recipient: to, body: body.trim().slice(0, 2000) || null, recipe: recipe ?? null });
-  setupHint(error);
-  tellThem();
-}
-
 export async function findUser(username: string): Promise<(PublicProfile & { user_id: string }) | null> {
   const { data, error } = await db().rpc('find_user', { p_username: username.replace(/^@/, '') });
   setupHint(error);
   const u = (data as { user_id: string; display_name: string; username: string; avatar: string; photo_path: string | null }[] | null)?.[0];
   return u ? { user_id: u.user_id, display_name: u.display_name, username: u.username, avatar: u.avatar, streak: 0, photoUrl: avatarUrl(u.photo_path) } : null;
-}
-
-export async function blockUser(id: string) { const { error } = await db().from('blocks').insert({ blocked: id }); setupHint(error); }
-export async function reportMessage(id: string, reason: string) { const { error } = await db().from('message_reports').insert({ message_id: id, reason: reason.slice(0, 300) }); setupHint(error); }
-export async function unreadCount(): Promise<number> {
-  const me = await myUserId();
-  if (!me) return 0;
-  // Requests don't count: only chats with people you follow or have written to.
-  try { return (await conversations()).filter((c) => !c.request).reduce((n, c) => n + c.unread, 0); } catch { return 0; }
 }
 
 /** Who I follow (private — nobody sees follower counts). */
@@ -427,8 +451,41 @@ export async function acceptChat(other: string): Promise<void> {
   if (error && !/duplicate/i.test(error.message)) throw new Error(error.message);
   tellThem();
 }
-export async function setFollow(userId: string, on: boolean): Promise<void> {
-  const { error } = on ? await db().from('follows').insert({ followee: userId }) : await db().from('follows').delete().eq('followee', userId);
-  if (error && !/duplicate/i.test(error.message)) throw new Error(error.message);
-  if (on) tellThem();
+export type FollowState = 'none' | 'requested' | 'following';
+/** Follow or unfollow. A private profile answers 'requested': they decide. Doing it twice changes nothing. */
+export async function setFollow(userId: string, on: boolean): Promise<FollowState> {
+  const me = await myUserId();
+  if (!me) throw new Error('Sign in first.');
+  if (!on) {
+    const { error } = await db().from('follows').delete().eq('follower', me).eq('followee', userId);
+    fail(error);
+    await db().from('follow_requests').delete().eq('requester', me).eq('target', userId);
+    return 'none';
+  }
+  const { error } = await db().from('follows').insert({ followee: userId });
+  if (error && !/duplicate/i.test(error.message)) throw new Error(/row-level|can.t follow/i.test(error.message) ? 'You can’t follow this person.' : error.message);
+  tellThem();
+  const { data } = await db().from('follows').select('followee').eq('follower', me).eq('followee', userId);
+  return data?.length ? 'following' : 'requested';
+}
+/** Requests I've sent that are waiting, and people waiting for my answer (newest first). */
+export async function followRequests(): Promise<{ sent: string[]; waiting: string[] }> {
+  const me = await myUserId();
+  if (!me) return { sent: [], waiting: [] };
+  const { data, error } = await db().from('follow_requests').select('requester, target').order('created_at', { ascending: false });
+  if (error) return { sent: [], waiting: [] };
+  const rows = (data ?? []) as { requester: string; target: string }[];
+  return { sent: rows.filter((r) => r.requester === me).map((r) => r.target), waiting: rows.filter((r) => r.target === me).map((r) => r.requester) };
+}
+export async function answerRequest(requester: string, accept: boolean): Promise<void> {
+  const me = await myUserId();
+  const { error } = accept ? await db().rpc('accept_follow', { p_requester: requester }) : await db().from('follow_requests').delete().eq('requester', requester).eq('target', me!);
+  fail(error);
+  if (accept) tellThem();
+}
+/** Take someone out of my followers. They aren't told. */
+export async function removeFollower(id: string): Promise<void> {
+  const me = await myUserId();
+  const { error } = await db().from('follows').delete().eq('follower', id).eq('followee', me!);
+  fail(error);
 }

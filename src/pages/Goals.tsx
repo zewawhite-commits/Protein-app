@@ -31,7 +31,7 @@ export default function Goals() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-28">
       <header className="pt-safe flex items-center gap-3 pb-4">
-        <BackButton onClick={() => goBack(nav, '/profile')} />
+        <BackButton onClick={() => goBack(nav, '/settings?s=you')} />
         <h1 className="page-title">My goals</h1>
       </header>
       <FocusCard />

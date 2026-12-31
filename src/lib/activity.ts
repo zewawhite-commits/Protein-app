@@ -74,7 +74,7 @@ export interface HealthAdapter {
   available: () => Promise<boolean>;
   requestPermission: () => Promise<boolean>;
   readDays: (from: string, to: string) => Promise<{ date: string; steps: number; km?: number; activeKcal?: number }[]>;
-  readWorkouts: (from: string, to: string) => Promise<Omit<ExerciseEntry, 'id'>[]>;
+  readWorkouts?: (from: string, to: string) => Promise<Omit<ExerciseEntry, 'id'>[]>;
 }
 
 /** Set by a native shell (Capacitor or similar) at start-up; stays null in the browser. */

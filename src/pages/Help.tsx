@@ -13,11 +13,11 @@ const FAQ: [string, React.ReactNode][] = [
   ['Why does it ask about oil, butter and sugar?', <>A photo can’t show how much oil went into cooking or sugar into a drink, and they change calories a lot. Pick None, A little, Usual or A lot — restaurants and street food usually use more.</>],
   ['Why do I see a calorie range?', <>Because the amounts are estimated. Weigh the food or answer the questions about hidden extras and the range narrows.</>],
   ['I scanned the same photo twice — why is it the same?', <>On purpose: the same photo always gives the same result, and it doesn’t use another scan.</>],
-  ['Is my food log saved if I use two phones?', <>Yes. Sign in on both; changes from each phone are combined, and a deleted item stays deleted. The app also keeps a daily backup on each phone (Profile → Your data → Automatic backups).</>],
+  ['Is my food log saved if I use two phones?', <>Yes. Sign in on both; changes from each phone are combined, and a deleted item stays deleted. The app also keeps a daily backup on each phone (Settings → Your data → Automatic backups).</>],
   ['A food is missing or its numbers look wrong', <>Use “Request this food” at the bottom of a search, or open the food and tap “Report it”. For packaged food, scan the nutrition label to save the right numbers.</>],
   ['How do allergy warnings work?', <>Foods are checked against your allergies and diet by name and recipe. It can miss ingredients, so always check labels and ask how food was made.</>],
   ['What do Free and Plus include?', <><Link to="/premium" className="font-semibold text-accent">See the plans</Link>. Free includes the food database, barcode, progress and a few AI scans each month. Everyone can try Plus free for 3 days, no card needed.</>],
-  ['How do I cancel or get a refund?', <>Profile → Subscription → Manage, change or cancel. You keep your plan until the end of the period you paid for. See the <Link to="/refunds" className="font-semibold text-accent">Cancellation & Refund Policy</Link>.</>],
+  ['How do I cancel or get a refund?', <>Settings → Subscription → Manage, change or cancel. You keep your plan until the end of the period you paid for. See the <Link to="/refunds" className="font-semibold text-accent">Cancellation & Refund Policy</Link>.</>],
   ['What happens to my photos and data?', <>Photos stay on your phone unless you post them. Read the <Link to="/privacy" className="font-semibold text-accent">Privacy Policy</Link>; you can export or delete everything from Profile.</>],
 ];
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail } from 'lucide-react';
-import { unreadCount } from '@/lib/social';
+import { unreadCount } from '@/lib/dm';
 
 /** Messages, with the number of unread chats. */
 export function MessagesButton() {

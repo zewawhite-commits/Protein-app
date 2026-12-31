@@ -1,3 +1,4 @@
+import { NATIVE } from '@/lib/web';
 import { SignInButtons } from '@/components/SignIn';
 import { TrialCard } from '@/components/FreePro';
 import { useEffect, useRef, useState } from 'react';
@@ -134,9 +135,9 @@ export default function Premium() {
               <SignInButtons />
             </div>
           )}
-          <div className="mb-4 flex justify-center">
+          {!NATIVE && <div className="mb-4 flex justify-center">
             <Segmented<Billing> value={billing} onChange={setBilling} options={[{ value: 'monthly', label: 'Monthly' }, { value: 'yearly', label: 'Yearly · save 58%' }]} />
-          </div>
+          </div>}
           <div className="grid gap-2.5">
             {PREVIEW.map((t) => { const pr = t.tier ? plannedPrice(t.tier, billing) : { price: '$0', sub: 'forever', save: 0 }; return (
               <div key={t.name} className={cx('card p-5', t.best && 'ring-2 ring-ink')}>
@@ -146,11 +147,11 @@ export default function Premium() {
                     {t.tier && <p className="mt-2 text-sm font-bold">Everything in Free, plus:</p>}
                     <ul className="mt-2 space-y-1 text-sm text-silver">{t.perks.map((x) => <li key={x} className="flex items-center gap-2"><Check size={15} className="text-accent" strokeWidth={3} />{x}</li>)}</ul>
                   </div>
-                  <div className="text-right">
+                  {!NATIVE && <div className="text-right">
                     {pr.save > 0 && <span className="mb-1 inline-block rounded-full bg-accent/15 px-2 py-0.5 text-xs font-bold text-accent">Save {pr.save}%</span>}
                     <p className="num text-[22px] font-extrabold">{pr.price}</p>
                     <p className="num max-w-[130px] text-xs text-silver">{pr.sub}</p>
-                  </div>
+                  </div>}
                 </div>
               </div>
             ); })}
@@ -208,7 +209,7 @@ export default function Premium() {
               <button onClick={() => chosen && run(() => startCheckout(email.trim(), chosen.id))} disabled={!chosen || ((!session || !session.user.email) && !validEmail) || busy} className="btn-primary mt-5 w-full">
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <Lock size={16} />} Get {TIER_INFO[tier].name}{chosen ? ` · ${displayPrice(chosen)}` : ''}
               </button>
-              <p className="mt-3 text-center text-xs leading-relaxed text-silver">{chosen ? <>Renews automatically at {displayPrice(chosen)} every {intervalLabel(chosen.interval)} until you cancel. </> : null}Cancel in two taps under Profile → Subscription — you keep your plan until the period ends, and your log and history stay yours on Free.<br />Secure payment by Paystack · no hidden fees<br /><Link to="/terms" className="underline">Terms</Link> · <Link to="/refunds" className="underline">Cancellation & refunds</Link> · <Link to="/privacy" className="underline">Privacy</Link>{chargedInOtherCurrency(chosen) && <><br />Charged as {formatPrice(chosen!)}; your bank converts it to your currency.</>}</p>
+              <p className="mt-3 text-center text-xs leading-relaxed text-silver">{chosen ? <>Renews automatically at {displayPrice(chosen)} every {intervalLabel(chosen.interval)} until you cancel. </> : null}Cancel in two taps under Settings → Subscription — you keep your plan until the period ends, and your log and history stay yours on Free.<br />Secure payment by Paystack · no hidden fees<br /><Link to="/terms" className="underline">Terms</Link> · <Link to="/refunds" className="underline">Cancellation & refunds</Link> · <Link to="/privacy" className="underline">Privacy</Link>{chargedInOtherCurrency(chosen) && <><br />Charged as {formatPrice(chosen!)}; your bank converts it to your currency.</>}</p>
               <button onClick={() => (session ? run(restoreForAccount, 'Your plan is restored on this phone.') : setRestoring(true))} className="mt-4 w-full text-center text-sm font-semibold text-silver">
                 Already subscribed? Restore
               </button>
@@ -283,7 +284,7 @@ function Welcome({ tier, onDone }: { tier: Tier; onDone: () => void }) {
           <li><b className="text-ink">2.</b> Change the title or words if you like, and add a photo or today’s meal.</li>
           <li><b className="text-ink">3.</b> Tap <b className="text-ink">Post</b>. Friends can react, comment and cheer you on.</li>
         </ol>
-        <button onClick={() => nav(`/feed?post=${encodeURIComponent(`Just joined Nutivili AI ${name}`)}&text=${encodeURIComponent('Starting my goal today — wish me luck!')}`)} className="btn-primary mt-4 w-full">Share on the feed</button>
+        <button onClick={() => nav(`/post/new?title=${encodeURIComponent(`Just joined Nutivili AI ${name}`)}&text=${encodeURIComponent('Starting my goal today — wish me luck!')}`)} className="btn-primary mt-4 w-full">Share on the feed</button>
       </div>
       <div className="mt-4 grid gap-2">
         <Link to="/snap" className="btn-ghost"><Camera size={18} /> Snap your first meal</Link>

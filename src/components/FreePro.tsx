@@ -1,3 +1,4 @@
+import { webOrigin } from '@/lib/web';
 import { useState } from 'react';
 import { BadgeCheck, ChevronRight, Copy, Gift, Loader2, Share2, UserPlus } from 'lucide-react';
 import { useStore } from '@/store/useStore';
@@ -109,7 +110,7 @@ function EnterCode({ createdAt }: { createdAt: string }) {
 /** Share the app: with your invite link when signed in (friend gets 14 days of Plus), else the app's address. */
 export async function shareInvite(userId?: string) {
   haptic();
-  const link = userId ? inviteLink(userId) : window.location.origin;
+  const link = userId ? inviteLink(userId) : webOrigin();
   const text = userId
     ? 'I track my food with Nutivili AI: snap a meal and it works out the nutrition. Join with my link and get 14 days of Plus free:'
     : 'I track my food with Nutivili AI: snap a meal and it works out the nutrition. Try it:';

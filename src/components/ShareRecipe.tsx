@@ -1,3 +1,4 @@
+import { webOrigin } from '@/lib/web';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Code2, Link2, Mail, MoreHorizontal, Users } from 'lucide-react';
@@ -25,7 +26,7 @@ export async function recipeLink(r: SharedRecipe): Promise<string> {
     const z = new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
     data = `z${b64url(z)}`;
   } catch { /* older browser: uncompressed */ }
-  return `${location.origin}/r#${data}`;
+  return `${webOrigin()}/r#${data}`;
 }
 
 export async function readRecipeLink(hash: string): Promise<SharedRecipe | null> {
@@ -55,7 +56,7 @@ export function ShareRecipeSheet({ food, open, onClose }: { food: CustomFood; op
     { icon: <span className="text-[17px] font-black leading-none">𝕏</span>, label: 'X', run: () => void withLink((u) => { window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(u)}`, '_blank', 'noopener'); }) },
     { icon: <WhatsAppIcon />, label: 'WhatsApp', run: () => void withLink((u) => { window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${u}`)}`, '_blank', 'noopener'); }) },
     { icon: <Mail size={20} />, label: 'Send in Messages', run: () => { onClose(); nav(`/messages?recipe=${encodeURIComponent(food.id)}`); } },
-    { icon: <Users size={20} />, label: 'Post to the feed', run: () => { onClose(); nav(`/feed?recipe=${encodeURIComponent(food.id)}`); } },
+    { icon: <Users size={20} />, label: 'Post to the feed', run: () => { onClose(); nav(`/post/new?recipe=${encodeURIComponent(food.id)}`); } },
     { icon: <MoreHorizontal size={20} />, label: 'More options', run: () => void withLink(async (u) => { try { await navigator.share({ title: food.name, text, url: u }); } catch { await navigator.clipboard.writeText(u); toast('Link copied'); } }) },
   ];
   return (

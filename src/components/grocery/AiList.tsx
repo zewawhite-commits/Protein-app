@@ -209,7 +209,7 @@ export function AiList({ list, draft, onSkip, onDone }: {
               <label className="block py-2"><span className="text-[15px] font-semibold">Foods you dislike or want left out</span>
                 <input value={exclude} onChange={(e) => setExclude(e.target.value)} maxLength={200} placeholder="e.g. mushrooms, pork" className="field mt-2 !h-12" data-testid="ai-exclude" />
               </label>
-              {(profile?.avoid ?? []).length > 0 && <p className="pb-2 text-[13px] text-silver">Always left out (your allergies): {(profile?.avoid ?? []).join(', ')}. <Link to="/profile?edit=1" className="font-semibold text-accent">Change</Link></p>}
+              {(profile?.avoid ?? []).length > 0 && <p className="pb-2 text-[13px] text-silver">Always left out (your allergies): {(profile?.avoid ?? []).join(', ')}. <Link to="/settings?s=you&edit=1" className="font-semibold text-accent">Change</Link></p>}
             </div>
           )}
 

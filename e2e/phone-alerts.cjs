@@ -23,16 +23,17 @@ const text = (p) => p.evaluate(() => document.body.innerText);
   };
   const signIn = async (p, email) => {
     await p.goto(`${U}/messages`); await p.getByPlaceholder(/email/i).first().fill(email); await p.getByRole('button', { name: /Send me a code/ }).click(); await p.getByLabel('6-digit code').fill('123456');
-    await p.getByRole('button', { name: /^Continue$/ }).click({ timeout: 1500 }).catch(() => {}); await p.getByTestId('new-message').waitFor();
+    await p.getByRole('button', { name: /^Continue$/ }).click({ timeout: 1500 }).catch(() => {}); await p.getByText(/Set up your profile|No chats yet/).first().waitFor();
   };
   const ada = await phone('Ada', true), ben = await phone('Ben'); const A = `pa-${run}@test.invalid`, B = `pb-${run}@test.invalid`;
   await Promise.all([signIn(ada, A), signIn(ben, B)]);
   const [ia, ib] = [A, B].map((e) => sql(`select id from auth.users where email='${e}'`));
   sql(`insert into profiles_public (user_id, display_name, username) values ('${ia}','Ada','pa${run}'),('${ib}','Ben','pb${run}') on conflict (user_id) do update set display_name=excluded.display_name, username=excluded.username`);
+  await Promise.all([ada.reload(), ben.reload()]); await ben.getByTestId('new-message').waitFor();
   const pushes = async () => (await fetch(`${U}/test/pushes`)).json(), phones = () => sql(`select count(*) from push_subscriptions where user_id='${ia}'`);
   const start = (await pushes()).length;
   const say = async (t) => { await ben.getByRole('textbox', { name: 'Message' }).fill(t); await ben.getByRole('button', { name: 'Send', exact: true }).click(); await ben.waitForTimeout(1200); };
-  await ben.getByTestId('new-message').click(); await ben.getByLabel('Username').fill(`@pa${run}`); await ben.getByRole('button', { name: 'Chat', exact: true }).click(); await ben.waitForTimeout(900); await say('Before she switched alerts on');
+  await ben.getByTestId('new-message').click(); await ben.getByTestId('pick-person').fill(`@pa${run}`); await ben.getByRole('dialog').getByRole('button').filter({ hasText: `@pa${run}` }).first().click(); await ben.waitForTimeout(900); await say('Before she switched alerts on');
   check('nothing goes out before she switches alerts on', (await pushes()).length === start);
 
   await ada.goto(`${U}/settings?s=notifications`); const sw = ada.getByRole('switch', { name: 'Phone alerts' }); await sw.waitFor(); check('alerts start off', (await sw.getAttribute('aria-checked')) === 'false');

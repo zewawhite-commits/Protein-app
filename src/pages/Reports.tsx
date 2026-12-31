@@ -225,7 +225,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
           {myExtra.length > 0 && (
             <section className="card mt-4 p-5" data-testid="report-my-nutrients">
               <p className="font-bold">Your nutrients</p>
-              <p className="text-xs text-silver">Daily average on the days you logged. Change which ones in Profile → Nutrients I track.</p>
+              <p className="text-xs text-silver">Daily average on the days you logged. Change which ones in Settings → Tracking and nutrition.</p>
               <NutrientList values={now.extra} incomplete={now.extraGaps} keys={myExtra} />
             </section>
           )}
