@@ -34,4 +34,12 @@ describe('recipe photos are matched to the actual dish', () => {
     expect(describes('plate of fried rice', dishWords('Chicken fried rice'))).toBe(false);
     expect(describes('chicken fried rice with egg', dishWords('Chicken fried rice'))).toBe(true);
   });
+  it('a busy library is not the same as "no photo of this dish"', async () => {
+    const { findDishPhoto } = await import('../photos');
+    const asked: { answered?: boolean } = {};
+    expect(await findDishPhoto('Greek salad', (async () => new Response('Rate Limit Exceeded', { status: 403 })) as unknown as typeof fetch, asked)).toBeNull();
+    expect(asked.answered).toBeFalsy();
+    expect(await findDishPhoto('Greek salad', (async () => new Response(JSON.stringify({ photos: [] }))) as unknown as typeof fetch, asked)).toBeNull();
+    expect(asked.answered).toBe(true);
+  });
 });

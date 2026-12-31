@@ -5,6 +5,7 @@
  */
 import { CATEGORY_NAMES, LEVEL_NAMES, LIBRARY, type Category, type LibExercise } from '@/data/exerciseLibrary';
 import type { ExerciseKind } from './liveWorkout';
+import { moveKit, moveLevel, moveSlug } from './moveLevels';
 
 export interface Exercise {
   id: string; name: string; category: Category; kind: ExerciseKind; level: 1 | 2 | 3;
@@ -59,12 +60,17 @@ export function seconds(e: Pick<Exercise, 'kind' | 'level' | 'guide'> | null | u
   return e.level === 1 ? 30 : 45;
 }
 
+const NAMES = ['beginner', 'intermediate', 'expert'];
+/** The same kit under the name our own guides use, so the filter lists it once. */
+const KIT: Record<string, string> = { 'pull-up bar': 'bar', dumbbell: 'dumbbells' };
+const RANK = { beginner: 1, intermediate: 2, expert: 3 } as const;
 let cache: Promise<Exercise[]> | null = null;
 export function loadExercises(): Promise<Exercise[]> {
   cache ??= fetch(`${import.meta.env.BASE_URL}data/exercises.json`).then((r) => r.json()).then((d: { imageBase: string; exercises: [string, string, Category, ExerciseKind, 1 | 2 | 3, string, string[], string[], string[], string[], string][] }) => {
     const byName = new Map<string, Exercise>();
     for (const [id, name, category, kind, level, eq, primary, secondary, steps, images] of d.exercises) {
-      byName.set(name, { id, name, category, kind, level, equipment: [eq], primary, secondary, steps, images: images.map((i) => d.imageBase + i) });
+      const slug = moveSlug(name);
+      byName.set(name, { id, name, category, kind, level: RANK[moveLevel(slug, NAMES[level - 1])], equipment: [KIT[moveKit(slug, eq === 'none' ? null : eq) ?? 'none'] ?? moveKit(slug, eq === 'none' ? null : eq) ?? 'none'], primary, secondary, steps, images: images.map((i) => d.imageBase + i) });
     }
     const out: Exercise[] = [];
     const used = new Set<string>();

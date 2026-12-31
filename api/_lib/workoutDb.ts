@@ -12,6 +12,7 @@
  */
 import { foodDb, searchKey, type Query } from './foodDb.js';
 import { timeline, type TimelineRow } from '../../src/lib/workoutTimeline.js';
+import { NEEDS_KIT, RAISED_TO, hardest, moveKit, moveLevel } from '../../src/lib/moveLevels.js';
 
 export const GOALS = ['strength', 'muscle', 'fat_loss', 'endurance', 'hiit', 'mobility'] as const;
 export const LEVELS = ['beginner', 'intermediate', 'expert'] as const;
@@ -45,6 +46,22 @@ async function rows<T>(run: Query, sql: string, params: unknown[]): Promise<T[]>
 }
 const pick = <T extends string>(v: string | null, list: readonly T[]): T | null => (v && (list as readonly string[]).includes(v) ? v as T : null);
 const int = (v: string | null, lo: number, hi: number, d: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, n)) : d; };
+/** An exercise with its corrected level and kit (src/lib/moveLevels.ts). */
+const right = <T extends ExerciseCard>(e: T): T => ({ ...e, level: moveLevel(e.visual_tag, e.level), equipment: moveKit(e.visual_tag, e.equipment) });
+const KIT_MOVES = NEEDS_KIT.map(([m]) => m);
+/** Workouts with any of these moves (worked out once per search, not once per workout). */
+const has = (moves: string) => `w.id IN (SELECT we.workout_id FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE e.visual_tag = ANY(${moves}::text[]))`;
+/** A workout is as hard as its hardest exercise, needs the kit its exercises need, and its description says so. */
+function rightWorkout<T extends { level: string; place: string; description: string; equipment: string[] }>(w: T, moves: { visual_tag: string; level: string; equipment: string | null }[]): T {
+  const level = hardest([w.level, ...moves.map((m) => moveLevel(m.visual_tag, m.level))]);
+  const extra = [...new Set(moves.map((m) => moveKit(m.visual_tag, m.equipment)).filter((k): k is string => !!k && KIT_NAMES.has(k)))].filter((k) => !w.equipment.includes(k));
+  const place = w.place === 'home_bodyweight' && extra.length ? 'home_equipment' : w.place;
+  const word = { beginner: 'Beginner', intermediate: 'Intermediate', expert: 'Advanced' }[level];
+  const description = w.description.replace(/^(Beginner|Intermediate|Advanced|Expert)\b/, word)
+    .replace('at home, no equipment', extra.length ? `at home, using ${extra.join(' and ')}` : 'at home, no equipment');
+  return { ...w, level, place, description, equipment: [...w.equipment, ...extra] };
+}
+const KIT_NAMES = new Set(NEEDS_KIT.map(([, k]) => k));
 const kgOf = (v: string | null) => { const n = Number(v); return Number.isFinite(n) && n > 20 && n < 400 ? n : 70; };
 
 export async function listWorkouts(p: URLSearchParams, run: Query): Promise<{ workouts: WorkoutCard[]; hasMore: boolean }> {
@@ -52,32 +69,53 @@ export async function listWorkouts(p: URLSearchParams, run: Query): Promise<{ wo
   const add = (v: unknown) => { params.push(v); return `$${params.length}`; };
   const where = [`w.duration_minutes BETWEEN ${add(int(p.get('min'), 5, 120, 5))} AND ${add(int(p.get('max'), 5, 120, 120))}`];
   const goal = pick(p.get('goal'), GOALS); if (goal) where.push(`w.goal = ${add(goal)}::workout_goal`);
-  const level = pick(p.get('level'), LEVELS); if (level) where.push(`w.level = ${add(level)}::exercise_level`);
-  const place = pick(p.get('place'), PLACES); if (place) where.push(`w.place = ${add(place)}::workout_place`);
+  // The level and place people filter by are the corrected ones (rightWorkout below), so nothing hard hides under Beginner.
+  const level = pick(p.get('level'), LEVELS);
+  if (level) {
+    const top = has(add(RAISED_TO.expert));
+    if (level === 'expert') where.push(`(w.level = 'expert' OR ${top})`);
+    else {
+      const mid = has(add(RAISED_TO.intermediate));
+      where.push(level === 'beginner' ? `w.level = 'beginner' AND NOT ${top} AND NOT ${mid}` : `(w.level = 'intermediate' OR (w.level = 'beginner' AND ${mid})) AND NOT ${top}`);
+    }
+  }
+  const place = pick(p.get('place'), PLACES);
+  if (place === 'home_bodyweight') where.push(`w.place = 'home_bodyweight' AND NOT ${has(add(KIT_MOVES))}`);
+  else if (place === 'home_equipment') where.push(`(w.place = 'home_equipment' OR (w.place = 'home_bodyweight' AND ${has(add(KIT_MOVES))}))`);
+  else if (place) where.push(`w.place = ${add(place)}::workout_place`);
   const focus = pick(p.get('focus'), FOCI); if (focus) where.push(`w.focus = ${add(focus)}`);
   // "have": the equipment someone has; only workouts that need nothing else.
   const have = (p.get('have') ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).slice(0, 20);
-  if (have.length) where.push(`w.equipment <@ ${add(have)}::text[]`);
+  if (have.length) {
+    where.push(`w.equipment <@ ${add(have)}::text[]`);
+    const missing = NEEDS_KIT.filter(([, k]) => !have.includes(k)).map(([m]) => m);
+    if (missing.length) where.push(`NOT ${has(add(missing))}`);
+  }
   if (p.get('free') === '1') where.push('NOT w.is_plus');
   const q = searchKey(p.get('q') ?? '').slice(0, 60);
   for (const word of q.split(' ').filter((x) => x.length > 2).slice(0, 4)) where.push(`lower(w.name || ' ' || w.description) LIKE ${add(`%${word}%`)}`);
   const page = int(p.get('page'), 1, 500, 1);
   const size = int(p.get('size'), 5, 40, 20);
   const kg = kgOf(p.get('kg'));
-  const list = await rows<WorkoutCard & { kcal_per_kg: number }>(run, `SELECT ${WK} FROM workouts w WHERE ${where.join(' AND ')}
-    ORDER BY w.is_plus, w.duration_minutes, w.id LIMIT ${add(size + 1)} OFFSET ${add((page - 1) * size)}`, params);
-  const workouts = list.slice(0, size).map(({ kcal_per_kg, ...w }) => ({ ...w, est_kcal: Math.round(kcal_per_kg * kg) }));
+  type Listed = WorkoutCard & { kcal_per_kg: number; moves: { visual_tag: string; level: string; equipment: string | null }[] | null };
+  const list = await rows<Listed>(run, `SELECT w.*, (SELECT json_agg(json_build_object('visual_tag', e.visual_tag, 'level', e.level, 'equipment', e.equipment))
+      FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = w.id) AS moves
+    FROM (SELECT ${WK} FROM workouts w WHERE ${where.join(' AND ')}
+      ORDER BY w.is_plus, w.duration_minutes, w.id LIMIT ${add(size + 1)} OFFSET ${add((page - 1) * size)}) w
+    ORDER BY w.is_plus, w.duration_minutes, w.id`, params);
+  const workouts = list.slice(0, size).map(({ kcal_per_kg, moves, ...w }) => ({ ...rightWorkout(w, moves ?? []), est_kcal: Math.round(kcal_per_kg * kg) }));
   return { workouts, hasMore: list.length > size };
 }
 
 export async function workoutById(id: number, plus: boolean, kg: number, run: Query) {
   const [w] = await rows<WorkoutCard & { kcal_per_kg: number }>(run, `SELECT ${WK} FROM workouts w WHERE w.id = $1`, [id]);
   if (!w) return null;
-  const list = await rows<WorkoutRow>(run, `SELECT we.position, we.group_no, we.block, we.exercise_id, we.sets, we.reps, we.work_seconds,
+  const list = (await rows<WorkoutRow>(run, `SELECT we.position, we.group_no, we.block, we.exercise_id, we.sets, we.reps, we.work_seconds,
     we.rest_seconds, we.transition_seconds, we.tempo AS row_tempo, ${EX}, e.instructions FROM workout_exercises we
-    JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = $1 ORDER BY we.position`, [id]);
+    JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = $1 ORDER BY we.position`, [id])).map(right);
   const steps = timeline(list);
-  const { kcal_per_kg, ...card } = w;
+  const { kcal_per_kg, ...listed } = w;
+  const card = rightWorkout(listed, list);
   const base = { ...card, est_kcal: Math.round(kcal_per_kg * kg), exact_timer_seconds: steps.reduce((a, s) => a + s.seconds, 0), exercise_count: list.length };
   if (w.is_plus && !plus) {
     return { ...base, locked: true, exercises: list.slice(0, PREVIEW).map(({ instructions: _i, ...r }) => r),
@@ -101,22 +139,28 @@ export async function searchExercises(p: URLSearchParams, run: Query): Promise<{
   const muscle = (p.get('muscle') ?? '').toLowerCase().slice(0, 40);
   if (muscle) where.push(`${add(muscle)} = ANY(e.primary_muscles)`);
   const equipment = (p.get('equipment') ?? '').toLowerCase().slice(0, 40);
-  if (equipment) where.push(`e.equipment = ${add(equipment)}`);
+  if (equipment) {
+    const kitMoves = NEEDS_KIT.filter(([, k]) => k === equipment).map(([m]) => m);
+    where.push(equipment === 'body only' ? `e.equipment = 'body only' AND NOT e.visual_tag = ANY(${add(KIT_MOVES)}::text[])`
+      : kitMoves.length ? `(e.equipment = ${add(equipment)} OR (coalesce(e.equipment, 'body only') = 'body only' AND e.visual_tag = ANY(${add(kitMoves)}::text[])))` : `e.equipment = ${add(equipment)}`);
+  }
   const cat = pick(p.get('category'), CATEGORIES); if (cat) where.push(`e.category = ${add(cat)}`);
-  const level = pick(p.get('level'), LEVELS); if (level) where.push(`e.level <= ${add(level)}::exercise_level`);
+  const level = pick(p.get('level'), LEVELS); 
+  if (level && level !== 'expert') where.push(`e.level <= ${add(level)}::exercise_level AND NOT e.visual_tag = ANY(${add(level === 'beginner' ? [...RAISED_TO.intermediate, ...RAISED_TO.expert] : RAISED_TO.expert)}::text[])`);
   if (p.get('originals') === '1') where.push('e.variation IS NULL');
   if (p.get('free') === '1') where.push('NOT e.is_plus');
   const page = int(p.get('page'), 1, 250, 1);
   const size = int(p.get('size'), 5, 50, 25);
   const list = await rows<ExerciseCard>(run, `SELECT ${EX} FROM exercises e ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY ${order} (e.variation IS NOT NULL), e.is_plus, length(e.name), e.id LIMIT ${add(size + 1)} OFFSET ${add((page - 1) * size)}`, params);
-  return { exercises: list.slice(0, size), hasMore: list.length > size };
+  return { exercises: list.slice(0, size).map(right), hasMore: list.length > size };
 }
 
 export async function exerciseById(id: number, plus: boolean, run: Query) {
-  const [e] = await rows<ExerciseCard & { instructions: string[]; met_source: string; base_id: string | null }>(run,
+  const [found] = await rows<ExerciseCard & { instructions: string[]; met_source: string; base_id: string | null }>(run,
     `SELECT ${EX}, e.instructions, e.met_source, e.base_id FROM exercises e WHERE e.id = $1`, [id]);
-  if (!e) return null;
+  if (!found) return null;
+  const e = right(found);
   // The other versions of the same movement (tempo, grip, stance, intervals…), shown under the main exercise.
   const versions = await rows<Pick<ExerciseCard, 'id' | 'name' | 'variation' | 'is_plus' | 'tracking'>>(run,
     `SELECT e.id, e.name, e.variation, e.is_plus, e.tracking::text AS tracking FROM exercises e WHERE e.visual_tag = $1 AND e.id <> $2 ORDER BY e.variation NULLS FIRST, e.id LIMIT 30`, [e.visual_tag, id]);
@@ -124,17 +168,22 @@ export async function exerciseById(id: number, plus: boolean, run: Query) {
   return { ...e, versions, locked: false };
 }
 
-/** Moves for the same main muscles and the same kind of movement, with what someone has: for swapping. */
+/** Moves for the same main muscles and the same kind of movement, with what someone has, never harder than the original: for swapping. */
 export async function alternatives(id: number, have: string[], run: Query) {
   const [e] = await rows<ExerciseCard>(run, `SELECT ${EX} FROM exercises e WHERE e.id = $1`, [id]);
   if (!e) return null;
   const kinds = e.category === 'stretching' ? ['stretching'] : e.category === 'cardio' ? ['cardio'] : CATEGORIES.filter((c) => c !== 'stretching' && c !== 'cardio');
   const params: unknown[] = [e.primary_muscles, e.id, kinds, e.mechanic, e.level];
   let kit = '';
-  if (have.length) { params.push(have); kit = `AND coalesce(e.equipment, 'body only') = ANY($6)`; }
+  if (have.length) {
+    params.push(have, NEEDS_KIT.filter(([, k]) => !have.includes(k)).map(([m]) => m));
+    kit = `AND coalesce(e.equipment, 'body only') = ANY($6) AND NOT e.visual_tag = ANY($7::text[])`;
+  }
   const list = await rows<ExerciseCard>(run, `SELECT ${EX} FROM exercises e WHERE e.primary_muscles && $1 AND e.id <> $2 AND e.variation IS NULL
-    AND e.category = ANY($3) ${kit} ORDER BY (e.mechanic IS NOT DISTINCT FROM $4::text) DESC, (e.level = $5::exercise_level) DESC, e.is_plus, e.id LIMIT 12`, params);
-  return { exercise: e, alternatives: list };
+    AND e.category = ANY($3) ${kit} ORDER BY (e.mechanic IS NOT DISTINCT FROM $4::text) DESC, (e.level = $5::exercise_level) DESC, e.is_plus, e.id LIMIT 40`, params);
+  const top = LEVELS.indexOf(moveLevel(e.visual_tag, e.level));
+  const ok = list.map(right); const fits = ok.filter((x) => LEVELS.indexOf(x.level as typeof LEVELS[number]) <= top);
+  return { exercise: right(e), alternatives: (fits.length ? fits : ok).slice(0, 12) };
 }
 
 const reply = (body: unknown, status = 200, cache = 'public, s-maxage=3600, stale-while-revalidate=86400') =>

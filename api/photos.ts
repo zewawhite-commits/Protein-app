@@ -103,18 +103,21 @@ export function dishWords(name: string): string[] {
 }
 export const describes = (text: string | null | undefined, words: string[]) => !!text && words.length > 0 && words.every((w) => new RegExp(`\\b${w.replace(/s$/, '')}`, 'i').test(text));
 
-/** One dish photo from Pexels (then Unsplash), accepted only when the photo's own description names the dish. */
-export async function findDishPhoto(name: string, get: typeof fetch = fetch): Promise<Omit<Row, 'key' | 'tried_at'> | null> {
+/** One dish photo from Pexels (then Unsplash), accepted only when the photo's own description names the dish.
+ * `asked.answered` says whether a library really answered: when it was busy or over its hourly limit, "no photo" isn't an answer. */
+export async function findDishPhoto(name: string, get: typeof fetch = fetch, asked: { answered?: boolean } = {}): Promise<Omit<Row, 'key' | 'tried_at'> | null> {
   const words = dishWords(name);
   if (!words.length) return null;
   const q = encodeURIComponent(`${words.join(' ')} food`);
   if (process.env.PEXELS_API_KEY) {
     const d = await get(`https://api.pexels.com/v1/search?query=${q}&per_page=15`, { headers: { authorization: process.env.PEXELS_API_KEY } }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { photos?: PexelsPhoto[] } | null;
+    if (d?.photos) asked.answered = true;
     const hit = d?.photos?.find((p) => describes(p.alt, words));
     if (hit) return { url: hit.src.large2x, author: hit.photographer, author_url: hit.photographer_url, photo_page: hit.url, blur_color: hit.avg_color ?? null, licence: 'Pexels License', licence_url: 'https://www.pexels.com/license/' };
   }
   if (process.env.UNSPLASH_ACCESS_KEY) {
     const d = await get(`https://api.unsplash.com/search/photos?query=${q}&per_page=15&content_filter=high`, { headers: { authorization: `Client-ID ${process.env.UNSPLASH_ACCESS_KEY}`, 'accept-version': 'v1' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { results?: UnsplashPhoto[] } | null;
+    if (d?.results) asked.answered = true;
     const hit = d?.results?.find((p) => describes(p.alt_description, words));
     if (hit) {
       void get(`${hit.links.download_location}&client_id=${process.env.UNSPLASH_ACCESS_KEY}`).catch(() => undefined); // Unsplash asks apps to count uses
@@ -148,19 +151,22 @@ export async function GET(request: Request): Promise<Response> {
     const have = new Map(((data ?? []) as Row[]).map((r) => [r.key, r]));
     const photos: Record<string, ReturnType<typeof out>> = {};
     const canSearch = !!(process.env.PEXELS_API_KEY || process.env.UNSPLASH_ACCESS_KEY);
-    let looked = 0;
+    let looked = 0, busy = false;
     for (const k of dishes) {
       const r = have.get(k);
-      if (r) { photos[k] = out(r); continue; }
+      // A dish without a photo is looked for again after a week: libraries grow, and it may only have been busy.
+      if (r && (r.url || Date.now() - Date.parse(r.tried_at) < 7 * 864e5)) { photos[k] = out(r); continue; }
       if (!canSearch) { photos[k] = null; continue; }
       if (looked >= 4) continue; // the rest next time (the app asks again shortly)
       looked++;
-      const found = await findDishPhoto(k.slice(5));
+      const asked: { answered?: boolean } = {};
+      const found = await findDishPhoto(k.slice(5), fetch, asked);
+      if (!found && !asked.answered) { busy = true; continue; } // the library was busy: don't remember that as "no photo"
       const row = { key: k, url: found?.url ?? null, author: found?.author ?? null, author_url: found?.author_url ?? null, photo_page: found?.photo_page ?? null, blur_color: found?.blur_color ?? null, licence: found?.licence ?? null, licence_url: found?.licence_url ?? null, tried_at: new Date().toISOString(), verified: true };
       if (db) await db.from('food_photos').upsert(row);
       photos[k] = out(row as Row);
     }
-    return json({ photos }, 200, 'public, max-age=300, s-maxage=86400');
+    return json({ photos }, 200, busy ? 'no-store' : 'public, max-age=300, s-maxage=86400');
   }
   if (!keys.length) return json({ photos: {} });
   const { data } = db ? await db.from('food_photos').select('*').in('key', keys).eq('verified', true) : { data: [] };
