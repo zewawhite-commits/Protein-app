@@ -24,7 +24,7 @@ export class ScanLimitError extends Error {}
 
 /** The connection dropped or took too long: trying again can work (unlike scanning not being switched on). */
 export class ConnectionLostError extends Error {
-  constructor() { super('The connection dropped before that finished. Your photo is saved, so try again.'); this.name = 'ConnectionLostError'; }
+  constructor() { super('The connection dropped before that finished. Try again.'); this.name = 'ConnectionLostError'; }
 }
 
 export class RecognitionUnavailableError extends Error {
