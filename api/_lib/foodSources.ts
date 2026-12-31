@@ -1,3 +1,4 @@
+import { packBrand, plainText } from '../../src/lib/packText.js';
 import { barcodeForms, labelEnergy } from '../../src/lib/barcodes.js';
 /**
  * External food sources for the unified search (GET /api/foods, routed to api/photos.ts because the
@@ -142,7 +143,7 @@ export async function usdaByBarcode(code: string, f: typeof fetch = fetch): Prom
 const OFF = 'https://world.openfoodfacts.org';
 const OFF_SEARCH = 'https://search.openfoodfacts.org';
 /** First brand, without the language tag some entries carry ("xx:Arnott's"). */
-export const cleanBrand = (brands?: string | null): string => (brands ?? '').split(',')[0].replace(/^\s*[a-z]{2}:\s*/, '').trim();
+export const cleanBrand = packBrand;
 const OFF_FIELDS = 'code,product_name,generic_name,brands,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,image_front_small_url';
 interface OffProduct { image_front_small_url?: string; ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[]; code: string; last_modified_t?: number; product_name?: string; generic_name?: string; brands?: string; serving_size?: string; serving_quantity?: number | string; categories_tags?: string[]; nutriments?: Record<string, number | string | undefined> }
 const ALCOHOL_TAG = /alcoholic-beverages|beers|wines|spirits|ciders|liqueurs/;
@@ -157,7 +158,7 @@ const lbl = (p: { ingredients_text_en?: string; ingredients_text?: string; label
 export function offToFood(p: OffProduct): ExtFood | null {
   const nu = p.nutriments ?? {};
   const { kcal, protein } = labelEnergy({ kcal: r2(nu['energy-kcal_100g']), kj: r2(nu.energy_100g), protein: r2(nu.proteins_100g), carbs: r2(nu.carbohydrates_100g), fat: r2(nu.fat_100g) });
-  const name = (p.product_name || p.generic_name || '').trim();
+  const name = plainText(p.product_name || p.generic_name);
   if (protein == null || protein > 100 || !name) return null;
   if (isDrinkWithAlcohol(p)) return null;
   const mg = (v: unknown) => { const x = r2(v); return x == null ? null : Math.round(Number(v) * 1e5) / 100; };
@@ -207,7 +208,7 @@ export async function offByBarcode(code: string, f: typeof fetch = fetch): Promi
     if (!p) continue;
     const food = offToFood({ ...p, code: p.code || c });
     if (food) return { food };
-    const name = (p.product_name || p.generic_name || '').trim(), brand = cleanBrand(p.brands);
+    const name = plainText(p.product_name || p.generic_name), brand = cleanBrand(p.brands);
     if (name && !isDrinkWithAlcohol(p)) return { food: null, known: { name: brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${name}, ${brand}` : name } };
     // The label's numbers are on file but nobody wrote its name: the numbers are still worth having.
     const unnamed = name ? null : offToFood({ ...p, code: p.code || c, product_name: 'Product without a name (check the label)' });

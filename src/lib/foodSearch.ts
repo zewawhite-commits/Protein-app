@@ -109,6 +109,8 @@ async function askBarcode(c: string): Promise<BarcodeResult> {
   const usable = (f: Food | null): BarcodeResult => (f && isAlcoholic(f.name) ? { food: null } : f && impossible(f) ? { food: null, known: f.name } : { food: f });
   try {
     const d = (await viaServer(`/api/foods?barcode=${c}`)) as { food: ExtFood | null; known?: { name: string }; unavailable?: string[] } | null;
+    // The label source sometimes refuses a busy server. The phone can ask it itself.
+    if (d && !d.food && d.unavailable?.includes('Open Food Facts')) { const own = await productByBarcode(c).catch(() => null); if (own) return usable(mended(own)); }
     if (d) return d.food ? usable(toFood(d.food)) : { food: null, ...(d.known && { known: d.known.name }), ...(d.unavailable?.length && { unsure: true }) };
   } catch { /* fall back below */ }
   const direct = await productByBarcode(c);

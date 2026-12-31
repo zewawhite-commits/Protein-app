@@ -71,7 +71,7 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
   const barcode = (params.get('barcode') ?? '').replace(/\D/g, '');
   if (params.has('barcode')) {
     if (barcode.length < 8 || barcode.length > 14) return reply({ error: 'A barcode has 8 to 14 digits.' }, 400, 'no-store');
-    const key = `barcode2:${barcode}`;
+    const key = `barcode3:${barcode}`;
     const hit = await cached(db, key).catch(() => null);
     if (hit) return reply(hit);
     // Our own copy and the live sources are asked together, so one slow source can't hold up the scan.
