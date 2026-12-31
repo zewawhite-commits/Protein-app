@@ -18,7 +18,7 @@ let fails = 0; const check = (n, ok, x = '') => { if (!ok) fails++; console.log(
   await tap('tab-planned'); check('Planned tab shows dinner', await p.getByTestId('planned-dinner').isVisible()); await shot('1-planned');
   await tap('tab-nutrients'); await p.getByTestId('day-nutrients').waitFor(); await shot('2-nutrients'); await tap('tab-activity'); check('Activity tab has water', /water/i.test(await p.getByTestId('day-activity').innerText())); await shot('3-activity');
   const tall = await p.evaluate(() => document.documentElement.scrollHeight); check('no very long page', tall < 2600, tall);
-  await tap('diary-views'); await tap('view-calendar'); check('Calendar opens', await p.getByTestId('to-diary-day').isVisible()); await tap('to-diary-day');
+  await tap('diary-views'); await tap('view-calendar'); check('Calendar opens', await p.getByTestId('to-diary-day').waitFor().then(() => true, () => false)); await tap('to-diary-day');
   await p.getByTestId('diary-switch').getByText('This Week').click(); await p.getByTestId('week-view').waitFor(); await shot('4-week');
   await tap('week-add-workout'); await p.getByTestId('plan-sheet').getByRole('button', { name: 'Running', exact: true }).click(); await p.getByTestId('plan-minutes').fill('45'); await shot('5-plan'); await tap('plan-save');
   check('planning logs nothing', (await st()).exercises.length === 0 && (await st()).scheduledWorkouts.length === 1); await p.waitForTimeout(300); await shot('6-planned');

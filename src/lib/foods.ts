@@ -319,6 +319,7 @@ const COOKED: [RegExp, string][] = [
   [/^((scallions?|spring onions?))$/, "=Onions, spring or scallions (includes tops and bulb), raw"],
   [/^((raw )?(courgettes?|zucchinis?))$/, "=Squash, summer, zucchini, includes skin, raw"],
   [/^(oj)$/, "=Orange juice, 100%, NFS"],
+  [/^(pb ?(&|and|n)? ?j)( sandwich)?$/, "=Peanut butter and jelly sandwich, NFS"],
   [/^((beef )?mince)$/, "=Beef, ground, 90% lean meat / 10% fat, crumbles, cooked, pan-browned"],
   [/^(double cream)$/, "=Cream, fresh, double, including Jersey cream"],
   [/^(single cream)$/, "=Cream, fresh, single"],

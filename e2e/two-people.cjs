@@ -62,6 +62,12 @@ const until = async (p, re, ms = 18000) => { const t = Date.now(); while (Date.n
   await Promise.all([log(ada, 'Banana'), log(ada2, 'Waakye')]); await ada.waitForTimeout(5000); await Promise.all([ada.go('/'), ada2.go('/')]); await ada.waitForTimeout(4500); await Promise.all([ada.go('/'), ada2.go('/')]); await ada.waitForTimeout(1500);
   if (SH) await ada2.screenshot({ path: SH + '/m3.png' });
   const [n1, n2] = [await names(ada), await names(ada2)]; check('food logged on both at the same moment is kept on both', [n1, n2].every((n) => n.length === 3 && ['Garlic naan', 'Banana', 'Waakye'].every((f) => n.some((x) => x.startsWith(f)))), JSON.stringify([n1, n2]));
+  // Edited or deleted on one phone: the other phone agrees
+  const row = (p, food) => p.locator('[data-entry-id]').filter({ hasText: food }).first();
+  await ada2.go('/history'); await ada2.getByTestId('tab-food').click(); await row(ada2, 'Banana').getByRole('button', { name: /^Delete/ }).click(); await ada2.waitForTimeout(8000);
+  await ada.go('/'); await ada.waitForTimeout(4500); const gone = await names(ada); check('food deleted on phone 2 is gone from phone 1', gone.length === 2 && !gone.some((n) => n.startsWith('Banana')), JSON.stringify(gone));
+  await ada.go('/history'); await ada.getByText('Garlic naan').first().click(); await ada.waitForTimeout(900); await ada.getByTestId('amount-unit').getByRole('radio', { name: /^(g|grams)$/ }).first().click(); await ada.getByLabel(/^Amount in/).first().fill('123'); await ada.getByRole('button', { name: 'Save changes' }).click(); await ada.waitForTimeout(5000);
+  await ada2.go('/'); await ada2.waitForTimeout(4500); const g2 = await ada2.evaluate(() => JSON.parse(localStorage.getItem('protein-app')).state.entries.map((e) => [e.food?.name, e.grams])); check('an amount edited on phone 1 shows on phone 2', g2.some(([n, g]) => n === 'Garlic naan' && g === 123) && g2.length === 2, JSON.stringify(g2));
   check('Ben’s phone has none of Ada’s food', (await names(ben)).length === 0);
   // Block
   await ada.go('/messages?with=' + ib); await ada.getByLabel('Chat options').click(); await ada.getByRole('dialog').getByRole('button', { name: 'Block' }).click(); await ada.waitForTimeout(1200);

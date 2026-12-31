@@ -163,3 +163,19 @@ describe('correcting', () => {
     expect(next).toBeNull();
   });
 });
+
+describe('small and large helpings, and the sentences from the testing brief', () => {
+  it.each([['vegetables', 'bowl'], ['rice', 'bowl'], ['salad', 'bowl'], ['egusi soup', 'bowl'], ['porridge', 'bowl'], ['pasta', 'plate'], ['orange juice', 'glass']])('a small, regular and large serving of %s are three amounts', (f, u) => {
+    const g = (z: string) => hear(`I had a ${z} ${u} of ${f}`)[0].grams!;
+    expect(g('small')).toBeGreaterThan(0); expect(g('small')).toBeLessThan(g('')); expect(g('')).toBeLessThan(g('large'));
+  });
+  it('500 millilitres of milk, half a banana and two slices of toast need no questions', () => {
+    expect(brief(hear('I drank 500 millilitres of milk'))[0][1]).toBe(500);
+    const t = hear('I had half a banana and two slices of toast'); expect(t.map((l) => l.grams)).toEqual([63, 50]); expect(nextAsk(t, ctx)).toBeFalsy();
+  });
+  it('finds every food, and asks for the amounts not said', () => {
+    expect(hear('I had rice, chicken, salad and a glass of orange juice').map((l) => l.grams != null)).toEqual([false, false, false, true]);
+    expect(hear('I had a plate of pasta with minced beef').map((l) => l.food!.name)).toEqual([expect.stringMatching(/^Pasta, cooked/), expect.stringMatching(/^Beef, ground/)]);
+    expect(hear('I ate chicken and a small bowl of vegetables')).toHaveLength(2);
+  });
+});

@@ -127,6 +127,14 @@ export function gramsFor(food: Pick<Food, 'portions' | 'name'>, qty: number | nu
     const sized = (food.portions ?? []).filter((p) => new RegExp(`\\b${size}\\b`).test(p.label.toLowerCase()));
     const p = (u && sized.find((x) => x.label.toLowerCase().includes(u))) || (!u || u === 'portion' || u === 'serving' ? sized[0] : undefined);
     if (p) return { grams: Math.round(p.grams * n), how: `${n} × ${p.label}` };
+    // Only one bowl, plate or glass on the record: a small or large one is never the same as a regular one.
+    // The steps are the ones our own small/medium/large servings use (175/250/350 g, 200/300/400 g).
+    if (size !== 'medium' && /^(bowl|plate|glass)$/.test(u)) {
+      const portion = sized.find((x) => /\bportion\b/.test(x.label.toLowerCase()));
+      if (portion && u !== 'glass') return { grams: Math.round(portion.grams * n), how: `${n} × ${portion.label}` };
+      const one = gramsFor(food, 1, u);
+      return one && { grams: Math.round((one.grams * (size === 'small' ? 0.7 : 1.35) * n) / 5) * 5, how: `${n} × 1 ${size} ${u} (typical)` };
+    }
   }
   const direct: Record<string, number> = { g: 1, gram: 1, kg: 1000, kilo: 1000, kilogram: 1000, oz: 28.35, ounce: 28.35, lb: 453.6, pound: 453.6, ml: 1, millilitre: 1, milliliter: 1, l: 1000, litre: 1000, liter: 1000 };
   if (direct[u] != null) return { grams: Math.round(n * direct[u]), how: `${n} ${u}` };
