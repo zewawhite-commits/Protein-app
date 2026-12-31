@@ -528,7 +528,7 @@ function Chat({ header }: { header: HTMLElement | null }) {
       </div>
       )}
 
-      <FoodSheet food={open?.food ?? null} date={todayKey()} preset={open?.photo ? { aiEstimate: open?.grams } : { grams: open?.grams, plan: open?.plan }} onClose={() => setOpen(null)} />
+      <FoodSheet food={open?.food ?? null} date={todayKey()} preset={open?.photo ? { aiEstimate: open?.grams } : { grams: open?.grams, plan: open?.plan }} onClose={() => setOpen(null)} onSwitchFood={(f) => setOpen((o) => o && { ...o, food: f })} />
     </div>
   );
 }

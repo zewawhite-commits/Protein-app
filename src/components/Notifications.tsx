@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, BellRing, ChevronRight, Droplet, Dumbbell, Flame, Heart, Lightbulb, MessageCircle, MessageSquareText, PartyPopper, Scale, TriangleAlert, UserPlus, Utensils } from 'lucide-react';
+import { CalendarClock, Bell, BellRing, ChevronRight, Droplet, Dumbbell, Flame, Heart, Lightbulb, MessageCircle, MessageSquareText, PartyPopper, Scale, TriangleAlert, UserPlus, Utensils } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useSession } from '@/lib/account';
 import { deleteNotice, markNoticesRead, notices, type Notice } from '@/lib/dm';
@@ -13,6 +13,8 @@ import { SwipeAway } from './Swipe';
 import { haptic, toast } from './fx';
 import { useGoalStats } from '@/pages/Today';
 import { waterGoal } from './Water';
+import { duePlans, planItems } from '@/lib/planReminders';
+import { mealLabel } from '@/lib/meals';
 
 const READ_KEY = 'provora-read';
 const readSet = (): string[] => { try { return JSON.parse(localStorage.getItem(READ_KEY) ?? '[]'); } catch { return []; } };
@@ -55,15 +57,17 @@ function useNudges(): Nudge[] {
   }, [session]);
   const paid = useStore((s) => !!s.premium && s.premium.exp > Date.now());
   const targets = useDayTargets(date, goal);
+  const all = useStore((s) => s.entries), scheduled = useStore((s) => s.scheduledWorkouts), moves = useStore((s) => s.exercises), logs = useStore((s) => s.workoutLogs);
+  const plans = useMemo(() => planItems([date], { entries: all, plans: scheduled, exercises: moves, workoutLogs: logs }, mealLabel, (m) => reminders?.[m as 'lunch']), [date, all, scheduled, moves, logs, reminders]);
   return useMemo(() => {
-    const list = computeNudges({ date, now, entries, totals, proteinGoal: goal, targets, streak, times: reminders, workedOut, weighed, gentle, water: { ml: waterMl, goal: waterGoal(weightKg, waterGoalMl), tracks: tracksWater } });
+    const list = computeNudges({ date, now, entries, totals, proteinGoal: goal, targets, streak, times: reminders, workedOut, weighed, gentle, plans, water: { ml: waterMl, goal: waterGoal(weightKg, waterGoalMl), tracks: tracksWater } });
     // Free Plus time ending: say so a day ahead. Nothing is ever charged when it ends.
     const left = perks?.until ? perks.until - now.getTime() : 0;
     if (!paid && left > 0 && left < 36 * 3600e3) {
       list.unshift({ id: `trial-end-${new Date(perks!.until).toISOString().slice(0, 10)}`, kind: 'tip', title: 'Your free Plus time ends soon', body: `It ends ${new Date(perks!.until).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. Nothing will be charged; you’ll simply move to Free and keep all your data.` } as Nudge);
     }
     return [...social, ...list];
-  }, [date, now, entries, totals, goal, targets, streak, reminders, workedOut, weighed, gentle, perks, paid, social, waterMl, waterGoalMl, weightKg, tracksWater]);
+  }, [date, now, entries, totals, goal, targets, streak, reminders, workedOut, weighed, gentle, perks, paid, social, waterMl, waterGoalMl, weightKg, tracksWater, plans]);
 }
 
 const ICON = { meal: Utensils, win: PartyPopper, tip: Lightbulb, warn: TriangleAlert } as const;
@@ -216,7 +220,7 @@ export function ReminderSettings() {
     set({ enabled: true });
     toast('Meal reminders on');
   }
-  async function toggleExtra(key: 'workoutOn' | 'weighOn') {
+  async function toggleExtra(key: 'workoutOn' | 'weighOn' | 'planOn') {
     haptic();
     if (reminders[key]) return set({ [key]: false });
     if (supported && Notification.permission !== 'granted') await Notification.requestPermission().catch(() => undefined);
@@ -247,6 +251,13 @@ export function ReminderSettings() {
           </label>
         ))}
       </div>
+      <div className="mt-4 flex items-center gap-3" data-testid="plan-reminders">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 text-[15px] font-semibold"><CalendarClock size={16} className="text-accent" /> Planner reminders</p>
+          <p className="text-sm text-silver">At the time you set for a meal, workout or habit.</p>
+        </div>
+        <Switch on={!!reminders.planOn} onClick={() => void toggleExtra('planOn')} label="Planner reminders" />
+      </div>
       {([['workoutOn', 'workout', 'Workout reminder', 'A nudge to train, skipped once you log a workout.', Dumbbell], ['weighOn', 'weigh', 'Weigh-in reminder', 'Skipped once today’s weight is logged.', Scale]] as const).map(([onKey, timeKey, title, sub, Icon]) => (
         <div key={onKey} className="mt-4 flex items-center gap-3">
           <div className="min-w-0 flex-1">
@@ -276,7 +287,7 @@ export function ReminderSettings() {
 export function useMealReminders() {
   const reminders = useStore((s) => s.settings.reminders);
   useEffect(() => {
-    if (!(reminders?.enabled || reminders?.workoutOn || reminders?.weighOn) || !('Notification' in window)) return;
+    if (!(reminders?.enabled || reminders?.workoutOn || reminders?.weighOn || reminders?.planOn) || !('Notification' in window)) return;
     const check = async () => {
       if (Notification.permission !== 'granted') return;
       const date = todayKey();
@@ -285,6 +296,20 @@ export function useMealReminders() {
       try { sent = JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { /* ignore */ }
       const entries = useStore.getState().entries.filter((e) => e.date === date);
       const st = useStore.getState();
+      const say = async (what: string, title: string, text: string, link: string) => {
+        const options = { body: text, icon: `${import.meta.env.BASE_URL}icons/icon-192.png`, tag: `provora-${what}`, data: { link } };
+        const reg = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
+        if (reg) await reg.showNotification(title, options);
+        else new Notification(title, options);
+      };
+      const plans = reminders.planOn ? planItems([date], { entries: st.entries, plans: st.scheduledWorkouts, exercises: st.exercises, workoutLogs: st.workoutLogs }, mealLabel, (m) => reminders[m as 'lunch']) : [];
+      const now = duePlans(plans, date, new Date(), sent);
+      if (now.length) {
+        // Marked first, so a slow notification is never sent twice. A planned meal counts as that meal's reminder.
+        sent = [...sent, ...now.map((p) => p.id), ...now.flatMap((p) => (p.meal ? [p.meal] : []))];
+        try { localStorage.setItem(key, JSON.stringify(sent)); } catch { /* ignore */ }
+        await say(now[0].id, now.length === 1 ? `Planned: ${now[0].title}` : `${now.length} things planned now`, now.length === 1 ? now[0].detail || 'Open Nutivili to mark it done.' : now.map((p) => p.title).join(', '), now[0].link);
+      }
       const meal = reminders.enabled ? dueReminder(new Date(), entries, reminders, sent) : null;
       const extra = meal ? null : dueExtra(new Date(), reminders, { workedOut: st.exercises.some((e) => e.date === date), weighed: st.weights.some((w) => w.date === date) }, sent);
       const what = meal ?? extra;
@@ -292,10 +317,7 @@ export function useMealReminders() {
       try { localStorage.setItem(key, JSON.stringify([...sent, what])); } catch { /* ignore */ }
       const title = meal ? `Time to log your ${meal}` : extra === 'workout' ? 'Time to move' : 'Quick weigh-in?';
       const text = meal ? 'Snap it, say it or search — a few seconds is enough.' : extra === 'workout' ? 'Your workout guide is ready when you are.' : 'Log today’s weight to keep your trend up to date.';
-      const options = { body: text, icon: `${import.meta.env.BASE_URL}icons/icon-192.png`, tag: `provora-${what}` };
-      const reg = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
-      if (reg) await reg.showNotification(title, options);
-      else new Notification(title, options);
+      await say(what, title, text, meal ? '/add' : extra === 'workout' ? '/coach?view=workout' : '/insights');
     };
     void check();
     const t = setInterval(check, 60_000);

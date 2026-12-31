@@ -134,7 +134,7 @@ export default function Barcode() {
         </div>
       )}
 
-      <FoodSheet food={food} date={date} onClose={() => setFood(null)} onSaved={back} />
+      <FoodSheet food={food} date={date} onClose={() => setFood(null)} onSaved={back} onSwitchFood={setFood} />
       <CreateFood barcode={state.miss?.code} open={creating} onClose={() => setCreating(false)} onSaved={(f) => setFood(f)} />
     </div>
   );

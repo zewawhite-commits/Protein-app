@@ -26,7 +26,9 @@ const minutes = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); 
 
 export function computeNudges(o: {
   date: string; now: Date; entries: LogEntry[]; totals: Totals; proteinGoal: number; targets: Targets | null; streak: number;
-  times?: Partial<Record<'breakfast' | 'lunch' | 'dinner', string>> & { enabled?: boolean; workoutOn?: boolean; workout?: string; weighOn?: boolean; weigh?: string; waterOn?: boolean; streakOn?: boolean; tipsOn?: boolean };
+  times?: Partial<Record<'breakfast' | 'lunch' | 'dinner', string>> & { enabled?: boolean; workoutOn?: boolean; workout?: string; weighOn?: boolean; weigh?: string; waterOn?: boolean; streakOn?: boolean; tipsOn?: boolean; planOn?: boolean };
+  /** What's still to do in today's plan. */
+  plans?: { id: string; time?: string; title: string; detail: string; meal?: string; link: string }[];
   workedOut?: boolean; weighed?: boolean; gentle?: boolean;
   /** Today's water against the goal; `tracks` = they log water (a goal set or water logged this week). */
   water?: { ml: number; goal: number; tracks: boolean };
@@ -38,9 +40,14 @@ export function computeNudges(o: {
   const times = { ...MEAL_TIMES, ...o.times };
   for (const meal of ['breakfast', 'lunch', 'dinner'] as const) {
     // No nagging badge for unlogged meals unless they asked for meal reminders.
-    if (o.times?.enabled && nowMin >= minutes(times[meal]) && !logged(meal)) {
+    if (o.times?.enabled && nowMin >= minutes(times[meal]) && !logged(meal) && !(o.plans ?? []).some((p) => p.meal === meal)) {
       out.push({ id: `${o.date}:meal:${meal}`, kind: 'meal', at: atMin(minutes(times[meal])), title: `Log your ${meal}`, body: `Whenever you’re ready — snap it, say it or search. A few seconds is enough.`, link: '/add' });
     }
+  }
+  if (o.times?.planOn !== false) {
+    for (const p of (o.plans ?? []).filter((x) => x.time && nowMin >= minutes(x.time))) out.push({ id: `${o.date}:${p.id}`, kind: p.meal ? 'meal' : 'tip', at: atMin(minutes(p.time!)), title: `Planned: ${p.title}`, body: p.detail || 'Tap to mark it done, move it or skip it.', link: p.link });
+    const anytime = (o.plans ?? []).filter((x) => !x.time);
+    if (anytime.length) out.push({ id: `${o.date}:plan:anytime`, kind: 'tip', title: anytime.length === 1 ? `Planned today: ${anytime[0].title}` : `${anytime.length} things planned for today`, body: anytime.length === 1 ? 'Any time that suits you.' : anytime.map((x) => x.title).slice(0, 4).join(', '), link: anytime[0].link });
   }
   if (o.times?.workoutOn && !o.workedOut && nowMin >= minutes(o.times.workout ?? EXTRA_TIMES.workout)) {
     out.push({ id: `${o.date}:move`, kind: 'tip', title: 'Time to move', body: 'Your workout guide is ready when you are. Even 15 minutes counts.', link: '/coach?view=workout' });

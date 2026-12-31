@@ -320,6 +320,15 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         </div>
       </div>
 
+      {/* Something looks wrong with the record: said before anyone adds it, with the way to put it right. */}
+      {food.checkNote && (
+        <div className="rounded-2xl bg-[#B7791F]/10 px-4 py-3 text-[14px] leading-snug text-[#7a4f0f] dark:text-[#E9B44C]" data-testid="check-note">
+          <p>{food.checkNote}</p>
+          {food.source !== 'custom' && !entry && onSwitchFood && <button onClick={() => { haptic(); setFixing(true); }} className="mt-1 flex min-h-11 items-center font-bold underline">Type the numbers from the pack</button>}
+        </div>
+      )}
+      <CreateFood open={fixing} barcode={food.source === 'off' || food.source === 'usda-branded' ? food.ref : undefined} onClose={() => setFixing(false)} from={food} onSaved={(f) => onSwitchFood?.(f)} />
+
       {/* Weight */}
       <div className="card p-5">
         {!entry && variants && onSwitchFood && (
@@ -416,7 +425,6 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         {food.source !== 'custom' && !entry && (
           <button onClick={() => setFixing(true)} className="mt-1 flex w-full items-center justify-center gap-1 text-xs font-semibold text-silver">{doubtful(food) ? 'These calories don’t fit the protein, carbs and fat. Check your pack.' : 'Numbers don’t match your pack?'} <span className="text-accent underline">Fix them</span></button>
         )}
-        <CreateFood open={fixing} onClose={() => setFixing(false)} from={food} onSaved={(f) => onSwitchFood?.(f)} />
         {showMore && (
           <div className="mt-1 animate-fade">
             <GroupedNutrientList compact priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((k) => [k, scale(per100[k] ?? null, g)]))} />
@@ -555,9 +563,6 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
       <input ref={galRef} type="file" accept="image/*" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
 
       {quality.level !== 'measured' && <p className="text-center text-[13px] text-silver" data-testid="estimate-note">{quality.text}</p>}
-        {food.checkNote && (
-          <p className="mb-2 rounded-xl bg-[#B7791F]/10 px-3 py-2 text-xs leading-snug text-[#8a5a12] dark:text-[#E9B44C]">{food.checkNote}</p>
-        )}
         {food.source === 'off' && labelAge(food.sourceNote) && (
           <p className="mb-2 rounded-xl bg-[#B7791F]/10 px-3 py-2 text-xs leading-snug text-[#8a5a12] dark:text-[#E9B44C]">This product’s label data was last updated {labelAge(food.sourceNote)}. Recipes and packs change, so check the numbers against your pack.</p>
         )}

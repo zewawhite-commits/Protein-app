@@ -1,3 +1,4 @@
+import { addFoodWords } from './foodWords';
 import { addsMore } from './nameFit';
 import { EXTRA_KEYS, knownAddedSugar } from './nutrients';
 import { WORLD_NAMES, plainName } from '../data/worldNames';
@@ -116,18 +117,21 @@ export const allFoods = (): Food[] => (loadedById ? [...loadedById.values()] : [
 export const foodById = (id: string): Food | undefined => loadedById?.get(id) ?? (redirectIds?.get(id) ? loadedById?.get(redirectIds.get(id)!) : undefined);
 
 let morePromise: Promise<void> | null = null;
+let wordsPromise: Promise<void> | null = null;
 /** What's loaded right now (the second food file arrives a moment after the first). */
 export const loadedFoods = (): Food[] => (loadedById ? (loadedList.length === loadedById.size ? loadedList : (loadedList = [...loadedById.values()])) : []);
 let loadedList: Food[] = [];
 /** Every curated food, including the extra dish versions in foods-more.json (waits for both files). */
 export async function loadAllFoods(): Promise<Food[]> {
   await loadFoodDb();
-  await morePromise;
+  await Promise.all([morePromise, wordsPromise]);
   return [...(loadedById?.values() ?? [])];
 }
 
 export function loadFoodDb(): Promise<FoodDb> {
   if (!dbPromise) {
+    // Food names in other languages: search works without them, so nothing waits.
+    wordsPromise = fetch(`${import.meta.env.BASE_URL}data/food-languages.json`).then((r) => (r.ok ? r.json() : null)).then((d: { words?: Record<string, string> } | null) => { if (d?.words) addFoodWords(d.words); }).catch(() => {});
     dbPromise = fetch(`${import.meta.env.BASE_URL}data/foods.json`)
       .then((r) => {
         if (!r.ok) throw new Error(`Could not load food database (${r.status})`);

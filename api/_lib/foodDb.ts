@@ -111,6 +111,11 @@ const BRAND = `btrim(regexp_replace(translate(lower(split_part(coalesce(brand, '
  */
 const odd = (word: string) => `(search_name ~ '[0-9](?![0-9.]*%)' AND ${word} !~ '[0-9]')`;
 
+/** Calories that don't fit the record's own protein, carbs and fat (the app's own rule, foodCheck.ts), so a good copy shows instead. */
+const MISFIT = `(source IN ('off', 'usda_branded') AND kcal_100g <= 905 AND kcal_100g > 1.25 * (4 * protein_100g + 4 * carbs_100g + 9 * fat_100g + 2 * coalesce(fiber_100g, 0)) + 40)`;
+/** An oil saved with one spoonful's calories: any other copy of it is better. */
+const SPOONFUL = `(search_name ~ '\\m(oil|huile|aceite|olio)\\M' AND kcal_100g < 500)`;
+
 /** How many "starts with" and "contains" matches are ranked. Fixed, so every page ranks the same set. */
 const PREFIX_POOL = 300;
 const CONTAINS_POOL = 600;
@@ -146,11 +151,11 @@ async function matches(key: string, offset: number, limit: number, run: Query, p
               ORDER BY search_name USING ~<~, round(kcal_100g), id LIMIT ${PREFIX_POOL}) starts)
        UNION (SELECT id FROM foods WHERE ${where} AND ${only} LIMIT ${CONTAINS_POOL})
      ), pool AS (
-       SELECT foods.* FROM foods JOIN hits USING (id) WHERE search_name ~ '[^0-9 .%]'
+       SELECT foods.* FROM foods JOIN hits USING (id) WHERE search_name ~ '[^0-9 .%]' AND NOT ${MISFIT}
      ), usual AS (
        SELECT search_name, percentile_disc(0.5) WITHIN GROUP (ORDER BY kcal_100g) AS kcal FROM pool GROUP BY search_name
      ), ranked AS (
-       SELECT pool.*, row_number() OVER (PARTITION BY search_name ORDER BY is_verified DESC, abs(kcal_100g - usual.kcal), id) AS copy
+       SELECT pool.*, row_number() OVER (PARTITION BY search_name ORDER BY is_verified DESC, ${SPOONFUL}, abs(kcal_100g - usual.kcal), id) AS copy
        FROM pool JOIN usual USING (search_name)
      )
      SELECT ${COLS} FROM ranked WHERE copy = 1

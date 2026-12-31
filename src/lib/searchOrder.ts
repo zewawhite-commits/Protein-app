@@ -12,6 +12,8 @@ import { matchIsConfident, searchFoods, searchPool, type SearchOptions, plainRec
 import { dishPlace, parseNote, type Region } from './recipeIndex';
 import { groupOf, varietiesFor } from './varieties';
 import { SIMPLE_GROUPS } from './foodKind';
+import { inEnglish } from './foodWords';
+import { isAlcoholic } from './alcohol';
 import { TYPES } from './foodTypes';
 import type { Food } from './types';
 
@@ -279,16 +281,27 @@ export function plainFood(query: string): Food | undefined {
 }
 
 /** One list in the same order. For a particular dish: that dish, its country versions, then everything else that matches. */
-export function searchInOrder(query: string, opts: SearchOptions = {}): Food[] {
+export function searchInOrder(typed: string, opts: SearchOptions = {}): Food[] {
+  const query = inEnglish(typed); // "arroz", "poulet", "牛奶"
+  if (isAlcoholic(query)) return []; // Not in Nutivili, so no guess at another food either.
   const limit = opts.limit ?? 60, list = ordered(query, opts), plain = everydayFood(query) ?? (searchSections(query, opts) ? undefined : plainRecord(query));
   // "Almonds" is almonds, before almond cookies and chocolate-covered almonds.
   return plain && (!opts.state || opts.state === 'all' || plain.state === opts.state) ? [plain, ...list.filter((f) => f.id !== plain.id)].slice(0, limit) : list;
 }
 
+/** More plain foods by the name people type, where a dish with that word in it would come first ("ricotta hotcakes"), or a raw or dry record would. */
+const PLAIN_MORE = [
+  'Ricotta=Cheese, ricotta, whole milk', 'Sour cream=Cream, sour, cultured', 'Black pepper=Spices, pepper, black', 'Rye bread=Bread, rye', 'Soybeans=Soybeans, mature cooked, boiled, without salt',
+  'Broad beans=Beans, broad, whole, boiled in unsalted water', 'Fava beans=Broadbeans (fava beans), mature seeds, cooked, boiled, without salt', 'Mung beans=Mung beans, mature seeds, cooked, boiled, without salt',
+  'White beans=Beans, white, mature seeds, cooked, boiled, without salt', 'Navy beans=Beans, navy, mature seeds, cooked, boiled, without salt', 'Collard greens=Collards, cooked, boiled, drained, without salt', 'Collards=Collards, cooked, boiled, drained, without salt',
+  'Soba=Noodles, japanese, soba, cooked', 'Soba noodles=Noodles, japanese, soba, cooked', 'Gnocchi=Gnocchi, potato', 'Farro=Spelt, cooked', 'Spelt=Spelt, cooked', 'English muffin=English muffins, plain, enriched, without calcium propionate(includes sourdough)',
+  'Golden syrup=Syrup, golden', 'Treacle=Treacle, black', 'Sushi rice=Rice, white, short-grain, enriched, cooked', 'Iced tea=Tea, iced, bottled, black', 'Scallops=Scallops, steamed or boiled', 'Leek=Leeks, (bulb and lower leaf-portion), cooked, boiled, drained, without salt', 'Leeks=Leeks, (bulb and lower leaf-portion), cooked, boiled, drained, without salt',
+  'Snow peas=Peas, edible-podded, boiled, drained, without salt', 'Cheesecake=Cheesecake, plain', 'Cookies=Cookie, NFS', 'Potato salad=Potato salad, home-prepared', 'Pate=Pate, liver', 'Sorghum=Sorghum, whole grains, boiled* (as part of a recipe)',
+];
 let plainNames: Map<string, string> | undefined;
 /** The plain record for an everyday food's own name, as listed under Simple foods ("almonds", "feta"). */
 function everydayFood(query: string): Food | undefined {
-  plainNames ??= new Map(SIMPLE_GROUPS.flatMap((g) => g.foods).map((e) => [sameKey(e.split('=')[0]), e]));
+  plainNames ??= new Map([...PLAIN_MORE, ...SIMPLE_GROUPS.flatMap((g) => g.foods)].map((e) => [sameKey(e.split('=')[0]), e]));
   const entry = plainNames.get(sameKey(query));
   return entry ? resolve(entry)?.food : undefined;
 }

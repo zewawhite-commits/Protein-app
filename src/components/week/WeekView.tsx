@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Apple, Check, ChevronLeft, ChevronRight, Copy, Droplet, Dumbbell, Footprints, Leaf, Moon, MoreHorizontal, Pencil, Pill, Play, Plus, Repeat, Ruler, ShoppingBasket, SlidersHorizontal, Sofa, CalendarClock, RotateCcw, Trash2, XCircle } from 'lucide-react';
+import { Apple, Bell, Check, ChevronLeft, ChevronRight, Copy, Droplet, Dumbbell, Footprints, Leaf, Moon, MoreHorizontal, Pencil, Pill, Play, Plus, Repeat, Ruler, ShoppingBasket, SlidersHorizontal, Sofa, CalendarClock, RotateCcw, Trash2, XCircle } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { addDays, formatDay, fromKey, relativeDay, todayKey, weekOf } from '@/lib/dates';
 import { CATS, DEFAULT_CATS, dayCounts, exerciseText, kindOf, planDetail, statusOf, weekProgress, type WeekCat, type WeekRecords } from '@/lib/weekPlan';
@@ -22,6 +22,7 @@ import { MealPlanner } from '../DiaryPlan';
 import { planDay } from '../DiaryOrPlan';
 import { PlanSheet } from './PlanSheet';
 import { DoneSheet } from './DoneSheet';
+import { RemindSheet } from './RemindSheet';
 
 const ICON: Record<WeekCat, typeof Apple> = { meals: Apple, workout: Dumbbell, steps: Footprints, water: Droplet, sleep: Moon, recovery: Sofa, supplement: Pill, wellness: Leaf, body: Ruler, prep: ShoppingBasket };
 const DAY = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -45,7 +46,7 @@ export function WeekView({ date, setDate, onEdit }: { date: string; setDate: (d:
   const [doneFor, setDoneFor] = useState<ScheduledWorkout | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [repeating, setRepeating] = useState<ScheduledWorkout | null>(null);
-  const [sheet, setSheet] = useState<'water' | 'steps' | 'sleep' | 'custom' | 'copy' | null>(null);
+  const [sheet, setSheet] = useState<'water' | 'steps' | 'sleep' | 'custom' | 'copy' | 'remind' | null>(null);
   const [picking, setPicking] = useState<{ item: ScheduledWorkout; how: 'move' | 'copy' } | null>(null);
 
   const rec: WeekRecords = { entries: s.entries, exercises: s.exercises, workoutLogs: s.workoutLogs, water: s.water ?? {}, sleep: s.sleep ?? {}, steps: s.steps ?? {}, plans: s.scheduledWorkouts };
@@ -145,7 +146,8 @@ export function WeekView({ date, setDate, onEdit }: { date: string; setDate: (d:
             <button onClick={() => { haptic(); setSheet('copy'); }} className="flex h-11 items-center gap-1.5 text-[14px] font-semibold text-accent" data-testid="week-copy-day"><Copy size={15} /> Copy day</button>
           </div>
           <div className="divide-y divide-line">{CATS.filter((c) => cats.includes(c.id)).map((c) => category(c.id))}</div>
-          <Link to={`/history?date=${date}`} className="mt-3 flex min-h-11 items-center gap-1 text-[14px] font-semibold text-accent" data-testid="week-to-diary">Open the Diary for {date === today ? 'today' : LONG[i]} <ChevronRight size={16} /></Link>
+          <button onClick={() => { haptic(); setSheet('remind'); }} className="mt-3 flex min-h-11 items-center gap-2 text-[14px] font-semibold text-accent" data-testid="week-remind"><Bell size={16} /> Remind me</button>
+          <Link to={`/history?date=${date}`} className="flex min-h-11 items-center gap-1 text-[14px] font-semibold text-accent" data-testid="week-to-diary">Open the Diary for {date === today ? 'today' : LONG[i]} <ChevronRight size={16} /></Link>
         </div>
       )}
       {tab === 'week' && (
@@ -179,6 +181,7 @@ export function WeekView({ date, setDate, onEdit }: { date: string; setDate: (d:
       )}
 
       <PlanSheet open={!!adding || !!editing} kind={editing ? kindOf(editing) : adding ?? 'workout'} date={date} item={editing} onClose={() => { setAdding(null); setEditing(null); }} />
+      <RemindSheet open={sheet === 'remind'} days={days} onClose={() => setSheet(null)} />
       <DoneSheet item={doneFor} onClose={() => setDoneFor(null)} />
       <Sheet open={!!menu} onClose={() => setMenuId(null)} title={menu?.name}>
         {menu && (() => { const st = statusOf(menu, rec), live = trackedLive(menu), later = laterInSeries(menu); return (

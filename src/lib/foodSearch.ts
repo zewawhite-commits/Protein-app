@@ -12,7 +12,7 @@
 import { foodById } from './foods';
 import { productByBarcode, searchProducts } from './openFoodFacts';
 import { isAlcoholic } from './alcohol';
-import { impossible, mended, saneServings } from './foodCheck';
+import { impossible, mended, saneServings, suspect } from './foodCheck';
 import type { Food, FoodSource, PrepState } from './types';
 
 interface ExtFood {
@@ -34,7 +34,7 @@ const toFood = (x: ExtFood): Food => mended<Food>({
 });
 
 // ---------- small on-phone cache ----------
-const LS_KEY = 'nutivili-ext-search-8';
+const LS_KEY = 'nutivili-ext-search-9';
 const TTL = 3 * 24 * 3600 * 1000;
 const MAX = 40;
 const mem = new Map<string, { at: number; page: ExternalPage }>();
@@ -57,8 +57,10 @@ function putCached(key: string, page: ExternalPage) {
   } catch { /* storage full or blocked: memory cache still works */ }
 }
 
-/** External foods the curated database already has (same USDA record), and ones with impossible numbers, are left out. */
-const notLocal = (f: Food) => !foodById(f.id) && !isAlcoholic(f.name) && !impossible(f);
+/** External foods the curated database already has (same USDA record), and ones whose numbers are wrong or can't be trusted, are left out. */
+const notLocal = (f: Food) => !foodById(f.id) && !isAlcoholic(f.name) && !impossible(f) && !suspect(f);
+/** Someone holding the pack still gets their product, with a clear note to check it. */
+const noted = (f: Food): Food => { const why = f.checkNote ? null : suspect(f); return why ? { ...f, checkNote: why } : f; };
 
 async function viaServer(path: string, signal?: AbortSignal): Promise<unknown | null> {
   const res = await fetch(path, { signal });
@@ -106,7 +108,7 @@ export async function lookupBarcode(code: string): Promise<BarcodeResult> {
 const found = new Map<string, BarcodeResult>();
 
 async function askBarcode(c: string): Promise<BarcodeResult> {
-  const usable = (f: Food | null): BarcodeResult => (f && isAlcoholic(f.name) ? { food: null } : f && impossible(f) ? { food: null, known: f.name } : { food: f });
+  const usable = (f: Food | null): BarcodeResult => (f && isAlcoholic(f.name) ? { food: null } : f && impossible(f) ? { food: null, known: f.name } : { food: f && noted(f) });
   try {
     const d = (await viaServer(`/api/foods?barcode=${c}`)) as { food: ExtFood | null; known?: { name: string }; unavailable?: string[] } | null;
     // The label source sometimes refuses a busy server. The phone can ask it itself.

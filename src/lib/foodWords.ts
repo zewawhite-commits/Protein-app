@@ -41,5 +41,16 @@ const LISTS: Record<string, string> = {
 };
 const WORDS = new Map(Object.entries(LISTS).flatMap(([en, list]) => list.split(', ').map((w) => [w.normalize('NFC'), en] as const)));
 
+/** Letters without their accents, for Latin words typed on a plain keyboard ("jamon", "epinards"). */
+const bare = (w: string) => (/^[\u0000-\u024f\u1e00-\u1eff]+$/.test(w) ? w.normalize('NFKD').replace(/\p{M}/gu, '') : w);
+const MORE = new Map<string, string>();
+/** The bigger list (public/data/food-languages.json), loaded beside the food database. */
+export function addFoodWords(words: Record<string, string>): void {
+  const all = Object.entries(words).flatMap(([en, list]) => list.split(', ').map((w) => [w.normalize('NFC'), en] as const));
+  for (const [w, en] of all) if (!WORDS.has(w)) MORE.set(w, en);
+  // Without accents too, unless that spells another food's word.
+  for (const [w, en] of all) { const b = bare(w); if (b !== w && b.length > 2 && !WORDS.has(b) && !MORE.has(b)) MORE.set(b, en); }
+}
+
 /** The English word when the whole search is a known food word in another language, else the search as typed. */
-export const inEnglish = (q: string): string => WORDS.get(q.trim().toLowerCase().normalize('NFC')) ?? q;
+export const inEnglish = (q: string): string => { const w = q.trim().toLowerCase().normalize('NFC').replace(/\s+/g, ' '); return WORDS.get(w) ?? MORE.get(w) ?? q; };

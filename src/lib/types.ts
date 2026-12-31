@@ -244,6 +244,8 @@ export interface Reminders {
   /** Optional weigh-in reminder (HH:MM) — skipped once today's weight is logged. */
   weighOn?: boolean;
   weigh?: string;
+  /** Weekly planner: true = phone notifications too, false = not even in the bell. Nothing set = in the bell only. */
+  planOn?: boolean;
   /** Water check in the bell (on unless switched off). */
   waterOn?: boolean;
   /** "Keep your streak going" and streak celebrations (on unless switched off). */

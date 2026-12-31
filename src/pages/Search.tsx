@@ -307,7 +307,7 @@ export default function SearchPage() {
       )}
       <CompareSheet foods={comparing} onClose={() => setComparing(null)} />
       <FiltersSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} value={filters} onChange={setFilters} />
-      <FoodSheet food={open?.food ?? null} date={todayKey()} preset={open?.grams ? { grams: open.grams } : undefined} onClose={() => setOpen(null)} onSaved={() => setOpen(null)} />
+      <FoodSheet food={open?.food ?? null} date={todayKey()} preset={open?.grams ? { grams: open.grams } : undefined} onClose={() => setOpen(null)} onSaved={() => setOpen(null)} onSwitchFood={(f) => setOpen({ food: f })} />
     </div>
   );
 }
