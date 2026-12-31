@@ -132,7 +132,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   const [photoId, setPhotoId] = useState<string | undefined>(entry?.photoId ?? preset?.photoId);
   const [busy, setBusy] = useState(false);
   const [showSource, setShowSource] = useState(false);
-  const [showMore, setShowMore] = useState(false);
+  const [showMore, setShowMore] = useState(true);
   const priority = usePriorityNutrients();
   const photoUrl = usePhotoUrl(photoId);
   const camRef = useRef<HTMLInputElement>(null);
@@ -318,9 +318,9 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           <p className="num text-[28px] font-extrabold leading-none">{n.kcal == null ? '—' : fmt(n.kcal)}<span className="ml-1 text-[15px] font-semibold text-silver">kcal</span></p>
           <p className="num text-right text-[13px] font-medium text-silver">for {(measure && measureText({ grams: g, measure })) || `${fmt(g, g < 10 ? 1 : 0)} g`}{measure && !/^(ml|L|kg|mg|oz|lb)$/.test(unit.key) && ` (${fmt(g, g < 10 ? 1 : 0)} g)`}</p>
         </div>
-        <div className="mt-2 flex gap-3 text-[14px]">
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[14px]">
           {([['Protein', n.protein, 'protein'], ['Carbs', n.carbs, 'carbs'], ['Fat', n.fat, 'fat']] as const).map(([l, v, c]) => (
-            <span key={l} className="flex items-center gap-1.5"><span className={cx('h-2 w-2 rounded-full', MACRO_COLOR[c])} /><b className="num">{v == null ? '—' : fmt(v, v < 10 ? 1 : 0)} g</b><span className="text-silver">{l.toLowerCase()}</span></span>
+            <span key={l} className="flex items-center gap-1.5"><span className={cx('h-2 w-2 rounded-full', MACRO_COLOR[c])} /><b className="num whitespace-nowrap">{v == null ? '—' : fmt(v, v < 10 ? 1 : 0)} g</b><span className="text-silver">{l.toLowerCase()}</span></span>
           ))}
         </div>
       </div>
@@ -420,7 +420,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
       )}
       {grocerySheet}
       {ownRecipe && <RecipeInside recipe={ownRecipe} grams={g} onAdjust={(p, ng) => { setAdjPer100(p); if (p) setG(ng); }} />}
-      <Fold title="Nutrition" id="nutrition" note={day.goal && g > 0 ? `${fmt(Math.min(999, (after / day.goal) * 100))}% of today’s protein` : undefined}>
+      <Fold title="Nutrition" id="nutrition" start note={day.goal && g > 0 ? `${fmt(Math.min(999, (after / day.goal) * 100))}% of today’s protein` : undefined}>
         <div className="mt-1.5 grid grid-cols-4 gap-2 text-center">
           {([['Protein', n.protein, 'protein'], ['Carbs', n.carbs, 'carbs'], ['Fat', n.fat, 'fat'], ['Fibre', n.fiber, 'fiber']] as const).map(([l, v, c]) => (
             <div key={l} className="rounded-2xl bg-raised px-1 py-2">
@@ -616,8 +616,8 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
 }
 
 /** A closed section: one line until it's wanted. */
-function Fold({ title, note, id, children }: { title: string; note?: string; id: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+function Fold({ title, note, id, start = false, children }: { title: string; note?: string; id: string; start?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(start);
   return (
     <section className="card overflow-hidden" data-testid={`fold-${id}`}>
       <button onClick={() => { haptic(); setOpen((o) => !o); }} aria-expanded={open} className="flex min-h-[52px] w-full items-center gap-2 px-4 text-left text-[15px]">

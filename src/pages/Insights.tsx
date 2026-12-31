@@ -12,7 +12,7 @@ import { WeightHistory } from '@/components/WeightHistory';
 import { Measurements } from '@/components/Measurements';
 import { ProMore } from '@/components/ProOnly';
 import { WeeklyReport } from '@/components/WeeklyReport';
-import { EatingPatterns, NutrientGaps, PlantDiversity, PlantNutrients, TargetCheck } from '@/components/NutritionInsights';
+import { EatingPatterns, NutrientAverages, NutrientGaps, PlantDiversity, PlantNutrients, TargetCheck } from '@/components/NutritionInsights';
 import { useEffect, useMemo, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
@@ -213,10 +213,11 @@ export default function Insights() {
       {/* 3. How you're eating, beyond the chart. Home's "View all" opens here. */}
       <div id="insights" className="mt-4 scroll-mt-4 space-y-4">
         <WeeklyReport />
-        <Fold title="Nutrients and eating habits" testId="fold-nutrients">
-          <NutrientGaps />
+        <NutrientAverages range={Number(range)} />
+        <NutrientGaps />
+        <PlantNutrients />
+        <Fold title="Eating habits" testId="fold-nutrients">
           <TargetCheck />
-          <PlantNutrients />
           <PlantDiversity />
           <EatingPatterns />
         </Fold>

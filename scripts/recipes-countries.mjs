@@ -9480,6 +9480,399 @@ X('Australia', 'Australian', OC, `
 Aussie barbecue plate | sausage:80 beef_sirloin:100 onion:30 bread:40 potato:100 mayo:15 lettuce:40 tomato:40 | barbie plate; sausage and steak bbq | plate
 `);
 
+// ---- Varieties people look for by name, from every region (Dec 2026) ----
+// Baked goods list the water left after baking, so the weight is the baked weight. Where a measured
+// record of the plain food exists (naan, paratha, cheesecake, lattes) the version starts from it.
+Object.assign(K, {
+  atta: 'Flour, wheat, wholemeal', pastrami: 'Beef, cured, pastrami', daikon: 'Radishes, oriental, raw', papaya_green: 'Papaya, unripe, green flesh, raw', frankfurter: 'Frankfurter, beef, heated',
+  hot_dog_bun: 'Rolls, hamburger or hotdog, plain', lavash_bread: 'Bread, flat (pita or Lebanese), white, commercial', roti: 'Bread, chapati or roti, plain, commercially prepared', paratha: 'Bread, paratha', oreo: 'Cookies, chocolate sandwich, with creme filling, regular',
+  caramel: 'Toppings, butterscotch or caramel', choc_syrup: 'Syrups, chocolate, fudge-type', flavor_syrup: 'Syrup, fruit flavored', corn_syrup: 'Syrups, corn, light',
+  lobster: 'Crustaceans, lobster, northern, cooked, moist heat', surimi: 'Crustaceans, crab, alaska king, imitation, made from surimi', roe: 'Fish, roe, mixed species, raw',
+  cheesecake: 'Cake, cheesecake, commercially prepared', garam: 'Garam masala', curry_leaves: 'Curry leaves, fresh', glass_noodles: 'Long rice noodles, made from mung beans, cooked',
+  almond_paste: 'Nuts, almond paste', espresso: 'Beverages, coffee, brewed, espresso, restaurant-prepared', peanut_sauce: 'Sauce, peanut, made from peanut butter, water, soy sauce',
+  egg_yolk: 'Egg, yolk, raw, fresh', filet: 'Beef, loin, tenderloin roast, boneless, separable lean and fat, trimmed to 0" fat, all grades, cooked, roasted',
+  beet_juice: 'Beet juice', candied_fruit: 'Candied fruit', cookie_dough: 'Cookies, chocolate chip, refrigerated dough',
+  white_choc: 'Candies, white chocolate', natto: 'Natto', injera_bread: 'Injera, Ethiopian bread', picanha_cut: 'Beef, loin, top sirloin cap steak, boneless, separable lean and fat, trimmed to 1/8" fat, all grades, cooked, grilled',
+});
+X('India', 'Indian', AS, `
+Garlic naan | naan:90 butter:6 garlic:4 coriander:2 | garlic nan; naan garlic | naan
+Butter naan | naan:90 butter:9 | buttered naan; butter nan | naan
+Garlic butter naan | naan:90 butter:10 garlic:4 coriander:2 | garlic and butter naan; garlic butter nan | naan
+Cheese naan | naan:90 mozzarella:35 butter:5 | cheesy naan; cheese stuffed naan | naan
+Cheese garlic naan | naan:90 mozzarella:35 butter:6 garlic:4 | garlic cheese naan; cheesy garlic naan | naan
+Keema naan | naan:90 lamb_mince:45 onion:8 garam:1 coriander:2 | qeema naan; minced lamb naan; keema nan | naan
+Aloo naan | naan:90 potato:50 butter:5 green_chili:2 garam:1 | potato naan; potato stuffed naan | naan
+Onion naan | naan:90 onion:25 butter:5 coriander:2 | pyaz naan | naan
+Chilli naan | naan:90 green_chili:5 butter:5 coriander:2 | chili naan | naan
+Chilli cheese naan | naan:90 mozzarella:35 green_chili:5 butter:4 | chili cheese naan | naan
+Paneer naan | naan:90 paneer:40 butter:4 coriander:2 | paneer stuffed naan | naan
+Coriander naan | naan:90 coriander:4 butter:5 | cilantro naan | naan
+Chicken tikka naan | naan:90 chicken_thigh:45 onion:8 yogurt:8 garam:1 | chicken stuffed naan | naan
+Mint naan | naan:90 mint:3 butter:5 | pudina naan | naan
+Kulcha | flour:62 yogurt:18 water:12 oil:5 | plain kulcha; amritsari kulcha bread | kulcha
+Onion kulcha | flour:60 yogurt:15 onion:30 water:8 butter:6 coriander:2 | pyaz kulcha; stuffed onion kulcha | kulcha
+Aloo kulcha | flour:60 yogurt:15 potato:50 water:8 butter:6 coriander:2 | potato kulcha; amritsari kulcha | kulcha
+Paneer kulcha | flour:60 yogurt:15 paneer:40 water:8 butter:6 | paneer stuffed kulcha | kulcha
+Tandoori roti | atta:48 water:20 | tandoori chapati; plain tandoori roti | roti
+Butter roti | roti:45 butter:5 | buttered roti; tandoori butter roti; butter chapati | roti
+Missi roti | chickpea_flour:30 atta:25 onion:10 water:16 ghee:4 | besan roti; gram flour roti | roti
+Rumali roti | flour:32 atta:12 water:18 oil:2 | roomali roti; handkerchief roti | roti
+Bajra roti | millet_flour:50 water:32 ghee:4 | bajre ki roti; pearl millet roti | roti
+Jowar roti | sorghum_flour:50 water:32 | jowar bhakri; sorghum roti | roti
+Lachha paratha | paratha:100 ghee:6 | laccha paratha; layered paratha; lacha paratha | paratha
+Plain paratha | paratha:90 | paratha; sada paratha; paratha plain | paratha
+Gobi paratha | atta:55 cauliflower:60 water:22 ghee:10 green_chili:2 garam:1 | cauliflower paratha; gobhi paratha | paratha
+Methi paratha | atta:55 fenugreek:18 water:28 ghee:9 | fenugreek paratha; methi thepla; thepla | paratha
+Onion paratha | atta:55 onion:40 water:22 ghee:10 | pyaz paratha | paratha
+Cheese paratha | atta:55 mozzarella:35 water:26 ghee:8 | cheese stuffed paratha | paratha
+Keema paratha | atta:55 lamb_mince:50 onion:10 water:24 ghee:9 garam:1 | minced meat paratha | paratha
+Bhatura | flour:48 yogurt:14 water:10 oil:13 | bhature; fried bhatura bread | piece
+Jeera rice | rice:200 ghee:8 cumin:2 coriander:2 | cumin rice; zeera rice | bowl
+Saffron rice | rice:200 butter:8 milk:10 saffron:0.1 | kesar rice; saffron basmati rice | bowl
+Shahi paneer | paneer:100 cream:35 cashews:18 onion:40 tomato:50 ghee:10 garam:2 | shahi paneer curry | bowl
+Chicken manchurian | chicken_thigh:130 cornstarch:14 oil:14 soy:10 ketchup:15 garlic:5 ginger:4 spring_onion:10 stock:40 | indo chinese chicken manchurian | bowl
+Schezwan noodles | egg_noodles:200 cabbage:35 carrots:25 red_pepper:25 oil:12 sriracha:12 soy:8 garlic:5 | szechwan noodles; schezwan chow mein | plate
+Chicken schezwan fried rice | rice:200 chicken_breast:60 egg:25 cabbage:20 carrots:15 oil:11 sriracha:10 soy:8 | schezwan fried rice | plate
+Chicken samosa | flour:28 chicken_mince:32 onion:12 oil:11 water:10 garam:1 green_chili:1 | chicken samoosa; chicken sambusa | samosa
+Onion dosa | rice_flour:45 lentils:25 onion:35 oil:7 water:35 | onion uttapam dosa; vengaya dosa | dosa
+Rava dosa | semolina:32 rice_flour:22 yogurt:12 onion:14 oil:8 water:28 | sooji dosa; rawa dosa; semolina dosa | dosa
+Paneer dosa | rice_flour:45 lentils:25 paneer:45 oil:8 water:35 | paneer masala dosa | dosa
+Cheese dosa | rice_flour:45 lentils:25 cheddar:30 oil:7 water:35 | cheese masala dosa | dosa
+Puri bhaji | flour:60 oil:20 water:18 potato:140 onion:25 tomato:25 | poori bhaji; poori masala; puri aloo | plate
+Tamarind chutney | tamarind:25 sugar:25 dates:15 water:35 cumin:1 | imli chutney; sweet tamarind chutney | serving
+Coconut chutney | coconut_meat:35 yogurt:10 green_chili:2 ginger:2 oil:2 curry_leaves:0.5 water:15 | nariyal chutney; idli chutney | serving
+Mango kulfi | evaporated:55 condensed:18 mango:35 cream:10 | mango kulfi ice cream; aam kulfi | kulfi
+Pistachio kulfi | evaporated:65 condensed:20 pistachio:8 cream:12 | pista kulfi | kulfi
+Malai kulfi | evaporated:70 condensed:22 cream:18 cardamom:0.3 | cream kulfi | kulfi
+Kaju katli | cashews:13 sugar:8 ghee:1 water:2 | kaju barfi; cashew barfi | piece
+Mysore pak | chickpea_flour:7 sugar:10 ghee:11 | mysore pak sweet | piece
+Salted lassi | yogurt:170 water:80 cumin:0.5 salt:1 | namkeen lassi; salt lassi | glass
+Rose lassi | yogurt:170 milk:50 flavor_syrup:25 | rose yogurt drink | glass
+Strawberry lassi | yogurt:150 strawberries:80 sugar:12 water:30 | strawberry yogurt lassi | glass
+Kachumber salad | cucumber:60 tomato:60 onion:30 coriander:4 lemon:6 | kachumber; indian cucumber salad | bowl
+Mutton biryani | rice:200 lamb:120 yogurt:20 onion:30 ghee:14 garam:2 | goat biryani; mutton dum biryani | plate
+`);
+X('Pakistan', 'Pakistani', AS, `
+Roghni naan | naan:100 milk:4 sesame:3 butter:6 | rogni naan; sesame naan | naan
+Kandahari naan | naan:120 sesame:2 butter:5 | afghan naan; long naan | naan
+`);
+X('Malaysia', 'Malaysian', AS, `
+Roti prata, plain | flour:58 ghee:11 condensed:4 water:22 | prata; prata kosong; roti prata; roti kosong | piece
+Roti prata, egg | flour:58 egg:45 ghee:11 condensed:4 water:18 | egg prata; roti telur | piece
+Roti tisu | flour:55 ghee:14 condensed:20 sugar:8 water:14 | tissue prata | piece
+`);
+X('Armenia', 'Armenian', AS, `
+Matnakash | flour:62 water:32 oil:2 | armenian bread; matnaqash | piece
+`);
+X('Yemen', 'Yemeni', AS, `
+Malawach | flour:60 butter:22 water:22 | jachnun bread; yemeni flaky bread | piece
+Lahoh | flour:50 cornmeal:8 water:50 oil:2 | lachuch; lahoh bread; lahuh; yemeni pancake | piece
+`);
+X('Iran', 'Iranian', AS, `
+Barbari bread | flour:63 water:33 sesame:2 oil:1 | nan-e barbari; barbari; persian flatbread | piece
+Sangak bread | atta:63 water:33 sesame:2 | nan-e sangak; sangak | piece
+Taftoon bread | flour:60 yogurt:12 water:24 oil:2 | taftan; nan-e taftoon | piece
+`);
+X('Lebanon', 'Lebanese', AS, `
+Saj bread | flour:42 water:22 | markook; shrak; khubz markouk; saj | piece
+Manakish with zaatar | flour:60 water:28 olive_oil:14 sesame:4 thyme:3 | manakish zaatar; zaatar manousheh; za'atar flatbread | piece
+Manakish with cheese | flour:60 water:28 mozzarella:35 feta:15 olive_oil:4 | manakish cheese; cheese manousheh; manakish jibneh | piece
+Manakish with minced meat | flour:60 water:28 lamb_mince:40 onion:12 tomato:15 olive_oil:3 | lahm bi ajeen; meat manousheh | piece
+Toum | garlic:8 oil:22 lemon:4 | lebanese garlic sauce; garlic whip | serving
+`);
+X('Italy', 'Italian', EUR, `
+Rosemary focaccia | flour:62 water:32 olive_oil:9 rosemary:1 | focaccia with rosemary; rosemary bread | piece
+Tomato focaccia | flour:62 water:30 olive_oil:9 tomato:25 oregano:0.5 | cherry tomato focaccia; focaccia barese | piece
+Olive focaccia | flour:62 water:31 olive_oil:8 olives:14 | focaccia with olives | piece
+Pumpkin risotto | rice_short:210 pumpkin:80 onion:20 butter:10 parmesan:12 stock:50 | butternut squash risotto; risotto alla zucca | plate
+Beef carpaccio | filet:80 arugula:15 parmesan:12 olive_oil:10 lemon:5 capers:4 | carpaccio; carpaccio di manzo | plate
+Chicken piccata | chicken_breast:150 flour:8 butter:12 lemon:12 capers:8 stock:40 olive_oil:6 | lemon caper chicken; piccata | portion
+Creamy tomato pasta | pasta:220 marinara:90 cream:35 parmesan:10 olive_oil:6 garlic:3 | pink sauce pasta; rosa sauce pasta; rose pasta; penne in tomato cream sauce | plate
+Caprese panini | bread:90 mozzarella:50 tomato:50 pesto:12 olive_oil:4 | mozzarella tomato panini; caprese sandwich pressed | panini
+Meat lovers pizza | flour:58 marinara:22 mozzarella:32 pepperoni:12 sausage:14 ham:12 bacon:6 olive_oil:3 water:14 | meat feast pizza; meat lovers | slice
+Mushroom pizza | flour:58 marinara:24 mozzarella:32 mushrooms:28 olive_oil:3 water:14 | pizza funghi; pizza with mushrooms | slice
+Buffalo chicken pizza | flour:58 mozzarella:32 chicken_breast:32 sriracha:8 blue_cheese:8 butter:3 water:14 | buffalo pizza | slice
+Seafood pizza | flour:58 marinara:24 mozzarella:26 shrimp:20 squid:12 mussels:10 olive_oil:3 water:14 | pizza frutti di mare | slice
+Neapolitan pizza | flour:160 marinara:80 mozzarella:90 olive_oil:8 basil:2 water:65 | pizza napoletana; neapolitan margherita | pizza
+Detroit style pizza | flour:68 marinara:25 mozzarella:45 cheddar:10 oil:5 water:22 | detroit pizza; square pan pizza | slice
+Vegan pizza | flour:58 marinara:28 tofu:18 cashews:10 red_pepper:15 mushrooms:15 olives:5 olive_oil:3 water:14 | dairy free pizza | slice
+Prosciutto and arugula pizza | flour:58 marinara:22 mozzarella:28 ham:18 arugula:8 olive_oil:3 water:14 | prosciutto rocket pizza; parma ham pizza | slice
+Panettone | flour:38 butter:12 sugar:10 egg:14 raisins:14 candied_fruit:6 water:6 | pannetone; italian christmas bread | slice
+Pistachio gelato | milk:70 cream:15 sugar:15 pistachio:14 egg_yolk:5 | pistachio ice cream | scoop
+Coffee gelato | milk:72 cream:20 sugar:16 espresso:10 egg_yolk:5 | coffee ice cream; coffee gelato | scoop
+`);
+X('Germany', 'German', EUR, `
+Stollen | flour:32 butter:14 sugar:8 raisins:16 almond_paste:8 candied_fruit:6 milk:8 icing_sugar:4 | christstollen; christmas stollen; dresden stollen | slice
+Spaetzle | flour:70 egg:45 milk:45 butter:8 | spätzle; german egg noodles; plain spaetzle | portion
+`);
+X('France', 'French', EUR, `
+Almond croissant | croissant:60 almond_paste:20 almonds:6 icing_sugar:4 | croissant aux amandes; croissant with almond | croissant
+Beef bourguignon | beef:140 carrots:40 mushrooms:35 onion:35 bacon:12 stock:110 flour:6 butter:6 tomato_paste:8 | boeuf bourguignon; beef burgundy; beef bourguignon | bowl
+Mussels in cream sauce | mussels:150 cream:40 onion:20 butter:8 garlic:4 parsley:4 stock:30 | moules a la creme; mussels in white sauce; creamy mussels | bowl
+Lobster thermidor | lobster:150 cream:35 butter:12 milk:30 flour:5 swiss:15 mustard:3 egg_yolk:8 | lobster in cream and cheese | portion
+Crepe with nutella | flour:28 milk:55 egg:20 butter:4 nutella:28 | nutella crepe; chocolate hazelnut crepe; crepe nutella | crepe
+Crepe with nutella and banana | flour:28 milk:55 egg:20 butter:4 nutella:25 banana:50 | nutella banana crepe; banana nutella crepe | crepe
+Crepe with lemon and sugar | flour:28 milk:55 egg:20 butter:5 sugar:10 lemon:6 | lemon sugar crepe; crepe au citron | crepe
+Opera cake | almonds:14 egg:18 butter:16 sugar:20 dark_choc:14 cream:8 espresso:6 flour:4 | gateau opera; opera gateau | slice
+Aioli | garlic:3 egg_yolk:4 olive_oil:21 lemon:2 | garlic mayonnaise; garlic mayo; alioli | serving
+`);
+X('Spain', 'Spanish', EUR, `
+Basque cheesecake | cream_cheese:70 egg:28 sugar:25 cream:32 flour:3 | burnt basque cheesecake; burnt cheesecake; san sebastian cheesecake | slice
+Grilled octopus | octopus:140 olive_oil:10 lemon:6 paprika:1 potato:60 | pulpo a la plancha; pulpo a la brasa | plate
+`);
+X('Poland', 'Polish', EUR, `
+Golabki, pork and rice | cabbage_cooked:120 pork_mince:80 rice:50 marinara:80 onion:15 | golabki; polish cabbage rolls; stuffed cabbage rolls polish | plate
+`);
+X('Denmark', 'Danish', EUR, `
+Smorrebrod with herring | rye_bread:55 butter:8 herring_pickled:50 onion:10 dill:1 | smorrebrod; danish open sandwich; herring open sandwich | piece
+Smorrebrod with egg and shrimp | rye_bread:55 butter:8 egg_boiled:45 shrimp:35 mayo:12 dill:1 | shrimp open sandwich | piece
+`);
+X('Türkiye', 'Turkish', AS, `
+Turkish pide with minced meat | flour:75 water:34 lamb_mince:60 onion:20 tomato:20 red_pepper:12 olive_oil:5 | kiymali pide; meat pide | piece
+Turkish pide with cheese | flour:75 water:34 mozzarella:50 feta:20 egg:15 butter:5 | peynirli pide; kasarli pide; cheese pide | piece
+`);
+X('Egypt', 'Egyptian', AF, `
+Umm ali | puff_pastry:55 milk:140 cream:25 sugar:20 raisins:8 pistachio:5 almonds:5 coconut_meat:5 | om ali; egyptian bread pudding; umali | bowl
+`);
+X('Japan', 'Japanese', AS, `
+Spicy tuna roll | rice_short:140 tuna_raw:50 mayo:9 sriracha:5 laver:3 sesame:2 vinegar:9 | spicy tuna maki; spicy tuna sushi roll | roll
+Philadelphia roll | rice_short:140 smoked_salmon:40 cream_cheese:28 cucumber:20 laver:3 vinegar:9 | philly roll; salmon cream cheese roll | roll
+Dragon roll | rice_short:140 eel:35 shrimp:25 avocado:35 cucumber:15 laver:3 teriyaki:10 vinegar:9 | dragon maki; eel avocado roll | roll
+Rainbow roll | rice_short:140 surimi:25 salmon_raw:22 tuna_raw:22 avocado:30 cucumber:15 laver:3 vinegar:9 | rainbow sushi roll | roll
+Spicy salmon roll | rice_short:140 salmon_raw:50 mayo:9 sriracha:5 laver:3 vinegar:9 | spicy salmon maki | roll
+Crunchy shrimp roll | rice_short:140 shrimp:45 flour:12 oil:8 avocado:20 mayo:8 laver:3 vinegar:9 | crunchy roll; shrimp crunch roll | roll
+Volcano roll | rice_short:140 surimi:35 cream_cheese:18 mayo:16 sriracha:6 avocado:20 laver:3 vinegar:9 | lava roll; baked volcano roll | roll
+Tuna mayo onigiri | rice_short:100 tuna:18 mayo:7 laver:1 | tuna mayo rice ball; tuna onigiri | onigiri
+Shrimp tempura | shrimp:90 flour:28 egg:10 oil:15 water:18 | ebi tempura; tempura shrimp | portion
+Yaki udon | pasta:220 cabbage:50 carrots:25 pork_loin:45 oil:9 soy:14 spring_onion:8 | stir fried udon; yakiudon | plate
+Spicy ramen | egg_noodles:180 stock:300 pork_loin:50 egg_boiled:45 sriracha:10 miso:12 spring_onion:8 oil:6 bean_sprouts:20 | spicy miso ramen; hot ramen | bowl
+Katsu sando | bread:80 pork_loin:80 breadcrumbs:14 egg:8 oil:12 cabbage:20 bbq:14 | pork katsu sandwich; tonkatsu sandwich; katsu sandwich | sandwich
+Natto rice | rice_short:180 natto:45 soy:6 spring_onion:5 mustard:2 | natto rice; natto gohan; natto on rice | bowl
+Japanese cheesecake | cream_cheese:28 egg:34 milk:16 sugar:16 butter:7 flour:9 | japanese cotton cheesecake; souffle cheesecake; jiggly cheesecake | slice
+Strawberry daifuku | rice_flour:22 sugar:10 sweet_bean_paste:22 strawberries:15 water:16 | ichigo daifuku; strawberry mochi | piece
+Daifuku mochi | rice_flour:22 sugar:10 sweet_bean_paste:28 water:16 | daifuku; red bean mochi; mochi with bean paste | piece
+Red bean bun | flour:36 sweet_bean_paste:32 milk:14 butter:4 sugar:4 egg:5 | anpan; japanese red bean bread | bun
+Seaweed salad | wakame:90 sesame_oil:4 vinegar:7 soy:5 sugar:4 sesame:2 | wakame salad; hiyashi wakame; japanese seaweed salad | bowl
+Iced matcha latte | milk:200 water:40 sugar:10 | matcha iced latte; iced matcha; cold matcha latte | glass
+`);
+X('South Korea', 'Korean', AS, `
+Samgyeopsal | pork_belly:120 lettuce:40 garlic:8 kimchi:40 sesame_oil:4 | korean grilled pork belly; korean pork bbq | portion
+Beef bulgogi | beef_sirloin:140 soy:12 sugar:7 sesame_oil:5 onion:30 garlic:4 pear:10 | bulgogi beef; korean marinated beef | portion
+Jjamppong | egg_noodles:200 stock:280 shrimp:35 squid:35 mussels:25 cabbage:40 onion:25 oil:8 chili_powder:4 | korean spicy seafood noodle soup; jjampong | bowl
+Rose tteokbokki | rice_flour:75 water:85 cream:45 sriracha:14 sugar:6 fish_balls:40 onion:20 | rosé tteokbokki; creamy tteokbokki | bowl
+Cheese tteokbokki | rice_flour:75 water:85 sriracha:22 sugar:8 mozzarella:35 fish_balls:40 stock:60 | tteokbokki with cheese | bowl
+Korean corn cheese | corn:120 mozzarella:40 mayo:16 butter:6 sugar:3 | corn cheese | bowl
+Korean corn dog, mozzarella | mozzarella:50 flour:34 breadcrumbs:12 egg:8 oil:14 sugar:5 water:14 | cheese corn dog; korean hot dog | piece
+Dalgona coffee | milk:200 espresso:20 sugar:14 | whipped coffee; dalgona latte | glass
+`);
+X('China', 'Chinese', AS, `
+Vegetable dumplings | flour:42 water:20 cabbage:35 mushrooms:20 carrots:15 tofu:20 sesame_oil:4 | veggie dumplings; vegetable gyoza; vegetable potstickers | portion
+Chicken dumplings | flour:42 water:20 chicken_mince:55 cabbage:30 sesame_oil:4 ginger:2 | chicken gyoza; chicken potstickers | portion
+Shrimp spring rolls | flour:30 shrimp:45 cabbage:30 carrots:12 oil:14 water:10 | prawn spring rolls; fried shrimp spring roll | portion
+Garlic butter shrimp | shrimp:140 butter:16 garlic:8 lemon:6 parsley:3 | garlic butter prawns; garlic prawns; garlic shrimp | portion
+Singapore noodles | rice_noodles:200 shrimp:40 pork_loin:35 egg:30 cabbage:25 red_pepper:20 oil:12 curry:3 soy:7 | singapore rice noodles; singapore style noodles; singapore mei fun | plate
+Honey garlic chicken | chicken_thigh:150 honey:20 soy:12 garlic:6 oil:7 cornstarch:4 | honey garlic chicken thighs | portion
+Crab rangoon | flour:26 cream_cheese:36 surimi:22 oil:15 water:9 spring_onion:3 | cream cheese wonton; crab puffs; cheese wontons | portion
+`);
+X('Thailand', 'Thai', AS, `
+Glass noodle salad | glass_noodles:150 shrimp:45 pork_mince:35 tomato:25 onion:15 lime:12 fish_sauce:8 sugar:4 peanuts:6 | yum woon sen; thai glass noodle salad; vermicelli salad | plate
+`);
+X('Philippines', 'Filipino', AS, `
+Dinuguan | pork_shoulder:120 blood_sausage:40 vinegar:20 onion:20 garlic:5 green_chili:4 stock:50 oil:6 | pork blood stew | bowl
+Ube cake | flour:22 yam:22 sugar:22 egg:18 milk:10 butter:9 whipped:18 | purple yam cake; ube chiffon cake | slice
+Ube ice cream | cream:22 condensed:16 milk:30 yam:22 sugar:4 | purple yam ice cream | scoop
+`);
+X('Myanmar', 'Burmese', AS, `
+Laphet thoke | cabbage:60 tomato:40 peanuts:18 sesame:5 lentils:20 dried_shrimp:5 oil:8 lime:6 spinach_raw:15 | tea leaf salad; burmese tea leaf salad; lahpet thoke | bowl
+`);
+X('Sri Lanka', 'Sri Lankan', AS, `
+Plain hoppers | rice_flour:32 coconut_milk:22 sugar:2 water:28 oil:1 | hoppers; appam; appa; plain hopper | hopper
+Egg hopper | rice_flour:32 coconut_milk:22 sugar:2 water:26 egg:50 oil:1 | bittara appa; egg appam | hopper
+`);
+X('United Arab Emirates', 'Emirati', AS, `
+Karak chai | black_tea:130 evaporated:50 sugar:10 cardamom:0.3 | karak tea; chai karak; dubai karak | cup
+Dubai chocolate | dark_choc:14 condensed:2 pistachio:12 phyllo:7 butter:3 sugar:4 | pistachio kunafa chocolate; kunafa chocolate bar; dubai chocolate bar | piece
+Dubai chocolate strawberries | strawberries:120 dark_choc:28 pistachio:16 phyllo:10 butter:4 | dubai strawberry cup; chocolate strawberries with pistachio | cup
+`);
+X('Puerto Rico', 'Puerto Rican', NA, `
+Pastelillos, beef | flour:38 beef_mince:42 onion:8 olives:4 oil:13 water:12 tomato_paste:3 | pastelillos; pastelillos de carne; puerto rican beef turnovers | piece
+Pastelillos, chicken | flour:38 chicken_meat:42 onion:8 oil:13 water:12 tomato_paste:3 | pastelillos de pollo | piece
+`);
+X('Jamaica', 'Jamaican', NA, `
+Hard dough bread | flour:36 water:17 sugar:3 butter:2 | hardo bread; hard dough loaf; jamaican hard dough bread | slice
+`);
+X('Colombia', 'Colombian', SA, `
+Arepa with cheese | masa:58 water:50 mozzarella:45 butter:6 | arepa con queso; arepa de queso; cheese arepa | arepa
+`);
+X('Brazil', 'Brazilian', SA, `
+Picanha steak | picanha_cut:180 salt:1.5 oil:2 | picanha; brazilian picanha; grilled picanha; rump cap | portion
+`);
+X('Mexico', 'Mexican', NA, `
+Mexican rice | rice:200 tomato_paste:12 onion:15 oil:9 stock:20 peas:15 carrots:12 | arroz rojo mexicano; mexican red rice | bowl
+Cilantro lime rice | rice:200 coriander:6 lime:10 oil:5 | lime cilantro rice; coriander lime rice; burrito bowl rice | bowl
+`);
+X('South Africa', 'South African', AF, `
+Pap and vleis | cornmeal:60 water:180 beef:120 marinara:60 onion:20 | pap en vleis; pap and meat | plate
+`);
+X('Ethiopia', 'Ethiopian', AF, `
+Injera with beef stew | injera_bread:200 beef:100 onion:50 butter:12 tomato_paste:10 paprika:4 | injera with stew; injera with key wat; injera with sega wat | plate
+`);
+X('Australia', 'Australian', OC, `
+Lamb burger | burger_bun:55 lamb_mince:110 lettuce:15 tomato:25 onion:10 greek_yogurt_full:15 mint:1 | grilled lamb burger | burger
+`);
+X('United States', 'American', NA, `
+Creamy tomato pasta sauce | marinara:120 cream:30 parmesan:8 olive_oil:4 | tomato cream sauce | serving
+Spicy chicken sandwich | burger_bun:58 chicken_fried:110 mayo:14 sriracha:8 pickles:15 lettuce:10 | spicy chicken burger; hot chicken sandwich; spicy crispy chicken sandwich | sandwich
+Nashville hot chicken sandwich | burger_bun:58 chicken_fried:120 oil:9 sp_cayenne:2 pickles:20 mayo:12 cabbage:15 | nashville hot chicken | sandwich
+Mushroom swiss burger | burger_bun:58 beef_patty:110 swiss:28 mushrooms:40 mayo:8 onion:10 | swiss mushroom burger | burger
+Smash burger | burger_bun:55 beef_patty:115 cheddar:28 pickles:12 onion:12 mayo:10 ketchup:6 | smashed burger; double smash burger | burger
+Lemon pepper wings | wing:150 butter:12 lemon:8 sp_pepper:2 | lemon pepper chicken wings | portion
+Garlic parmesan wings | wing:150 butter:12 parmesan:12 garlic:6 | garlic parm wings; parmesan garlic wings | portion
+Honey garlic wings | wing:150 honey:18 soy:8 garlic:5 butter:5 | honey garlic chicken wings | portion
+Mango habanero wings | wing:150 mango:20 honey:10 chili:4 butter:5 | mango habanero chicken wings | portion
+Loaded fries | fries:160 cheddar:35 bacon:18 sour_cream:22 spring_onion:6 | loaded french fries; cheese and bacon fries; dirty fries | portion
+Curly fries | fries:130 paprika:1 salt:0.5 | seasoned curly fries; twister fries | portion
+Filet mignon | filet:170 butter:8 | beef tenderloin steak; fillet steak; tenderloin steak | steak
+Zucchini bread with walnuts | flour:20 zucchini:18 sugar:14 oil:9 egg:9 walnuts:8 | courgette bread with walnuts | slice
+Cookies and cream ice cream | ice_cream:80 oreo:14 | oreo ice cream; cookies n cream ice cream | scoop
+Cookie dough ice cream | ice_cream:78 cookie_dough:18 | chocolate chip cookie dough ice cream | scoop
+Mango ice cream | ice_cream:60 mango:30 sugar:3 | mango gelato | scoop
+Salted caramel ice cream | ice_cream:82 caramel:15 salt:0.2 | caramel ice cream; dulce de leche ice cream | scoop
+Peanut butter ice cream | ice_cream:80 peanut_butter:14 | peanut butter cup ice cream | scoop
+Coconut ice cream | coconut_milk:55 cream:12 sugar:15 coconut_meat:10 | coconut gelato | scoop
+Birthday cake ice cream | ice_cream:80 sponge:14 icing_sugar:3 | cake batter ice cream | scoop
+Blueberry cheesecake | cheesecake:100 blueberries:30 sugar:5 | cheesecake with blueberries; blueberry topped cheesecake | slice
+Oreo cheesecake | cheesecake:100 oreo:18 whipped:8 | cookies and cream cheesecake | slice
+Caramel cheesecake | cheesecake:105 caramel:18 | salted caramel cheesecake | slice
+Mango cheesecake | cheesecake:100 mango:35 sugar:3 | cheesecake with mango | slice
+Matcha cheesecake | cream_cheese:55 cream:22 sugar:18 egg:12 shortbread:18 | green tea cheesecake | slice
+Oreo milkshake | ice_cream:140 milk:150 oreo:30 | cookies and cream milkshake; oreo shake; cookies and cream shake | glass
+Banana milkshake | ice_cream:110 milk:160 banana:80 | banana shake | glass
+Caramel milkshake | ice_cream:140 milk:150 caramel:25 | salted caramel milkshake; caramel shake | glass
+Peanut butter milkshake | ice_cream:140 milk:150 peanut_butter:28 | peanut butter shake | glass
+Peach iced tea | black_tea:260 peach:35 sugar:18 | iced peach tea; peach ice tea | glass
+Strawberry lemonade | lemon:25 strawberries:50 sugar:24 water:210 | pink strawberry lemonade | glass
+Vanilla latte | espresso:40 milk:210 flavor_syrup:20 | vanilla caffe latte; french vanilla latte | cup
+Caramel latte | espresso:40 milk:210 caramel:20 | caramel caffe latte | cup
+Hazelnut latte | espresso:40 milk:210 flavor_syrup:20 | hazelnut coffee latte | cup
+Iced vanilla latte | espresso:40 milk:170 flavor_syrup:20 water:60 | iced french vanilla latte | glass
+Iced caramel latte | espresso:40 milk:170 caramel:20 water:60 | iced caramel coffee | glass
+Oat milk latte | espresso:40 oat_milk:220 | oat latte; latte with oat milk | cup
+Almond milk latte | espresso:40 almond_milk:220 | almond latte; latte with almond milk | cup
+Soy latte | espresso:40 soy_milk:220 | soy milk latte; latte with soy milk | cup
+Iced oat milk latte | espresso:40 oat_milk:180 water:60 | iced oat latte; iced shaken oat latte | glass
+Caramel macchiato | espresso:40 milk:210 flavor_syrup:14 caramel:12 | iced caramel macchiato | cup
+White chocolate mocha | espresso:40 milk:210 white_choc:24 whipped:12 | white mocha; white chocolate latte | cup
+Pumpkin spice latte | espresso:40 milk:200 pumpkin:15 sugar:20 whipped:14 cinnamon:0.5 | psl; pumpkin latte | cup
+Cortado | espresso:45 milk:55 | gibraltar coffee; piccolo latte | cup
+Iced americano | espresso:50 water:220 | iced long black | glass
+Cold brew with milk | coffee:240 milk:40 | cold brew coffee with milk | glass
+Vanilla sweet cream cold brew | coffee:240 cream:15 milk:20 flavor_syrup:16 | sweet cream cold brew | glass
+`);
+X('Taiwan', 'Taiwanese', AS, `
+Brown sugar bubble tea | milk:220 tapioca:30 brown_sugar:28 | brown sugar boba; brown sugar milk tea; tiger sugar milk tea | glass
+Taro bubble tea | black_tea:120 milk:90 taro:45 tapioca:30 sugar:18 | taro milk tea; taro boba | glass
+Matcha bubble tea | green_tea:120 milk:120 tapioca:30 sugar:20 | matcha milk tea; matcha boba | glass
+Mango bubble tea | green_tea:180 mango:60 tapioca:30 sugar:18 | mango boba; mango fruit tea with boba | glass
+Strawberry bubble tea | milk:150 strawberries:70 tapioca:30 sugar:20 | strawberry boba; strawberry milk tea | glass
+Thai bubble tea | black_tea:180 condensed:30 tapioca:30 sugar:8 | thai milk tea with boba; thai boba | glass
+Honeydew bubble tea | green_tea:120 milk:80 cantaloupe:60 tapioca:30 sugar:16 | melon bubble tea; honeydew milk tea | glass
+Lychee bubble tea | green_tea:190 lychee:50 tapioca:30 sugar:16 | lychee boba tea | glass
+Milk tea without pearls | black_tea:220 milk:70 sugar:20 | milk tea; classic milk tea; taiwanese milk tea | glass
+`);
+
+X('United Kingdom', 'British', EUR, `
+Fish finger sandwich | bread:80 cod:75 breadcrumbs:14 oil:9 mayo:14 lettuce:12 | fish finger butty; fish stick sandwich | sandwich
+Caramelised onion tart | puff_pastry:55 onion:80 cream:25 egg:20 cheddar:10 butter:6 | onion tart; red onion tart | slice
+`);
+X('France', 'French', EUR, `
+Duck confit | duck:170 salt:2 garlic:3 | confit de canard; duck leg confit; confit duck | portion
+`);
+X('Italy', 'Italian', EUR, `
+Porchetta | pork_roast:120 pork_belly:35 garlic:4 rosemary:1 sp_fennel:1 olive_oil:4 | italian roast pork; porchetta di ariccia | portion
+`);
+X('China', 'Chinese', AS, `
+Zha jiang mian | egg_noodles:220 pork_mince:70 miso:22 sugar:4 cucumber:40 oil:10 spring_onion:8 | zhajiangmian; fried sauce noodles; beijing noodles | bowl
+Char siu bao | flour:42 pork_shoulder:30 water:20 sugar:7 hoisin:9 oil:3 | bbq pork bun; barbecue pork bun; char siu bun | bun
+Salt and pepper squid | squid:150 garlic:6 green_chili:5 spring_onion:8 sp_pepper:1 salt:1.5 | salt and pepper calamari; salt pepper squid | portion
+Stinky tofu | tofu_fried:130 cabbage:40 soy:8 sriracha:8 garlic:3 | chou doufu; fried stinky tofu | portion
+Sweet chilli sauce | sugar:14 vinegar:6 water:9 chili:3 garlic:1 cornstarch:1 | sweet chili sauce; thai sweet chilli sauce | serving
+`);
+X('Japan', 'Japanese', AS, `
+Tonjiru | pork_belly:30 daikon:50 carrots:25 potato:40 miso:16 tofu:30 stock:220 spring_onion:5 | butajiru; pork miso soup | bowl
+Kushikatsu | pork_loin:60 breadcrumbs:20 egg:10 flour:10 oil:16 onion:20 worcestershire:10 | kushiage; japanese fried skewers | portion
+Hiyashi chuka | egg_noodles:220 ham:35 egg:35 cucumber:45 tomato:35 soy:15 vinegar:12 sugar:7 sesame_oil:6 | cold ramen; japanese cold noodle salad | bowl
+Oshiruko | sweet_bean_paste:110 water:110 rice_flour:22 | zenzai; sweet red bean soup; red bean soup with mochi | bowl
+`);
+X('South Korea', 'Korean', AS, `
+Jokbal | pork_hock:160 soy:10 garlic:4 ginger:3 sugar:4 lettuce:20 | korean pig trotters; korean braised pork feet | portion
+Yangnyeom chicken | chicken_thigh:140 flour:18 oil:16 sriracha:14 honey:14 garlic:5 ketchup:10 sesame:2 | korean sweet and spicy fried chicken; yangnyeom fried chicken; korean glazed chicken | portion
+Kongguksu | pasta:210 soy_milk:300 cucumber:30 sesame:4 salt:1.5 | korean cold soy milk noodles; soy milk noodle soup | bowl
+`);
+X('Thailand', 'Thai', AS, `
+Som tum with peanuts | papaya_green:130 tomato:30 green_beans:20 peanuts:12 lime:12 fish_sauce:8 sugar:6 green_chili:3 dried_shrimp:3 | som tum; som tam thai; papaya salad thai | plate
+`);
+X('Vietnam', 'Vietnamese', AS, `
+Cha gio | flour:26 pork_mince:40 glass_noodles:25 carrots:12 mushrooms:10 oil:14 egg:6 water:8 | vietnamese fried spring rolls; nem ran; crispy vietnamese rolls | portion
+Bo kho | beef:120 carrots:70 stock:180 lemongrass:5 tomato_paste:12 oil:6 onion:20 fish_sauce:6 | vietnamese beef stew | bowl
+`);
+X('Indonesia', 'Indonesian', AS, `
+Sate ayam | chicken_thigh:120 peanut_sauce:50 soy:8 sugar:5 | chicken satay indonesian; ayam satay; satay ayam | portion
+`);
+X('Philippines', 'Filipino', AS, `
+Crispy pata | pork_hock:180 oil:12 garlic:4 soy:8 vinegar:8 | crispy pork leg; crispy pork knuckle | portion
+Pancit Malabon | rice_noodles:230 shrimp:50 squid:30 egg_boiled:30 oil:10 garlic:4 fish_sauce:6 stock:50 | malabon noodles | plate
+Tocino | pork_shoulder:110 sugar:12 soy:4 garlic:3 oil:6 | pork tocino; filipino sweet cured pork | portion
+Buko pandan | coconut_meat:60 cream:35 condensed:30 gelatine:2 water:60 tapioca:6 | buko pandan salad; young coconut dessert | bowl
+`);
+X('India', 'Indian', AS, `
+Fish moilee | fish:130 coconut_milk:110 onion:30 tomato:25 oil:8 green_chili:3 ginger:4 curry_leaves:0.5 | fish molee; meen moilee; kerala fish stew | bowl
+Akki roti | rice_flour:55 onion:20 carrots:12 coconut_meat:8 oil:7 water:42 green_chili:2 | karnataka rice roti; akki rotti | piece
+`);
+X('Bangladesh', 'Bangladeshi', AS, `
+Hilsa curry | herring:130 mustard:10 oil:14 onion:20 green_chili:4 water:90 turmeric:1 | ilish curry; shorshe ilish; ilish macher jhol | bowl
+`);
+X('Iran', 'Iranian', AS, `
+Shirazi salad | cucumber:80 tomato:80 onion:25 lime:8 olive_oil:6 mint:1 | salad shirazi; persian cucumber salad | bowl
+`);
+X('Azerbaijan', 'Azerbaijani', AS, `
+Shah plov | rice:200 lamb:90 butter:16 apricot_dried:18 raisins:14 onion:20 lavash_bread:30 | azerbaijani plov; azerbaijan plov; crown plov | plate
+`);
+X('Lebanon', 'Lebanese', AS, `
+Sfiha | flour:38 lamb_mince:32 water:18 onion:12 tomato:12 olive_oil:4 pine_nuts:2 | sfeeha; lebanese meat pies; lahm bi ajin baalbek | piece
+`);
+X('Ethiopia', 'Ethiopian', AF, `
+Zilzil tibs | flank:140 onion:40 butter:14 green_pepper:20 rosemary:1 garlic:4 | zilzil; ethiopian beef strips | portion
+`);
+X('Algeria', 'Algerian', AF, `
+Bouzellouf | lamb_shoulder:140 chickpeas:40 onion:25 vinegar:8 garlic:5 oil:6 paprika:2 stock:80 | bouzelouf; algerian lamb head stew | bowl
+`);
+X('United States', 'American', NA, `
+Chopped cheese | roll:75 beef_mince:100 cheddar:30 onion:25 lettuce:15 tomato:25 mayo:14 ketchup:10 | chopped cheese sandwich; new york chopped cheese | sandwich
+Pastrami sandwich | rye_bread:75 pastrami:100 mustard:10 pickles:20 | pastrami on rye bread; hot pastrami sandwich | sandwich
+Chicago-style hot dog | hot_dog_bun:48 frankfurter:55 tomato:25 pickles:25 onion:12 mustard:8 green_chili:4 | chicago hot dog; chicago dog | hot dog
+Fruit agua fresca | watermelon:120 water:140 sugar:12 lime:5 | agua fresca; watermelon agua fresca; agua de sandia | glass
+`);
+X('Canada', 'Canadian', NA, `
+Beavertail pastry | flour:50 water:18 sugar:12 butter:6 oil:16 egg:8 cinnamon:1 | beavertail; beaver tail; fried dough pastry | piece
+`);
+X('Ecuador', 'Ecuadorian', SA, `
+Fritada | pork_shoulder:140 onion:20 garlic:4 oil:6 hominy:80 plantain_fried:50 | fritada ecuatoriana; ecuadorian fried pork | plate
+`);
+
+X('India', 'Indian', AS, `
+Makki di roti | cornmeal:50 water:36 ghee:5 | makki roti; makki ki roti; maize roti; corn roti | roti
+`);
+X('France', 'French', EUR, `
+Macaron | almonds:5 icing_sugar:7 egg_white:4 butter:3 sugar:2 | french macaron; macarons; raspberry macaron; pistachio macaron | macaron
+`);
+X('South Korea', 'Korean', AS, `
+Mandu with pork and tofu | flour:42 water:20 pork_mince:35 tofu:25 cabbage:20 glass_noodles:10 sesame_oil:4 | mandu; korean dumplings | portion
+`);
+X('United States', 'American', NA, `
+Mint chocolate chip ice cream | ice_cream:82 dark_choc:10 | mint choc chip ice cream; mint chip ice cream | scoop
+`);
+
 console.log(`everyday dishes left to real measured records: ${preferred.length}`);
 if (process.env.SHOW_PREFERRED) console.log(preferred.join('\n'));
 // ---- write out ----

@@ -3,7 +3,8 @@
  * Adds standard-recipe world dishes (scripts/recipes.mjs) to public/data/foods.json.
  * Safe to re-run: it removes previously added recipe rows first.
  *
- *   node scripts/build-recipes.mjs
+ *   node scripts/build-recipes.mjs              everything from scratch (then run every fix-*.mjs again)
+ *   node scripts/build-recipes.mjs --add-only   only dishes with no id yet; every existing record is left as it is
  *
  * A dish's value per 100 g = Σ(ingredient value × grams) / cooked yield.
  * If ingredients with no value for a nutrient make up more than 10% of the weight,
@@ -37,6 +38,11 @@ const reg = JSON.parse(readFileSync(REG_FILE, 'utf8'));
 let nextId = Math.max(0, ...Object.values(reg.ids).map((id) => Number(id.slice(1)))) + 1;
 const idFor = (name) => (reg.ids[name] ??= `r${String(nextId++).padStart(3, '0')}`);
 
+// --add-only: the weight, nutrient and name corrections made after the first build stay in place.
+const ADD_ONLY = process.argv.includes('--add-only');
+const hadId = new Set(Object.keys(reg.ids));
+const kept = ADD_ONLY ? JSON.parse(readFileSync(dest, 'utf8')) : null;
+
 const round = (v, d) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
 function rowFor(r) {
   const parts = r.ingredients.map(([name, grams]) => {
@@ -69,6 +75,22 @@ const out = RECIPES.filter((r) => !LATER.has(r.name)).map(rowFor);
 file.foods.push(...out);
 // Newer dishes live in the second file with the versions (the main file is near the offline-cache limit).
 const later = RECIPES.filter((r) => LATER.has(r.name)).map(rowFor);
+
+if (ADD_ONLY) {
+  const path = join(root, 'public', 'data', 'foods-more.json');
+  const old = JSON.parse(readFileSync(path, 'utf8')).foods;
+  const shown = new Set([...kept.foods, ...old].map((row) => row[1].split(' (')[0].toLowerCase()));
+  const fresh = RECIPES.filter((r) => !hadId.has(r.name) && !shown.has(r.name.toLowerCase()));
+  // The versions people order. Not made: a goat piccata, a "vegetarian" tofu dish next to the vegan one, a plain "beef burger" (measured already).
+  const odd = (v) => /\bgoat\b|^(chicken|beef) burger$/i.test(v.name) || (v.kind === 'vegetarian' && /\btofu\b/i.test(v.name)) || (v.kind === 'protein' && /bourguignon|piccata/i.test(v.name));
+  const taken = new Set([...shown, ...RECIPES.map((r) => r.name.toLowerCase())]);
+  const versionsOf = fresh.flatMap((r) => variantsOf(r, K, taken)).filter((v) => !hadId.has(v.name) && !odd(v));
+  const rows = [...fresh.map(rowFor), ...versionsOf.map((v) => { const row = rowFor(v); row[12] = row[12].replace(' standard recipe,', ` standard recipe (${v.kind === 'protein' ? 'version' : `${v.kind} version`} of ${v.of}),`); return row; })];
+  writeFileSync(path, JSON.stringify({ foods: [...old, ...rows] }));
+  writeFileSync(REG_FILE, `${JSON.stringify(reg, null, 1)}\n`);
+  console.log(`Added ${fresh.length} dishes and ${versionsOf.length} versions; ${old.length} records left as they were.`);
+  process.exit(0);
+}
 
 // Other versions of each dish (other proteins, vegetarian, vegan) go to a second file that the app
 // loads right after the main one, so the first load and the offline cache stay small.

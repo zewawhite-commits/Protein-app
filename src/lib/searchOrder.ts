@@ -27,6 +27,10 @@ interface Group { basic: string[]; varieties: string[]; dishes: string[]; world:
 
 /** Types from varieties.ts whose record has another name in the food tables. */
 const TABLE_NAME: Record<string, string> = {
+  'beef steak': 'Beef, steak, NFS', 'black-eyed beans': 'Blackeyed peas, from dried', 'rye bread': 'Bread, rye', cola: 'Soft drink, cola', 'soft drink': 'Soft drink, NFS', 'iced tea': 'Tea, iced, bottled, black', 'energy drink': 'Energy Drink', 'sports drink': 'Sports drink (Gatorade G)',
+  spaghetti: 'Pasta, white, spaghetti, dried, boiled in unsalted water', fusilli: 'Pasta, white,  twists, fusilli, dried, boiled in unsalted water', ravioli: 'Ravioli, cheese-filled, no sauce', 'instant noodles': 'Instant noodles (Indomie), made from wheat flour, previously fried and dried, without flavouring, boiled and drained*', 'pad thai': 'Pad Thai, NFS',
+  'soy milk': 'Soy milk, unsweetened', 'almond milk': 'Almond milk, unsweetened', 'oat milk': 'Oat milk', 'boiled yam': 'Yam, cooked, boiled, drained, or baked, without salt', 'mashed potato': 'Potato, mashed, NFS', chips: 'Potato, french fries, NFS',
+  smoothie: 'Fruit and vegetable smoothie, no dairy', sriracha: 'Sauce, hot chile, sriracha', 'whey protein': 'Beverages, Whey protein powder isolate', 'protein shake': 'Nutritional drink or shake, high protein, light, ready-to-drink, NFS', 'grilled cheese': 'Grilled cheese sandwich, NFS', stockfish: 'Cod, dried, salted, boiled', bagel: 'Bagel', ketchup: 'Ketchup', cheesecake: 'Cheesecake, plain', brownie: 'Cookie, brownie, NS as to icing', croissant: 'Croissant',
   cheddar: 'Cheese, Cheddar', mozzarella: 'Cheese, Mozzarella, NFS', feta: 'Cheese, Feta', parmesan: 'Cheese, Parmesan, hard', 'cream cheese': 'Cheese, cream', halloumi: 'Cheese, Halloumi',
   groundnuts: 'Peanuts, NFS', 'tiger nuts': 'Tigernuts', 'pulled pork': 'Pulled pork in barbecue sauce', 'lamb chop': 'Lamb, loin chops, grilled, lean', 'turkey sausage': 'Sausage, turkey, fresh, cooked', 'roast turkey': 'Turkey, whole, meat only, cooked, roasted',
   'green beans': 'Beans, snap, green, cooked, boiled, drained, without salt', granola: 'Cereal, granola', cupcake: 'Cake or cupcake, NFS', 'tomato sauce': 'Tomato sauce, homemade', 'cheese pizza': 'Pizza, cheese and tomato, retail', 'vegetable pizza': 'Pizza, vegetarian, retail and takeaway',
@@ -50,9 +54,9 @@ const G: Record<string, Group> = {
   },
   bread: {
     basic: ['Bread=Bread, white'],
-    varieties: ['Brown bread=Bread, brown, average', 'Wholemeal bread=Bread, wholemeal, average', 'Sourdough=Bread, french or vienna (includes sourdough)', 'Agege bread with butter', 'Naan=Bread, naan', 'Chapati=Chapatis, made without fat', 'Baguette', 'Rye bread=Bread, rye', 'Pita bread=Bread, pita', 'Bagel=Bagel', 'Bread roll=Roll, white, soft', 'Gluten-free bread=Bread, gluten free'],
+    varieties: ['Brown bread=Bread, brown, average', 'Wholemeal bread=Bread, wholemeal, average', 'Sourdough=Bread, french or vienna (includes sourdough)', 'Naan=Bread, naan', 'Garlic naan', 'Ciabatta',  'Chapati=Chapatis, made without fat', 'Baguette', 'Rye bread=Bread, rye', 'Pita bread=Bread, pita', 'Bagel=Bagel', 'Bread roll=Roll, white, soft', 'Gluten-free bread=Bread, gluten free'],
     dishes: ['Toast=Bread, white, toasted', 'Eggs on toast', 'Beans on toast', 'French toast', 'Cheesy garlic bread', 'Bread and butter pudding'],
-    world: ['Tea bread with egg', 'Injera', 'Irish soda bread', 'Hardo bread toast', 'Msemen', 'Kesra with olive oil', 'Focaccia', 'Bread omelette', 'Arepa with cheese', 'Pão de queijo', 'Kaya toast with eggs', 'Bread and egg, Nigerian'],
+    world: ['Tea bread with egg', 'Injera', 'Irish soda bread', 'Hardo bread toast', 'Msemen', 'Kesra with olive oil', 'Focaccia', 'Bread omelette', 'Arepa with cheese', 'Pão de queijo', 'Kaya toast with eggs', 'Garlic butter naan', 'Manakish with zaatar', 'Roti canai', 'Simit'],
   },
   beans: {
     basic: ['Beans=Beans, NFS'],
@@ -199,6 +203,9 @@ function mixRegions(list: Known[]): Known[] {
   return out;
 }
 
+/** Other everyday words for a food with its own list of kinds. */
+const SAME_AS: Record<string, string> = { nan: 'naan', 'naan bread': 'naan', 'nan bread': 'naan', chapatti: 'chapati', parantha: 'paratha', 'pita bread': 'pita', pitta: 'pita', 'fizzy drink': 'soft drink', 'soda pop': 'soda', pop: 'soda', 'soft-drink': 'soft drink', coke: 'cola', 'boba tea': 'bubble tea', boba: 'bubble tea', 'ice tea': 'iced tea', 'milk shake': 'milkshake', hotcake: 'pancake', wing: 'chicken wing', icecream: 'ice cream', 'sushi roll': 'sushi', froyo: 'frozen yogurt', 'frozen yoghurt': 'frozen yogurt' };
+
 /** Mixed dishes in the food tables ("Paella, NFS"): a search for one is a search for that dish. */
 const MIXED = /mixed|dishes|meals|entrees|restaurant|fast foods|pizza|sandwich/i;
 const stem = (w: string) => w.toLowerCase().replace(/oes$/, 'o').replace(/ies$/, 'y').replace(/([^s])s$/, '$1');
@@ -215,7 +222,7 @@ export function searchSections(query: string, opts: SearchOptions = {}): Ordered
   const group = groupOf(q);
   const found = searchFoods(q, { ...opts, limit: 400 });
   // An ingredient without its own list ("spinach", "okra"): one word the food tables use as a food's main name.
-  const w = stem(group ?? q);
+  const w = SAME_AS[stem(group ?? q)] ?? stem(group ?? q);
   const kinds = Object.hasOwn(TYPES, w) ? TYPES[w] : undefined;
   const isWord = !group && !kinds && !q.includes(' ') && !alias.has(q) && found.some((f) => f.source !== 'recipe' && new RegExp(`^${w.replace(/[^a-z]/g, '.')}(e?s)?(,|$)`, 'i').test(f.name) && !MIXED.test(f.category));
   if (!group && !isWord && !kinds) return null;

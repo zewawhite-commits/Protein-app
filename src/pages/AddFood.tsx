@@ -144,8 +144,9 @@ export default function AddFood() {
   // Foods beyond the phone's own, less anything already listed, the wrong category, or on the avoid list.
   const listed = new Set(results.map((f) => f.id));
   const extra = distinct(more.foods).filter((f) => !listed.has(f.id) && (!kind || foodKind(f) === kind) && (showAllergens || !hitsAvoid(f)) && (plantOnly === 'all' || showHidden || fitsDiet(f, plantOnly)));
+  // A food the app knows by any spelling ("nan", "pop") opens on its own basics and kinds, never on packets.
   // Nothing on the phone is really what was typed ("oreo", a dish in its own language): the better matches go first.
-  const found = !isProductName(sq) && closeMatch(sq, results.filter((f) => foodKind(f) !== 'brand' && !/^Mc|restaurant|fast food/i.test(`${f.name} ${f.category}`)).slice(0, 12).map((f) => f.name));
+  const found = !isProductName(sq) && (!!sections?.length || closeMatch(sq, results.filter((f) => foodKind(f) !== 'brand' && !/^Mc|restaurant|fast food/i.test(`${f.name} ${f.category}`)).slice(0, 12).map((f) => f.name)));
   const moreFirst = searching && !found && (more.loading || closeMatch(dq, extra.map((f) => f.name)));
   const moreList = searching && <MoreResults foods={extra} state={more} kind={kind} empty={!list.length} onPick={setSelected} />;
   const snapUrl = `/snap${date !== todayKey() ? `?date=${date}` : ''}`;
@@ -153,6 +154,8 @@ export default function AddFood() {
   const toMeal = (params.get('meal') as Meal | null) ?? undefined;
   const rowActions = { customise: openCustomise, add: (f: Food) => { if (quickAddFood(f, { date, meal: toMeal, plan: params.get('plan') === '1', photoId })) setAdded((a) => ({ count: a.count + 1, meal: toMeal ?? a.meal })); else openCustomise(f); } };
 
+  // The extra dishes land just after the main list: never say a food is missing before they have been searched too.
+  const settled = searching && (!!all || !!error || packaged || list.length > 0);
   return (
     <RowActions.Provider value={rowActions}>
     <div className="animate-fade-up">
@@ -310,8 +313,9 @@ export default function AddFood() {
           <span className="min-w-0 flex-1"><span className="block font-bold">Build this plate</span><span className="block truncate text-sm text-silver">{plateParts(dq).join(' + ')}: each item with its own amount, then the total</span></span>
         </Link>
       )}
-      {!moreFirst && (db || error || packaged) && moreList}
-      {searching && (
+      {searching && !settled && db && !more.loading && <div className="card mt-4 space-y-1 p-2" role="status" aria-label="Loading foods" data-testid="foods-loading">{[0, 1, 2].map((i) => <div key={i} className="h-[74px] animate-pulse rounded-2xl bg-raised/60" />)}</div>}
+      {!moreFirst && (settled || more.loading || !!extra.length || list.length > 0) && (db || error || packaged) && moreList}
+      {settled && (
         <div className="card mt-6 p-5">
           <p className="text-[17px] font-bold">Can’t find it?</p>
           <p className="mt-1 text-sm text-silver">We’ll look further, or you can add it yourself.</p>

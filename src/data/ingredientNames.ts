@@ -25,5 +25,5 @@ F001683 Breadcrumbs (wheat)|175024 Pie crust (wheat)|175026 Pie crust (wheat)|17
 169164 Ham (pork)|174575 Pepperoni (pork, beef)|2706189 Italian sausage (pork)|174579 Pork and beef sausage|2705900 Ham hock (pork)|18-555 Pork belly|170602 Corned beef|171796 Minced beef|174036 Minced beef|168733 Beef flank steak|171222 Beef short ribs|2705860 Beef jerky|174370 Minced lamb|174380 Lamb shoulder|07_115 Goat meat|174346 Rabbit|07_095 Camel meat|171457 Chicken gizzards|171061 Chicken liver
 170272 Dark chocolate|169593 Cocoa powder|2707297 Meringue (egg)
 173227 Black tea|171917 Green tea|171946 Hibiscus tea|171890 Coffee|2710606 Sugar cane juice|174854 Orange soda|173205 Lemon-lime soda|171871 Root beer
-2706844 Tempura (fish, wheat, egg)|168550 Red peppers
+174070 Peanut sauce (soy)|2706844 Tempura (fish, wheat, egg)|168550 Red peppers
 `.trim().split(/[|\n]/).map((x) => { const i = x.indexOf(' '); return [x.slice(0, i), x.slice(i + 1)]; }));

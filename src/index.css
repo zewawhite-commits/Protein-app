@@ -172,5 +172,26 @@ button, a, [role='radio'], [role='switch'], label { touch-action: manipulation; 
 .dial-range:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 999px; }
 
 .setup .btn-primary { border-radius: 999px; height: 58px; }
+/* The button to go on stays in reach under a long list of answers. */
+.setup .btn-primary.w-full { position: sticky; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 5; flex-shrink: 0; box-shadow: 0 0 0 10px rgb(var(--bg)), 0 40px 0 10px rgb(var(--bg)), 0 -14px 18px 0 rgb(var(--bg)); }
+.setup .btn-primary.w-full:disabled { opacity: 1; background: rgb(var(--line)); color: rgb(var(--silver)); }
 /* The pace slider has no Dial behind it, so it draws its own bar. */
 input[aria-label='Pace per week'].dial-range { height: 44px; background: linear-gradient(rgb(var(--line)), rgb(var(--line))) center / 100% 6px no-repeat; }
+
+/* Nuvi, the guide through setup: takes the person's colour, breathes, blinks and hops at each answer. */
+:root { --buddy: 23 160 107; --buddy-deep: 11 125 86; --buddy-belly: 223 246 234; --buddy-leaf: 11 125 86; }
+:root[data-accent='pink'] { --buddy: 217 54 127; --buddy-deep: 173 31 97; --buddy-belly: 255 227 239; --buddy-leaf: 47 158 107; }
+[data-theme='dark'] { --buddy: 46 186 128; --buddy-deep: 27 143 98; }
+[data-accent='pink'][data-theme='dark'], [data-accent='pink'] [data-theme='dark'] { --buddy: 236 90 153; --buddy-deep: 196 54 119; }
+.buddy g { transform-box: fill-box; }
+.buddy-hop { animation: buddy-hop .5s cubic-bezier(.3,1.4,.5,1); transform-origin: 50% 95%; }
+.buddy-breathe { animation: buddy-breathe 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+.buddy-blink { animation: buddy-blink 4.2s infinite; transform-origin: 50% 50%; }
+.buddy-leaf { animation: buddy-leaf 3.2s ease-in-out infinite; transform-origin: 10% 100%; }
+.buddy-wave { transform-box: fill-box; animation: buddy-wave .7s ease-in-out 4; transform-origin: 0% 100%; }
+@keyframes buddy-hop { 0% { transform: scale(1.06,.92); } 45% { transform: translateY(-7%) scale(.97,1.05); } 100% { transform: none; } }
+@keyframes buddy-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.012,.985); } }
+@keyframes buddy-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.08); } }
+@keyframes buddy-leaf { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(5deg); } }
+@keyframes buddy-wave { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-16deg); } }
+@media (prefers-reduced-motion: reduce) { .buddy-hop, .buddy-breathe, .buddy-blink, .buddy-leaf, .buddy-wave { animation: none; } }

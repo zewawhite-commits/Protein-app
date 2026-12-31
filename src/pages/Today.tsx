@@ -4,7 +4,7 @@ import { SwipeAway } from '@/components/Swipe';
 import { Logo } from '@/components/Logo';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, Copy, Droplet, Drumstick, Flame, Gem, GlassWater, Leaf, Plus, Search as SearchIcon, SlidersHorizontal, Wheat } from 'lucide-react';
+import { ChevronRight, Check, Copy, Droplet, Drumstick, Flame, Gem, GlassWater, Leaf, Plus, Search as SearchIcon, SlidersHorizontal, Wheat } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { useDay, useFoodLookup } from '@/lib/hooks';
 import { freshPlates } from '@/lib/plates';
@@ -426,15 +426,15 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
       </div>
       </div>
       ))}
-      <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-[14px] font-semibold text-accent">
-        <Link to={`/history?date=${date}&focus=nutrients`} className="hit" data-testid="view-all-nutrients">All nutrients</Link>
+      <Link to={`/history?date=${date}&focus=nutrients`} className="mt-4 flex h-12 items-center justify-center gap-1.5 rounded-full bg-accent/10 text-[15px] font-bold text-accent transition active:scale-[.98]" data-testid="view-all-nutrients">See all vitamins and minerals <ChevronRight size={17} /></Link>
+      <div className="mt-3 flex items-center justify-center text-[14px] font-semibold text-silver">
         <Link to="/settings?edit=1" className="hit">Edit targets</Link>
       </div>
       {!simple && (
         <>
           <Sheet open={picking} onClose={() => { setPicking(false); setSearch(''); }} title="Nutrients on Home">
             <div data-testid="nutrient-picker">
-              <p className="text-sm text-silver">Calories always show. Pick any <b className="text-ink">four</b> nutrients ({Math.min(saved.length, HOME_MAX)} of 4). Everything stays in the Diary under “All nutrients”.</p>
+              <p className="text-sm text-silver">Calories always show. Pick any <b className="text-ink">four</b> nutrients ({Math.min(saved.length, HOME_MAX)} of 4). Everything stays in the Diary under Nutrients.</p>
               <label className="mt-3 flex h-11 items-center gap-2 rounded-2xl bg-raised px-3">
                 <SearchIcon size={16} className="text-silver" />
                 <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search nutrients (iron, B12, omega-3…)" aria-label="Search nutrients" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" data-testid="nutrient-search" />
@@ -547,7 +547,7 @@ function Greeting({ name, date }: { name?: string; date: string }) {
   return (
     <div className="mt-4 flex items-center justify-between gap-3" data-testid="home-greeting">
       <div className="min-w-0">
-        <h1 className="page-title truncate">{hello}{first ? `, ${first}` : ''}</h1>
+        <h1 className="page-title [overflow-wrap:anywhere]">{hello}{first ? `, ${first}` : ''}</h1>
         <p className="text-[14px] text-silver">{fromKey(date).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       </div>
       <ColourDots />

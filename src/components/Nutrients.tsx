@@ -155,8 +155,8 @@ export function NutrientBreakdown({ values, incomplete, macros, water, highlight
   const mineIn = (keys: readonly string[]) => keys.filter((k) => highlight.includes(k)).length;
   const Row = ({ label, value, target, unit, star, mine }: { label: string; value: number; target?: number; unit: string; star?: boolean; mine?: boolean }) => (
     <li className={cx('flex items-baseline justify-between gap-3 py-2', mine && '-mx-2 rounded-xl bg-accent/5 px-2')} data-mine={mine ? '1' : undefined}>
-      <span className="font-medium">{label}{mine && <span className="ml-1.5 rounded-full bg-accent/15 px-1.5 py-0.5 text-[12px] font-bold text-accent">Yours</span>}</span>
-      <span className="num"><b>{fmt(value, value < 10 && value % 1 ? 1 : 0)}{star && '*'}</b><span className="text-silver">{target ? ` / ${fmt(target)} ${unit}` : ` ${unit}`}</span></span>
+      <span className="min-w-0 font-medium">{label}{mine && ' '}{mine && <span className="ml-1 rounded-full bg-accent/15 px-1.5 py-0.5 text-[12px] font-bold text-accent">Yours</span>}</span>
+      <span className="num shrink-0 whitespace-nowrap"><b>{fmt(value, value < 10 && value % 1 ? 1 : 0)}{star && '*'}</b><span className="text-silver">{target ? ` / ${fmt(target)} ${unit}` : ` ${unit}`}</span></span>
     </li>
   );
   const Group = ({ id, title, count, mine, children, open }: { id: string; title: string; count: number; mine: number; children: ReactNode; open?: boolean }) => (

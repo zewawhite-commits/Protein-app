@@ -4,8 +4,9 @@ import { Link } from 'react-router-dom';
 import { Lightbulb, TriangleAlert } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useFoodDb } from '@/lib/hooks';
-import { todayKey } from '@/lib/dates';
-import { dailyGoal } from '@/lib/nutrition';
+import { addDays, todayKey } from '@/lib/dates';
+import { dailyGoal, knownTotals, sumEntries } from '@/lib/nutrition';
+import { NutrientBreakdown, usePriorityNutrients } from './Nutrients';
 import { dailyTargets, targetWarnings } from '@/lib/energy';
 import { eatingPatterns, foodsRichIn, nutrientGaps , plantNutrients, plantDiversity } from '@/lib/insights';
 import { fitsDiet, plantLevel } from '@/lib/goals';
@@ -14,6 +15,33 @@ import { splitName } from '@/lib/foods';
 import { ironTarget } from '@/lib/iron';
 import { useAvoid } from './Allergy';
 import { fmt } from './ui';
+
+/** Every nutrient as an average day over the chosen range, from the days with food logged. */
+export function NutrientAverages({ range }: { range: number }) {
+  const entries = useStore((s) => s.entries), profile = useStore((s) => s.profile), mine = usePriorityNutrients();
+  const { days, values, t } = useMemo(() => {
+    const from = addDays(todayKey(), 1 - range), today = todayKey();
+    const eaten = entries.filter((e) => !e.planned && e.foodId !== 'photo-only' && e.date >= from && e.date <= today), days = new Set(eaten.map((e) => e.date)).size || 1, t = sumEntries(eaten);
+    return { days: eaten.length ? days : 0, t, values: Object.fromEntries(Object.entries(knownTotals(t, eaten)).map(([k, v]) => [k, v == null ? null : v / days])) as Record<string, number | null> };
+  }, [entries, range]);
+  const goal = profile ? dailyGoal(profile) : 0, targets = profile ? dailyTargets(profile, goal) : null, n = (k: string) => values[k] ?? 0;
+  return (
+    <section className="card p-5" id="nutrients" aria-label="Nutrients" data-testid="nutrient-averages">
+      <div className="flex items-baseline justify-between gap-3"><h2 className="text-lg font-bold tracking-tight">Nutrients</h2>{days > 0 && <span className="text-[13px] font-semibold text-silver">average day · {days} logged</span>}</div>
+      {!days ? <p className="mt-1 text-[14px] text-silver">Log food to see your vitamins, minerals and more.</p> : (
+        <div className="mt-3">
+          <NutrientBreakdown values={values} incomplete={t.incomplete} highlight={mine} macros={[
+            { key: 'kcal', label: 'Calories', value: n('kcal'), target: targets?.kcal, unit: 'kcal', incomplete: t.incomplete.kcal },
+            { key: 'protein', label: 'Protein', value: n('protein'), target: goal || undefined, unit: 'g' },
+            { key: 'carbs', label: 'Carbohydrates', value: n('carbs'), target: targets?.carbs, unit: 'g', incomplete: t.incomplete.carbs },
+            { key: 'fat', label: 'Total fat', value: n('fat'), target: targets?.fat, unit: 'g', incomplete: t.incomplete.fat },
+            { key: 'fiber', label: 'Fibre', value: n('fiber'), target: targets?.fiber, unit: 'g', incomplete: t.incomplete.fiber },
+          ]} />
+        </div>
+      )}
+    </section>
+  );
+}
 
 /** Nutrients you're often short on this week, with everyday foods that help. */
 export function NutrientGaps() {

@@ -5,7 +5,7 @@ import { trackStep } from '@/lib/feedback';
 import { Logo } from '@/components/Logo';
 import { useNavigate } from 'react-router-dom';
 import { DIET_PREFS, TRAINING } from '@/lib/cuisines';
-import { useState, type ReactNode, useEffect, useRef } from 'react';
+import { createContext, useContext, useState, type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { Apple, BarChart3, CalendarClock, HandHeart, Lightbulb, Smile, Sun, ArrowLeft, ArrowRight, Check, Bike, Coffee, Droplet, Drumstick, Dumbbell, Flame, HeartPulse, Leaf, Loader2, Mail, Pencil, Phone, Rabbit, Scale, Sofa, Soup, ThumbsDown, ThumbsUp, Trophy, Turtle, Fish, Salad, Utensils, Wheat, Zap, Footprints } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useFirstSyncDone } from '@/lib/account';
@@ -19,18 +19,19 @@ import { COUNTRIES } from '@/lib/countries';
 import { CUISINES } from '@/lib/cuisines';
 import { dailyGoal, fromKg, round1, toKg } from '@/lib/nutrition';
 import { dailyTargets, noDeficit, realPace, weeksToGoal } from '@/lib/energy';
+import { Buddy, type Mood } from '@/components/onboarding/Buddy';
 import { Dial, WeightScale, FirstPlate, PlanSoFar, firstFoods, plateItems } from '@/components/onboarding/Interactive';
 import { mealForNow, todayKey } from '@/lib/dates';
 import type { ActivityLevel, Diet, FitnessGoal } from '@/lib/types';
 import { Segmented, cx, fmt } from '@/components/ui';
 import { plannedPrice } from '@/lib/premium';
-import { BrandName, haptic, toast } from '@/components/fx';
+import { BrandName, burst, haptic, toast } from '@/components/fx';
 import { DEFAULT_REMINDERS } from '@/components/Notifications';
 import { FoodVisual } from '@/components/FoodIcon';
 import { useFoodDb } from '@/lib/hooks';
 import { searchFoods } from '@/lib/foods';
 
-type Option<T> = { value: T; label: string; sub: string; icon: typeof Dumbbell };
+type Option<T> = { value: T; label: string; sub: string; icon?: typeof Dumbbell };
 
 const GOALS: Option<FitnessGoal>[] = [
   { value: 'muscle', label: 'Build muscle', sub: 'Gain strength and size', icon: Dumbbell },
@@ -94,7 +95,7 @@ export default function Onboarding() {
   const unit = useStore((s) => s.settings.bodyUnit);
   const updateSettings = useStore((s) => s.updateSettings);
 
-  const [step, setStep] = useSaved('step', 0);
+  const [step, setStep] = useSaved('step2', 0);
   const [goals, setGoals] = useSaved<FitnessGoal[]>('goals', []);
   const [activity, setActivity] = useSaved<ActivityLevel | undefined>('activity', undefined);
   const [diets, setDiets] = useSaved<Diet[]>('diets', []);
@@ -106,7 +107,9 @@ export default function Onboarding() {
   const [name, setName] = useSaved('name', '');
   const [age, setAge] = useSaved('age', '');
   const [sex, setSex] = useSaved<'female' | 'male' | 'unspecified'>('sex', 'unspecified');
+  const [sexPicked, setSexPicked] = useSaved('sexPicked', false);
   const [pregnant, setPregnant] = useSaved('pregnant', false);
+  const [pregnantPicked, setPregnantPicked] = useSaved('pregnantPicked', false);
   const [country, setCountry] = useSaved('country', () => {
     const region = (navigator.language.split('-')[1] ?? '').toUpperCase();
     return COUNTRY_DATA.find(([iso]) => iso === region)?.[1] ?? '';
@@ -129,7 +132,8 @@ export default function Onboarding() {
   const heightError = heightTyped && !heightOk ? (unit === 'kg' ? 'Enter a height between 100 and 250 cm.' : 'Enter a height between 3 ft 4 in and 8 ft 2 in.') : '';
   const ageNum = Number(age);
   const ageOk = !age || (ageNum >= 13 && ageNum <= 110);
-  const person = { age: ageNum || undefined, pregnant: sex === 'female' && pregnant };
+  const isPregnant = sex === 'female' && pregnant && !(ageNum > 55);
+  const person = { age: ageNum || undefined, pregnant: isPregnant };
   // Extra answers (Cal AI-style interview).
   const [goalWeight, setGoalWeight] = useSaved('goalWeight', '');
   const [pace, setPace] = useSaved('pace', 0.5);
@@ -147,8 +151,15 @@ export default function Onboarding() {
   const [termsAt, setTermsAt] = useSaved<number | undefined>('termsAt', undefined);
   const [direction, setDirection] = useSaved<'lose' | 'gain' | 'maintain' | undefined>('direction', undefined);
   const wantsChange = direction ? direction !== 'maintain' : goals.includes('fatloss') || goals.includes('muscle');
-  // Only what's needed for a good first plan. Training type, challenges and reminders can be set later in Profile.
-  const flow = ['welcome', 'goals', 'about', 'direction', ...(wantsChange ? ['goalweight'] : []), 'activity', 'diet', 'cuisines', 'aim', 'obstacles', 'terms', 'building', 'plan', 'plate', ...(accountsEnabled ? ['tryfree'] : []), 'choose'];
+  const mayBePregnant = sex === 'female' && !(ageNum > 55);
+  // One question on each screen, in four parts. Training type, challenges and reminders can be set later in Profile.
+  const parts: string[][] = [
+    ['buddy', 'goals', 'aim', 'obstacles'],
+    ['name', 'sex', 'age', ...(mayBePregnant ? ['pregnant'] : []), 'height', 'weight', 'direction', ...(wantsChange ? ['goalweight'] : []), 'activity'],
+    ['diet', 'prefs', 'country', 'cuisines', 'avoid'],
+    ['terms', 'building', 'plan', 'plate', ...(accountsEnabled ? ['tryfree'] : []), 'choose'],
+  ];
+  const flow = ['welcome', ...parts.flat()];
   // Signed out and not waiting for a code: start from the welcome screen.
   useEffect(() => { if (accountsEnabled && session === null && !pendingEmail() && step > 0) setStep(0); }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
   const at = flow[Math.min(step, flow.length - 1)];
@@ -157,8 +168,14 @@ export default function Onboarding() {
   const synced = useFirstSyncDone(session?.user.id);
   useEffect(() => { if (at === 'welcome' && session && synced && !autoStarted.current) { autoStarted.current = true; next(); } }, [at, session, synced]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { trackStep(`${String(flow.indexOf(at) + 1).padStart(2, '0')}-${at}`); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const accent = useStore((s) => s.settings.accent ?? 'green');
+  useEffect(() => { document.documentElement.dataset.accent = at === 'welcome' ? 'green' : accent; }, [accent, at]);
+  // Every question starts at its top, however far down the last one was.
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [at]);
   const STEPS = flow.length;
   const next = () => setStep((s) => Math.min(STEPS - 1, s + 1));
+  // A single-choice answer moves on by itself, once, after the choice has been seen.
+  const answer = (set: () => void) => { haptic(); set(); setTimeout(() => setStep((s) => (s === step ? Math.min(STEPS - 1, s + 1) : s)), 260); };
   const back = () => setStep((s) => Math.max(0, s - 1));
   const goalWeightNum = Number(goalWeight.replace(',', '.'));
   const goalWeightRaw = goalWeightNum >= minW && goalWeightNum <= maxW ? toKg(goalWeightNum, unit) : undefined;
@@ -173,7 +190,6 @@ export default function Onboarding() {
   function pickActivity(a: ActivityLevel) {
     setActivity(a);
     setGPerKg(suggestGramsPerKg(primaryGoal(goals.length ? goals : ['health'], a), a, person));
-    next();
   }
 
   // The goal that sets the target (the one needing the most protein).
@@ -196,7 +212,7 @@ export default function Onboarding() {
       goals,
       age: ageNum || undefined,
       sex,
-      pregnant: sex === 'female' && pregnant ? true : undefined,
+      pregnant: isPregnant ? true : undefined,
       country: country || undefined,
       activity,
       diet,
@@ -224,7 +240,7 @@ export default function Onboarding() {
   const total = proteinOverride ?? (weightKg ? dailyGoal({ goalMode: 'perKg', gramsPerKg: gPerKg, bodyWeightKg: weightKg, goalGrams: 0 }) : 0);
   const draftProfile = {
     name: '', goalMode: 'perKg' as const, goalGrams: 0, gramsPerKg: gPerKg, createdAt: 0, bodyWeightKg: weightKg, heightCm: heightOk ? heightNum : undefined,
-    age: ageNum || undefined, sex, pregnant: sex === 'female' && pregnant, goals, activity,
+    age: ageNum || undefined, sex, pregnant: isPregnant, goals, activity,
     goalWeightKg, paceKgPerWeek: goalWeightKg ? pace : undefined,
     calorieMode: kcalOverride ? ('fixed' as const) : ('auto' as const), calorieGoal: kcalOverride,
   };
@@ -233,7 +249,7 @@ export default function Onboarding() {
   const reached = realPace(draftProfile) ?? pace;
   const weeks = weightKg ? weeksToGoal({ bodyWeightKg: weightKg, goalWeightKg, paceKgPerWeek: reached }) : null;
   const heldBack = losing && reached < pace - 0.02;
-  const showPlan = !!targets && ['direction', 'goalweight', 'activity', 'diet', 'cuisines', 'aim', 'obstacles'].includes(at);
+  const showPlan = !!targets && ['goalweight', 'activity', 'diet', 'prefs', 'country', 'cuisines', 'avoid'].includes(at);
   // Typed values follow when the unit changes, so 70 kg never turns into 70 lb.
   const changeUnit = (u: 'kg' | 'lb') => {
     if (u === unit) return;
@@ -245,21 +261,69 @@ export default function Onboarding() {
   const setInches = (n: number) => { setHeightFt(String(Math.floor(n / 12))); setHeightIn(String(n % 12)); };
   const goalDate = weeks ? new Date(Date.now() + weeks * 7 * 86400000) : null;
 
+  const first = name.trim().split(/\s+/)[0];
+  const fed = Object.values(picks).reduce((a, b) => a + b, 0);
+  // What Nuvi says above each question: a reply to the answer just given.
+  const TALK: Record<string, [string, Mood]> = {
+    goals: ['Great, that suits me!', 'happy'],
+    aim: [goals.length > 1 ? `${goals.length} goals? We can do that.` : { muscle: 'Strong choice!', fatloss: 'We’ll take it at a steady pace.', performance: 'Game on!', maintain: 'Balance is a good goal.', health: 'Lovely. Small steps count.' }[goals[0] ?? 'health'], goals.includes('muscle') || goals.includes('performance') ? 'strong' : 'cheer'],
+    obstacles: ['I like that.', 'curious'],
+    name: [obstacles.length ? 'That happens to a lot of us. I’ll help.' : 'Good to know.', 'care'],
+    sex: [first ? `Nice to meet you, ${first}!` : 'Nice to meet you!', 'hello'],
+    age: ['Thank you.', 'happy'],
+    pregnant: ['So your food target is safe.', 'care'],
+    height: ['Now your size.', 'curious'],
+    weight: ['No judgement here.', 'care'],
+    direction: ['Here’s your healthy range.', 'curious'],
+    goalweight: [direction === 'gain' ? 'Let’s build you up.' : 'Slow and steady lasts.', direction === 'gain' ? 'strong' : 'happy'],
+    activity: ['Your plan is taking shape!', 'cheer'],
+    diet: [activity === 'sedentary' ? 'Everyone starts somewhere.' : activity === 'athlete' ? 'That’s serious training!' : 'Nice and active!', activity === 'athlete' || activity === 'active' ? 'strong' : 'happy'],
+    prefs: [diet && diet !== 'all' ? `${DIETS.find((d) => d.value === diet)!.label}, got it.` : 'I eat everything too.', 'yum'],
+    country: ['Almost there.', 'happy'],
+    cuisines: [country ? `${country}! Good food there.` : 'I love trying new food.', 'hungry'],
+    avoid: [cuisines.length ? `${cuisines[0]} food? Yum!` : 'Noted.', cuisines.length ? 'yum' : 'happy'],
+    terms: [avoid.length ? 'Got it. I’ll flag those.' : 'One last thing.', 'care'],
+    plate: [fed ? (fed > 3 ? 'So good! Any more?' : 'Mmm, thank you!') : 'I’m hungry! Feed me what you ate.', fed ? 'yum' : 'hungry'],
+    choose: ['Free is a great place to start.', 'happy'],
+  };
+
   return (
+    <Talk.Provider value={TALK[at] ?? null}>
     <div className="setup mx-auto flex min-h-dvh max-w-lg flex-col px-5 pb-8">
       <header className="pt-safe flex items-center gap-4 pb-6">
         <button onClick={back} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Back">
           <ArrowLeft size={20} />
         </button>
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
-          <div className="h-full rounded-full bg-ink transition-all duration-500" style={{ width: `${(step / (STEPS - 1)) * 100}%` }} />
+        <div className="flex flex-1 gap-1.5" role="progressbar" aria-label="Setup" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((step / (STEPS - 1)) * 100)}>
+          {parts.map((part, i) => {
+            const before = 1 + parts.slice(0, i).flat().length, done = Math.min(1, Math.max(0, (step - before + 1) / part.length));
+            return <div key={i} className="h-2 flex-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-accent transition-all duration-500" style={{ width: `${done * 100}%` }} /></div>;
+          })}
         </div>
       </header>
 
       {showPlan && targets && <PlanSoFar kcal={targets.kcal} protein={total} />}
       <div key={step} className="flex flex-1 animate-fade-up flex-col">
+        {at === 'buddy' && (
+          <div className="flex flex-1 flex-col items-center text-center">
+            <div className="flex-1" />
+            <Buddy mood="hello" size={210} />
+            <h1 className="mt-6 text-[32px] font-extrabold leading-[1.1] tracking-tight">Hi, I’m Nuvi!</h1>
+            <p className="mt-2 max-w-[290px] text-[16px] text-silver">A few quick questions and your plan is ready. What colour should I be?</p>
+            <div className="mt-6 flex gap-4" role="radiogroup" aria-label="App colour">
+              {(['green', 'pink'] as const).map((c) => (
+                <button key={c} role="radio" aria-checked={accent === c} onClick={() => { haptic(); updateSettings({ accent: c }); }} className="flex flex-col items-center gap-2 text-[15px]">
+                  <span className={cx('grid h-16 w-16 place-items-center rounded-full transition', accent === c && 'ring-[3px] ring-ink ring-offset-4 ring-offset-bg')} style={{ background: c === 'green' ? '#17a06b' : '#d9367f' }}>{accent === c && <Check size={26} strokeWidth={3} className="text-white" />}</span>
+                  {c === 'green' ? 'Green' : 'Pink'}
+                </button>
+              ))}
+            </div>
+            <div className="flex-1" />
+            <button onClick={next} className="btn-primary mt-8 w-full">Let’s go</button>
+          </div>
+        )}
         {at === 'goals' && (
-          <Question title="What are your goals?" sub="Pick all that apply. We’ll set your calorie and protein targets.">
+          <Question title="What are your goals?" sub="Pick all that apply.">
             {GOALS.map((o) => <Choice key={o.value} option={o} multi selected={goals.includes(o.value)} onClick={() => toggleGoal(o.value)} />)}
             <div className="flex-1" />
             <button onClick={next} disabled={!goals.length} className="btn-primary mt-6 w-full">
@@ -268,23 +332,37 @@ export default function Onboarding() {
           </Question>
         )}
         {at === 'activity' && (
-          <Question title="How many workouts do you do per week?" sub="This helps us set your calories and protein, and build your workout guide.">
-            {ACTIVITY.map((o) => <Choice key={o.value} option={o} selected={activity === o.value} onClick={() => pickActivity(o.value)} />)}
+          <Question title="How many workouts do you do per week?">
+            {ACTIVITY.map((o) => <Choice key={o.value} option={o} selected={activity === o.value} onClick={() => answer(() => pickActivity(o.value))} />)}
           </Question>
         )}
         {at === 'diet' && (
-          <Question title="How do you eat?" sub="Pick one. You can change it anytime.">
-            {DIETS.map((o) => <Choice key={o.value} option={o} selected={diets.includes(o.value)} onClick={() => { haptic(); setDiets((cur) => (cur.includes(o.value) ? [] : [o.value])); }} />)}
-            <p className="mb-1 mt-7 text-[16px]"><b>Anything else?</b> Pick as many as you like</p>
-            <div className="flex flex-wrap gap-2">
+          <Question title="How do you eat?">
+            {DIETS.map((o) => <Choice key={o.value} option={o} selected={diets.includes(o.value)} onClick={() => answer(() => setDiets([o.value]))} />)}
+            <button onClick={() => { setDiets([]); next(); }} className="mt-2 h-12 w-full font-bold text-silver">Skip for now</button>
+          </Question>
+        )}
+        {at === 'prefs' && (
+          <Question title="Anything else about how you eat?" sub="Pick as many as you like.">
+            <div className="flex flex-wrap gap-2.5">
               {DIET_PREFS.map((c) => (
-                <button key={c} onClick={() => { haptic(); setDietPrefs((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c])); }} aria-pressed={dietPrefs.includes(c)} className={cx('chip !h-11 border', dietPrefs.includes(c) ? 'border-accent !bg-accent/10 !text-accent' : 'border-transparent')}>
-                  {c}{dietPrefs.includes(c) && <Tick small />}
+                <button key={c} onClick={() => { haptic(); setDietPrefs((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c])); }} aria-pressed={dietPrefs.includes(c)} className={cx('inline-flex h-12 items-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-colors duration-150 active:scale-95', dietPrefs.includes(c) ? 'bg-accent text-white' : 'bg-raised text-ink')}>
+                  {c}{dietPrefs.includes(c) && <Check size={16} strokeWidth={3} />}
                 </button>
               ))}
             </div>
             <div className="flex-1" />
-            <button onClick={next} className="btn-primary mt-6 w-full">{diets.length || dietPrefs.length ? <Next /> : 'Skip for now'}</button>
+            <button onClick={next} className="btn-primary mt-6 w-full">{dietPrefs.length ? <Next /> : 'Nothing else'}</button>
+          </Question>
+        )}
+        {at === 'country' && (
+          <Question title="Where do you live?" sub="For foods and shop brands near you.">
+            <select id="ob-country" aria-label="Where do you live?" className="field !h-[60px] !rounded-full !px-6 text-[17px]" value={country} onChange={(e) => setCountry(e.target.value)}>
+              <option value="">Choose a country</option>
+              {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
+            </select>
+            <div className="flex-1" />
+            <button onClick={next} className="btn-primary mt-6 w-full">{country ? <Next /> : 'Skip for now'}</button>
           </Question>
         )}
         {at === 'training' && (
@@ -302,12 +380,17 @@ export default function Onboarding() {
         )}
 
         {at === 'cuisines' && (
-          <Question title="What do you like to eat?">
+          <Question title="Which cuisines do you love?" sub="From anywhere in the world.">
             <PickField label="Cuisines" placeholder="Choose cuisines" options={CUISINES.map((value) => ({ value }))} picked={cuisines} onToggle={(c) => setCuisines((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]))} testId="cuisine" />
-            <h2 className="mb-1 mt-8 text-[20px] font-extrabold tracking-tight">Allergies or foods you avoid</h2>
+            <div className="flex-1" />
+            <button onClick={next} className="btn-primary mt-6 w-full">{cuisines.length ? <Next /> : 'Skip for now'}</button>
+          </Question>
+        )}
+        {at === 'avoid' && (
+          <Question title="Any allergies or foods you avoid?">
             <AvoidPicker avoid={avoid} setAvoid={setAvoid} />
             <div className="flex-1" />
-            <button onClick={next} className="btn-primary mt-6 w-full">{cuisines.length || avoid.length ? <Next /> : 'Skip for now'}</button>
+            <button onClick={next} className="btn-primary mt-6 w-full">{avoid.length ? <Next /> : 'None'}</button>
           </Question>
         )}
         {at === 'terms' && (
@@ -331,51 +414,57 @@ export default function Onboarding() {
             <button onClick={next} disabled={!termsAt} className="btn-primary mt-6 w-full">I agree and continue</button>
           </Question>
         )}
-        {at === 'about' && (
-          <Question title="About you" sub="This helps us set the right target for you.">
-            <div className="grid grid-cols-[1fr_6.5rem] gap-3">
-              <div>
-                <label className="label mt-2" htmlFor="ob-name">First name</label>
-                <input id="ob-name" className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Optional" autoComplete="given-name" />
-              </div>
-              <div>
-                <label className="label mt-2" htmlFor="ob-age">Age</label>
-                <input id="ob-age" className={cx('field text-center', !ageOk && '!ring-2 !ring-danger')} inputMode="numeric" maxLength={3} value={age} onChange={(e) => setAge(e.target.value.replace(/\D/g, ''))} placeholder="Age" />
-              </div>
-            </div>
-            {!ageOk && <p className="mt-1 text-sm text-danger">Enter an age between 13 and 110.</p>}
-
-            <span className="label mt-5">Sex</span>
-            <Segmented full value={sex} onChange={(v) => { haptic(); setSex(v); }} options={[{ value: 'female', label: 'Female' }, { value: 'male', label: 'Male' }, { value: 'unspecified', label: 'Rather not say' }]} />
-            {sex === 'female' && (
-              <label className="mt-3 flex items-center gap-3 rounded-2xl bg-surface p-3 text-sm" style={{ boxShadow: 'var(--shadow)' }}>
-                <input type="checkbox" checked={pregnant} onChange={(e) => setPregnant(e.target.checked)} className="h-5 w-5 accent-[rgb(var(--accent))]" />
-                Pregnant or breastfeeding
-              </label>
-            )}
-
-            <label className="label mt-5" htmlFor="ob-country">Where do you live?</label>
-            <select id="ob-country" className="field" value={country} onChange={(e) => setCountry(e.target.value)}>
-              <option value="">Choose a country (optional)</option>
-              {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
-            </select>
-            <p className="mt-1 text-xs text-silver">We’ll suggest foods people actually eat where you live.</p>
-            <div className="mb-2 mt-5 flex items-center justify-between">
-              <span className="label !mb-0">Your size</span>
-              <Segmented value={unit} onChange={changeUnit} options={[{ value: 'kg', label: 'kg · cm' }, { value: 'lb', label: 'lb · ft' }]} />
-            </div>
-            <Dial id="ob-weight" label="Weight" unit={unit} value={weightOk ? weightNum : null} show={weight} min={unit === 'kg' ? 35 : 80} max={unit === 'kg' ? 180 : 400} start={unit === 'kg' ? 70 : 155} onChange={(v) => setWeight(String(v))} onType={(v) => setWeight(v.replace(/[^\d.,]/g, ''))} error={!!weightError} />
-            {weightError && <p className="mt-1 text-sm text-danger" role="alert">{weightError}</p>}
+        {at === 'name' && (
+          <Question title="What should I call you?">
+            <input id="ob-name" aria-label="First name" className="field !h-[60px] !rounded-full !px-6 text-[18px]" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') next(); }} placeholder="First name" autoComplete="given-name" enterKeyHint="next" />
+            <div className="flex-1" />
+            <button onClick={next} className="btn-primary mt-6 w-full">{first ? <Next /> : 'Skip for now'}</button>
+          </Question>
+        )}
+        {at === 'sex' && (
+          <Question title="What’s your sex?" sub="Bodies burn energy differently, so this changes your calories.">
+            {([['female', 'Female'], ['male', 'Male'], ['unspecified', 'Rather not say']] as const).map(([v, l]) => (
+              <Choice key={v} option={{ value: v, label: l, sub: '' }} selected={sexPicked && sex === v} onClick={() => answer(() => { setSex(v); setSexPicked(true); })} />
+            ))}
+          </Question>
+        )}
+        {at === 'age' && (
+          <Question title="How old are you?">
+            <Dial id="ob-age" label="Age" unit="years" value={ageNum >= 13 && ageNum <= 110 ? ageNum : null} show={age} min={13} max={100} start={30} onChange={(v) => setAge(String(v))} onType={(v) => setAge(v.replace(/\D/g, '').slice(0, 3))} error={!ageOk} />
+            {!ageOk && <p className="text-center text-sm text-danger" role="alert">Enter an age between 13 and 110.</p>}
+            <div className="flex-1" />
+            <button onClick={next} disabled={!age || !ageOk} className="btn-primary mt-6 w-full">{age && ageOk ? <Next /> : 'Enter your age'}</button>
+          </Question>
+        )}
+        {at === 'pregnant' && (
+          <Question title="Are you pregnant or breastfeeding?">
+            {([[true, 'Yes'], [false, 'No']] as const).map(([v, l]) => (
+              <Choice key={l} option={{ value: v, label: l, sub: '' }} selected={pregnantPicked && pregnant === v} onClick={() => answer(() => { setPregnant(v); setPregnantPicked(true); })} />
+            ))}
+          </Question>
+        )}
+        {at === 'height' && (
+          <Question title="How tall are you?">
+            <div className="flex justify-center"><Segmented value={unit} onChange={changeUnit} options={[{ value: 'kg', label: 'kg · cm' }, { value: 'lb', label: 'lb · ft' }]} /></div>
             {unit === 'kg'
               ? <Dial id="ob-height" label="Height" unit="cm" value={heightOk ? heightNum : null} show={heightCm} min={130} max={215} start={168} onChange={(v) => setHeightCm(String(v))} onType={(v) => setHeightCm(v.replace(/\D/g, '').slice(0, 3))} error={!!heightError} />
               : <Dial id="ob-height" label="Height" value={heightOk ? Math.round(heightNum / 2.54) : null} show={heightOk ? `${Math.floor(Math.round(heightNum / 2.54) / 12)} ft ${Math.round(heightNum / 2.54) % 12} in` : ''} min={51} max={84} start={66} onChange={setInches} />}
             {heightError && <p className="mt-1 text-sm text-danger" role="alert">{heightError}</p>}
             <div className="flex-1" />
-            <button onClick={() => { setGPerKg(suggestGramsPerKg(primaryGoal(goals.length ? goals : ['health'], activity ?? 'active'), activity ?? 'active', person)); next(); }} disabled={!weightKg || !age || !ageOk || !heightOk} className="btn-primary mt-6 w-full">{!weightKg || !age || !heightOk ? 'Add age, height and weight' : 'Continue'}</button>
+            <button onClick={next} disabled={!heightOk} className="btn-primary mt-6 w-full">{heightOk ? <Next /> : 'Enter your height'}</button>
+          </Question>
+        )}
+        {at === 'weight' && (
+          <Question title="What do you weigh now?">
+            <div className="flex justify-center"><Segmented value={unit} onChange={changeUnit} options={[{ value: 'kg', label: 'kg · cm' }, { value: 'lb', label: 'lb · ft' }]} /></div>
+            <Dial id="ob-weight" label="Weight" unit={unit} value={weightOk ? weightNum : null} show={weight} min={unit === 'kg' ? 35 : 80} max={unit === 'kg' ? 180 : 400} start={unit === 'kg' ? 70 : 155} onChange={(v) => setWeight(String(v))} onType={(v) => setWeight(v.replace(/[^\d.,]/g, ''))} error={!!weightError} />
+            {weightError && <p className="mt-1 text-sm text-danger" role="alert">{weightError}</p>}
+            <div className="flex-1" />
+            <button onClick={() => { setGPerKg(suggestGramsPerKg(primaryGoal(goals.length ? goals : ['health'], activity ?? 'active'), activity ?? 'active', person)); next(); }} disabled={!weightKg} className="btn-primary mt-6 w-full">{weightKg ? <Next /> : 'Enter your weight'}</button>
           </Question>
         )}
         {at === 'direction' && (
-          <Question title="Do you want to lose or gain weight?" sub="Here’s the healthy weight range for your height.">
+          <Question title="Do you want to lose or gain weight?">
             {healthy && weightKg && (
               <div className="mb-5 text-center">
                 <p className="num text-[46px] font-extrabold leading-none tracking-tight">{fmt(fromKg(healthy[0], unit), 0)}–{fmt(fromKg(healthy[1], unit), 0)} <span className="text-lg font-semibold text-silver">{unit}</span></p>
@@ -391,13 +480,13 @@ export default function Onboarding() {
               { value: 'lose' as const, label: 'Lose weight', sub: 'A steady calorie deficit', icon: Flame },
               { value: 'gain' as const, label: 'Gain weight', sub: 'A small surplus, ideally muscle', icon: Dumbbell },
               { value: 'maintain' as const, label: 'Stay where I am', sub: 'Eat to maintain', icon: Scale },
-            ]).map((o) => <Choice key={o.value} option={o} selected={direction === o.value} onClick={() => { setDirection(o.value); if (o.value === 'maintain') setGoalWeight(''); next(); }} />)}
+            ]).map((o) => <Choice key={o.value} option={o} selected={direction === o.value} onClick={() => answer(() => { setDirection(o.value); if (o.value === 'maintain') setGoalWeight(''); })} />)}
           </Question>
         )}
         {at === 'goalweight' && (
-          <Question title="What’s your goal weight?" sub="We’ll pace your calories so you get there steadily.">
+          <Question title="What’s your goal weight?">
             <Dial
-              id="ob-goalweight" label={healthy ? 'Goal weight · green is the healthy range' : 'Goal weight'} unit={unit} value={goalWeightNum >= minW && goalWeightNum <= maxW ? goalWeightNum : null} show={goalWeight} step={unit === 'kg' ? 0.5 : 1}
+              id="ob-goalweight" label={healthy ? 'Goal weight · the coloured part is your healthy range' : 'Goal weight'} unit={unit} value={goalWeightNum >= minW && goalWeightNum <= maxW ? goalWeightNum : null} show={goalWeight} step={unit === 'kg' ? 0.5 : 1}
               min={unit === 'kg' ? 35 : 80} max={unit === 'kg' ? 180 : 400} start={weightNum || (unit === 'kg' ? 70 : 155)} onChange={(v) => setGoalWeight(String(v))} onType={(v) => setGoalWeight(v.replace(/[^\d.,]/g, ''))} error={goalTooLow}
               zone={healthy ? [fromKg(healthy[0], unit), fromKg(healthy[1], unit)] : undefined}
             />
@@ -434,14 +523,12 @@ export default function Onboarding() {
           </Question>
         )}
         {at === 'aim' && (
-          <Question title="What would you like to accomplish?" sub="Your coach and tips will focus on this.">
-            {AIMS.map((o) => <Choice key={o.value} option={o} radio selected={aim === o.value} onClick={() => setAim(o.value)} />)}
-            <div className="flex-1" />
-            <button onClick={next} disabled={!aim} className="btn-primary mt-6 w-full">Continue</button>
+          <Question title="What would you like to accomplish?">
+            {AIMS.map((o) => <Choice key={o.value} option={o} selected={aim === o.value} onClick={() => answer(() => setAim(o.value))} />)}
           </Question>
         )}
         {at === 'obstacles' && (
-          <Question title="What’s stopping you from reaching your goals?" sub="Pick any. Your coach will help with these.">
+          <Question title="What gets in your way?" sub="Pick any. Your coach will help.">
             {OBSTACLES.map(([o, Icon]) => <Choice key={o} option={{ value: o, label: o, sub: '', icon: Icon }} multi selected={obstacles.includes(o)} onClick={() => setObstacles((cur) => (cur.includes(o) ? cur.filter((x) => x !== o) : [...cur, o]))} />)}
             <div className="flex-1" />
             <button onClick={next} className="btn-primary mt-6 w-full">{obstacles.length ? 'Continue' : 'Skip'}</button>
@@ -483,7 +570,7 @@ export default function Onboarding() {
         )}
         {at === 'plan' && (
           <div className="flex flex-1 flex-col">
-            <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-primary text-on-primary"><Check size={28} strokeWidth={3} /></div>
+            <Buddy mood="cheer" size={120} className="mx-auto" />
             <h1 className="mt-4 text-center text-[28px] font-extrabold leading-tight tracking-tight">
               {goalWeightKg && weightKg && goalDate && Math.abs(goalWeightKg - weightKg) >= 0.5
                 ? <>Goal: {losing ? 'lose' : 'gain'} {fmt(Math.abs(fromKg(goalWeightKg - weightKg, unit)), 1)} {unit} by {goalDate.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}</>
@@ -508,11 +595,11 @@ export default function Onboarding() {
             </div>
             <p className="mt-3 text-center text-xs text-dim">Calories estimated with the Mifflin–St Jeor equation. A starting point, not medical advice.</p>
             <div className="flex-1" />
-            <button onClick={() => { haptic([10, 40, 10]); next(); }} className="btn-primary mt-8 w-full">Continue</button>
+            <button onClick={() => { haptic([10, 40, 10]); burst(); next(); }} className="btn-primary mt-8 w-full">I’m in!</button>
           </div>
         )}
         {at === 'plate' && (
-          <Question title="What have you eaten today?" sub="Tap a food to add it. It goes straight into your diary.">
+          <Question title="What have you eaten today?" sub="Tap a food. It goes in your diary.">
             <FirstPlate kcal={targets?.kcal ?? 0} protein={total} picks={picks} setPicks={setPicks} diet={diet} dietPrefs={dietPrefs} avoid={avoid} />
             <div className="flex-1" />
             <button onClick={next} className="btn-primary mt-6 w-full">{Object.values(picks).some((n) => n > 0) ? 'Add to my diary' : 'Nothing yet, continue'}</button>
@@ -526,10 +613,9 @@ export default function Onboarding() {
             <div className="space-y-3">
               {PLAN_CHOICES.map((p) => { const pr = p.tier === 'free' ? { price: '$0', sub: 'forever', save: 0 } : plannedPrice(p.tier, billing); return (
                 <button key={p.tier} onClick={() => { haptic(); setPlanChoice(p.tier); }} className={cx('card w-full p-5 text-left transition active:scale-[.99]', planChoice === p.tier && 'ring-2 ring-ink')}>
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="flex items-center gap-2 text-[17px] font-extrabold">{p.name}{p.badge && <span className="whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">{p.badge}</span>}</p>
-                    <p className="text-right"><span className="text-[17px] font-extrabold">{pr.price}</span><span className="block max-w-[140px] text-xs text-silver">{pr.sub}</span>{pr.save > 0 && <span className="mt-1 inline-block rounded-full bg-accent/15 px-2 py-0.5 text-xs font-bold text-accent">Save {pr.save}%</span>}</p>
-                  </div>
+                  <p className="flex items-baseline justify-between gap-3 text-[19px] font-extrabold"><span>{p.name}</span><span className="num">{pr.price}</span></p>
+                  <p className="text-right text-[13px] text-silver">{pr.sub}</p>
+                  {p.badge && <p className="mt-2 text-[14px] font-bold text-accent">{p.badge}</p>}
                   <ul className="mt-3 space-y-1.5">{p.perks.map((x) => <li key={x} className="flex items-start gap-2 text-[14px] text-silver"><Check size={16} strokeWidth={3} className="mt-0.5 shrink-0 text-accent" />{x}</li>)}</ul>
                 </button>
               ); })}
@@ -554,15 +640,25 @@ export default function Onboarding() {
         )}
       </div>
     </div>
+    </Talk.Provider>
   );
 }
 
+const Talk = createContext<[string, Mood] | null>(null);
+
 function Question({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
+  const talk = useContext(Talk);
   return (
     <div className="flex flex-1 flex-col">
-      <h1 className="text-[28px] font-extrabold leading-[1.15] tracking-tight">{title}</h1>
+      {talk && (
+        <div className="mb-5 flex items-center gap-3">
+          <Buddy mood={talk[1]} size={92} />
+          <p className="relative rounded-[22px] bg-accent/10 px-4 py-3 text-[16px] font-semibold leading-snug text-ink before:absolute before:-left-1.5 before:top-1/2 before:h-4 before:w-4 before:-translate-y-1/2 before:rotate-45 before:rounded-[4px] before:bg-[inherit]" style={{ background: 'color-mix(in srgb, rgb(var(--accent)) 11%, rgb(var(--bg)))' }} data-testid="buddy-says">{talk[0]}</p>
+        </div>
+      )}
+      <h1 className="text-[27px] font-extrabold leading-[1.15] tracking-tight">{title}</h1>
       {sub && <p className="mt-1.5 text-[15px] text-silver">{sub}</p>}
-      <div className="mt-6 flex flex-1 flex-col gap-2.5">{children}</div>
+      <div className="mt-5 flex flex-1 flex-col gap-2.5">{children}</div>
     </div>
   );
 }
@@ -577,9 +673,9 @@ function Choice<T>({ option, selected, onClick, multi }: { option: Option<T>; se
     <button
       onClick={() => { haptic(); onClick(); }}
       aria-pressed={selected}
-      className={cx('flex min-h-[64px] w-full items-center gap-4 rounded-full px-6 text-left transition-colors duration-150 active:scale-[.985]', selected ? 'bg-accent/[.13] text-ink ring-2 ring-inset ring-accent' : 'bg-raised text-ink')}
+      className={cx('flex min-h-[58px] w-full items-center gap-4 rounded-full px-6 text-left transition-colors duration-150 active:scale-[.985]', selected ? 'bg-accent/[.13] text-ink ring-2 ring-inset ring-accent' : 'bg-raised text-ink')}
     >
-      <Icon size={22} className="shrink-0 text-accent" />
+      {Icon && <Icon size={22} className="shrink-0 text-accent" />}
       <span className="flex-1 text-[16px] font-semibold leading-snug">{option.label}</span>
       {selected && <Tick square={multi} />}
     </button>
@@ -626,7 +722,7 @@ function Welcome({ signedIn, email, onStart }: { signedIn: boolean; email?: stri
       </h1>
       <p className="mt-4 max-w-sm text-[15px] text-silver">Calories, protein, carbs, vitamins — tracked by weight, with foods from around the world. Raw and cooked kept separate.</p>
       {/* Grows on tall screens; on short ones still keeps a clear gap above the sign-in buttons. */}
-      <div className="min-h-8 flex-1" />
+      <div className="grid min-h-8 flex-1 place-items-center"><Buddy mood="hello" size={168} className={mode === 'choose' || signedIn ? '[@media(max-height:800px)]:hidden' : 'hidden'} /></div>
 
       {err && <p className="mb-3 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">{err}</p>}
 
@@ -668,7 +764,7 @@ function Welcome({ signedIn, email, onStart }: { signedIn: boolean; email?: stri
       ) : (
         <div className="grid gap-2.5">
           <QuickSignIn onError={setErr} disabled={busy} />
-          <p className="-mt-1 text-center text-[13px] text-dim">By continuing you agree to the <a href="/terms" target="_blank" className="font-semibold underline">Terms</a> and <a href="/privacy" target="_blank" className="font-semibold underline">Privacy Policy</a>. General wellness guidance, not medical advice.</p>
+          <p className="-mt-1 text-center text-[13px] text-dim">By continuing you agree to the <a href="/terms" target="_blank" className="font-semibold underline">Terms</a> and <a href="/privacy" target="_blank" className="font-semibold underline">Privacy Policy</a> and <a href="/refunds" target="_blank" className="font-semibold underline">Refund Policy</a>. General wellness guidance, not medical advice.</p>
           {import.meta.env.VITE_PHONE_SIGNIN === 'on' && (
             <button onClick={() => setMode('phone')} className="btn bg-surface text-ink" style={{ boxShadow: 'var(--shadow)' }}>
               <Phone size={18} /> Continue with phone
@@ -680,7 +776,6 @@ function Welcome({ signedIn, email, onStart }: { signedIn: boolean; email?: stri
           <p className="text-center text-[15px] text-silver">Already have an account? <button onClick={() => setMode('login')} className="font-semibold text-accent">Log in</button></p>
           <p className="text-center text-xs text-dim">An account saves your data so you can use it on any phone.</p>
           <p className="mb-2 text-center text-[13px] text-silver">Free to start, no card. Plus is $8.99/mo, or save 58% yearly · <a href="/premium" className="font-semibold text-accent underline">See what’s included</a></p>
-          <p className="text-center text-xs text-dim">By continuing you agree to our <a href="/terms" className="underline">Terms</a>, <a href="/privacy" className="underline">Privacy Policy</a> and <a href="/refunds" className="underline">Refund Policy</a>.</p>
         </div>
       )}
     </div>
@@ -760,12 +855,12 @@ function Building({ onDone, hasGoalWeight }: { onDone: () => void; hasGoalWeight
   useEffect(() => { if (pct === 100) { haptic([10, 40, 10]); const t = setTimeout(onDone, 500); return () => clearTimeout(t); } }, [pct]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center" role="status" aria-live="polite">
-      <p className="num text-[64px] font-extrabold leading-none tracking-tight">{pct}%</p>
-      <h1 className="mt-4 text-[28px] font-extrabold leading-tight tracking-tight">We’re setting everything<br />up for you</h1>
+      <Buddy mood={pct === 100 ? 'cheer' : 'think'} size={150} />
+      <p className="num mt-4 text-[56px] font-extrabold leading-none tracking-tight">{pct}%</p>
+      <h1 className="mt-3 text-[26px] font-extrabold leading-tight tracking-tight">Making your plan</h1>
       <div className="mt-6 h-2.5 w-full overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gradient-to-r from-accent/60 to-accent transition-[width] duration-100" style={{ width: `${pct}%` }} /></div>
       <p className="mt-4 h-5 text-[15px] text-silver">{steps[Math.min(steps.length - 1, Math.floor((pct / 100) * steps.length))]}</p>
-      <div className="card mt-8 w-full p-5 text-left">
-        <p className="font-bold">Daily targets for</p>
+      <div className="mt-7 w-full px-3 text-left">
         <ul className="mt-2 space-y-2.5">
           {items.map((x, i) => { const done = pct >= ((i + 1) / items.length) * 100 - 1; return (
             <li key={x} className="flex items-center justify-between text-[17px]"><span>· {x}</span>{done ? <span className="grid h-6 w-6 place-items-center rounded-full bg-ink text-bg"><Check size={14} strokeWidth={3} /></span> : <Loader2 size={18} className="animate-spin text-dim" />}</li>

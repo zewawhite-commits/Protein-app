@@ -164,9 +164,13 @@ export function loadFoodDb(): Promise<FoodDb> {
         };
         const foods: Food[] = (await mapInSteps(file.foods, (r) => (isAlcoholic(r[1], file.categories[r[2]]) ? null : toFood(r)))).filter((f): f is Food => !!f);
         // Other versions of the dishes (other proteins, vegetarian, vegan) load right after, without holding up the app.
+        // From the phone's own copy it can arrive before the main list is indexed: it waits for it, and is never dropped.
+        let mainReady!: () => void;
+        const main = new Promise<void>((done) => { mainReady = done; });
         morePromise = fetch(`${import.meta.env.BASE_URL}data/foods-more.json`)
           .then((r) => (r.ok ? (r.json() as Promise<Pick<FoodsFile, 'foods'>>) : null))
           .then(async (more) => {
+            await main;
             if (!more?.foods || !loadedById) return;
             const extra = (await mapInSteps(more.foods, (r) => (isAlcoholic(r[1], file.categories[r[2]]) ? null : toFood(r)))).filter((f): f is Food => !!f && !loadedById!.has(f.id));
             const words = await mapInSteps(extra, toIndexed);
@@ -179,6 +183,7 @@ export function loadFoodDb(): Promise<FoodDb> {
         loadedById = byId;
         redirectIds = new Map(Object.entries(file.redirects ?? {}).map(([from, to]) => { const [fs, fk] = from.split(':'); const [ts, tk] = to.split(':'); return [`${ID_PREFIX[fs as SourceCode]}:${fk}`, `${ID_PREFIX[ts as SourceCode]}:${tk}`]; }));
         index = indexed;
+        mainReady();
         quickPickIds = new Set(file.quickPicks.map((id) => `usda:${id}`));
         return {
           foods,
@@ -211,6 +216,7 @@ function toIndexed(food: Food): Indexed {
 const SYNONYMS: Record<string, string> = {
   chickpea: 'chickpeas', mince: 'ground', egushi: 'egusi', agushi: 'egusi', jolof: 'jollof', moin: 'moi', garri: 'gari', minced: 'ground', prawn: 'shrimp', prawns: 'shrimp',
   yoghurt: 'yogurt', courgette: 'zucchini', courgettes: 'zucchini', brinjal: 'eggplant', aubergine: 'eggplant', eggs: 'egg', oat: 'oats',
+  donut: 'doughnut', donuts: 'doughnuts', peri: 'piri', papdi: 'papri', frappe: 'frappuccino', kadhai: 'kadai', parantha: 'paratha', nan: 'naan', choco: 'chocolate',
 };
 
 export interface SearchOptions {
@@ -239,6 +245,28 @@ const EXACT: Record<string, string> = { wele: 'cow skin boiled', ponmo: 'cow ski
  * (found in the audit: "fried egg" used to find fried eggplant, "porridge" dry oats, "uncooked pasta" fresh pasta).
  */
 const COOKED: [RegExp, string][] = [
+  // Drinks, doughnuts and brands by their everyday name; the measured record has another one.
+  [/^(caf[eé] )?(latte|caff[eè] latte|coffee latte)$/, '=Coffee, Latte'], [/^iced (caf[eé] )?latte$/, '=Coffee, Iced Latte'],
+  [/^(chicken) pad ?thai$/, '=Pad Thai with chicken'], [/^(shrimp|prawn) pad ?thai$/, '=Pad thai with prawn'], [/^pesto (alla )?genovese$/, 'pesto'], [/^arepas? (con|de) queso$/, '=Arepa with cheese (arepa de queso)'],
+  [/^iced (caf[eé] )?mocha$/, '=Coffee, Iced Cafe Mocha'],
+  [/^((vanilla|caramel|coffee|java chip) )?frapp(uccino|e)s?$/, '=Frozen coffee drink, with whipped cream'], [/^(mocha|chocolate) frapp(uccino|e)s?$/, '=Frozen mocha coffee drink, with whipped cream'],
+  [/^cold brew( coffee)?$/, '=Coffee, brewed'], [/^(earl grey|english breakfast|assam|darjeeling|ceylon)( tea)?$/, '=Tea, hot, leaf, black'], [/^(jasmine|sencha|gunpowder)( green)? tea$/, '=Tea, hot, leaf, green'],
+  [/^(bubble tea|boba|boba tea|pearl milk tea|tapioca tea)$/, '=Tea, bubble'],
+  [/^(fanta|mirinda|orange soda|orange pop|orange fizzy drink|fizzy orange|sunkist|crush|tango)( orange| soda)?$/, '=Beverages, carbonated, orange'], [/^((fanta|mirinda|welch'?s) grape|grape (soda|fanta|pop))$/, '=Beverages, carbonated, grape soda'],
+  [/^((fanta|mirinda) (strawberry|pineapple|apple|exotic|fruit twist|mango|peach|lemon)|(strawberry|pineapple|fruit|cherry|peach) (soda|fanta|pop)|irn[ -]?bru|cream soda fanta)$/, '=Soft drink, fruit flavored, caffeine free'],
+  [/^((fanta|sprite|7 ?up|mirinda|lemonade|orange soda|lemon lime soda) (zero|diet|free|light|zero sugar|sugar free)|diet (sprite|fanta|7 ?up|lemonade|lemon lime soda|orange soda))$/, '=Soft drink, fruit flavored, diet, caffeine free'],
+  [/^(sprite|7 ?up|seven up|limca|sierra mist|starry|lemon[- ]lime soda)$/, '=Beverages, carbonated, lemon-lime soda, no caffeine'],
+  [/^(coke|coca[- ]cola|pepsi|cola|thums up|rc cola|inca kola|soft drinks?|sodas?|fizzy drinks?|pop)$/, '=Soft drink, cola'],
+  [/^((vanilla|cherry|lemon) (coke|cola|pepsi|coca[- ]cola)|(coke|coca[- ]cola|pepsi) (vanilla|cherry|lemon))$/, '=Soft drink, cola, fruit or vanilla flavored'],
+  [/^(ginger beer|bundaberg)$/, '=Soft drink, dry ginger ale or ginger beer, regular'], [/^ginger ale$/, '=Soft drink, ginger ale'], [/^root beer$/, '=Soft drink, root beer'], [/^cream soda$/, '=Soft drink, cream soda'],
+  [/^(beet|beetroot) juice$/, '=Beet juice'], [/^coconut milk drink$/, '=Beverages, coconut milk, sweetened, fortified with calcium, vitamins A, B12, D2'],
+  [/^((jelly|jam)([- ]filled)? (donuts?|doughnuts?)|berliner)$/, '=Doughnut, jelly'], [/^(boston cream|custard|bavarian cream|cream)([- ]filled)? (donuts?|doughnuts?)$/, '=Doughnut, custard-filled, with icing'],
+  [/^cinnamon( sugar)? (donuts?|doughnuts?)$/, '=Doughnut, dusted with cinnamon & sugar'], [/^chocolate (donuts?|doughnuts?)$/, '=Doughnut, chocolate, with chocolate icing'],
+  [/^(donut holes?|doughnut holes?|timbits|munchkins)$/, '=Doughnut holes'], [/^(donuts?|doughnuts?|ring (donuts?|doughnuts?))$/, '=Doughnut, NFS'],
+  [/^(gumm(y|ies)( bears?| worms?| sweets?)?|haribo|jelly babies)$/, '=Candy, gummy'], [/^(froot|fruit) loops$/, '=Cereal, fruit rings'],
+  [/^((salt (and|&) vinegar|sour cream|cheese (and|&) onion|prawn cocktail) (chips|crisps))$/, '=Potato chips, other flavored'],
+  [/^((plain |cooked )?sushi rice|short[- ]grain rice)$/, '=Rice, white, short-grain, enriched, cooked'], [/^(daikon( radish)?|mooli|white radish)$/, '=Radishes, oriental, raw'],
+  [/^(ice cream )?sundae$/, '=Ice cream sundae, NFS'], [/^(beef )?stroganoff$/, '=Beef stroganoff'],
   [/^((whole )?milk powder|powdered milk)$/, "=Milk, cow, powder, whole, unfortified"],
   [/^((skimmed|skim) milk powder)$/, "=Milk, cow, powder, skim"],
   [/^((apple )?cider vinegar)$/, "=Vinegar, cider"],
