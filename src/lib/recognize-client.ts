@@ -22,6 +22,11 @@ export class PremiumRequiredError extends Error {
 /** Monthly photo-scan allowance used up. */
 export class ScanLimitError extends Error {}
 
+/** The connection dropped or took too long: trying again can work (unlike scanning not being switched on). */
+export class ConnectionLostError extends Error {
+  constructor() { super('The connection dropped before that finished. Your photo is saved, so try again.'); this.name = 'ConnectionLostError'; }
+}
+
 export class RecognitionUnavailableError extends Error {
   constructor() {
     super('Photo recognition is not set up yet.');
@@ -91,11 +96,13 @@ async function send(payload: { web?: string; country?: string; image?: string; m
       method: 'POST',
       headers: await aiHeaders(),
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(90_000),
     });
   } catch {
-    throw new RecognitionUnavailableError();
+    throw new ConnectionLostError();
   }
   const isJson = res.headers.get('content-type')?.includes('application/json');
+  if (!isJson && res.status >= 500 && res.status !== 501) throw new ConnectionLostError();
   if (!isJson || res.status === 404 || res.status === 501) throw new RecognitionUnavailableError();
   const data = (await res.json()) as RecognitionResult & { error?: string };
   if (res.ok) return data;

@@ -11,7 +11,7 @@ import { BookOpen, Check, ChevronRight, CircleCheck, Crown, Droplet, Drumstick, 
 import { useStore } from '@/store/useStore';
 import { useFoodDb, usePhotoUrl } from '@/lib/hooks';
 import { deletePhoto, getPhoto, resizeImage, savePhoto } from '@/lib/photos';
-import { recognizeFollowUp, recognizeLeftovers, recognizeMenuUrl, matchItem, matchItems, pickKey, portionConfidence, recognizeMenu, sendFeedback, PremiumRequiredError, SignInRequiredError, readLabelPhoto, recognizePhoto, recognizeText, RecognitionUnavailableError, ScanLimitError, type MatchedItem } from '@/lib/recognize-client';
+import { ConnectionLostError, recognizeFollowUp, recognizeLeftovers, recognizeMenuUrl, matchItem, matchItems, pickKey, portionConfidence, recognizeMenu, sendFeedback, PremiumRequiredError, SignInRequiredError, readLabelPhoto, recognizePhoto, recognizeText, RecognitionUnavailableError, ScanLimitError, type MatchedItem } from '@/lib/recognize-client';
 import { refreshPremium } from '@/lib/premium';
 import { searchFoods, splitName, loadAllFoods } from '@/lib/foods';
 import { todayKey } from '@/lib/dates';
@@ -268,7 +268,7 @@ export default function Snap() {
     } catch (e) {
       // Typed or spoken food never dead-ends: without AI (signed out, limit reached, AI off),
       // the phone reads the description itself and finds each food in the database.
-      if (!file && text?.trim() && (e instanceof SignInRequiredError || e instanceof ScanLimitError || e instanceof RecognitionUnavailableError || e instanceof PremiumRequiredError)) { await describeLocally(text); return; }
+      if (!file && text?.trim() && (e instanceof SignInRequiredError || e instanceof ScanLimitError || e instanceof RecognitionUnavailableError || e instanceof ConnectionLostError || e instanceof PremiumRequiredError)) { await describeLocally(text); return; }
       if (e instanceof SignInRequiredError) setPhase('signin');
       else if (e instanceof PremiumRequiredError) { setError(e.message); setPhase('premium'); }
       else if (e instanceof ScanLimitError) { setError(e.message || 'Monthly photo scans used up.'); setPhase('limit'); }
