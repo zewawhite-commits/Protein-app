@@ -2,7 +2,9 @@ import { targetsFor } from '@/lib/dayTargets';
 import { useStore } from '@/store/useStore';
 import { sumEntries, dailyGoal, scale } from './nutrition';
 import { dailyTargets } from './energy';
-import { EXTRA_KEYS, NUTRIENTS } from './nutrients';
+import { ALL_KEYS, isDetail, NUTRIENTS } from './nutrients';
+import { loadDetails } from './nutrientDetails';
+import { KIND_NAME, reference } from './references';
 import { MEAL_LABELS } from './meals';
 import { activityName } from './exercise';
 import { dayActivity, DEFAULT_MOVE_GOAL, DEFAULT_STEP_GOAL } from './activity';
@@ -72,6 +74,7 @@ export async function downloadReport(from: string, to: string, kind: ReportKind)
 }
 
 export async function buildReport(from: string, to: string, kind: ReportKind) {
+  await loadDetails(); // amino acids, choline and the rest; without them the report still has everything else
   const st = useStore.getState();
   const days = daysBetween(from, to);
   const inRange = (d: string) => d >= from && d <= to;
@@ -226,15 +229,17 @@ export async function buildReport(from: string, to: string, kind: ReportKind) {
   if (logged.length) {
     heading(single ? 'Vitamins, minerals and more' : 'Vitamins, minerals and more (daily average)');
     const NX = [L, 260, 360, 450];
-    row(['Nutrient', 'Amount', '% daily value', 'Note'], NX, true, 110);
-    for (const k of EXTRA_KEYS) {
+    row(['Nutrient', 'Amount', '% of daily amount', 'Note'], NX, true, 110);
+    for (const k of ALL_KEYS) {
+      if (isDetail(k) && !periodTotals.known[k]) continue; // nothing eaten has a figure for it
       const info = NUTRIENTS[k];
       const v = periodTotals[k] / logged.length;
-      const pct = info.dv ? Math.round((v / info.dv) * 100) : null;
-      const note = periodTotals.incomplete[k] ? 'some foods missing data' : info.limit && pct != null && pct > 100 ? 'over the limit' : '';
+      if (!periodTotals.known[k]) { row([info.label, 'no data', '—', ''], NX); continue; }
+      const ref = reference(k, st.profile), pct = ref.amount ? Math.round((v / ref.amount) * 100) : null;
+      const note = periodTotals.incomplete[k] ? 'some foods missing data' : ref.kind === 'limit' && pct != null && pct > 100 ? 'over the limit' : ref.kind ? KIND_NAME[ref.kind].toLowerCase() : '';
       row([info.label, `${info.unit === 'g' ? r1(v) : r0(v)} ${info.unit}`, pct == null ? '—' : `${pct}%`, note], NX);
     }
-    text('% daily value uses general adult reference values (US FDA), not personal targets.', { size: 8, color: 120 });
+    text('Daily amounts are the US National Academies’ figures for your age and sex, or US FDA general values when those aren’t known.', { size: 8, color: 120 });
   }
 
   // ---- Every day in detail

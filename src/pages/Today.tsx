@@ -15,14 +15,15 @@ import { dailyTargets, type Targets } from '@/lib/energy';
 import type { Food, LogEntry } from '@/lib/types';
 import { SleepCard } from '@/components/Sleep';
 import { MovementCard } from '@/components/Movement';
-import { DEFAULT_HOME } from '@/components/Nutrients';
+import { DEFAULT_HOME, GROUP_TITLE, keysIn } from '@/components/Nutrients';
 import { FastingCard } from '@/components/Fasting';
 import type { HomeNutrient } from '@/lib/types';
 import { Pill, Ring, Sheet, cx, fmt } from '@/components/ui';
 import { ColourDots } from '@/components/ColourDots';
 import { BrandName, CountUp, haptic, tappedTwice, toast } from '@/components/fx';
-import { EXTRA_KEYS, NUTRIENTS } from '@/lib/nutrients';
-import { ironTarget } from '@/lib/iron';
+import { ALL_KEYS, isDetail, NOT_MEASURED, NUTRIENTS } from '@/lib/nutrients';
+import { useDetails } from '@/lib/nutrientDetails';
+import { reference } from '@/lib/references';
 import { loggingStreak } from '@/lib/streak';
 import { PlanCheckSheet, PlanDueCard } from '@/components/PlanCheck';
 import { Suggestions } from '@/components/Suggestions';
@@ -331,25 +332,23 @@ export const useStreak = () => useGoalStats().streak;
 
 /** Home shows calories and four nutrients: these to start with, or any four the person picks. */
 const HOME_MAX = 4;
-/** Nutrients the user asked for that no food table we use reports yet (shown honestly, never guessed). */
-const NOT_IN_DATA = 'Soluble and insoluble fibre, chromium, molybdenum, fluoride, chloride, choline and caffeine aren’t in our food tables yet, so they can’t be tracked without guessing.';
-
 function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; goal: number; targets: Targets | null; simple?: boolean; date: string }) {
   const eatenView = useStore((s) => s.settings.dashView) === 'eaten';
   const profile = useStore((s) => s.profile);
   const saved = useStore((s) => s.settings.homeNutrients) ?? DEFAULT_HOME;
+  const [picking, setPicking] = useState(false);
   const waterMl = useStore((s) => s.water?.[date] ?? 0);
   const dayEntries = useStore((s) => s.entries);
-  const noData = useMemo(() => missingAll(dayEntries.filter((e) => e.date === date)), [dayEntries, date]);
+  const details = useDetails(saved.some(isDetail) || picking);
+  const noData = useMemo(() => missingAll(dayEntries.filter((e) => e.date === date)), [dayEntries, date, details]); // eslint-disable-line react-hooks/exhaustive-deps
   const waterTarget = waterGoal(profile?.bodyWeightKg, useStore((s) => s.settings.waterGoalMl));
   const [search, setSearch] = useState('');
   const updateSettings = useStore((s) => s.updateSettings);
-  const [picking, setPicking] = useState(false);
   const catalogue = useMemo(() => {
     const t = totals as unknown as Record<string, number>;
     const inc = totals.incomplete as unknown as Record<string, boolean>;
-    const GROUP_COLOR = { carbs: '#D9822B', fat: 'rgb(var(--fat))', minerals: '#5B8DEF', vitamins: '#4E9F6B' } as const;
-    const GROUP_ICON = { carbs: Wheat, fat: Droplet, minerals: Gem, vitamins: Leaf } as const;
+    const GROUP_COLOR = { carbs: '#D9822B', fat: 'rgb(var(--fat))', minerals: '#5B8DEF', vitamins: '#4E9F6B', amino: 'rgb(var(--accent))', other: '#4E9F6B' } as const;
+    const GROUP_ICON = { carbs: Wheat, fat: Droplet, minerals: Gem, vitamins: Leaf, amino: Drumstick, other: Leaf } as const;
     const c: Partial<Record<HomeNutrient, { label: string; eaten: number; target: number; color: string; icon: typeof Drumstick; unit: string; limit?: boolean; incomplete?: boolean }>> = {
       protein: { label: 'Protein', eaten: totals.protein, target: goal, color: 'rgb(var(--accent))', icon: Drumstick, unit: 'g' },
       carbs: { label: 'Carbs', eaten: totals.carbs, target: targets?.carbs ?? 0, color: 'rgb(var(--carbs))', icon: Wheat, unit: 'g', incomplete: totals.incomplete.carbs },
@@ -359,18 +358,16 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
       water: { label: 'Water', eaten: waterMl, target: waterTarget, color: '#5B8DEF', icon: GlassWater, unit: 'ml' },
       netCarbs: { label: 'Net carbs', eaten: Math.max(0, totals.carbs - totals.fiber), target: targets ? Math.max(0, targets.carbs - targets.fiber) : 0, color: 'rgb(var(--carbs))', icon: Wheat, unit: 'g', incomplete: totals.incomplete.carbs || totals.incomplete.fiber },
     };
-    for (const k of EXTRA_KEYS) {
+    for (const k of ALL_KEYS) {
       const n = NUTRIENTS[k];
-      const target = k === 'iron' ? ironTarget(profile) ?? n.dv ?? 0 : n.dv ?? 0;
+      const target = reference(k, profile).amount ?? 0;
       c[k] = { label: n.label, eaten: t[k] ?? 0, target, color: GROUP_COLOR[n.group], icon: GROUP_ICON[n.group], unit: n.unit, limit: n.limit, incomplete: inc[k] };
     }
     return c as Record<HomeNutrient, NonNullable<(typeof c)['protein']>>;
   }, [totals, goal, targets, profile, waterMl, waterTarget]);
   const PICK_GROUPS: { title: string; keys: HomeNutrient[] }[] = [
-    { title: 'Protein, carbs and fats', keys: ['protein', 'carbs', 'fat', 'fiber', 'netCarbs', 'sugar', 'addedSugar', 'starch', 'satFat', 'transFat', 'monoFat', 'polyFat', 'omega3', 'omega6', 'cholesterol'] },
-    { title: 'Vitamins', keys: ['vitA', 'vitC', 'vitD', 'vitE', 'vitK', 'thiamin', 'riboflavin', 'niacin', 'pantothenic', 'vitB6', 'biotin', 'folate', 'vitB12'] },
-    { title: 'Minerals', keys: ['calcium', 'iron', 'magnesium', 'phosphorus', 'potassium', 'sodium', 'zinc', 'copper', 'manganese', 'selenium', 'iodine'] },
-    { title: 'Other', keys: ['water'] },
+    { title: 'Macronutrients', keys: ['protein', 'carbs', 'fat', 'fiber', 'netCarbs', 'water'] },
+    ...(['carbs', 'fat', 'vitamins', 'minerals', 'amino', 'other'] as const).map((g) => ({ title: GROUP_TITLE[g], keys: [...keysIn(g)] as HomeNutrient[] })),
   ];
   // Up to four: picking one more swaps out the one chosen first.
   const toggle = (k: HomeNutrient) => {
@@ -426,7 +423,7 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
       </div>
       </div>
       ))}
-      <Link to={`/history?date=${date}&focus=nutrients`} className="mt-4 flex h-12 items-center justify-center gap-1.5 rounded-full bg-accent/10 text-[15px] font-bold text-accent transition active:scale-[.98]" data-testid="view-all-nutrients">See all vitamins and minerals <ChevronRight size={17} /></Link>
+      <Link to={`/all-nutrients?date=${date}`} className="mt-4 flex h-12 items-center justify-center gap-1.5 rounded-full bg-accent/10 text-[15px] font-bold text-accent transition active:scale-[.98]" data-testid="view-all-nutrients">See all vitamins and minerals <ChevronRight size={17} /></Link>
       <div className="mt-3 flex items-center justify-center text-[14px] font-semibold text-silver">
         <Link to="/settings?s=you&edit=1" className="hit">Edit targets</Link>
       </div>
@@ -454,7 +451,7 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
                   </div>
                 );
               })}
-              <p className="mt-4 text-[13px] text-dim">{NOT_IN_DATA}</p>
+              <p className="mt-4 text-[13px] text-dim">Not measured by official food tables, so we don’t guess: {NOT_MEASURED.join(', ').toLowerCase()}.</p>
               <Link to="/nutrients" onClick={() => setPicking(false)} className="mt-3 inline-block text-sm font-semibold text-accent" data-testid="open-nutrients-page">Order your nutrients and profiles →</Link>
             </div>
           </Sheet>

@@ -14,7 +14,7 @@ import type { LogEntry, Meal, Per100 } from '@/lib/types';
 import { Empty, PageHeader, Ring, Segmented, Sheet, SubTabs, cx, fmt } from '@/components/ui';
 import { ActivitySummary } from '@/components/Movement';
 import { ExerciseList } from '@/components/LogMenu';
-import { WaterCard, waterGoal } from '@/components/Water';
+import { WaterCard } from '@/components/Water';
 import { SleepCard } from '@/components/Sleep';
 import { FoodSheet } from '@/components/FoodSheet';
 import { PlanCheckSheet, confirmAllPlanned, skipAllPlanned } from '@/components/PlanCheck';
@@ -27,7 +27,10 @@ import { NutrientSources } from '@/components/NutrientSources';
 import { MealSectionsSheet } from '@/components/MealSections';
 import { PlateRow } from '@/components/PlateRow';
 import { diaryBlocks } from '@/lib/plates';
-import { NutrientBreakdown, NutrientList, usePriorityNutrients } from '@/components/Nutrients';
+import { ALL_KEYS, isDetail } from '@/lib/nutrients';
+import { NutrientList } from '@/components/Nutrients';
+import { DayNutrients } from '@/components/DayNutrients';
+import { useDetails } from '@/lib/nutrientDetails';
 import { NUTRIENTS } from '@/lib/nutrients';
 import { isCustomMeal, mealLabel, useMealOptions } from '@/lib/meals';
 import { clock } from '@/components/MealPicker';
@@ -156,11 +159,6 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const [addingMeal, setAddingMeal] = useState(false);
   const navigate = useNavigate();
   const [mealNutrients, setMealNutrients] = useState<{ label: string; list: LogEntry[] } | null>(null);
-  const priority = usePriorityNutrients();
-  const homeExtras = (settings.homeNutrients ?? ['iron', 'fiber']).filter((k) => !['protein', 'carbs', 'fat'].includes(k)).slice(0, 4);
-  // Only the person's own picks are marked; protein, carbs and fat are always there anyway.
-  const mine = [...new Set([...homeExtras, ...priority])].filter((k) => !['protein', 'carbs', 'fat'].includes(k));
-  const waterMl = useStore((s) => s.water?.[date] ?? 0);
   const [focusParams] = useSearchParams();
   const [tab, setTab] = useState<DayTab>(focusParams.get('focus') === 'nutrients' ? 'nutrients' : (focusParams.get('tab') as DayTab | null) ?? (date > today ? 'planned' : 'food'));
   // A day to come only has a plan; a day gone by starts with what was eaten.
@@ -235,6 +233,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
                     </div>
                   </div>
   );
+  useDetails(tab === 'nutrients' || !!mealNutrients);
   const eaten = eatenOf(entries);
   const planned = entries.filter((e) => e.planned && !e.skipped);
   const totals = sumEntries(eaten);
@@ -371,18 +370,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
       )}
       {tab === 'nutrients' && !future && (
         <div className="mt-2" data-testid="day-nutrients">
-            {eaten.length === 0
-              ? <p className="mt-2 px-1 text-[14px] text-silver">Log food for this day to see every vitamin, mineral and more.</p>
-              : <div className="mt-2"><NutrientBreakdown values={knownTotals(totals, eaten)} incomplete={totals.incomplete} highlight={mine}
-                  water={{ ml: waterMl, goal: waterGoal(profile?.bodyWeightKg, settings.waterGoalMl) }}
-                  macros={[
-                    { key: 'kcal', label: 'Calories', value: totals.kcal, target: targets?.kcal, unit: 'kcal', incomplete: totals.incomplete.kcal },
-                    { key: 'protein', label: 'Protein', value: totals.protein, target: goal || undefined, unit: 'g' },
-                    { key: 'carbs', label: 'Carbohydrates', value: totals.carbs, target: targets?.carbs, unit: 'g', incomplete: totals.incomplete.carbs },
-                    { key: 'netCarbs', label: 'Net carbs', value: Math.max(0, totals.carbs - totals.fiber), unit: 'g', incomplete: totals.incomplete.carbs || totals.incomplete.fiber },
-                    { key: 'fat', label: 'Total fat', value: totals.fat, target: targets?.fat, unit: 'g', incomplete: totals.incomplete.fat },
-                    { key: 'fiber', label: 'Fibre', value: totals.fiber, target: targets?.fiber, unit: 'g', incomplete: totals.incomplete.fiber },
-                  ]} /></div>}
+            <DayNutrients date={date} />
         </div>
       )}
       {tab === 'activity' && !future && (
@@ -469,7 +457,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
         {mealNutrients && (() => { const t = sumEntries(eatenOf(mealNutrients.list)); return (
           <div className="space-y-4 pb-2" data-testid="meal-nutrients-sheet">
             <div className="grid grid-cols-2 gap-2">{stat('Calories', t.kcal, undefined, 'kcal')}{stat('Protein', t.protein)}{stat('Carbs', t.carbs)}{stat('Fat', t.fat)}</div>
-            <NutrientList values={knownTotals(t, eatenOf(mealNutrients.list))} incomplete={t.incomplete} />
+            <NutrientList values={knownTotals(t, eatenOf(mealNutrients.list))} incomplete={t.incomplete} known={t.known} foods={t.foods} keys={ALL_KEYS.filter((k) => !isDetail(k) || t.known[k])} />
             <NutrientSources entries={mealNutrients.list} title="Which food gave what" />
           </div>
         ); })()}

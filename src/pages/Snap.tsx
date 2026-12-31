@@ -29,7 +29,8 @@ import { suggestPortions, type PortionRow } from '@/lib/portion';
 import { useDay, useDayTargets } from '@/lib/hooks';
 import { PortionCoach } from '@/components/PortionCoach';
 import { PriorityGlance, usePriorityNutrients } from '@/components/Nutrients';
-import { EXTRA_KEYS } from '@/lib/nutrients';
+import { ALL_KEYS, isDetail } from '@/lib/nutrients';
+import { useDetails, valueOf } from '@/lib/nutrientDetails';
 import { AllergyTag } from '@/components/Allergy';
 import { MealDateSheet, MEAL_PARAM } from '@/components/MealDateSheet';
 import { MEAL_LABELS } from '@/lib/meals';
@@ -1253,9 +1254,10 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
   }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
   // The person's own nutrients (Settings → Nutrients I track) for the whole plate; unknown when a food has no value.
   const priority = usePriorityNutrients();
-  const mineExtra = Object.fromEntries(EXTRA_KEYS.map((k) => {
+  useDetails(priority.some(isDetail));
+  const mineExtra = Object.fromEntries(ALL_KEYS.map((k) => {
     let sum = 0, gap = false;
-    for (const r of [...usable, ...extras]) { const v = r.food.per100[k]; if (v == null) gap = true; else sum += (v * r.grams) / 100; }
+    for (const r of [...usable, ...extras]) { const v = valueOf(r.food, k); if (v == null) gap = true; else sum += (v * r.grams) / 100; }
     return [k, gap && sum === 0 ? null : sum];
   }));
   const step = (d: number) => { haptic(); setServings((x) => Math.min(10, Math.max(0.5, Math.round((x + d) * 2) / 2))); };

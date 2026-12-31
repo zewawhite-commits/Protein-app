@@ -74,6 +74,7 @@ export const APP_PLACES: { label: string; to: string; words: string }[] = [
   { label: 'Reports', to: '/reports', words: 'reports report pdf weekly monthly summary' },
   { label: 'Streak', to: '/streak', words: 'streak days in a row' },
   { label: 'Water and sleep', to: '/', words: 'water hydration drink sleep bed rest' },
+  { label: 'All nutrients', to: '/all-nutrients', words: 'all nutrients vitamins minerals amino acids choline omega leucine caffeine potassium magnesium breakdown' },
   { label: 'Nutrients I track', to: '/nutrients', words: 'nutrients vitamins minerals iron calcium fibre fiber sodium cholesterol' },
   { label: 'Goals and focus', to: '/goals', words: 'goals goal focus targets target protein calories' },
   { label: 'Iron support', to: '/goals', words: 'iron anaemia anemia' },

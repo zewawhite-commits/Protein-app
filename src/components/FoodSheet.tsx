@@ -20,8 +20,9 @@ import { Camera, ChevronDown, Heart, ImagePlus, Plus, Trash2, Copy, ArrowLeftRig
 import type { CustomFood, Food, LogEntry, Meal, Per100 } from '@/lib/types';
 import { RecipeInside } from './RecipeInside';
 import { nutrientsFor, round1, scale } from '@/lib/nutrition';
-import { EXTRA_KEYS } from '@/lib/nutrients';
-import { GroupedNutrientList, MACRO_COLOR, PriorityGlance, usePriorityNutrients } from './Nutrients';
+import { ALL_KEYS } from '@/lib/nutrients';
+import { useDetails, valueOf } from '@/lib/nutrientDetails';
+import { GroupedNutrientList, MACRO_COLOR, PriorityGlance, usePriorityNutrients, RefNote } from './Nutrients';
 import { useFullProduct } from '@/lib/productDetails';
 import { boneInFood, counterparts, dataQuality, recipeText, similarFoods, splitName } from '@/lib/foods';
 import { fitsDiet } from '@/lib/goals';
@@ -166,6 +167,8 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   /** The amount they had last time, in the unit they used. */
   const lastTime = useMemo(() => { if (!usual) return null; const u = units.find((x) => x.key === useStore.getState().settings.lastUnits?.[food.id]) ?? units[0], a = u.kind === 'household' ? fmtQty(Number(inUnit(usual, u))) : inUnit(usual, u); return { u, a, text: (u.key !== 'g' && measureText({ grams: usual, measure: { qty: parseQty(a) || 0, unit: u.label, key: u.key, each: u.grams } })) || `${fmt(usual)} g` }; }, [usual, units, food.id]);
   // Share of calories from carbs, fat and protein (4 / 9 / 4 kcal per gram), like a food label pie.
+  useDetails(showMore);
+  const nutrientsOf = Object.fromEntries(ALL_KEYS.map((k) => [k, scale(valueOf({ id: entry?.foodId ?? food.id, per100, sourceNote: entry?.food.sourceNote ?? food.sourceNote }, k), g)]));
   const split = (() => { const c = (per100.carbs ?? 0) * 4, f = (per100.fat ?? 0) * 9, p = per100.protein * 4, t = c + f + p; return t > 0 && per100.carbs != null && per100.fat != null ? { carbs: c / t, fat: f / t, protein: p / t } : null; })();
   const nav = useNavigate();
   const { title, detail } = splitName(food.name);
@@ -433,7 +436,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         </div>
         {split && <p className="mt-2 text-center text-[13px] text-dim">“% kcal” is how much of this food’s calories come from each — not your daily goal.</p>}
         <DayWithThis add={n} date={date} entry={entry} />
-        {!showMore && <PriorityGlance priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((k) => [k, scale(per100[k] ?? null, g)]))} />}
+        {!showMore && <PriorityGlance priority={priority} values={nutrientsOf} />}
         <button onClick={() => setShowMore((s) => !s)} className="mt-3 flex w-full items-center justify-center gap-1 text-xs font-semibold text-accent">
           {showMore ? 'Hide' : 'Show'} vitamins, minerals & sugar <ChevronDown size={14} className={cx('transition', showMore && 'rotate-180')} />
         </button>
@@ -443,8 +446,8 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         )}
         {showMore && (
           <div className="mt-1 animate-fade">
-            <GroupedNutrientList compact priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((k) => [k, scale(per100[k] ?? null, g)]))} />
-            <p className="mt-2 text-[13px] text-dim">% of the daily value (US FDA reference for adults).</p>
+            <GroupedNutrientList compact priority={priority} values={nutrientsOf} />
+            <div className="mt-2"><RefNote /></div>
           </div>
         )}
         {(() => { const q = dataQuality(food); return (

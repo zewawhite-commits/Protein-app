@@ -4,7 +4,8 @@
  * No estimation, no AI — keep suggestions elsewhere.
  */
 import type { LogEntry, Per100, Profile } from './types';
-import { EXTRA_KEYS, type ExtraKey } from './nutrients';
+import { ALL_KEYS, type ExtraKey } from './nutrients';
+import { valueOf } from './nutrientDetails';
 
 export const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -15,7 +16,7 @@ export function scale(per100: number | null, grams: number): number | null {
 }
 
 type Summed = 'kcal' | 'fat' | 'carbs' | 'fiber' | ExtraKey;
-const SUMMED: Summed[] = ['kcal', 'fat', 'carbs', 'fiber', ...EXTRA_KEYS];
+const SUMMED: Summed[] = ['kcal', 'fat', 'carbs', 'fiber', ...ALL_KEYS];
 
 /** The most one food can weigh in one go (10 kg). A slip like 99999999 g must never reach the diary. */
 export const MAX_GRAMS = 10000;
@@ -24,6 +25,9 @@ export const safeGrams = (g: number): number => (Number.isFinite(g) ? Math.min(M
 export type Totals = { protein: number } & Record<Summed, number> & {
   /** True when at least one entry lacked a value for that nutrient, so the total is a lower bound. */
   incomplete: Record<Summed, boolean>;
+  /** How many of the counted foods had a value, and how many foods were counted. */
+  known: Partial<Record<Summed, number>>;
+  foods: number;
 };
 
 export function nutrientsFor(per100: Per100, grams: number) {
@@ -37,16 +41,18 @@ export function nutrientsFor(per100: Per100, grams: number) {
 }
 
 export function sumEntries(entries: LogEntry[]): Totals {
-  const t = { protein: 0, incomplete: {} } as Totals;
+  const t = { protein: 0, incomplete: {}, known: {}, foods: 0 } as unknown as Totals;
   for (const k of SUMMED) { t[k] = 0; t.incomplete[k] = false; }
   for (const e of entries) {
     if (e.planned || e.foodId === 'photo-only') continue; // planned for later, or a photo-diary entry with no numbers
+    t.foods++;
     t.protein += scale(e.food.per100.protein, e.grams) ?? 0;
     for (const k of SUMMED) {
-      const v = scale(e.food.per100[k] ?? null, e.grams);
-      if (v == null) t.incomplete[k] = true;
+      const v = scale(valueOf({ id: e.foodId, per100: e.food.per100, sourceNote: e.food.sourceNote }, k), e.grams);
+      if (v == null) { t.incomplete[k] = true; continue; }
+      t.known[k] = (t.known[k] ?? 0) + 1;
       // Calories are rounded per food, exactly as each row shows them, so the day total always equals the sum of the rows.
-      else t[k] += k === 'kcal' ? Math.round(v) : v;
+      t[k] += k === 'kcal' ? Math.round(v) : v;
     }
   }
   return t;
@@ -57,14 +63,14 @@ export function missingAll(entries: LogEntry[]): Set<string> {
   const counted = entries.filter((e) => !e.planned && e.foodId !== 'photo-only');
   const out = new Set<string>();
   if (!counted.length) return out;
-  for (const k of SUMMED) if (counted.every((e) => e.food.per100[k] == null)) out.add(k);
+  for (const k of SUMMED) if (counted.every((e) => valueOf({ id: e.foodId, per100: e.food.per100, sourceNote: e.food.sourceNote }, k) == null)) out.add(k);
   return out;
 }
 
 /** Totals with nutrients nobody has data for set to null (so lists can say "no data"). */
 export function knownTotals(t: Totals, entries: LogEntry[]): Record<string, number | null> {
   const none = missingAll(entries);
-  return Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'incomplete').map(([k, v]) => [k, none.has(k) ? null : (v as number)]));
+  return Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'incomplete' && k !== 'known' && k !== 'foods').map(([k, v]) => [k, none.has(k) ? null : (v as number)]));
 }
 
 /** One nutrient for a weight, or null when the source has no value. */

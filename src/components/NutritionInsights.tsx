@@ -6,31 +6,32 @@ import { useStore } from '@/store/useStore';
 import { useFoodDb } from '@/lib/hooks';
 import { addDays, todayKey } from '@/lib/dates';
 import { dailyGoal, knownTotals, sumEntries } from '@/lib/nutrition';
+import { useDetails } from '@/lib/nutrientDetails';
 import { NutrientBreakdown, usePriorityNutrients } from './Nutrients';
 import { dailyTargets, targetWarnings } from '@/lib/energy';
 import { eatingPatterns, foodsRichIn, nutrientGaps , plantNutrients, plantDiversity } from '@/lib/insights';
 import { fitsDiet, plantLevel } from '@/lib/goals';
 import { foodAllergens } from '@/lib/allergens';
 import { splitName } from '@/lib/foods';
-import { ironTarget } from '@/lib/iron';
 import { useAvoid } from './Allergy';
 import { fmt } from './ui';
 
 /** Every nutrient as an average day over the chosen range, from the days with food logged. */
 export function NutrientAverages({ range }: { range: number }) {
   const entries = useStore((s) => s.entries), profile = useStore((s) => s.profile), mine = usePriorityNutrients();
+  const details = useDetails();
   const { days, values, t } = useMemo(() => {
     const from = addDays(todayKey(), 1 - range), today = todayKey();
     const eaten = entries.filter((e) => !e.planned && e.foodId !== 'photo-only' && e.date >= from && e.date <= today), days = new Set(eaten.map((e) => e.date)).size || 1, t = sumEntries(eaten);
     return { days: eaten.length ? days : 0, t, values: Object.fromEntries(Object.entries(knownTotals(t, eaten)).map(([k, v]) => [k, v == null ? null : v / days])) as Record<string, number | null> };
-  }, [entries, range]);
+  }, [entries, range, details]); // eslint-disable-line react-hooks/exhaustive-deps
   const goal = profile ? dailyGoal(profile) : 0, targets = profile ? dailyTargets(profile, goal) : null, n = (k: string) => values[k] ?? 0;
   return (
     <section className="card p-5" id="nutrients" aria-label="Nutrients" data-testid="nutrient-averages">
       <div className="flex items-baseline justify-between gap-3"><h2 className="text-lg font-bold tracking-tight">Nutrients</h2>{days > 0 && <span className="text-[13px] font-semibold text-silver">average day · {days} logged</span>}</div>
       {!days ? <p className="mt-1 text-[14px] text-silver">Log food to see your vitamins, minerals and more.</p> : (
         <div className="mt-3">
-          <NutrientBreakdown values={values} incomplete={t.incomplete} highlight={mine} macros={[
+          <NutrientBreakdown values={values} incomplete={t.incomplete} known={t.known} foods={t.foods} highlight={mine} macros={[
             { key: 'kcal', label: 'Calories', value: n('kcal'), target: targets?.kcal, unit: 'kcal', incomplete: t.incomplete.kcal },
             { key: 'protein', label: 'Protein', value: n('protein'), target: goal || undefined, unit: 'g' },
             { key: 'carbs', label: 'Carbohydrates', value: n('carbs'), target: targets?.carbs, unit: 'g', incomplete: t.incomplete.carbs },
@@ -50,8 +51,8 @@ export function NutrientGaps() {
   const avoid = useAvoid();
   const { db } = useFoodDb();
   const cuisines = useStore((s) => s.profile?.cuisines);
-  const iron = ironTarget(useStore((s) => s.profile));
-  const { gaps, loggedDays, unknown, checked } = useMemo(() => nutrientGaps(entries, todayKey(), 7, iron), [entries, iron]);
+  const profile = useStore((s) => s.profile);
+  const { gaps, loggedDays, unknown, checked } = useMemo(() => nutrientGaps(entries, todayKey(), 7, profile), [entries, profile]);
   const pool = useMemo(() => (db ? [...db.quickPicks, ...db.foods.filter((f) => f.source === 'recipe')].filter((f) => fitsDiet(f, diet) && mayOffer(f.name, cuisines, undefined, f.sourceNote) && !foodAllergens(f, avoid).length) : []), [db, diet, avoid, cuisines]);
   if (loggedDays < 3) return null;
   return (
@@ -136,7 +137,7 @@ export function PlantNutrients() {
   const goal = profile ? dailyGoal(profile) : 0;
   const level = plantLevel(profile?.diet);
   const show = !!level; // only for people who chose vegetarian, vegan or plant-based
-  const { items, loggedDays } = useMemo(() => (show ? plantNutrients(entries, todayKey(), goal, 7, ironTarget(profile)) : { items: [], loggedDays: 0 }), [entries, goal, show, profile]);
+  const { items, loggedDays } = useMemo(() => (show ? plantNutrients(entries, todayKey(), goal, 7, profile) : { items: [], loggedDays: 0 }), [entries, goal, show, profile]);
   if (!show) return null;
   return (
     <section className="card mt-4 p-5" aria-label="Plant-based nutrients" data-testid="plant-nutrients">

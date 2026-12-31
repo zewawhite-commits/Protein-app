@@ -21,7 +21,8 @@ import { LoadError, Sheet, fmt } from './ui';
 import { getJson, rowsOf } from '@/lib/getJson';
 import { haptic, toast } from './fx';
 import { HEAT, heatText } from '@/lib/heat';
-import { EXTRA_KEYS, type ExtraKey } from '@/lib/nutrients';
+import { ALL_KEYS, EXTRA_KEYS, type ExtraKey } from '@/lib/nutrients';
+import { useDetails, valueOf } from '@/lib/nutrientDetails';
 import { GroupedNutrientList, usePriorityNutrients } from './Nutrients';
 
 /** Recipes with full steps, served from the food database (/api/recipes). */
@@ -216,6 +217,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
   const [prep, setPrep] = useState(false);
   const [full, setFull] = useState(false);
   const priority = usePriorityNutrients();
+  useDetails(!!card);
   const [toGrocery, grocerySheet] = useAddToGrocery();
   const saved = useSavedCook();
   useEffect(() => {
@@ -277,7 +279,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
                 ))}
               </ul>
               {EXTRA_KEYS.some((x) => r.per100[x] != null) ? (
-                <div className="mt-2"><GroupedNutrientList compact priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((x) => [x, per(r.per100[x])]))} /></div>
+                <div className="mt-2"><GroupedNutrientList compact priority={priority} values={Object.fromEntries(ALL_KEYS.map((x) => [x, per(food ? valueOf(food, x) : r.per100[x] ?? null)]))} /></div>
               ) : <p className="mt-2 text-[13px] text-silver">Vitamins and minerals aren’t available for this recipe yet.</p>}
               <p className="mt-2 text-[13px] text-dim">Added up from each ingredient. “No data” means at least one ingredient has no value for it, so we don’t guess.</p>
             </section>

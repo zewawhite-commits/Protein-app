@@ -1,3 +1,4 @@
+import { useDetails } from './nutrientDetails';
 import { targetsFor } from '@/lib/dayTargets';
 import { useEffect, useMemo, useState } from 'react';
 import { loadAllFoods, loadFoodDb, type FoodDb } from './foods';
@@ -55,13 +56,14 @@ export function usePhotoUrl(id?: string) {
 }
 
 export function useDay(date: string) {
+  const details = useDetails(false); // the detailed nutrients arrive a moment after a screen asks for them
   const entries = useStore((s) => s.entries);
   const goalHistory = useStore((s) => s.goalHistory);
   const profile = useStore((s) => s.profile);
   return useMemo(() => {
     const list = entries.filter((e) => e.date === date).sort((a, b) => a.loggedAt - b.loggedAt);
     return { entries: list, totals: sumEntries(list), goal: goalOn(date, goalHistory, profile) };
-  }, [entries, goalHistory, profile, date]);
+  }, [entries, goalHistory, profile, date, details]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** The day's targets, with the person's own exercise and training-day settings. */

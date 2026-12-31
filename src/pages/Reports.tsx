@@ -17,7 +17,8 @@ import { activityName } from '@/lib/exercise';
 import { fmtSleep } from '@/components/Sleep';
 import { NutrientList, fmtAmount, usePriorityNutrients } from '@/components/Nutrients';
 import { toast } from '@/components/fx';
-import { EXTRA_KEYS, NUTRIENTS, type ExtraKey } from '@/lib/nutrients';
+import { ALL_KEYS, NUTRIENTS, type ExtraKey } from '@/lib/nutrients';
+import { useDetails } from '@/lib/nutrientDetails';
 
 type Period = 'day' | 'week' | 'month' | 'year' | 'custom';
 
@@ -50,7 +51,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
   const [offset, setOffset] = useState(0);
   const st = useStore();
   const priority = usePriorityNutrients();
-  const myExtra = priority.filter((k): k is ExtraKey => (EXTRA_KEYS as readonly string[]).includes(k));
+  const myExtra = priority.filter((k): k is ExtraKey => (ALL_KEYS as readonly string[]).includes(k));
   // Custom: any dates they pick (defaults to the last 14 days); compared with the same number of days before.
   const [from, setFrom] = useState(addDays(todayKey(), -13));
   const [to, setTo] = useState(todayKey());
@@ -59,6 +60,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
   const r = period === 'custom' ? { from, to, label: `${fmtDay(from)} – ${fmtDay(to)}` } : period === 'day' ? { from: day, to: day, label: fmtDay(day) } : range(period, offset);
   const prev = period === 'custom' ? { from: addDays(from, -span), to: addDays(from, -1), label: '' } : period === 'day' ? { from: addDays(day, -1), to: addDays(day, -1), label: '' } : range(period, offset + 1);
 
+  const details = useDetails();
   const report = useMemo(() => {
     const stats = (from: string, to: string) => {
       const days = new Map<string, typeof st.entries>();
@@ -74,8 +76,8 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
       const foods = new Map<string, number>();
       for (const list of days.values()) for (const e of list) foods.set(splitName(e.food.name).title, (foods.get(splitName(e.food.name).title) ?? 0) + 1);
       return {
-        extra: Object.fromEntries(EXTRA_KEYS.map((k) => [k, n ? totals.reduce((a, t) => a + (t[k] ?? 0), 0) / n : null])) as Partial<Record<ExtraKey, number | null>>,
-        extraGaps: Object.fromEntries(EXTRA_KEYS.map((k) => [k, totals.some((t) => t.incomplete[k])])) as Partial<Record<ExtraKey, boolean>>,
+        extra: Object.fromEntries(ALL_KEYS.map((k) => [k, n ? totals.reduce((a, t) => a + (t[k] ?? 0), 0) / n : null])) as Partial<Record<ExtraKey, number | null>>,
+        extraGaps: Object.fromEntries(ALL_KEYS.map((k) => [k, totals.some((t) => t.incomplete[k])])) as Partial<Record<ExtraKey, boolean>>,
         logged: n, kcal: avg('kcal'), protein: avg('protein'), carbs: avg('carbs'), fat: avg('fat'), fiber: avg('fiber'),
         water: water.length ? water.reduce((a, b) => a + b, 0) / water.length : null,
         sleep: nights.length ? nights.reduce((a, b) => a + b, 0) / nights.length : null,
@@ -91,7 +93,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
       };
     };
     return { now: stats(r.from, r.to), before: stats(prev.from, prev.to) };
-  }, [st.entries, st.water, st.sleep, st.steps, st.exercises, st.weights, st.profile, r.from, r.to, prev.from, prev.to]);
+  }, [st.entries, st.water, st.sleep, st.steps, st.exercises, st.weights, st.profile, r.from, r.to, prev.from, prev.to, details]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const targets = st.profile ? dailyTargets(st.profile, dailyGoal(st.profile)) : null;
   const length = Math.round((fromKey(r.to).getTime() - fromKey(r.from).getTime()) / 864e5) + 1;

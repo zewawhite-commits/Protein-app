@@ -14,7 +14,8 @@ import { todayKey } from '@/lib/dates';
 import { DiaryOrPlan, planDay } from '@/components/DiaryOrPlan';
 import { MealPicker } from '@/components/MealPicker';
 import { MEAL_LABELS, isMeal, mealLabel, useMealOptions } from '@/lib/meals';
-import { EXTRA_KEYS } from '@/lib/nutrients';
+import { ALL_KEYS } from '@/lib/nutrients';
+import { useDetails } from '@/lib/nutrientDetails';
 import { addOnce, alternativesTo, amountText, chooseMeat, cookedName, cookingWays, dishSearches, estimateParts, everydayName, foodItem, ingredientParts, meatChoices, meatKind, meatPart, nudge, partFood, partItem, plateFor, plateTotals, resize, sameDish, scaleItems, splitItem, unitFor, versionsOf, type PlateItem, type PlateSize } from '@/lib/plates';
 import { EMPTY, canOpen, readDraft, writeDraft, type Plate } from '@/lib/plateDraft';
 import { usualSides } from '@/lib/sides';
@@ -51,6 +52,7 @@ export default function MealBuilder() {
   const avoid = useAvoid();
   const diet = useStore((s) => s.profile?.diet);
   const priority = usePriorityNutrients();
+  useDetails();
   const editId = params.get('edit');
   const entryId = params.get('entry');
   const handed = params.get('new') === '1';
@@ -445,8 +447,8 @@ export default function MealBuilder() {
             {noKcal.length > 0 && <p className="mt-2 text-[13px] text-silver">No calorie figure for {noKcal.join(', ')}, so the real total is higher.</p>}
             <details className="group mt-3">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[15px] font-semibold">All nutrients <ChevronDown size={17} className="text-dim transition group-open:rotate-180" /></summary>
-              <GroupedNutrientList compact priority={priority} values={Object.fromEntries(EXTRA_KEYS.map((k) => [k, known[k]]))} incomplete={Object.fromEntries(EXTRA_KEYS.map((k) => [k, totals.incomplete[k]]))} />
-              {EXTRA_KEYS.some((k) => totals.incomplete[k] && known[k] != null) && <p className="mt-2 text-[13px] text-dim">* At least one food has no figure for this, so the real amount may be higher.</p>}
+              <GroupedNutrientList compact priority={priority} values={Object.fromEntries(ALL_KEYS.map((k) => [k, known[k]]))} incomplete={Object.fromEntries(ALL_KEYS.map((k) => [k, totals.incomplete[k]]))} />
+              {ALL_KEYS.some((k) => totals.incomplete[k] && known[k] != null) && <p className="mt-2 text-[13px] text-dim">* At least one food has no figure for this, so the real amount may be higher.</p>}
             </details>
             <details className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[15px] font-semibold">Cooked it all together? <ChevronDown size={17} className="text-dim transition group-open:rotate-180" /></summary>

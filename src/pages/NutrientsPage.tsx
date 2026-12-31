@@ -3,10 +3,10 @@ import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
 import { ArrowDown, ArrowUp, Check, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { EXTRA_KEYS, NUTRIENTS } from '@/lib/nutrients';
+import { NUTRIENTS } from '@/lib/nutrients';
 import type { HomeNutrient } from '@/lib/types';
 import { cx } from '@/components/ui';
-import { usePriorityNutrients } from '@/components/Nutrients';
+import { GROUP_TITLE, keysIn, usePriorityNutrients } from '@/components/Nutrients';
 import { haptic, toast } from '@/components/fx';
 
 const BASE: Record<'protein' | 'carbs' | 'netCarbs' | 'fat' | 'fiber' | 'water', string> = { protein: 'Protein', carbs: 'Carbs', netCarbs: 'Net carbs', fat: 'Fat', fiber: 'Fibre', water: 'Water' };
@@ -21,14 +21,13 @@ export const NUTRIENT_PROFILES: { id: string; title: string; note: string; keys:
   { id: 'iron', title: 'Iron support', note: 'Iron and what helps you use it', keys: ['iron', 'vitC', 'folate', 'vitB12', 'protein'] },
   { id: 'lowcarb', title: 'Low carb', note: 'Net carbs, fibre and sugars', keys: ['netCarbs', 'fiber', 'sugar', 'protein', 'fat'] },
   { id: 'heart', title: 'Heart-conscious', note: 'Fats, salt and fibre', keys: ['satFat', 'transFat', 'cholesterol', 'sodium', 'omega3', 'potassium', 'fiber'] },
+  { id: 'beauty', title: 'Hair, skin & nails', note: 'Nutrients linked to hair, skin and nails', keys: ['protein', 'iron', 'zinc', 'vitC', 'vitD', 'vitA', 'biotin', 'omega3'] },
+  { id: 'amino', title: 'Muscle & amino acids', note: 'Protein and its building blocks', keys: ['protein', 'leucine', 'isoleucine', 'valine', 'lysine'] },
 ];
 
 const GROUPS: { title: string; keys: HomeNutrient[] }[] = [
   { title: 'Macros', keys: ['protein', 'carbs', 'netCarbs', 'fat', 'fiber'] },
-  { title: 'Carbs & sugars', keys: EXTRA_KEYS.filter((k) => NUTRIENTS[k].group === 'carbs') },
-  { title: 'Fats', keys: EXTRA_KEYS.filter((k) => NUTRIENTS[k].group === 'fat') },
-  { title: 'Vitamins', keys: EXTRA_KEYS.filter((k) => NUTRIENTS[k].group === 'vitamins') },
-  { title: 'Minerals', keys: EXTRA_KEYS.filter((k) => NUTRIENTS[k].group === 'minerals') },
+  ...(['carbs', 'fat', 'vitamins', 'minerals', 'amino', 'other'] as const).map((g) => ({ title: GROUP_TITLE[g], keys: [...keysIn(g)] as HomeNutrient[] })),
 ];
 
 export default function NutrientsPage() {

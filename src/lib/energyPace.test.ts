@@ -27,5 +27,5 @@ describe('the goal date matches the calories', () => {
 it('iron is judged against the person’s own amount', () => {
   const e = ['2026-01-01', '2026-01-02', '2026-01-03'].map((date) => ({ date, grams: 100, meal: 'lunch', food: { name: 'x', per100: { iron: 8, protein: 1, kcal: 1 } } })) as unknown as LogEntry[];
   expect(nutrientGaps(e, '2026-01-03').gaps.some((g) => g.key === 'iron')).toBe(true); // 8 of 18 mg
-  expect(nutrientGaps(e, '2026-01-03', 7, 8).gaps.some((g) => g.key === 'iron')).toBe(false); // a man's 8 mg
+  expect(nutrientGaps(e, '2026-01-03', 7, { age: 30, sex: 'male' }).gaps.some((g) => g.key === 'iron')).toBe(false); // a man's 8 mg
 });

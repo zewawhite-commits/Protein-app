@@ -1,4 +1,5 @@
-import { EXTRA_KEYS } from './nutrients';
+import { DETAIL_KEYS, EXTRA_KEYS } from './nutrients';
+import { detailsReady, valueOf } from './nutrientDetails';
 import type { Per100, RecipeDef } from './types';
 
 const KEYS = ['protein', 'kcal', 'fat', 'carbs', 'fiber', ...EXTRA_KEYS] as (keyof Per100)[];
@@ -10,11 +11,12 @@ const KEYS = ['protein', 'kcal', 'fat', 'carbs', 'fiber', ...EXTRA_KEYS] as (key
 export function recipePer100(ingredients: RecipeDef['ingredients'], cookedGrams: number): Per100 {
   const total = ingredients.reduce((s, i) => s + i.grams, 0);
   const out: Record<string, number | null> = {};
-  for (const k of KEYS) {
+  // The detailed nutrients too, once their table is loaded (until then they're looked up from the saved recipe).
+  for (const k of detailsReady() ? [...KEYS, ...DETAIL_KEYS] : KEYS) {
     let sum = 0;
     let missing = 0;
     for (const i of ingredients) {
-      const v = i.per100[k];
+      const v = valueOf({ id: i.foodId, per100: i.per100 }, k);
       if (v == null) missing += i.grams;
       else sum += (v * i.grams) / 100;
     }

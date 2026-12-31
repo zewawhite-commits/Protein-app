@@ -18,6 +18,7 @@ import { dayPartNow, type DayPart, type WaterDrink } from '@/lib/water';
 import type { Fast, StepDay } from '@/lib/activity';
 import { burnedKcal, type ExerciseEntry, type ExerciseType, type Routine } from '@/lib/exercise';
 import { guardWrite } from '@/lib/gate';
+import { setRecipeLookup } from '@/lib/nutrientDetails';
 import { metKcal } from '@/lib/workoutTimeline';
 
 /** Foods from the live sources (not in the bundled database) are kept on the phone once used, so they work offline and need no new lookup. */
@@ -571,6 +572,9 @@ export function goalOn(date: string, goalHistory: Record<string, number>, profil
   if (goal == null) goal = keys.length ? goalHistory[keys[0]] : profile ? dailyGoal(profile) : 0;
   return goal;
 }
+
+// A person's own recipe gets its detailed nutrients from its ingredients.
+setRecipeLookup((id) => useStore.getState().customFoods.find((f) => f.id === id)?.recipe);
 
 export function exportData() {
   // Premium passes and personal API keys are never written to backup files.

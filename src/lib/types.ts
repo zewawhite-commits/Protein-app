@@ -2,7 +2,7 @@
 export type PrepState = 'raw' | 'cooked' | 'dry' | 'na';
 
 /** Nutrient values per 100 g edible portion. null = the source has no value. */
-export interface Per100 {
+export interface Per100 extends Partial<Record<import('./nutrients.js').DetailKey, number | null>> {
   protein: number;
   kcal: number | null;
   fat: number | null;

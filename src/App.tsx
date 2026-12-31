@@ -32,6 +32,7 @@ const SearchPage = lazy(() => import('./pages/Search'));
 
 const Insights = lazy(() => import('./pages/Insights'));
 const NutrientsPage = lazy(() => import('./pages/NutrientsPage'));
+const AllNutrients = lazy(() => import('./pages/AllNutrients'));
 const ReportsPage = lazy(() => import('./pages/Reports'));
 const Plants = lazy(() => import('./pages/Plants'));
 const Streak = lazy(() => import('./pages/Streak'));
@@ -146,6 +147,7 @@ export default function App() {
         <Route path="train" element={<Train />} />
         <Route path="goals" element={<Goals />} />
         <Route path="nutrients" element={<NutrientsPage />} />
+        <Route path="all-nutrients" element={<AllNutrients />} />
         <Route path="wellness/cycle" element={<Cycle />} />
         <Route path="grocery" element={<Grocery />} />
         <Route path="search" element={<SearchPage />} />
