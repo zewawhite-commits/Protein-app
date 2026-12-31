@@ -77,7 +77,7 @@ export function recipeLook(name: string): string | null {
   if (/ dippers?$/.test(n)) return has(/guacamole/) ? 'guacamole' : has(/tzatziki|yogurt|ranch|cottage cheese/) ? 'dip-yogurt' : has(/salsa/) ? 'salsa' : 'dip-hummus';
 
   // Bread
-  if (has(/quesadilla/)) return 'quesadilla';
+  if (has(/quesadilla/)) return has(/chicken|turkey|beef|steak|lamb|pork|ham\b|bacon|sausage|chorizo/) ? 'quesadilla-meat' : 'quesadilla';
   if (has(/bruschetta/)) return 'bruschetta';
   if (has(/ wrap$/)) return main === 'egg' ? 'wrap-egg' : main === 'falafel' ? 'wrap-falafel' : ['salmon', 'smoked-salmon', 'tuna', 'shrimp', 'white-fish'].includes(main ?? '') ? 'wrap-fish' : ['chicken', 'turkey', 'beef', 'lamb', 'pork', 'ham', 'sausage'].includes(main ?? '') ? 'wrap-chicken' : 'wrap-veg';
   if (has(/pita pocket|pocket$/)) return main === 'falafel' ? 'wrap-falafel' : ['chicken', 'turkey', 'beef', 'lamb'].includes(main ?? '') ? 'pita-chicken' : main === 'smoked-salmon' || main === 'salmon' ? 'sandwich-salmon' : main === 'ham' || main === 'tuna' || main === 'egg' ? `sandwich-${main}` : 'pita-veg';

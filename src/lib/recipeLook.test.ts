@@ -3,7 +3,7 @@ import { recipeLook } from './recipeLook';
 import { RECIPE_PHOTOS } from '../../api/_lib/recipePhotos';
 
 /** Photos that show meat or fish. A recipe without any must never get one of these. */
-export const SHOWS_MEAT = /^(plate|stir-fry|traybake|curry|bowl|salad|wrap|pita|sandwich|stew|chilli|pasta)-(chicken|turkey|beef|lamb|pork|salmon|tuna|shrimp|white-fish|sausage|ham|fish|meat|bolognese)$|^(keema|toast-salmon)$/;
+export const SHOWS_MEAT = /^(plate|stir-fry|traybake|curry|bowl|salad|wrap|pita|sandwich|stew|chilli|pasta)-(chicken|turkey|beef|lamb|pork|salmon|tuna|shrimp|white-fish|sausage|ham|fish|meat|bolognese)$|^(keema|toast-salmon|quesadilla-meat)$/;
 const FLESH = /chicken|turkey|steak|beef|lamb|pork|bacon|ham\b|sausage|salmon|tuna|shrimp|prawn|cod|haddock|fish|keema|bolognese/i;
 
 const NAMES = `Cajun Turkey with Steamed Green Beans and Rice=plate-turkey
@@ -13,6 +13,7 @@ Black Pepper Tofu Stir-Fry with Mushrooms and Zucchini and Egg Noodles=stir-fry-
 Banana and Kiwi Soy Milk Smoothie with Avocado=smoothie-green
 Blueberry and Pear Smoothie Bowl with Oats (Soy Milk)=smoothie-bowl-purple
 Pepper and Mushroom Quesadilla with Mozzarella and Salsa=quesadilla
+Chicken and Pepper Quesadilla with Cheddar=quesadilla-meat
 Spinach and Goat Cheese Omelette with Whole-Wheat Toast=omelette
 Ham and Swiss-Style Pita Pocket=sandwich-ham
 Toasted Hummus Roasted Pepper Pita Pocket with Rocket=pita-veg
@@ -32,7 +33,7 @@ describe('the photo of a recipe shows that kind of dish', () => {
   it.each(NAMES)('%s → %s', (name, look) => { expect(recipeLook(name)).toBe(look); });
   it('a meatless recipe never gets a photo with meat or fish', () => {
     const veg = ['Tofu', 'Chickpea', 'Lentil', 'Halloumi', 'Hummus', 'Avocado', 'Mushroom', 'Black Bean', 'Beetroot', 'Boiled Egg', 'Tempeh'];
-    const forms = ['# Wrap with Lettuce', '# Whole-Wheat Sandwich with Tomato', '# Pita Pocket', '# Stir-Fry with Rice', 'Pesto # Traybake with Zucchini', '# Rice Bowl with Avocado', '# Salad with Spinach', '# and Kale Coconut Curry with Rice', 'Herb # and Vegetable Stew with Leeks', '# Chilli with Rice', 'Arrabbiata Penne with #', 'Lemon Garlic # with Roasted Peppers and Rice', '# on Rye Toast'];
+    const forms = ['# Wrap with Lettuce', '# Whole-Wheat Sandwich with Tomato', '# Pita Pocket', '# Stir-Fry with Rice', 'Pesto # Traybake with Zucchini', '# Rice Bowl with Avocado', '# Salad with Spinach', '# and Kale Coconut Curry with Rice', 'Herb # and Vegetable Stew with Leeks', '# Chilli with Rice', 'Arrabbiata Penne with #', 'Lemon Garlic # with Roasted Peppers and Rice', '# on Rye Toast', '# Quesadilla with Salsa'];
     for (const v of veg) for (const f of forms) { const n = f.replace('#', v); expect(FLESH.test(n)).toBe(false); expect(recipeLook(n) ?? '', n).not.toMatch(SHOWS_MEAT); }
   });
   it('a name it does not know stays without a guess', () => { for (const n of ['Mystery dish', 'Ginger Beetroot Soup', 'Ogbono']) expect(recipeLook(n)).toBeNull(); });
