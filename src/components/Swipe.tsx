@@ -67,7 +67,7 @@ export function SwipeAway({ id, onSwipe, children, action = 'hide', close = fals
       >
         {children}
         {close && (
-          <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); finish(1); }} className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full text-dim" aria-label={action === 'delete' ? 'Delete' : 'Hide this card'} data-testid="swipe-hide"><X size={16} /></button>
+          <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); finish(1); }} className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full text-dim" aria-label={action === 'delete' ? 'Delete' : 'Hide this card'} data-testid="swipe-hide"><X size={16} /></button>
         )}
       </div>
     </div>

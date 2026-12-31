@@ -1211,7 +1211,7 @@ function PlateWeight({ matches, onApply, onLeftovers }: { matches: MatchedItem[]
 
 /** "Chicken, rice and salad" / "Turkey sandwich with crisps". */
 function dishName(names: string[]): string {
-  const n = names.map((x, i) => (i ? x.charAt(0).toLowerCase() + x.slice(1) : x));
+  const n = names.map((x, i) => (i ? x.charAt(0).toLowerCase() : x.charAt(0).toUpperCase()) + x.slice(1));
   if (n.length <= 1) return n[0] ?? 'Your meal';
   if (n.length === 2) return `${n[0]} with ${n[1]}`;
   return `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;

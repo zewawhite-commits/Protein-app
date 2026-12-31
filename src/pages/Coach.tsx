@@ -485,7 +485,7 @@ function Chat({ header }: { header: HTMLElement | null }) {
         msgs.length > 0 && <Link to="/premium" className="btn-primary w-full" data-testid="coach-plus">Chat with Coach on Plus</Link>
       ) : (
       // The box stays put above the tab bar; messages scroll above it and never sit underneath it.
-      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-20 pt-4" style={{ background: 'linear-gradient(to top, rgb(var(--bg)) 0%, rgb(var(--bg)) 78%, rgb(var(--bg) / 0) 100%)' }}>
+      <div className="sticky above-bar z-20 pt-4" style={{ background: 'linear-gradient(to top, rgb(var(--bg)) 0%, rgb(var(--bg)) 78%, rgb(var(--bg) / 0) 100%)' }}>
       <p className="mt-1.5 text-center text-[13px] text-dim" data-testid="coach-disclaimer">ⓘ For general wellness only. Not a substitute for professional medical advice.</p>
       <form
         onSubmit={(e) => { e.preventDefault(); spokeLast.current = false; void send(text); }}

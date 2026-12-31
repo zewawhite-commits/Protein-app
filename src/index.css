@@ -118,6 +118,13 @@
   .eyebrow { @apply text-[13px] font-semibold text-silver; }
   .num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
   .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom) + 7rem); }
+  /* Android keyboard open: the bar steps aside and typing boxes sit on the keyboard. */
+  .above-bar { bottom: calc(env(safe-area-inset-bottom) + 5.75rem); }
+  html[data-keyboard] .bottom-bar { display: none; }
+  html[data-keyboard] .above-bar { bottom: 0.5rem; }
+  html[data-keyboard] .pb-nav { padding-bottom: 1rem; }
+  /* Room for a sheet's own buttons, so they never cover the box being typed in. */
+  html[data-keyboard] :is(input, textarea) { scroll-margin-block: 1.5rem 7rem; }
   .pt-safe { padding-top: max(env(safe-area-inset-top), 1.25rem); }
 }
 

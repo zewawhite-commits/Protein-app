@@ -1,3 +1,4 @@
+import { useKeyboard } from '@/lib/keyboard';
 import { backupToday } from './lib/backups';
 import { lazy, Suspense, useEffect } from 'react';
 import { refreshPremium } from './lib/premium';
@@ -69,6 +70,7 @@ function Booting() {
 
 export default function App() {
   useThemeSync();
+  useKeyboard();
   useEffect(() => { void refreshPremium(); }, []);
   // A daily copy of the data on this device, for restoring after a mistake.
   useEffect(() => { const t = setTimeout(() => void backupToday(), 4000); return () => clearTimeout(t); }, []);

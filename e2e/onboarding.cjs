@@ -1,11 +1,11 @@
-/* Setup from the first screen to Home, on a small and a large phone: every question answered, both colours, the pregnancy
+/* Setup from the first screen to Home, on a small and a large phone: every question answered, the pregnancy
    question only for the people it's for, and what was answered saved. APP_URL=http://127.0.0.1:4192 node e2e/onboarding.cjs */
 const { chromium, devices } = require('playwright');
 const URL = process.env.APP_URL || 'http://127.0.0.1:4192', SHOTS = process.env.SHOTS;
 const PEOPLE = [
-  { who: 'iPhone SE', scheme: 'light', name: 'Sam', sex: 'Male', age: '31', kg: '88', cm: '181', goal: /Lose fat/, dir: /Lose weight/, target: '80', move: /3–5 a week/, diet: /^Vegetarian/, colour: 'Green', avoid: 'Peanuts', food: 'Banana' },
-  { who: 'iPhone 13', scheme: 'dark', name: 'Mei', sex: 'Female', age: '28', kg: '58', cm: '165', goal: /Build muscle/, dir: /Gain weight/, target: '61', move: /6\+ a week/, diet: /No dietary/, colour: 'Pink', pregnant: 'No', food: 'Banana' },
-  { who: 'Pixel 7', scheme: 'light', name: '', sex: 'Female', age: '63', kg: '70', cm: '160', goal: /Maintain/, dir: /Stay where I am/, move: /0 workouts/, diet: null, colour: 'Green', food: null },
+  { who: 'iPhone SE', scheme: 'light', name: 'Sam', sex: 'Male', age: '31', kg: '88', cm: '181', goal: /Lose fat/, dir: /Lose weight/, target: '80', move: /3–5 a week/, diet: /^Vegetarian/, avoid: 'Peanuts', food: 'Banana' },
+  { who: 'iPhone 13', scheme: 'dark', name: 'Mei', sex: 'Female', age: '28', kg: '58', cm: '165', goal: /Build muscle/, dir: /Gain weight/, target: '61', move: /6\+ a week/, diet: /No dietary/, pregnant: 'No', food: 'Banana' },
+  { who: 'Pixel 7', scheme: 'light', name: '', sex: 'Female', age: '63', kg: '70', cm: '160', goal: /Maintain/, dir: /Stay where I am/, move: /0 workouts/, diet: null, food: null },
 ];
 (async () => {
   const b = await chromium.launch(); let bad = 0;
@@ -22,8 +22,7 @@ const PEOPLE = [
     const tap = (re) => p.getByRole('button', { name: re }).first().click(), title = (re) => p.getByRole('heading', { name: re }).waitFor();
     try {
       await p.goto(`${URL}/welcome`, { waitUntil: 'load' }); await see('welcome'); await tap(/get started|start/i);
-      await title(/I’m Nuvi/); await p.getByRole('radio', { name: P.colour }).click(); await see('buddy');
-      ok('the colour changes straight away', (await p.evaluate(() => document.documentElement.dataset.accent)) === P.colour.toLowerCase());
+      await title(/I’m Nuvi/); ok('setup never asks for a colour', !/colour/i.test(await p.locator('body').innerText()) && !(await p.getByRole('radio').count())); await see('buddy');
       await tap(/Let’s go/); await title(/your goals/); await see('goals'); await tap(P.goal); await tap(/^Continue/);
       await title(/accomplish/); await see('aim'); await tap(/More energy/);
       await title(/gets in your way/); await see('obstacles'); await tap(/Busy schedule/); await tap(/^Continue/);
@@ -53,7 +52,7 @@ const PEOPLE = [
       ok('answers are saved', q.name === P.name && q.age === Number(P.age) && q.sex === P.sex.toLowerCase() && Math.abs(q.bodyWeightKg - P.kg) < 0.2 && Math.abs(q.heightCm - P.cm) <= 1 && q.country === 'Canada' && q.cuisines[0] === 'Japanese' && q.dietPrefs[0] === 'High-protein' && !q.pregnant && (!P.target || Math.abs(q.goalWeightKg - P.target) < 0.3) && q.obstacles[0] === 'Busy schedule' && !!q.termsAcceptedAt, JSON.stringify(q));
       ok('the allergy is saved', P.avoid ? q.avoid?.[0] === P.avoid : !q.avoid, JSON.stringify(q.avoid));
       ok('the food is in the diary once', st.e.length === (P.food ? 1 : 0), JSON.stringify(st.e.length));
-      ok('the colour stays inside the app', (await p.evaluate(() => document.documentElement.dataset.accent)) === P.colour.toLowerCase() && (st.a ?? 'green') === P.colour.toLowerCase());
+      ok('a new account starts green', (await p.evaluate(() => document.documentElement.dataset.accent)) === 'green' && (st.a ?? 'green') === 'green');
       ok('the setup draft is cleared', !st.left);
     } catch (e) { ok('finishes', false, `${await p.locator('h1').first().innerText().catch(() => '')} ${e.message.slice(0, 260)}`); if (SHOTS) await p.screenshot({ path: `${SHOTS}/on-err-${P.who.replace(/\W/g, '')}.png` }); }
     ok('no errors', !errors.length, errors.join(' | ')); console.log(out.join('\n')); await c.close();

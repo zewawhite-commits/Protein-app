@@ -309,15 +309,7 @@ export default function Onboarding() {
             <div className="flex-1" />
             <Buddy mood="hello" size={210} />
             <h1 className="mt-6 text-[32px] font-extrabold leading-[1.1] tracking-tight">Hi, I’m Nuvi!</h1>
-            <p className="mt-2 max-w-[290px] text-[16px] text-silver">A few quick questions and your plan is ready. What colour should I be?</p>
-            <div className="mt-6 flex gap-4" role="radiogroup" aria-label="App colour">
-              {(['green', 'pink'] as const).map((c) => (
-                <button key={c} role="radio" aria-checked={accent === c} onClick={() => { haptic(); updateSettings({ accent: c }); }} className="flex flex-col items-center gap-2 text-[15px]">
-                  <span className={cx('grid h-16 w-16 place-items-center rounded-full transition', accent === c && 'ring-[3px] ring-ink ring-offset-4 ring-offset-bg')} style={{ background: c === 'green' ? '#17a06b' : '#d9367f' }}>{accent === c && <Check size={26} strokeWidth={3} className="text-white" />}</span>
-                  {c === 'green' ? 'Green' : 'Pink'}
-                </button>
-              ))}
-            </div>
+            <p className="mt-2 max-w-[290px] text-[16px] text-silver">A few quick questions and your plan is ready.</p>
             <div className="flex-1" />
             <button onClick={next} className="btn-primary mt-8 w-full">Let’s go</button>
           </div>
