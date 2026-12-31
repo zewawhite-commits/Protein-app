@@ -1,5 +1,6 @@
 import { allMeals, mealLabel, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
+import { DiaryOrPlan, planDay } from './DiaryOrPlan';
 import { useMemo, useState } from 'react';
 import { Bookmark, Pencil, Plus, Trash2 } from 'lucide-react';
 import { todayKey } from '@/lib/dates';
@@ -52,12 +53,14 @@ export function SaveMealButton({ entries }: { entries: LogEntry[] }) {
 }
 
 /** Saved meals list for the food page: log a whole saved meal in one tap. */
-export function SavedMealsList({ date, meal: preMeal, plan }: { date: string; meal?: Meal; /** Opened from the planner: added as a plan. */ plan?: boolean }) {
+export function SavedMealsList({ date: startDate, meal: preMeal, plan: startPlan }: { date: string; meal?: Meal; /** Opened from the planner: added as a plan. */ plan?: boolean }) {
   const saved = useStore((s) => s.savedMeals);
   const addEntry = useStore((s) => s.addEntry);
   const removeEntry = useStore((s) => s.removeEntry);
   const removeSavedMeal = useStore((s) => s.removeSavedMeal);
   const [meal, setMeal] = useState<Meal | undefined>(preMeal);
+  const [date, setDate] = useState(startDate);
+  const [plan, setPlan] = useState(!!startPlan || startDate > todayKey());
   const [mult, setMult] = useState(1);
   const MEALS = useMealOptions(meal);
   const totals = useMemo(() => new Map(saved.map((m) => [m.id, sum(m.items)])), [saved]);
@@ -71,7 +74,7 @@ export function SavedMealsList({ date, meal: preMeal, plan }: { date: string; me
     if (tappedTwice(`saved:${m.id}`)) return;
     const id = crypto.randomUUID();
     const added = m.items.map((i, k) => addEntry({ date, meal, ...(plan ? { planned: true } : {}), ...(m.plate && { plate: { id, name: m.name, dish: m.plate.dish, unit: i.unit } }), grams: gramsOf(m, k), food: { id: i.foodId, name: i.food.name, state: i.food.state, per100: i.food.per100, source: i.food.source, fdcId: i.food.fdcId, ref: i.food.ref, sourceNote: i.food.sourceNote, category: '', portions: [] } }));
-    toast(`${m.name} ${plan || date > todayKey() ? 'planned for' : 'logged to'} ${meal}`, { action: { label: 'Undo', run: () => added.forEach((e) => removeEntry(e.id)) } });
+    toast(`${m.name} ${plan ? `planned for ${planDay(date)}` : `added to ${mealLabel(meal)}`}`, { action: { label: 'Undo', run: () => added.forEach((e) => removeEntry(e.id)) } });
   }
 
   if (!saved.length) {
@@ -85,6 +88,7 @@ export function SavedMealsList({ date, meal: preMeal, plan }: { date: string; me
   }
   return (
     <div className="space-y-3">
+      <DiaryOrPlan plan={plan} date={date} onChange={(p, d) => { setPlan(p); setDate(d); }} />
       <MealPicker value={meal} onChange={(m) => setMeal(m)} options={MEALS} />
       <div className="flex items-center gap-2" role="radiogroup" aria-label="Amount">
         <span className="text-[14px] text-silver">Amount</span>
@@ -118,7 +122,7 @@ export function SavedMealsList({ date, meal: preMeal, plan }: { date: string; me
               <p className="mt-2 line-clamp-2 text-xs text-silver">{m.items.map((i) => `${splitName(i.food.name).title} ${fmt(i.grams * mult)} g`).join(' · ')} · <button onClick={() => setEdit((x) => ({ ...x, [m.id]: m.items.map((_, k) => Math.round(m.items[k].grams * mult)) }))} className="font-semibold text-accent" data-testid="adjust-items">Change amounts</button></p>
             )}
             {m.plate && <Link to={`/meal?saved=${m.id}&date=${date}${meal ? `&meal=${meal}` : ''}`} className="chip mt-3 !h-10 text-[14px]" data-testid="saved-open"><Pencil size={14} /> Open this plate</Link>}
-            <button onClick={() => logAll(m)} disabled={!meal} className={cx('btn-primary mt-3 w-full !h-11')}><Plus size={17} /> {meal ? `${plan || date > todayKey() ? 'Plan for' : 'Log to'} ${MEALS.find((x) => x.value === meal)?.label.toLowerCase()}` : 'Choose a meal above'}</button>
+            <button onClick={() => logAll(m)} disabled={!meal} className={cx('btn-primary mt-3 w-full !h-11')}><Plus size={17} /> {meal ? `${plan ? 'Add to Meal Plan' : 'Add to Diary'} · ${MEALS.find((x) => x.value === meal)?.label}` : 'Choose a meal above'}</button>
           </div>
         );
       })}

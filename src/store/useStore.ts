@@ -3,6 +3,7 @@
  * talks to, so it can later be backed by a server (e.g. Supabase) without
  * touching the screens.
  */
+import { setOwnMeasures } from '@/lib/units';
 import { fromTrash, toTrash } from '@/lib/trash';
 import type { WorkoutPlan } from '@/lib/workout';
 import type { Recipe } from '@/lib/recipe';
@@ -21,7 +22,7 @@ import { metKcal } from '@/lib/workoutTimeline';
 /** Foods from the live sources (not in the bundled database) are kept on the phone once used, so they work offline and need no new lookup. */
 const isRemote = (food: { source: string; id: string }) => food.source === 'off' || food.source === 'usda-branded' || food.source === 'usda-foundation' || food.id.startsWith('cook:');
 import { elapsed, type ActiveWorkout, type CustomExercise, type LiveSet, type WorkoutLog } from '@/lib/liveWorkout';
-import type { CookSave, RecipeCollection, ScheduledWorkout } from '@/lib/schedule';
+import { isOpen, isWorkout, type CookSave, type RecipeCollection, type ScheduledWorkout } from '@/lib/schedule';
 
 interface State {
   profile: Profile | null;
@@ -152,8 +153,8 @@ interface State {
 
   saveProfile: (p: Profile) => void;
   updateSettings: (s: Partial<Settings>) => void;
-  addEntry: (e: { date: string; meal: Meal; food: Food; grams: number; photoId?: string; note?: string; planned?: boolean; time?: string; plate?: LogEntry['plate'] }) => LogEntry;
-  updateEntry: (id: string, patch: Partial<Pick<LogEntry, 'grams' | 'meal' | 'photoId' | 'note' | 'date' | 'planned' | 'time' | 'pos' | 'plate' | 'skipped' | 'planGrams' | 'cooked'>>) => void;
+  addEntry: (e: { date: string; meal: Meal; food: Food; grams: number; photoId?: string; note?: string; planned?: boolean; time?: string; plate?: LogEntry['plate']; measure?: LogEntry['measure'] }) => LogEntry;
+  updateEntry: (id: string, patch: Partial<Pick<LogEntry, 'grams' | 'meal' | 'photoId' | 'note' | 'date' | 'planned' | 'time' | 'pos' | 'plate' | 'skipped' | 'planGrams' | 'cooked' | 'measure'>>) => void;
   removeEntry: (id: string, opts?: { keepPhoto?: boolean }) => void;
   toggleFavorite: (foodId: string) => void;
   rememberFood: (food: Food) => void;
@@ -211,11 +212,11 @@ export const useStore = create<State>()(
           return { id: crypto.randomUUID(), date: log.date, type, intensity: 'medium', minutes: mins, kcal, ...(e.km ? { km: e.km } : {}), ...(sets.length ? { detail: { name: e.name, sets: sets.length, ...(best?.reps ? { reps: best.reps } : {}), ...(best?.weightKg ? { weightKg: best.weightKg } : {}), ...(best?.seconds ? { seconds: best.seconds } : {}) } } : {}), note: w.name };
         });
         // A workout planned for today counts as done (matched by library workout, routine or name).
-        const plan = get().scheduledWorkouts.find((x) => x.date === log.date && !x.doneLogId
+        const plan = get().scheduledWorkouts.find((x) => x.date === log.date && isWorkout(x) && isOpen(x)
           && ((w.workoutId && x.workoutId === w.workoutId) || (w.routineId && x.routineId === w.routineId) || x.name === w.name));
         set((s) => ({
           workoutLogs: [...s.workoutLogs, log], exercises: [...s.exercises, ...entries], activeWorkout: null,
-          ...(plan ? { scheduledWorkouts: s.scheduledWorkouts.map((x) => (x.id === plan.id ? { ...x, doneLogId: log.id, updatedAt: Date.now() } : x)) } : {}),
+          ...(plan ? { scheduledWorkouts: s.scheduledWorkouts.map((x) => (x.id === plan.id ? { ...x, doneLogId: log.id, status: 'done' as const, updatedAt: Date.now() } : x)) } : {}),
         }));
         return log;
       },
@@ -403,7 +404,7 @@ export const useStore = create<State>()(
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch, updatedAt: Date.now() } })),
 
       // A day still to come can't have been eaten yet: food put there is a plan unless the caller says otherwise.
-      addEntry: ({ date, meal, food, grams, photoId, note, planned = date > todayKey(), time, plate }) => {
+      addEntry: ({ date, meal, food, grams, photoId, note, planned = date > todayKey(), time, plate, measure }) => {
         const entry: LogEntry = {
           id: crypto.randomUUID(),
           date,
@@ -425,6 +426,7 @@ export const useStore = create<State>()(
           note,
           ...(planned && { planned: true }),
           ...(plate && { plate }),
+          ...(measure && { measure }),
         };
         set((s) => ({
           entries: [...s.entries, entry],
@@ -539,6 +541,10 @@ export const useStore = create<State>()(
     },
   ),
 );
+
+// The person's own bowl and plate sizes, for every screen that measures food.
+setOwnMeasures(useStore.getState().settings.myMeasures);
+useStore.subscribe((s, prev) => { if (s.settings.myMeasures !== prev.settings.myMeasures) setOwnMeasures(s.settings.myMeasures); });
 
 // Stamp every change to user data, for cloud sync.
 useStore.subscribe((s, prev) => {

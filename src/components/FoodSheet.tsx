@@ -3,19 +3,22 @@ import { isNigerian, mayOffer } from '@/lib/tastes';
 import { makeItem } from '@/lib/grocery';
 import { doubtful } from '@/lib/foodCheck';
 import { useAddToGrocery } from './grocery/AddToGrocery';
-import { densityOf, measuresFor, groupOf, unitName, WEIGHT_BY_GROUP, parseQty, fmtQty } from '@/lib/units';
+import { groupOf, parseQty, startMeasure, unitOptions, type UnitChoice } from '@/lib/units';
+import { AmountUnit, inUnit } from './AmountUnit';
+import { fmtQty, measureText } from '@/lib/units';
 import { VeganCheck } from './VeganCheck';
 import { CreateFood } from './CreateFood';
 import { NO_MEAL, mealTime, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
+import { DiaryOrPlan, planDay } from './DiaryOrPlan';
 import { rememberMeal } from '@/lib/meals';
 import { aiHeaders } from '@/lib/premium';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Camera, ChevronDown, Heart, ImagePlus, Minus, Plus, Trash2, Copy, ArrowLeftRight, Mic, ShoppingBasket, Layers } from 'lucide-react';
+import { Camera, ChevronDown, Heart, ImagePlus, Plus, Trash2, Copy, ArrowLeftRight, Mic, ShoppingBasket, Layers } from 'lucide-react';
 import type { CustomFood, Food, LogEntry, Meal, Per100 } from '@/lib/types';
 import { RecipeInside } from './RecipeInside';
-import { MAX_GRAMS, nutrientsFor, round1, scale } from '@/lib/nutrition';
+import { nutrientsFor, round1, scale } from '@/lib/nutrition';
 import { EXTRA_KEYS } from '@/lib/nutrients';
 import { GroupedNutrientList, MACRO_COLOR, PriorityGlance, usePriorityNutrients } from './Nutrients';
 import { useFullProduct } from '@/lib/productDetails';
@@ -34,7 +37,7 @@ import { allFoods } from '@/lib/foods';
 import { standardRecipe } from '@/lib/recipe';
 import { AllergyBanner } from './Allergy';
 import { ironRich, isHaem } from '@/lib/iron';
-import { fromKey, relativeDay, todayKey } from '@/lib/dates';
+import { relativeDay, todayKey } from '@/lib/dates';
 import { Segmented, Sheet, StateBadge, cx, fmt } from './ui';
 import { FoodVisual } from './FoodIcon';
 import { haptic, tappedTwice, toast } from './fx';
@@ -53,25 +56,8 @@ interface Props {
   preset?: { photoId?: string; aiEstimate?: number; grams?: number; meal?: Meal; plan?: boolean };
 }
 
-type Unit = 'g' | 'kg' | 'ml' | 'L' | 'oz' | 'lb';
-const UNIT_G: Record<Unit, number> = { g: 1, kg: 1000, ml: 1, L: 1000, oz: 28.3495, lb: 453.592 };
-const UNIT_NAME: Record<Unit, string> = { g: 'grams', kg: 'kilograms', ml: 'millilitres', L: 'litres', oz: 'ounces', lb: 'pounds' };
-const UNIT_DP: Record<Unit, number> = { g: 1, kg: 1000, ml: 1, L: 1000, oz: 10, lb: 100 };
 export { parseQty } from '@/lib/units';
 
-const SIZE_WORDS = /\b(extra large|extra small|small|medium|large|jumbo|regular|any size|thin|thick|very thin|mini|miniature|baby)\b/gi;
-/** "1 medium breast" → "breast"; "small or thin/very thin slice" → "slice". */
-const unitKey = (label: string, noun = 'piece') => {
-  const k = unitName(label).replace(/\btablespoons?\b/gi, 'tbsp').replace(/\bteaspoons?\b/gi, 'tsp').replace(/^[\d.\/½¼¾]+\s*/, '').replace(SIZE_WORDS, '').replace(/\b(or|and)\b|\//gi, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-  return !k ? noun : /^(fl )?oz|^g$|^ml$/.test(k) ? unitName(label).toLowerCase() : k;
-};
-/** The size part of a label, for the size buttons ("medium", "4 oz", "1 cup chopped"). */
-const sizeName = (label: string) => { const m = unitName(label).match(SIZE_WORDS); return m ? m.join(' ') : unitName(label); };
-
-/** Grams in one of a unit. Volume uses the food's own density (oil is lighter than water, syrup heavier). */
-let DENSITY_NOW = 1;
-const gPer = (u: Unit) => (u === 'ml' || u === 'L' ? UNIT_G[u] * DENSITY_NOW : UNIT_G[u]);
-const toUnit = (grams: number, u: Unit) => String(Math.round((grams / gPer(u)) * UNIT_DP[u]) / UNIT_DP[u]);
 /** Drinks, soups and other foods people measure by volume. */
 export const isLiquid = (food: { name: string; category?: string }) =>
   /beverage|drink/i.test(food.category ?? '') || /\b(milk|juice|water|soda|cola|tea|coffee|latte|drink|smoothie|shake|beer|wine|kefir|broth|soup|yogh?urt drink|zobo|kunu)\b/i.test(food.name);
@@ -101,21 +87,42 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   const { db } = useFoodDb();
   const day = useDay(date);
   // A day still to come: food is planned, not logged (it counts once marked eaten).
-  const isFuture = date > todayKey() || !!preset?.plan;
+  const [plan, setPlan] = useState(!!preset?.plan || startDate > todayKey());
+  const isFuture = plan || date > todayKey();
 
-  // The weight is always what the user enters; nothing is pre-filled for a new entry.
-  // The amount typed, in the chosen unit; nutrition always uses grams.
-  const dens = densityOf(food);
-  DENSITY_NOW = dens?.gPerMl ?? 1;
-  const liquid = groupOf(food) !== 'protein_powder' && ((!!dens && ['beverages', 'oils', 'sauces', 'soups', 'dairy', 'spreads', 'other', 'mixed'].includes(groupOf(food))) || isLiquid(food));
+  // One amount in one unit; nutrition always uses the grams they come to.
+  const myMeasures = useStore((s) => s.settings.myMeasures);
   const group = groupOf(food);
-  const groupUnits = WEIGHT_BY_GROUP[group];
-  const [unit, setUnitState] = useState<Unit>(() => { try { const u = localStorage.getItem('provora-unit') as Unit | null; return u && groupUnits.includes(u) ? u : groupUnits[0]; } catch { return groupUnits[0]; } });
-  // What they had last time is their own number, so a new entry starts there (they can change it).
-  const [usual] = useState(() => (entry ? null : lastAmount(useStore.getState().entries, food)));
   const [history] = useState(() => foodHistory(useStore.getState().entries, food, todayKey()));
-  // A new entry starts empty: "Last time" is a shortcut to tap, never assumed as today's portion.
-  const [grams, setGrams] = useState(entry ? toUnit(entry.grams, unit) : preset?.grams ? toUnit(preset.grams, unit) : '');
+  /** What they had last time. */
+  const [usual] = useState(() => (entry ? null : lastAmount(useStore.getState().entries, food)));
+  const units = useMemo(() => unitOptions(food), [food, myMeasures]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [first] = useState((): { unit: UnitChoice; amount: string } => {
+    const find = (k?: string) => units.find((u) => u.key === k);
+    if (entry) {
+      // Opens the way it was entered; the entry's own grams always win over today's size of a bowl.
+      const m = entry.measure, was = m && measureText(entry) ? { key: m.key, label: m.unit, grams: m.each, kind: 'household' as const, ...find(m.key), ...(find(m.key)?.kind !== 'weight' && { grams: m.each }) } : undefined;
+      const u = was ?? units[0];
+      return { unit: u, amount: was ? fmtQty(m!.qty) : inUnit(entry.grams, u) };
+    }
+    if (preset?.grams) {
+      // "350 g" from a recipe or the Coach reads as "1 serving" when that's exactly what it is.
+      const x = preset.grams, u = units.find((o) => { const q = (x / o.grams) * 2; return o.kind === 'household' && !o.part && q > 0.9 && q < 12.1 && Math.abs(q - Math.round(q)) < 0.02; }) ?? units[0];
+      return { unit: u, amount: u.kind === 'household' ? fmtQty(Math.round((x / u.grams) * 2) / 2) : inUnit(x, u) };
+    }
+    // A guess from a photo is only offered, never filled in.
+    if (preset?.aiEstimate) return { unit: units[0], amount: '' };
+    const last = find(useStore.getState().settings.lastUnits?.[food.id]);
+    if (last) return { unit: last, amount: usual ? (last.kind === 'household' ? fmtQty(Number(inUnit(usual, last))) : inUnit(usual, last)) : last.kind === 'household' ? '1' : '' };
+    // One usual serving, the same one the search list shows.
+    const m = startMeasure(food), u = find(m.unit) ?? units[0];
+    // 32 g of peanut butter is 2 tablespoons.
+    const spoon = u.key === 'g' && m.grams <= 60 ? units.find((o) => /^(tbsp|tsp)$/.test(o.label) && !o.estimated && Math.abs(m.grams / o.grams - Math.round(m.grams / o.grams)) < 0.05 && m.grams / o.grams < 3.1) : undefined;
+    if (spoon) return { unit: spoon, amount: String(Math.round(m.grams / spoon.grams)) };
+    return { unit: u, amount: u.key === m.unit ? m.qty : inUnit(m.grams, u) };
+  });
+  const [unit, setUnit] = useState(first.unit);
+  const [amount, setAmount] = useState(first.amount);
   // The meal is always the person's choice (or the meal they came from); never guessed from the clock.
   const [meal, setMeal] = useState<Meal | undefined>(entry?.meal ?? preset?.meal);
   const chosenMeal = meal;
@@ -127,7 +134,6 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   const [busy, setBusy] = useState(false);
   const [showSource, setShowSource] = useState(false);
   const [showMore, setShowMore] = useState(false);
-  const [sizing, setSizing] = useState(false);
   const priority = usePriorityNutrients();
   const photoUrl = usePhotoUrl(photoId);
   const camRef = useRef<HTMLInputElement>(null);
@@ -147,10 +153,12 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   const per100 = adjPer100 ?? (entry ? entry.food.per100 : food.per100);
   // Own recipes and recipes from the library: ingredient amounts can be changed for this entry only.
   const ownRecipe = !entry && (food.source === 'custom' || food.source === 'recipe') ? (food as CustomFood).recipe : undefined;
-  const g = Math.max(0, (Number(grams.replace(',', '.')) || 0) * gPer(unit));
-  /** Set the amount from a weight in grams, shown in the current unit. */
-  const setG = (v: number) => setGrams(toUnit(v, unit));
-  const setUnit = (u: Unit) => { setGrams(g ? toUnit(g, u) : ''); setUnitState(u); try { localStorage.setItem('provora-unit', u); } catch { /* ignore */ } };
+  const qty = parseQty(amount) || 0;
+  const g = entry && unit === first.unit && amount === first.amount ? entry.grams : round1(Math.max(0, qty * unit.grams));
+  /** Set the amount from a weight: kept in the unit on screen when that's a weight, or shown in grams. */
+  const setG = (v: number) => { const u = unit.kind === 'household' ? units[0] : unit; setUnit(u); setAmount(inUnit(v, u)); };
+  const measure = unit.key === 'g' || !(qty > 0) ? undefined : { qty: Math.round(qty * 1000) / 1000, unit: unit.label, key: unit.key, each: unit.grams };
+  const rememberUnit = () => { const { settings, updateSettings } = useStore.getState(); const last = settings.lastUnits ?? {}; if (last[food.id] !== unit.key) updateSettings({ lastUnits: Object.fromEntries([...Object.entries(last).filter(([k]) => k !== food.id), [food.id, unit.key] as const].slice(-400)) }); };
   const n = nutrientsFor(per100, g);
   // Share of calories from carbs, fat and protein (4 / 9 / 4 kcal per gram), like a food label pie.
   const split = (() => { const c = (per100.carbs ?? 0) * 4, f = (per100.fat ?? 0) * 9, p = per100.protein * 4, t = c + f + p; return t > 0 && per100.carbs != null && per100.fat != null ? { carbs: c / t, fat: f / t, protein: p / t } : null; })();
@@ -198,42 +206,8 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   const before = day.totals.protein - (entry ? nutrientsFor(entry.food.per100, entry.grams).protein : 0);
   const after = before + n.protein;
 
-  // Foods eaten in pieces (wings, eggs, slices, cups…): count them instead of weighing.
-  const measures = measuresFor(food);
-  // Whole items first (1 egg, 1 wing, 1 slice, 1 fillet), then servings (plate, bowl, cup), then the rest.
-  const rank = (label: string) => (/\b(plate|bowl|cup|ladle|glass|bottle|can|tbsp|tsp|spoon|litre|portion|serving|chopped|diced|sliced|mashed)\b/i.test(label) ? 1
-    : /\b(piece|wing|drumstick|thigh|leg|egg|slice|fillet|ball|whole|large|medium|small|extra large|jumbo|breast|steak|chop|link|patty|roll|bun|muffin|bar|biscuit|cookie|wrap)\b/i.test(label) ? 2 : 0);
-  // Within the same kind, start at a medium/regular size and a single whole item ("1 breast", not "0.5 breast").
-  const size = (l: string) => (/\bmedium|regular|any size\b/i.test(l) ? 2 : /^1 \w/.test(l) && !/\b(small|large|extra|jumbo)\b/i.test(l) ? 1 : /^0?\.\d|^0\.5/.test(l) ? -1 : 0);
-  const head = food.name.toLowerCase().split(/[ ,(]/)[0].replace(/(es|s)$/, '');
-  const named = (l: string) => (head.length > 2 && new RegExp(`\\b${head.replace(/[^a-z]/g, '')}`, 'i').test(unitName(l)) ? 1 : 0);
-  // Your own recipe is eaten in the portions you cooked it for, so it opens on "1 serving".
-  const served = (l: string) => (ownRecipe && /^1 (serving|portion)\b/i.test(l) ? 1 : 0);
-  const countable = measures.filter((p) => p.grams > 0).sort((a, b) => served(b.label) - served(a.label) || named(b.label) - named(a.label) || rank(b.label) - rank(a.label) || size(b.label) - size(a.label));
-  const pieceFirst = !!countable[0] && (served(countable[0].label) === 1 || rank(countable[0].label) === 2 || named(countable[0].label) === 1);
-  const usualCount = usual && countable[0] ? Math.round((usual / countable[0].grams) * 2) / 2 : null;
-  const usualFits = !!usualCount && Math.abs(usualCount * countable[0].grams - usual!) < 1;
-  const [byCount, setByCount] = useState(() => !entry && pieceFirst && (!usual || usualFits));
-  const [portionIdx, setPortionIdx] = useState(0);
-  const [count, setCount] = useState(entry ? '' : pieceFirst ? (usual && usualFits ? String(usualCount) : usual ? '' : '1') : '');
-  // Your own serving size (e.g. the bowl you always use), for any food.
-  const [ownSize, setOwnSize] = useState('');
-  const own = Number(ownSize.replace(',', '.'));
-  const ownPortion = own > 0 && own <= 3000 ? { label: '1 serving', grams: own, verified: false } : undefined;
-  const portion = (portionIdx === -1 ? ownPortion : undefined) ?? countable[portionIdx] ?? countable[0] ?? ownPortion;
-  const applyCount = (c: string, p = portion) => { const n = parseQty(c); if (p && n * p.grams > MAX_GRAMS) return void toast('That’s more than 10 kg. Check the amount.'); setCount(c); if (p && n >= 0) setGrams(toUnit(n * p.grams, unit)); };
-  const qty = parseQty(count) || 0;
-  useEffect(() => { if (byCount && count && portion) applyCount(count); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const noun = groupOf(food) === 'eggs' ? 'egg' : 'piece';
-  const key = (l: string) => unitKey(l, noun);
-  // The unit row: one button per kind of measure (breast, piece, cup…), sizes chosen after.
-  const unitKeys = useMemo(() => { const seen = new Map<string, number>(); countable.forEach((p, i) => { const k = key(p.label); if (k && !seen.has(k) && !(liquid && /^(litre|liter|l)$/.test(k))) seen.set(k, i); }); return [...seen.entries()]; }, [countable]); // eslint-disable-line react-hooks/exhaustive-deps
-  const sizes = byCount && portion && portionIdx !== -1 ? countable.map((p, i) => [p, i] as const).filter(([p]) => key(p.label) === key(portion.label)) : [];
-  const weightUnits: Unit[] = groupUnits.includes(unit) ? groupUnits : [...groupUnits, unit];
   // Egg whites and yolks are their own records (different nutrition), so these switch food.
   const eggParts = useMemo(() => (group === 'eggs' && /^egg, whole|^whole egg/i.test(food.name) ? ([['egg white', /^Egg, white, raw, fresh$/], ['egg yolk', /^Egg, yolk, raw, fresh$/]] as const).map(([l, re]): [string, Food | undefined] => [l, allFoods().find((f) => re.test(f.name))]).filter((x): x is [string, Food] => !!x[1]) : []), [group, food.name, db]); // eslint-disable-line react-hooks/exhaustive-deps
-  const weightChip = (u: Unit) => <button key={u} role="radio" aria-checked={!byCount && unit === u} onClick={() => { haptic(); setByCount(false); setUnit(u); }} className={cx('chip shrink-0', !byCount && unit === u && 'chip-on')}>{u}</button>;
-  const bump = (d: number) => setG(Math.max(0, g + Math.sign(d) * ({ g: 5, ml: 5 * DENSITY_NOW, L: 50 * DENSITY_NOW, oz: 14.17, kg: 50, lb: 45.36 } as const)[unit]));
 
   async function onPhoto(file?: File) {
     if (!file) return;
@@ -259,9 +233,10 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
     if (tappedTwice(`food:${food.id}`)) return;
     savedRef.current = true;
     const m = meal ?? NO_MEAL;
-    addEntry({ date, meal: m, food: adjPer100 ? { ...food, name: `${food.name} (my amounts)`, per100: adjPer100 } : food, grams: round1(g), photoId, planned: true });
+    addEntry({ date, meal: m, food: adjPer100 ? { ...food, name: `${food.name} (my amounts)`, per100: adjPer100 } : food, grams: round1(g), photoId, planned: true, measure, ...(time ? { time } : {}) });
+    rememberUnit();
     haptic(12);
-    toast(isFuture ? `Planned for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })} — mark it eaten on the day` : 'Planned — it counts once you mark it eaten');
+    toast(`Planned for ${planDay(date)}. It counts once you’ve eaten it.`);
     onSaved?.(m);
     onClose();
   }
@@ -277,15 +252,16 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
     const crossesGoal = day.goal > 0 && before + (entry ? nutrientsFor(entry.food.per100, entry.grams).protein : 0) < day.goal && after >= day.goal;
     if (entry) {
       // Edits can be undone too: put back exactly what was there.
-      const was = { grams: entry.grams, meal: entry.meal, photoId: entry.photoId, date: entry.date, planned: entry.planned, note: entry.note };
+      const was = { grams: entry.grams, measure: entry.measure, meal: entry.meal, photoId: entry.photoId, date: entry.date, planned: entry.planned, note: entry.note };
       toast('Changes saved', { action: { label: 'Undo', run: () => useStore.getState().updateEntry(entry.id, was) } });
     }
-    if (entry) updateEntry(entry.id, { grams: round1(g), meal, photoId, time: time || undefined, ...(entry.planned && !isFuture ? { planned: false } : {}), ...(moveTo && moveTo !== entry.date ? { date: moveTo } : {}), ...(entry.note?.startsWith('Portion estimated') && round1(g) !== entry.grams ? { note: 'Weight set by you' } : {}) });
+    if (entry) updateEntry(entry.id, { grams: round1(g), measure, meal, photoId, time: time || undefined, ...(entry.planned && !isFuture ? { planned: false } : {}), ...(moveTo && moveTo !== entry.date ? { date: moveTo } : {}), ...(entry.note?.startsWith('Portion estimated') && round1(g) !== entry.grams ? { note: 'Weight set by you' } : {}) });
     else {
       // Same food on the same day in the last 2 minutes: probably a double tap, so say so and offer undo.
       const dup = useStore.getState().entries.some((e) => e.date === date && e.foodId === food.id && Date.now() - e.loggedAt < 120_000);
-      const added = addEntry({ date, meal, food: adjPer100 ? { ...food, name: `${food.name} (my amounts)`, per100: adjPer100 } : food, grams: round1(g), photoId, ...(time ? { time } : {}) });
+      const added = addEntry({ date, meal, food: adjPer100 ? { ...food, name: `${food.name} (my amounts)`, per100: adjPer100 } : food, grams: round1(g), photoId, measure, ...(time ? { time } : {}) });
       rememberMeal(meal);
+      rememberUnit();
       haptic(12);
       if (dup) toast('You logged this a moment ago too — tap Undo if it was a mistake', { action: { label: 'Undo', run: () => useStore.getState().removeEntry(added.id) }, ms: 6000 });
       else if (!crossesGoal)
@@ -368,89 +344,21 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           <button onClick={() => { haptic(); onSwitchFood(boneIn); }} className="mx-auto -mt-1 mb-3 block text-center text-[13px] font-semibold text-accent">Weighed it with the bones? Use the bone-in values</button>
         )}
         {prepSwitch}
-        {/* 1. Pick a unit: only the ones that fit this kind of food, then weight. */}
-        <div className="-mx-5 mb-4 flex gap-2 overflow-x-auto px-5 no-scrollbar" role="radiogroup" aria-label="Unit">
-          {weightChip(weightUnits[0])}
-          {unitKeys.map(([k, idx]) => {
-            const on = byCount && portionIdx !== -1 && key(countable[portionIdx]?.label ?? '') === k;
-            return <button key={k} role="radio" aria-checked={on} onClick={() => { haptic(); setByCount(true); setPortionIdx(idx); setOwnSize(''); applyCount(count || '1', countable[idx]); }} className={cx('chip shrink-0', on && 'chip-on')}>{k}</button>;
-          })}
-          {variants?.parts.filter((x) => x.part !== variants.current.part && !unitKeys.some(([k]) => k === x.part)).map((x) => <button key={x.part} onClick={() => { haptic(); onSwitchFood?.(x.food); }} className="chip shrink-0" title={`Switch to ${x.part}: its own nutrition`}>{x.part === 'leg' ? 'whole leg' : x.part}</button>)}
+        <AmountUnit food={food} units={units} unit={unit} amount={amount} inputRef={inputRef} onChange={(a, u) => { setAmount(a); setUnit(u); }} extra={!entry && <>
+          {variants?.parts.filter((x) => x.part !== variants.current.part && !units.some((u) => u.label.includes(x.part))).map((x) => <button key={x.part} onClick={() => { haptic(); onSwitchFood?.(x.food); }} className="chip shrink-0" title={`Switch to ${x.part}: its own nutrition`}>{x.part === 'leg' ? 'whole leg' : x.part}</button>)}
           {eggParts.map(([l, f]) => <button key={l} onClick={() => { haptic(); onSwitchFood?.(f); }} className="chip shrink-0" title={`Switch to ${l}: its own nutrition`}>{l}</button>)}
-          {!countable.length && <button role="radio" aria-checked={byCount} onClick={() => { haptic(); setByCount(true); setPortionIdx(-1); }} className={cx('chip shrink-0', byCount && 'chip-on')}>serving</button>}
-          {weightUnits.slice(1).map(weightChip)}
-        </div>
-        {byCount && !portion && (
-          <div className="mx-auto max-w-[260px] text-center">
-            <p className="text-sm text-silver">How much is one of your servings?</p>
-            <label className="mt-2 flex items-center justify-center gap-2"><span className="text-sm font-semibold">1 serving =</span><input inputMode="decimal" autoFocus value={ownSize} onChange={(e) => { setOwnSize(e.target.value.replace(/[^\d.,]/g, '')); setPortionIdx(-1); const n2 = Number(e.target.value.replace(',', '.')); if (n2 > 0) setGrams(toUnit((qty || 1) * n2, unit)); }} className="field !h-11 !w-24 text-center" aria-label="Grams in one serving" placeholder="g" /><span className="text-sm text-silver">g</span></label>
-          </div>
-        )}
-        {byCount && portion ? (
-          <>
-            {/* 2. Which size, when the record has more than one (small / medium / large breast). */}
-            {sizes.length > 1 && (
-              <div className="-mx-5 mb-3 flex justify-center gap-2 overflow-x-auto px-5 no-scrollbar">
-                {sizes.map(([p, i]) => <button key={p.label} onClick={() => { haptic(); setPortionIdx(i); setOwnSize(''); applyCount(count || '1', p); }} className={cx('chip !h-8 shrink-0 !px-3 text-[13px]', i === portionIdx && 'chip-on')}>{sizeName(p.label)} <span className="opacity-60">{fmt(p.grams)}g</span></button>)}
-              </div>
-            )}
-            {/* 3. How many. */}
-            <div className="flex items-center gap-3">
-              <button onClick={() => applyCount(fmtQty(Math.max(0, qty - (qty > 1 ? 1 : qty > 0.5 ? 0.5 : 0.25))))} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-raised" aria-label="One less"><Minus size={20} strokeWidth={2.6} /></button>
-              <label className="flex flex-1 items-baseline justify-center gap-2">
-                <input inputMode="text" value={count} onChange={(e) => applyCount(e.target.value.replace(/[^\d.,/ ½¼¾⅓⅔]/g, '').slice(0, 7))} onFocus={(e) => e.target.select()} placeholder="0" aria-label="How many" className="num min-w-0 bg-transparent text-center text-[56px] font-extrabold leading-none outline-none" style={{ width: `${Math.max(1, count.length) + 0.5}ch` }} />
-                <span className="text-xl font-semibold text-silver">{portion === ownPortion ? 'serving' : unitName(portion.label)}</span>
-              </label>
-              <button onClick={() => applyCount(fmtQty(qty < 1 ? (qty < 0.5 ? 0.5 : 1) : qty + 1))} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-raised" aria-label="One more"><Plus size={20} strokeWidth={2.6} /></button>
-            </div>
-            <div className="-mx-1 mt-2 flex justify-center gap-1.5">
-              {['¼', '½', '1', '1½', '2', '3'].map((c) => <button key={c} onClick={() => { haptic(); applyCount(c); }} className={cx('chip !h-8 !px-3 text-[13px]', Math.abs(qty - parseQty(c)) < 0.001 && count !== '' && 'chip-on')}>{c}</button>)}
-            </div>
-            {portion !== ownPortion && !portion.verified && <p className="mt-3 text-center text-[13px] font-medium text-warn">About {fmt(portion.grams)} g each (estimate)</p>}
-            {(sizing || portion === ownPortion) && <label className="mx-auto mt-3 flex w-fit items-center gap-2 text-[13px] text-silver">My size<input inputMode="decimal" value={ownSize} onChange={(e) => { const v = e.target.value.replace(/[^\d.,]/g, ''); setOwnSize(v); const n2 = Number(v.replace(',', '.')); if (n2 > 0) { setPortionIdx(-1); setGrams(toUnit((qty || 1) * n2, unit)); } else setPortionIdx(0); }} className="field !h-9 !w-20 !px-2 text-center" aria-label="Your serving size in grams" placeholder="g" />g each</label>}
-          </>
-        ) : !byCount && (<>
-        <div className="flex items-center gap-3">
-          <button onClick={() => bump(-5)} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-raised" aria-label="Less"><Minus size={20} strokeWidth={2.6} /></button>
-          <label className="flex flex-1 items-baseline justify-center">
-            <input
-              id="grams"
-              ref={inputRef}
-              inputMode="decimal"
-              value={grams}
-              onChange={(e) => { const v = e.target.value.replace(/[^\d.,]/g, ''); if ((Number(v.replace(',', '.')) || 0) * gPer(unit) <= MAX_GRAMS) setGrams(v); else toast('That’s more than 10 kg. Check the amount.'); }}
-              onFocus={(e) => e.target.select()}
-              placeholder="0"
-              autoFocus={!entry}
-              aria-label={`Amount in ${UNIT_NAME[unit]}`}
-              className="num min-w-0 bg-transparent text-center text-[56px] font-extrabold leading-none outline-none"
-              style={{ width: `${Math.max(2, grams.length) + 0.5}ch` }}
-            />
-            <span className="text-2xl font-semibold text-silver">{unit}</span>
-          </label>
-          <button onClick={() => bump(5)} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-raised" aria-label="More"><Plus size={20} strokeWidth={2.6} /></button>
-        </div>
-        {!entry && food.source !== 'recipe' && <p className="mt-3 text-center text-[13px] text-silver">{[!prepSwitch && weighHint && `${weighHint}.`, weighGuide(food.name)].filter(Boolean).join(' ')}</p>}
-        {unit !== 'g' && g > 0 && <p className="num mt-2 text-center text-[13px] text-silver">= {fmt(g)} g{unit === 'ml' || unit === 'L' ? ` (1 ml ≈ ${DENSITY_NOW} g)` : ''}</p>}
-        <div className="-mx-1 mt-3 flex justify-center gap-1.5">
-          {(unit === 'oz' ? [1, 3, 4, 6] : unit === 'ml' ? [100, 250, 330, 500] : unit === 'L' ? [0.5, 1, 1.5, 2] : unit === 'kg' ? [0.25, 0.5, 1] : unit === 'lb' ? [0.25, 0.5, 1] : [50, 100, 150, 200]).map((v) => (
-            <button key={v} onClick={() => { haptic(); setGrams(String(v)); }} className={cx('chip !h-8 !px-3 text-[13px]', grams === String(v) && 'chip-on')}>{v} {unit}</button>
-          ))}
-        </div>
-        </>)}
+        </>} />
+        {!entry && unit.kind === 'weight' && food.source !== 'recipe' && <p className="mt-2 text-center text-[13px] text-silver">{[!prepSwitch && weighHint && `${weighHint}.`, weighGuide(food.name)].filter(Boolean).join(' ')}</p>}
         {/* Shortcuts that work whichever unit you picked. */}
         <div className="-mx-5 mt-4 flex justify-center gap-2 overflow-x-auto px-5 no-scrollbar empty:hidden">
           {!!preset?.aiEstimate && !entry && (
-            <button onClick={() => { haptic(); setByCount(false); setUnitState('g'); setGrams(String(preset.aiEstimate)); }} className="chip shrink-0 border border-dashed border-accent !bg-accent/10 !text-accent" title="A rough guess from your photo — weigh for accuracy">
+            <button onClick={() => { haptic(); setUnit(units[0]); setAmount(inUnit(preset.aiEstimate!, units[0])); }} className="chip shrink-0 border border-dashed border-accent !bg-accent/10 !text-accent" title="A rough guess from your photo — weigh for accuracy">
               AI estimate ~{preset.aiEstimate}g
             </button>
           )}
-          <SayAmount food={food} onGrams={(v) => { setByCount(false); setG(v); }} />
-          {byCount && portion && portion !== ownPortion && !sizing && <button onClick={() => { haptic(); setSizing(true); }} className="chip shrink-0">My size</button>}
-          {!!usual && (
-            <button onClick={() => { haptic(); setByCount(false); setG(usual); }} className={cx('chip shrink-0', !byCount && Math.round(g) === Math.round(usual) && 'chip-on')} title="The amount you logged last time">
-              Last time {fmt(usual)}g
-            </button>
+          <SayAmount food={food} onGrams={setG} />
+          {!!usual && Math.abs(g - usual) > 1 && (
+            <button onClick={() => { haptic(); setG(usual); }} className="chip shrink-0" title="The amount you logged last time">Last time {fmt(usual)} g</button>
           )}
         </div>
       </div>
@@ -466,18 +374,13 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           </button>
         </div>
       )}
+      {!entry && <DiaryOrPlan plan={isFuture} date={date} onChange={(p, d) => { setPlan(p); setDate(d); if (p) setTime(''); }} />}
       <div className="card divide-y divide-line overflow-hidden" data-testid="meal-picker">
         <MealPicker className="" value={meal} onChange={(m, t) => { setMeal(m); if (t) setTime(t); else if (!time) setTime(mealTime(m) ?? ''); }} options={mealChoices} />
       <label className="flex items-center justify-between gap-3 min-h-[52px] px-4 text-[15px]" data-testid="time-row">
         <span className="font-semibold">Time</span>
         <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="bg-transparent text-right font-semibold outline-none" aria-label="Time eaten" />
       </label>
-      {!entry && (
-        <label className="flex items-center justify-between gap-3 min-h-[52px] px-4 text-[15px]" data-testid="log-date">
-          <span className="font-semibold">Day {date > todayKey() && <span className="font-normal text-dim">(planned, counts once eaten)</span>}</span>
-          <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="bg-transparent text-right font-semibold outline-none" aria-label="Day to add this food" />
-        </label>
-      )}
       {entry && (
         <label className="flex items-center justify-between gap-3 min-h-[52px] px-4 text-[15px]">
           <span className="font-semibold">Day</span>
@@ -579,13 +482,10 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
       )}
         {/* Already have this food and want to add something to it (oats + banana + honey). */}
         {!entry && (
-          <Link to={food.source === 'recipe' && standardRecipe(food.sourceNote) ? `/recipe?from=${encodeURIComponent(food.id)}` : `/recipe?with=${encodeURIComponent(food.id)}&g=${Math.round(g) || 100}${byCount && portion && portion !== ownPortion && count ? `&u=${encodeURIComponent(portion.label)}&n=${encodeURIComponent(count)}` : ''}`} onClick={onClose} className="mx-auto mt-4 flex w-fit items-center gap-1.5 rounded-full bg-raised px-4 py-2 text-[14px] font-semibold">
+          <Link to={food.source === 'recipe' && standardRecipe(food.sourceNote) ? `/recipe?from=${encodeURIComponent(food.id)}` : `/recipe?with=${encodeURIComponent(food.id)}&g=${Math.round(g) || 100}${unit.kind === 'household' && amount ? `&u=${encodeURIComponent(unit.key)}&n=${encodeURIComponent(amount)}` : ''}`} onClick={onClose} className="mx-auto mt-4 flex w-fit items-center gap-1.5 rounded-full bg-raised px-4 py-2 text-[14px] font-semibold">
             <Plus size={16} strokeWidth={2.6} /> Add something to it
           </Link>
         )}
-      {!entry && g > 0 && !isFuture && (
-        <button onClick={planForLater} className="w-full text-center text-[14px] font-semibold text-silver">Plan for later — don’t count it yet</button>
-      )}
         {history.last && (
           <p className="mt-3 text-center text-[13px] text-silver" data-testid="food-history">
             {history.times > 0 ? `You’ve had this ${history.times === 1 ? 'once' : `${history.times} times`} in the last 30 days · ` : ''}last on {relativeDay(history.last)}
@@ -680,14 +580,14 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         )}
         {entry && (
           <button
-            onClick={() => { if (tappedTwice(`again:${entry.id}`)) return; haptic(); addEntry({ date: todayKey(), meal: entry.meal, food, grams: round1(g > 0 ? g : entry.grams) }); toast(`Logged again to ${MEALS.find((m) => m.value === entry.meal)?.label ?? 'the same meal'} today`); onClose(); }}
+            onClick={() => { if (tappedTwice(`again:${entry.id}`)) return; haptic(); addEntry({ date: todayKey(), meal: entry.meal, food, grams: round1(g > 0 ? g : entry.grams), measure }); toast(`Logged again to ${MEALS.find((m) => m.value === entry.meal)?.label ?? 'the same meal'} today`); onClose(); }}
             className="btn-ghost !px-4 text-sm"
           >
             <Copy size={18} /> Log again
           </button>
         )}
         <button onClick={save} disabled={g <= 0 || busy} className={cx('btn-primary flex-1', planAnyway && '!bg-danger !text-white')} data-testid="sheet-save">
-          {planAnyway && !entry && isFuture ? `Plan anyway · contains ${avoidHits[0].toLowerCase()}` : entry ? (entry.planned ? (isFuture ? 'Save plan' : 'Mark as eaten') : 'Save changes') : isFuture ? (g > 0 ? `Plan for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}` : 'Enter the weight first') : g > 0 ? !meal || meal === NO_MEAL ? 'Add to food' : `Add to Diary · ${MEALS.find((m) => m.value === meal)?.label ?? 'meal'}` : 'Enter the weight first'}
+          {planAnyway && !entry && isFuture ? `Plan anyway · contains ${avoidHits[0].toLowerCase()}` : entry ? (entry.planned ? (isFuture ? 'Save plan' : 'Mark as eaten') : 'Save changes') : isFuture ? (g > 0 ? `Add to Meal Plan · ${planDay(date)}` : 'Enter the amount first') : g > 0 ? !meal || meal === NO_MEAL ? 'Add to Diary' : `Add to Diary · ${MEALS.find((m) => m.value === meal)?.label ?? 'meal'}` : 'Enter the weight first'}
         </button>
       </div>
     </div>

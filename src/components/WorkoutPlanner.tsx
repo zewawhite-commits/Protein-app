@@ -5,7 +5,7 @@ import { useStore } from '@/store/useStore';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import { addDays, formatDay, todayKey } from '@/lib/dates';
-import { missed, nextFreeDay, weeklyDates, type ScheduledWorkout } from '@/lib/schedule';
+import { isOpen, isWorkout, missed, nextFreeDay, weeklyDates, type ScheduledWorkout } from '@/lib/schedule';
 import type { Routine } from '@/lib/exercise';
 import { cardioSeries, chartable, muscleWeeks, strengthSeries, weeklyCount } from '@/lib/workoutStats';
 
@@ -23,7 +23,7 @@ export function WorkoutPlanner({ onStartRoutine }: { onStartRoutine: (r: Routine
   const remove = useStore((s) => s.removeScheduledWorkout);
   const [adding, setAdding] = useState(false);
   const today = todayKey();
-  const upcoming = list.filter((w) => !w.doneLogId && w.date >= today && w.date <= addDays(today, 7)).sort((a, b) => a.date.localeCompare(b.date));
+  const upcoming = list.filter((w) => isWorkout(w) && isOpen(w) && w.date >= today && w.date <= addDays(today, 7)).sort((a, b) => a.date.localeCompare(b.date));
   const late = missed(list, today);
   const lastMissed = late[late.length - 1];
   const open = (w: ScheduledWorkout) => {
@@ -31,6 +31,7 @@ export function WorkoutPlanner({ onStartRoutine }: { onStartRoutine: (r: Routine
     const r = w.routineId ? routines.find((x) => x.id === w.routineId) : undefined;
     if (r) onStartRoutine(r);
     else if (w.workoutId) nav(`/train?lib=${w.workoutId}`);
+    else if (w.exercises?.length) nav(`/workout?planned=${w.id}`);
     else nav('/train');
   };
   return (

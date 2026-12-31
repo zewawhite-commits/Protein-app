@@ -18,7 +18,7 @@ import { closeMatch, isProductName, tooShort, useMoreFoods, type MoreFoods } fro
 import { foodKind, KIND_NAME, type FoodKind } from '@/lib/foodKind';
 import { BrandPicks, CategoryCards, DishPicks, SimpleFoods } from '@/components/FoodCategories';
 import { plateParts } from '@/lib/plate';
-import { TIER_TITLE, searchInOrder, searchSections, type OrderedRow, type Tier } from '@/lib/searchOrder';
+import { TIER_TITLE, asTyped, plainFood, searchInOrder, searchSections, type OrderedRow, type Tier } from '@/lib/searchOrder';
 import { deletePhoto } from '@/lib/photos';
 import { dietLabel, fitsDiet, plantLevel } from '@/lib/goals';
 import { addDays, relativeDay, todayKey } from '@/lib/dates';
@@ -92,6 +92,7 @@ export default function AddFood() {
   const saved = useStore((s) => s.savedMeals);
   const savedHits = useMemo(() => { const ws = dq.toLowerCase().split(/\s+/).filter((w) => w.length > 1); return searching && ws.length ? saved.filter((m) => ws.every((w) => m.name.toLowerCase().split(/[^\p{L}\d]+/u).some((x) => x.startsWith(w)))).slice(0, 3) : []; }, [dq, searching, saved]);
   const sections = useMemo(() => (db && searching ? searchSections(sq, { custom }) : null), [db, all, sq, searching, custom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const plain = useMemo(() => (db && searching && !sections ? plainFood(sq) : undefined), [db, all, sq, searching, sections]); // eslint-disable-line react-hooks/exhaustive-deps
   // A particular food or dish: foods you've starred or logged before come first among the matches (never a food that doesn't match the words).
   const results = useMemo(() => {
     if (!db || !searching) return [];
@@ -101,11 +102,10 @@ export default function AddFood() {
     const terms = sq.toLowerCase().split(/[^a-z0-9\u00c0-\u024f]+/).filter((t) => t.length > 1);
     const words = (n: string) => n.toLowerCase().split(/[^a-z0-9\u00c0-\u024f]+/);
     const mine = [...new Set([...favIds, ...recentIds])].map((id) => lookup(id)).filter((f): f is Food => !!f && terms.length > 0 && terms.every((t) => words(f.name).some((w) => w.startsWith(t))));
-    const ids = new Set(mine.map((f) => f.id));
     // The exact dish stays first; your own versions of it follow.
-    const exact = r[0] && r[0].name.toLowerCase() === sq.trim().toLowerCase() && !ids.has(r[0].id) ? [r[0]] : [];
-    return [...exact, ...mine, ...r.filter((f) => !ids.has(f.id) && f !== exact[0])];
-  }, [db, all, sq, searching, sections, custom, favIds, recentIds, lookup, filters, kind]); // eslint-disable-line react-hooks/exhaustive-deps
+    const typed = plain ?? (r[0] && r[0].name.toLowerCase() === sq.trim().toLowerCase() ? r[0] : undefined);
+    return [...new Map([...(typed ? [typed] : []), ...mine, ...r].map((f) => [f.id, f])).values()];
+  }, [db, all, sq, searching, sections, custom, favIds, recentIds, lookup, filters, kind, plain]); // eslint-disable-line react-hooks/exhaustive-deps
   const browse = useMemo(() => {
     const ids = tab === 'recent' ? recentIds : tab === 'favs' ? favIds : [];
     const list =
@@ -134,7 +134,7 @@ export default function AddFood() {
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   // Opened from the Week Plan: go back to the same day and meal there.
   const fromPlanner = params.get('from') === 'planner';
-  const back = () => nav(params.get('from') === 'diary' ? `/history?date=${date}` : fromPlanner ? `/coach?${new URLSearchParams({ view: 'plan', sub: 'week', day: date, slot: params.get('meal') ?? '' })}` : date === todayKey() ? '/' : `/?date=${date}`, fromPlanner || params.get('from') === 'diary' ? { replace: true } : undefined);
+  const back = () => nav(params.get('from') === 'week' ? `/history?view=week&date=${date}` : params.get('from') === 'diary' ? `/history?date=${date}` : fromPlanner ? `/coach?${new URLSearchParams({ view: 'plan', sub: 'week', day: date, slot: params.get('meal') ?? '' })}` : date === todayKey() ? '/' : `/?date=${date}`, fromPlanner || params.get('from') === 'diary' ? { replace: true } : undefined);
   const scanUrl = `/barcode${date !== todayKey() ? `?date=${date}` : ''}`;
   const look = (v: string) => { setQ(v); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   // Foods beyond the phone's own, less anything already listed, the wrong category, or on the avoid list.
@@ -277,7 +277,7 @@ export default function AddFood() {
         <div className="card p-2">
           {groups.map((g) => (
             <div key={g.food.id}>
-              <FoodRow food={g.food} onClick={() => (!searching && (tab === 'myfoods' || tab === 'custom') && g.food.source === 'custom' ? nav(`/my/${encodeURIComponent(g.food.id)}`) : setSelected(g.food))} />
+              <FoodRow food={g.food} label={searching && plain?.id === g.food.id ? asTyped(sq.trim()) : undefined} onClick={() => (!searching && (tab === 'myfoods' || tab === 'custom') && g.food.source === 'custom' ? nav(`/my/${encodeURIComponent(g.food.id)}`) : setSelected(g.food))} />
               {g.others.length > 0 && (
                 <button onClick={() => setOpenGroup((o) => (o === g.food.id ? null : g.food.id))} className={cx('mb-1 ml-[86px] mr-3 block text-left text-[13px] font-semibold', g.conflict ? 'text-warn' : 'text-silver')}>
                   {openGroup === g.food.id ? 'Hide' : 'See'} {g.others.length} similar entr{g.others.length > 1 ? 'ies' : 'y'}{g.conflict ? ` · calories differ (${Math.round(Math.min(...[g.food, ...g.others].map((x) => x.per100.kcal ?? 0)))}–${Math.round(Math.max(...[g.food, ...g.others].map((x) => x.per100.kcal ?? 0)))} per 100 g) — compare before choosing` : ' · values agree'}

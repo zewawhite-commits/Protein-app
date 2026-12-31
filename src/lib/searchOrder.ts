@@ -12,6 +12,7 @@ import { matchIsConfident, searchFoods, searchPool, type SearchOptions, plainRec
 import { dishPlace, parseNote, type Region } from './recipeIndex';
 import { groupOf, varietiesFor } from './varieties';
 import { SIMPLE_GROUPS } from './foodKind';
+import { TYPES } from './foodTypes';
 import type { Food } from './types';
 
 export type Tier = 'basic' | 'varieties' | 'dishes' | 'world' | 'more';
@@ -32,89 +33,89 @@ const TABLE_NAME: Record<string, string> = {
 };
 const G: Record<string, Group> = {
   rice: {
-    basic: ['Rice (plain, cooked)=Rice, white, cooked, no added fat'],
-    varieties: ['White rice=Rice, white, long-grain, regular, enriched, cooked', 'Coconut rice', 'Jasmine rice~Rice, white, long-grain, regular, enriched, cooked', 'Basmati rice=Rice, white, basmati, boiled in unsalted water', 'Brown rice=Rice, brown, cooked, no added fat', 'Brown basmati rice=Rice, brown, basmati, boiled in unsalted water', 'Parboiled rice=Rice, white, long-grain, parboiled, enriched, cooked', 'Sticky rice=Rice, white, cooked, glutinous', 'Wild rice=Wild rice, cooked', 'Short-grain rice=Rice, white, short-grain, enriched, cooked'],
+    basic: ['Rice=Rice, white, cooked, no added fat'],
+    varieties: ['Jasmine rice~Rice, white, long-grain, regular, enriched, cooked', 'Basmati rice=Rice, white, basmati, boiled in unsalted water', 'White rice, long-grain=Rice, white, long-grain, regular, enriched, cooked', 'Brown rice=Rice, brown, cooked, no added fat', 'Brown basmati rice=Rice, brown, basmati, boiled in unsalted water', 'Parboiled rice=Rice, white, long-grain, parboiled, enriched, cooked', 'Sticky rice=Rice, white, cooked, glutinous', 'Wild rice=Wild rice, cooked', 'Short-grain rice=Rice, white, short-grain, enriched, cooked', 'Coconut rice'],
     dishes: ['Egg fried rice', 'Vegetable fried rice', 'Chicken fried rice', 'Jollof rice', 'Rice and beans', 'Rice and stew with chicken', 'Rice with fried egg', 'Rice pudding'],
     world: ['Nigerian fried rice', 'Jollof rice, Ghanaian style', 'Egg fried rice with shrimp, Yangzhou', 'Nasi goreng', 'Japanese fried rice', 'Chicken biryani', 'Paella valenciana', 'Waakye', 'Rice and peas', 'Sierra Leone jollof rice', 'Thai fried rice with prawn', 'Kimchi fried rice', 'Risotto alla milanese', 'Arroz con pollo', 'Kabsa', 'Kacchi biryani', 'Pilau', 'Bibimbap'],
     main: /^rice\b/i,
   },
   chicken: {
-    basic: ['Chicken (plain, cooked)=Chicken, broilers or fryers, meat only, cooked, roasted'],
+    basic: ['Chicken=Chicken, broilers or fryers, meat only, cooked, roasted'],
     varieties: ['Chicken breast=Chicken, broilers or fryers, breast, meat only, cooked, roasted', 'Chicken thigh=Chicken, broilers or fryers, thigh, meat only, cooked, roasted', 'Chicken drumstick=Chicken, drumsticks, roasted, meat only', 'Chicken wings=Chicken, broilers or fryers, wing, meat and skin, cooked, roasted', 'Chicken leg', 'Minced chicken=Chicken, ground, crumbles, cooked, pan-browned', 'Chicken liver', 'Chicken gizzard'],
     dishes: ['Fried chicken=Chicken drumstick, fried, coated, skin / coating eaten, from raw', 'Grilled chicken=Chicken fillet, grilled', 'Chicken curry', 'Chicken soup', 'Chicken salad', 'Chicken nuggets', 'Chicken shawarma wrap'],
     world: ['Jerk chicken', 'Yassa chicken', 'Chicken tikka masala', 'Doro wat', 'Korean fried chicken', 'Chicken tagine', 'Butter chicken with naan', 'Kung pao chicken', 'Chicken katsu', 'Peri-peri chicken', 'Pollo a la brasa with fries', 'Moambe chicken', 'Chicken adobo', 'Coq au vin', 'Suya chicken'],
     main: /^chicken\b/i,
   },
   bread: {
-    basic: ['Bread (plain, white)=Bread, white'],
+    basic: ['Bread=Bread, white'],
     varieties: ['Brown bread=Bread, brown, average', 'Wholemeal bread=Bread, wholemeal, average', 'Sourdough=Bread, french or vienna (includes sourdough)', 'Agege bread with butter', 'Naan=Bread, naan', 'Chapati=Chapatis, made without fat', 'Baguette', 'Rye bread=Bread, rye', 'Pita bread=Bread, pita', 'Bagel=Bagel', 'Bread roll=Roll, white, soft', 'Gluten-free bread=Bread, gluten free'],
     dishes: ['Toast=Bread, white, toasted', 'Eggs on toast', 'Beans on toast', 'French toast', 'Cheesy garlic bread', 'Bread and butter pudding'],
     world: ['Tea bread with egg', 'Injera', 'Irish soda bread', 'Hardo bread toast', 'Msemen', 'Kesra with olive oil', 'Focaccia', 'Bread omelette', 'Arepa with cheese', 'Pão de queijo', 'Kaya toast with eggs', 'Bread and egg, Nigerian'],
   },
   beans: {
-    basic: ['Beans (plain, cooked)=Beans, NFS'],
+    basic: ['Beans=Beans, NFS'],
     varieties: ['Black-eyed beans=Blackeyed peas, from dried', 'Kidney beans=Beans, kidney, red, mature seeds, cooked, boiled, without salt', 'Black beans=Beans, black, mature seeds, cooked, boiled, without salt', 'White beans=Beans, white, mature seeds, cooked, boiled, without salt', 'Pinto beans=Beans, pinto, mature seeds, cooked, boiled, without salt', 'Baked beans', 'Green beans=Beans, snap, green, cooked, boiled, drained, without salt', 'Broad beans=Beans, broad, whole, boiled in unsalted water', 'Chickpeas', 'Lentils'],
     dishes: ['Beans on toast', 'Rice and beans', 'Bean stew', 'Beans and fried plantain', 'Bean chili', 'Bean salad', 'Bean and cheese burrito'],
     world: ['Red red', 'Feijoada', 'Githeri', 'Chapati and beans', 'Ful medames', 'Rajma', 'Fasolada', 'Red beans and rice', 'Koki beans with plantain', 'Boston baked beans', 'Refried beans', 'Pasta e fagioli', 'Beans porridge', 'Ewa agoyin', 'Moi moi', 'Akara'],
     main: /^(beans|cowpeas)\b/i,
   },
   yam: {
-    basic: ['Yam (boiled)=Yam, cooked, boiled, drained, or baked, without salt'],
+    basic: ['Yam=Yam, cooked, boiled, drained, or baked, without salt'],
     varieties: ['Poundo yam', 'Water yam=Water yam, tuber, boiled* (without salt), drained', 'Baked yam=Yam, baked', 'Steamed yam=Yam, steamed', 'Pounded yam'],
     dishes: ['Fried yam', 'Yam and egg sauce', 'Fried yam, plantain and egg', 'Yam porridge', 'Pounded yam and egusi soup'],
     world: ['Yam balls', 'Shito with fried yam', 'Nkontomire stew with yam', 'Candied yams', 'Kanak yam with coconut', 'Pohnpei yam with coconut', 'Lu pulu with yam', 'Yam pottage with fish'],
     main: /^yam\b/i,
   },
   plantain: {
-    basic: ['Plantain (boiled)=Plantain, boiled in unsalted water, flesh only'],
+    basic: ['Plantain=Plantain, boiled in unsalted water, flesh only'],
     varieties: ['Fried plantain=Plantain, ripe, fried in rapeseed oil', 'Roasted plantain', 'Ripe plantain, raw=Plantains, yellow, raw', 'Unripe plantain, raw=Plantains, green, raw', 'Plantain chips', 'Plantain swallow'],
     dishes: ['Beans and fried plantain', 'Fried plantain and eggs', 'Plantain and egg', 'Rice, beans and plantain'],
     world: ['Kelewele', 'Red red with plantain', 'Mofongo', 'Tostones', 'Aloco with egg', 'Plantain porridge', 'Pikliz with fried plantain', 'Matoke', 'Roasted plantain with peanuts', 'Plantain mosa', 'Mangú'],
     main: /^plantain/i,
   },
   egg: {
-    basic: ['Egg (boiled)=Egg, whole, cooked, hard-boiled'],
+    basic: ['Egg=Egg, whole, cooked, hard-boiled'],
     varieties: ['Fried egg=Egg, whole, cooked, fried', 'Scrambled egg=Egg, whole, cooked, scrambled', 'Poached egg=Egg, whole, cooked, poached', 'Omelette=Egg, whole, cooked, omelet', 'Egg white=Eggs, chicken, white, boiled', 'Egg yolk=Eggs, chicken, yolk, boiled', 'Egg, raw=Egg, whole, raw, fresh', 'Duck egg=Egg, duck, whole, fresh, raw', 'Quail egg=Egg, quail, whole, fresh, raw'],
     dishes: ['Eggs on toast', 'Bacon and eggs', 'Egg salad', 'Egg sandwich', 'Egg fried rice', 'Yam and egg sauce'],
     world: ['Shakshuka', 'Menemen', 'Egg curry', 'Tortilla española', 'Eggs Benedict', 'Huevos rancheros', 'Tomato and egg stir-fry', 'Aloco with egg', 'Scotch egg', 'Tamagoyaki', 'Frittata', 'Rolex', 'Egg hoppers'],
   },
   fish: {
-    basic: ['Fish (plain, cooked)=Fish, NFS'],
+    basic: ['Fish=Fish, NFS'],
     varieties: ['Salmon=Fish, salmon, grilled', 'Tilapia=Tilapia, fillet, steamed* (without salt)', 'Catfish', 'Mackerel=Mackerel, flesh only, grilled', 'Tuna=Fish, tuna, NFS', 'Cod=Cod, flesh only, baked', 'Sardines=Fish, sardines, canned', 'Croaker=Fish, croaker', 'Hake=Hake, flesh only, grilled', 'Trout=Fish, trout, grilled', 'Smoked fish=Fish, smoked', 'Stockfish=Cod, dried, salted, boiled'],
     dishes: ['Fried fish=Fish, cod, fried', 'Grilled fish=Fish, cod, grilled', 'Fish curry', 'Fish soup', 'Fish pie', 'Fish cakes=Fishcakes, white fish, coated in breadcrumbs, baked', 'Fish fingers=Fish fingers, cod, grilled/baked'],
     world: ['Fish and chips', 'Banku and tilapia', 'Kenkey with fried fish and shito', 'Thieboudienne', 'Escovitch fish', 'Ceviche', 'Fish amok', 'Kerala fish curry', 'Fisherman soup', 'Attiéké with grilled fish', 'Fish tacos', 'Moqueca', 'Cou-cou and flying fish', 'Chambo with nsima and greens', 'Fijian fish curry', 'Bouillabaisse'],
     main: /^fish\b/i,
   },
   pasta: {
-    basic: ['Pasta (plain, cooked)=Pasta, cooked'],
+    basic: ['Pasta=Pasta, cooked'],
     varieties: ['Spaghetti=Pasta, white, spaghetti, dried, boiled in unsalted water', 'Macaroni', 'Penne~Pasta, cooked', 'Wholewheat pasta=Pasta, whole grain, cooked', 'Vegetable pasta=Pasta, vegetable, cooked', 'Fresh pasta=Pasta, fresh-refrigerated, plain, cooked', 'Egg pasta=Pasta, homemade, made with egg, cooked', 'Gluten-free pasta=Pasta, gluten free'],
     dishes: ['Spaghetti bolognese', 'Mac and cheese', 'Pasta with tomato sauce', 'Lasagne', 'Chicken pasta', 'Tuna pasta', 'Pasta salad', 'Creamy chicken pasta'],
     world: ['Spaghetti carbonara', 'Pasta al pesto', 'Pasta aglio e olio', 'Pastitsio', 'Koshari', 'Pasta e fagioli', 'Pancit', 'Käsespätzle', 'Pasta alla norma', 'Jollof spaghetti=Jollof spaghetti (Burkina Faso)*: spaghetti in vegetable sauce'],
     main: /^(pasta|spaghetti|macaroni)\b/i,
   },
   noodles: {
-    basic: ['Noodles (plain, cooked)=Noodles, cooked'],
+    basic: ['Noodles=Noodles, cooked'],
     varieties: ["Instant noodles=Instant noodles (Indomie), made from wheat flour, previously fried and dried, without flavouring, boiled and drained*", 'Egg noodles=Noodles, egg, enriched, cooked', 'Rice noodles=Rice noodles, cooked', 'Udon noodles', 'Soba noodles=Noodles, japanese, soba, cooked', 'Wholegrain noodles=Noodles, whole grain, cooked', 'Glass noodles=Noodles, chinese, cellophane or long rice (mung beans), dehydrated'],
     dishes: ['Chicken noodle soup', 'Vegetable stir fry with noodles', 'Chow mein=Noodles, chow mein', 'Noodle salad', 'Buttered noodles'],
     world: ['Pad thai=Pad Thai, NFS', 'Ramen=Ramen bowl, NFS', 'Pho ga', 'Japchae', 'Pancit', 'Mie goreng', 'Dan dan noodles', 'Laksa', 'Hakka noodles', 'Lagman', 'Boat noodles', 'Lanzhou beef noodle soup', 'Mauritian fried noodles'],
     main: /^(noodles|rice noodles)\b/i,
   },
   potato: {
-    basic: ['Potato (boiled)=Potato, boiled, from fresh, peel not eaten, no added fat'],
+    basic: ['Potato=Potato, boiled, from fresh, peel not eaten, no added fat'],
     varieties: ['Baked potato=Potato, baked, NFS', 'Mashed potato=Potato, mashed, NFS', 'Roast potatoes', 'Chips and fries=Potato, french fries, NFS', 'Hash browns=Potato, hash brown, NFS', 'Sweet potato=Sweet potato, cooked, baked in skin, flesh, without salt', 'Potato, raw=Potatoes, flesh and skin, raw'],
     dishes: ['Potato salad', 'Potato wedges', 'Loaded baked potato', 'Leek and potato soup', 'Potato croquettes', 'Jacket potato with beans and cheese', 'Mashed potatoes with sausages'],
     world: ['Aloo gobi', 'Potato pierogi', 'Rösti', 'Gnocchi=Gnocchi, potato', 'Poutine', 'Patatas bravas', 'Papa a la huancaína', 'German potato salad', 'Irio', 'Llapingachos', 'Tortilla española', 'Batata harra', 'Gratin dauphinois'],
     main: /^potato/i,
   },
   beef: {
-    basic: ['Beef (plain, cooked)=Beef, NFS'],
+    basic: ['Beef=Beef, NFS'],
     varieties: ['Beef steak=Beef, steak, NFS', 'Minced beef=Beef, mince, stewed', 'Roast beef=Beef, roast', 'Corned beef=Beef, corned beef, canned', 'Beef ribs=Beef, shortribs', 'Beef liver', 'Tripe'],
     dishes: ['Beef stew with potatoes', 'Beef burger=Hamburger, NFS', 'Beef curry', 'Cottage pie', 'Beef stir-fry', 'Chili con carne=Chilli con carne, homemade'],
     world: ['Bulgogi', 'Beef rendang', 'Beef bourguignon', 'Bobotie', 'Lomo saltado', 'Beef stroganoff', 'Ropa vieja', 'Beef pho', 'Goulash', 'Nyama choma', 'Kitfo', 'Carne asada plate', 'Beef tagine', 'Sauerbraten', 'Suya'],
     main: /^beef\b/i,
   },
   milk: {
-    basic: ['Milk (whole)=Milk, whole'],
+    basic: ['Milk=Milk, whole'],
     varieties: ['Semi-skimmed milk=Milk, reduced fat (2%)', 'Low-fat milk=Milk, low fat (1%)', 'Skimmed milk=Milk, fat free (skim)', 'Lactose-free milk=Milk, lactose free, whole', 'Evaporated milk=Milk, evaporated, whole', 'Condensed milk=Milk, condensed, sweetened', 'Powdered milk=Milk, dry, not reconstituted', 'Goat milk=Goat milk', 'Soy milk=Soy milk, unsweetened', 'Almond milk', 'Oat milk=Oat milk', 'Coconut milk=Coconut milk'],
     dishes: ['Milkshake', 'Hot chocolate', 'Rice pudding', 'Cornflakes with milk', 'Tea with milk and sugar'],
     world: ['Masala chai', 'Kheer', 'Tres leches cake', 'Horchata', 'Dulce de leche', 'Arroz con leche', 'Thai iced tea', 'Melktert'],
@@ -213,8 +214,9 @@ export function searchSections(query: string, opts: SearchOptions = {}): Ordered
   const found = searchFoods(q, { ...opts, limit: 400 });
   // An ingredient without its own list ("spinach", "okra"): one word the food tables use as a food's main name.
   const w = stem(group ?? q);
-  const isWord = !group && !q.includes(' ') && !alias.has(q) && found.some((f) => f.source !== 'recipe' && new RegExp(`^${w.replace(/[^a-z]/g, '.')}(e?s)?(,|$)`, 'i').test(f.name) && !MIXED.test(f.category));
-  if (!group && !isWord) return null;
+  const kinds = Object.hasOwn(TYPES, w) ? TYPES[w] : undefined;
+  const isWord = !group && !kinds && !q.includes(' ') && !alias.has(q) && found.some((f) => f.source !== 'recipe' && new RegExp(`^${w.replace(/[^a-z]/g, '.')}(e?s)?(,|$)`, 'i').test(f.name) && !MIXED.test(f.category));
+  if (!group && !isWord && !kinds) return null;
 
   const g = group ? G[group] : undefined;
   const rows: Record<Tier, OrderedRow[]> = { basic: [], varieties: [], dishes: [], world: [], more: [] };
@@ -228,7 +230,8 @@ export function searchSections(query: string, opts: SearchOptions = {}): Ordered
     if (!r.near && (ids.has(r.food.id) || (!listed && !r.label && keys.has(k)))) return;
     // "Goat karahi with rice / with naan / with chapati" is one dish here; the other plates are under the extra entries.
     if (!listed && r.food.source === 'recipe' && bases.has(base(r.food))) return;
-    ids.add(r.food.id); keys.add(k);
+    // A closest record (jasmine rice) doesn't stop that record's own row (white rice) from showing.
+    if (!r.near) { ids.add(r.food.id); keys.add(k); }
     if (r.food.source === 'recipe') bases.add(base(r.food));
     rows[tier].push(r);
   };
@@ -236,9 +239,15 @@ export function searchSections(query: string, opts: SearchOptions = {}): Ordered
 
   if (g) {
     for (const t of ['basic', 'varieties', 'dishes', 'world'] as const) for (const e of g[t]) add(t, resolve(e), true);
+    if (rows.basic[0]) rows.basic[0].label = asTyped(q);
+  } else if (kinds) {
+    // The word exactly as typed, then its kinds under the names people use.
+    const plain = kinds.basic && exact.get(kinds.basic.toLowerCase());
+    if (plain) add('basic', { food: plain, label: asTyped(q) }, true);
+    for (const e of kinds.types) add('varieties', resolve(e), true);
   } else {
     const plain = group ? (BASIC[group] ? exact.get(BASIC[group].toLowerCase()) ?? resolve(BASIC[group])?.food : undefined) : everydayFood(q) ?? found.find((f) => f.source !== 'recipe');
-    if (plain) add('basic', { food: plain });
+    if (plain) add('basic', { food: plain, label: asTyped(q) });
     for (const o of group ? varietiesFor(q)!.options : []) { if (norm(o.label) === `${group} meat`) continue; const r = resolve(o.note ? o.q : o.label); if (r) { const row = o.note ? { ...r, label: o.label, near: o.note } : r; add(tierOf(row), row); } }
   }
 
@@ -252,13 +261,21 @@ export function searchSections(query: string, opts: SearchOptions = {}): Ordered
     if (ids.has(f.id)) continue;
     const table = f.source !== 'recipe' && f.source !== 'custom';
     // A type of the food by its table name ("Rice, red, cooked"), eaten form only; the rest are entries for looking up exact figures.
-    const type = !g && (isWord || (!!BASIC[group ?? ''] && !DISH_GROUPS.test(group ?? ''))) && table && f.state !== 'dry' && new RegExp(`^${w.replace(/[^a-z]/g, '.')}(e?s)?,`, 'i').test(f.name) && !keys.has(`t:${tableKey(f)}`) && rows.varieties.length < 8;
+    const type = !g && !kinds && (isWord || (!!BASIC[group ?? ''] && !DISH_GROUPS.test(group ?? ''))) && table && f.state !== 'dry' && new RegExp(`^${w.replace(/[^a-z]/g, '.')}(e?s)?,`, 'i').test(f.name) && !keys.has(`t:${tableKey(f)}`) && rows.varieties.length < 8;
     if (type) add('varieties', { food: f });
     else { ids.add(f.id); rows.more.push({ food: f }); }
   }
   // The person's own foods come first among the extra entries.
   rows.more.sort((a, b) => Number(b.food.source === 'custom') - Number(a.food.source === 'custom'));
   return (['basic', 'varieties', 'dishes', 'world', 'more'] as const).map((tier) => ({ tier, rows: rows[tier] })).filter((s) => s.rows.length);
+}
+
+/** "sweet potato" → "Sweet potato": the first result carries the name people searched for. */
+export const asTyped = (q: string) => q.charAt(0).toUpperCase() + q.slice(1);
+
+/** The plain food someone typed the name of ("almonds"), or nothing when it's a dish or a product. */
+export function plainFood(query: string): Food | undefined {
+  return everydayFood(query) ?? (searchSections(query) ? undefined : plainRecord(query));
 }
 
 /** One list in the same order. For a particular dish: that dish, its country versions, then everything else that matches. */

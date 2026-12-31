@@ -149,6 +149,8 @@ export interface LogEntry {
   skipped?: boolean;
   photoId?: string;
   note?: string;
+  /** How the amount was entered ("1½ medium bowls"). Grams are always what's counted. */
+  measure?: import('./units.js').EntryMeasure;
   /** Part of a plate built from several foods: the diary shows them as one meal. */
   plate?: PlateRef;
 }
@@ -323,6 +325,12 @@ export interface Settings {
   priorityNutrients?: HomeNutrient[];
   /** Parts of Home the person switched off (see lib/homeSections). */
   homeHidden?: string[];
+  /** What the weekly planner in the Diary shows (nothing set = meals, exercise, steps, water and sleep). */
+  weekCats?: WeekCat[];
+  /** What the person's own bowl, plate or serving of a food weighs: food id → unit → grams. */
+  myMeasures?: Record<string, Record<string, number>>;
+  /** The unit used last for each food, so it opens on that one. */
+  lastUnits?: Record<string, string>;
   /** Hours of sleep to aim for (default 8). */
   sleepGoalH?: number;
 }
@@ -349,6 +357,9 @@ export interface SavedPlan {
 
 /** A body-weight log entry (kg), one per day. */
 export interface WeightEntry { date: string; kg: number; note?: string }
+
+/** The parts of the weekly planner (see lib/weekPlan). */
+export type WeekCat = 'meals' | 'workout' | 'steps' | 'water' | 'sleep' | 'recovery' | 'supplement' | 'wellness' | 'body' | 'prep';
 
 /** A body measurement (always stored in cm). */
 export interface MeasurementEntry { id: string; date: string; site: string; cm: number; note?: string; createdAt: number }

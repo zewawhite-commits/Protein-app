@@ -108,7 +108,7 @@ export default function MyItem() {
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/95 px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur">
         <div className="mx-auto grid max-w-lg grid-cols-[1fr_auto] gap-2">
-          <button onClick={() => { haptic(); setLog({ plan: false }); }} className="btn-primary" data-testid="log-serving"><Plus size={18} /> {r ? 'Log a serving' : 'Add to food diary'}</button>
+          <button onClick={() => { haptic(); setLog({ plan: false }); }} className="btn-primary" data-testid="log-serving"><Plus size={18} /> {r ? 'Log a serving' : 'Add to Diary'}</button>
           <button onClick={() => { haptic(); setLog({ plan: true }); }} className="btn-ghost !px-4" data-testid="add-to-plan"><CalendarPlus size={18} /> Plan</button>
         </div>
       </div>

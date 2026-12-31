@@ -1,6 +1,6 @@
-import type { Food, Portion } from './types';
-import { typicalServing } from './typicalServing';
-import { groupOf, type FoodGroup } from './units';
+import type { Food, Portion } from './types.js';
+import { typicalServing } from './typicalServing.js';
+import { groupOf, type FoodGroup } from './units.js';
 
 /**
  * One normal serving of a food: what search results show, and what a recipe, a plate or the Coach starts from.

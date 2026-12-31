@@ -338,7 +338,7 @@ export default function Snap() {
       <MealDateSheet open={!!ask} onClose={() => setAsk(null)} title={ask?.title ?? ''} cta={ask?.cta ?? ''} meal={meal} date={ask?.future ? undefined : date} future={ask?.future} onConfirm={(m, d) => { const a = ask; if (tappedTwice('scan-ask')) return; setAsk(null); a?.run(m, d); }}>{ask?.future && <p className="mb-3 text-[14px] text-silver">Choose when you intend to eat it. It shows in the Diary under Planned and isn’t counted until you eat it.</p>}</MealDateSheet>
       <ScanHistorySheet open={historyOpen} onClose={() => setHistoryOpen(false)}
         onAdd={(r) => { setHistoryOpen(false); setAsk({ title: `Add ${r.dish}`, cta: 'Add to diary', run: (m, d) => { r.items.forEach((x) => addEntry({ date: d, meal: m, food: x.food, grams: x.grams, note: 'From a previous scan — portion estimated' })); mark({ kind: 'logged', date: d, at: Date.now() }, r.id); toast(`Added to ${MEAL_LABEL(m)} · ${relativeDay(d)}`); setAsk(null); } }); }}
-        onPlan={(r) => { setHistoryOpen(false); setAsk({ title: `Plan ${r.dish}`, cta: 'Add to Week Plan', future: true, run: (m, d) => { r.items.forEach((x) => addEntry({ date: d, meal: m, food: x.food, grams: x.grams, planned: true, note: 'Planned from a previous scan' })); mark({ kind: 'planned', date: d, at: Date.now() }, r.id); toast(`Planned for ${MEAL_LABEL(m)} · ${relativeDay(d)} — shows in the Diary under Planned`); setAsk(null); } }); }}
+        onPlan={(r) => { setHistoryOpen(false); setAsk({ title: `Plan ${r.dish}`, cta: 'Add to Meal Plan', future: true, run: (m, d) => { r.items.forEach((x) => addEntry({ date: d, meal: m, food: x.food, grams: x.grams, planned: true, note: 'Planned from a previous scan' })); mark({ kind: 'planned', date: d, at: Date.now() }, r.id); toast(`Planned for ${MEAL_LABEL(m)} · ${relativeDay(d)} — shows in the Diary under Planned`); setAsk(null); } }); }}
         onSave={(r) => { useStore.getState().saveMeal(r.dish, r.items.map((x) => ({ id: '', date, meal: 'snack', foodId: x.food.id, food: x.food, grams: x.grams, createdAt: Date.now() })) as never); mark({ kind: 'saved', at: Date.now() }, r.id); toast(`Saved “${r.dish}” to Saved meals`); }}
       />
     </>
@@ -424,7 +424,7 @@ export default function Snap() {
           toast(`Added to ${MEAL_LABEL(m)} · ${relativeDay(d)} — tap any food to set the real weight`);
           setAsk(null); nav(d === todayKey() ? '/' : `/?date=${d}`);
         } })}
-        onPlan={(rows, extras) => setAsk({ title: 'Plan this meal', cta: 'Add to Week Plan', future: true, run: (m, d) => {
+        onPlan={(rows, extras) => setAsk({ title: 'Plan this meal', cta: 'Add to Meal Plan', future: true, run: (m, d) => {
           [...rows, ...extras].forEach((r) => addEntry({ date: d, meal: m, food: r.food, grams: r.grams, planned: true, note: 'Planned from a scan' }));
           mark({ kind: 'planned', date: d, at: Date.now() });
           toast(`Planned for ${MEAL_LABEL(m)} · ${relativeDay(d)} — in the Diary under Planned, not counted until you eat it`);

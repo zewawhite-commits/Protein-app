@@ -92,7 +92,7 @@ export function EatMealSheet({ list, label, onClose }: { list: LogEntry[] | null
 }
 
 /** Meal Planner inside the Diary: what is planned for this day, kept apart from what was eaten until it is marked as eaten. */
-export function MealPlanner({ date, entries, order, onEdit }: { date: string; entries: LogEntry[]; order: { value: Meal; label: string }[]; onEdit: (e: LogEntry) => void }) {
+export function MealPlanner({ date, entries, order, onEdit, from = 'diary', bare }: { /** Where "Plan a meal" comes back to. */ from?: 'diary' | 'week'; /** The page already has the heading. */ bare?: boolean; date: string; entries: LogEntry[]; order: { value: Meal; label: string }[]; onEdit: (e: LogEntry) => void }) {
   const nav = useNavigate();
   const lookup = useFoodLookup();
   const today = todayKey();
@@ -105,7 +105,7 @@ export function MealPlanner({ date, entries, order, onEdit }: { date: string; en
   const done = entries.filter((e) => !e.planned && e.planGrams != null);
   const of = (m: Meal | null) => open.filter((e) => e.meal === m);
   const label = (m: Meal | null) => order.find((x) => x.value === m)?.label ?? 'Meal';
-  const swap = (m: Meal, plan: boolean) => { const l = of(m); startReplace(l.map((e) => e.id), plan || date <= today ? date : today, m); setMenu(null); nav(`/add?date=${plan || date <= today ? date : today}&meal=${m}${plan ? '&plan=1' : ''}&from=diary`); };
+  const swap = (m: Meal, plan: boolean) => { const l = of(m); startReplace(l.map((e) => e.id), plan || date <= today ? date : today, m); setMenu(null); nav(`/add?date=${plan || date <= today ? date : today}&meal=${m}${plan ? '&plan=1' : ''}&from=${from}`); };
   const remove = (l: LogEntry[], what: string) => {
     const { removeEntry } = useStore.getState();
     for (const e of l) removeEntry(e.id, { keepPhoto: true });
@@ -116,11 +116,11 @@ export function MealPlanner({ date, entries, order, onEdit }: { date: string; en
   const action = (Icon: typeof Check, text: string, run: () => void, id: string, danger?: boolean) => <button key={id} onClick={() => { haptic(); run(); }} className={cx('flex min-h-14 w-full items-center gap-3 text-left text-[16px] font-semibold', danger && 'text-danger')} data-testid={id}><Icon size={20} className={cx('shrink-0', !danger && 'text-accent')} /> {text}</button>;
   const m = menu;
   return (
-    <section className="mt-7" data-testid="day-planned">
-      <div className="mb-2 flex items-center gap-2 px-1">
-        <h2 className="text-[20px] font-extrabold tracking-tight">Meal Planner</h2>
+    <section className={bare ? '' : 'mt-5'} data-testid="day-planned">
+      <div className={cx('mb-2 flex items-center gap-2 px-1', bare && 'hidden')}>
+        <h2 className="text-[20px] font-extrabold tracking-tight">Planned meals</h2>
         {open.length > 0 && <span className="rounded-full bg-raised px-2.5 py-1 text-[13px] font-semibold text-silver" data-testid="planned-status">Not eaten</span>}
-        <Link to={`/add?date=${date}&plan=1&from=diary`} className="ml-auto flex h-11 items-center gap-1 text-[15px] font-semibold text-accent" data-testid="diary-plan-meal"><Plus size={18} /> Plan a meal</Link>
+        <Link to={`/add?date=${date}&plan=1&from=${from}`} className="ml-auto flex h-11 items-center gap-1 text-[15px] font-semibold text-accent" data-testid="diary-plan-meal"><Plus size={18} /> Plan a meal</Link>
       </div>
       {open.length > 0 && (
         <div className="card divide-y divide-line px-4">
@@ -144,7 +144,7 @@ export function MealPlanner({ date, entries, order, onEdit }: { date: string; en
           })}
         </div>
       )}
-      {!open.length && !skipped.length && <p className="px-1 text-[15px] text-silver">{done.length ? 'Everything planned has been eaten.' : 'Nothing planned.'}</p>}
+      {!bare && !open.length && !skipped.length && <p className="px-1 text-[15px] text-silver">{done.length ? 'Everything planned has been eaten.' : 'Nothing planned.'}</p>}
       {skipped.length > 0 && (
         <ul className="mt-2 px-1" data-testid="plan-skipped">
           {skipped.map((e) => <li key={e.id} className="flex min-h-11 items-center gap-2 text-[14px] text-silver"><XCircle size={16} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{title(e)} · skipped</span><button onClick={() => useStore.getState().updateEntry(e.id, { skipped: false })} className="h-11 px-2 font-semibold text-accent">Plan again</button></li>)}

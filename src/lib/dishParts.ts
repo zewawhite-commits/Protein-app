@@ -37,7 +37,7 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 /** The measure that shows this amount plainly ("1 large" egg, "1½ cups"), or grams when none fits. */
 function unitOf(food: Food, grams: number): string {
   for (const o of unitOptions(food)) {
-    if (!o.grams || o.key === 'g' || o.key === 'ml' || !/egg|large|medium|cup|cooking spoon|piece|slice|fillet|portion|tortilla|patty/i.test(o.key)) continue;
+    if (!o.grams || o.part || o.kind !== 'household' || !/egg|large|medium|cup|cooking spoon|piece|slice|fillet|portion|tortilla|patty/i.test(o.key)) continue;
     const q = grams / o.grams, step = /cup/i.test(o.key) ? 0.25 : /egg|large|slice|tortilla|patty/i.test(o.key) ? 1 : 0.5;
     if (q >= step - 0.02 && q <= 4 && Math.abs(q / step - Math.round(q / step)) < 0.02) return o.key;
   }

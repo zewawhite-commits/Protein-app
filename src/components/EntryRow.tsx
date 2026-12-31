@@ -1,6 +1,7 @@
 import type { LogEntry } from '@/lib/types';
 import { nutrientsFor } from '@/lib/nutrition';
 import { splitName } from '@/lib/foods';
+import { measureText } from '@/lib/units';
 import { useFoodLookup } from '@/lib/hooks';
 import { FoodVisual } from './FoodIcon';
 import { packCode } from '@/lib/packPhotos';
@@ -28,7 +29,7 @@ export function EntryRow({ entry, onClick, deletable = true, compact, selected, 
         <p className={cx('font-bold leading-snug', compact ? 'truncate text-[15px]' : 'line-clamp-2 text-[16px]')}>{title}</p>
         <p className="num mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-silver">
           <StateBadge state={entry.food.state} className="shrink-0" />
-          <span className="whitespace-nowrap">{fmt(entry.grams)} g</span>
+          <span className="whitespace-nowrap">{measureText(entry) ? `${measureText(entry)} · ` : ''}{fmt(entry.grams)} g</span>
           {entry.time && <span className="whitespace-nowrap">{entry.time}</span>}
           {entry.planned && <span className="whitespace-nowrap rounded-full bg-accent/10 px-1.5 text-[12px] font-semibold leading-4 text-accent" title="Not counted yet">{entry.skipped ? 'skipped' : entry.cooked ? 'cooked · tap when eaten' : 'planned · tap when eaten'}</span>}
           {!entry.planned && entry.planGrams != null && <span className="whitespace-nowrap rounded-full bg-raised px-1.5 text-[12px] font-semibold leading-4" title={`Planned ${Math.round(entry.planGrams)} g`}>{entry.grams < entry.planGrams - 1 ? 'partly eaten' : 'eaten from plan'}</span>}

@@ -1,6 +1,7 @@
 import { DayNumbers, MealPlanner } from '@/components/DiaryPlan';
+import { WeekView } from '@/components/week/WeekView';
 import { RecentlyDeleted } from '@/components/RecentlyDeleted';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BarChart3, BookOpen, Bookmark, CalendarDays, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Dumbbell, GripVertical, FileText, Images, ArchiveRestore, Mic, Pencil, ListChecks, MessageCircle, MoreHorizontal, MoveRight, Plus, Rows3, Scale, Search, Trash2, UtensilsCrossed, XCircle, CopyPlus, Repeat } from 'lucide-react';
 import { pastChats } from '@/lib/chats';
@@ -10,7 +11,7 @@ import { knownTotals, sumEntries, nutrientsFor } from '@/lib/nutrition';
 import { addDays, formatDay, fromKey, relativeDay, toKey, todayKey } from '@/lib/dates';
 import { splitName } from '@/lib/foods';
 import type { LogEntry, Meal, Per100 } from '@/lib/types';
-import { Empty, PageHeader, Ring, Segmented, Sheet, cx, fmt } from '@/components/ui';
+import { Empty, PageHeader, Ring, Segmented, Sheet, SubTabs, cx, fmt } from '@/components/ui';
 import { ActivitySummary } from '@/components/Movement';
 import { ExerciseList } from '@/components/LogMenu';
 import { WaterCard, waterGoal } from '@/components/Water';
@@ -35,8 +36,10 @@ import { STATUS_LABEL, copyPlan, dayStatus, eatenOf, groupKey, isPhotoOnly, type
 import { entryAsFood } from './Today';
 import { haptic, tappedTwice, toast } from '@/components/fx';
 
-type View = 'day' | 'calendar' | 'days' | 'photos';
-const VIEWS: View[] = ['day', 'calendar', 'days', 'photos'];
+type View = 'day' | 'week' | 'calendar' | 'days' | 'photos';
+const VIEWS: View[] = ['day', 'week', 'calendar', 'days', 'photos'];
+const MORE: { value: View; label: string; icon: typeof CalendarDays }[] = [{ value: 'calendar', label: 'Calendar', icon: CalendarDays }, { value: 'days', label: 'All days', icon: Rows3 }, { value: 'photos', label: 'Photos', icon: Images }];
+type DayTab = 'food' | 'planned' | 'nutrients' | 'activity';
 
 /** Copy entries to a day and meal (a future day makes them planned), with Undo. */
 function copyTo(list: LogEntry[], date: string, meal?: Meal) {
@@ -71,6 +74,10 @@ export default function History() {
   const date = params.get('date') ?? todayKey();
   const back = params.get('back') as View | null;
   const [q, setQ] = useState('');
+  const [more, setMore] = useState(false);
+  const [editing, setEditing] = useState<LogEntry | null>(null);
+  const lookup = useFoodLookup();
+  const extra = MORE.find((m) => m.value === view);
   // The view, the selected date and where you came from live in the address, so refresh and Back keep them.
   const go = (next: Partial<{ view: View; date: string; back: View | null }>) => {
     const p = new URLSearchParams(params);
@@ -80,8 +87,14 @@ export default function History() {
   const open = (d: string, from: View) => { haptic(); go({ view: 'day', date: d, back: from }); window.scrollTo({ top: 0 }); };
   return (
     <div className="animate-fade-up pb-28">
-      <PageHeader title="Diary" right={<Link to="/recipes" className="hit flex items-center gap-1.5 text-sm font-semibold text-accent" data-testid="diary-recipes"><BookOpen size={16} /> Recipes</Link>} />
-      <div className="mb-4"><Segmented full value={view} onChange={(x) => go({ view: x, back: null })} options={[{ value: 'day', label: 'Day' }, { value: 'calendar', label: 'Calendar' }, { value: 'days', label: 'All days' }, { value: 'photos', label: 'Photos' }]} /></div>
+      <PageHeader title={extra?.label ?? 'Diary'} right={extra
+        ? <button onClick={() => go({ view: 'day', back: null })} className="hit flex items-center gap-1.5 text-sm font-semibold text-accent" data-testid="to-diary-day"><ArrowLeft size={16} /> Diary</button>
+        : <span className="flex items-center gap-1"><Link to="/recipes" className="hit flex h-11 items-center gap-1.5 px-2 text-sm font-semibold text-accent" data-testid="diary-recipes"><BookOpen size={16} /> Recipes</Link>
+          <button onClick={() => { haptic(); setMore(true); }} className="grid h-11 w-11 place-items-center rounded-full" aria-label="Calendar, all days and photos" data-testid="diary-views"><CalendarDays size={20} /></button></span>} />
+      <Sheet open={more} onClose={() => setMore(false)} title="Look back">
+        <div className="divide-y divide-line pb-2">{MORE.map((m) => <button key={m.value} onClick={() => { haptic(); setMore(false); go({ view: m.value, back: null }); }} className="flex min-h-14 w-full items-center gap-3 text-left text-[16px] font-semibold" data-testid={`view-${m.value}`}><m.icon size={20} className="text-accent" /> {m.label}</button>)}</div>
+      </Sheet>
+      {!extra && <div className="mb-4" data-testid="diary-switch"><Segmented full value={view === 'week' ? 'week' : 'day'} onChange={(x) => { haptic(); go({ view: x, back: null }); }} options={[{ value: 'day', label: date === todayKey() ? 'Today' : 'Day' }, { value: 'week', label: 'This Week' }]} /></div>}
       {view === 'days' && (
         <div className="relative mb-3">
           <Search size={18} strokeWidth={2.4} className="absolute left-5 top-1/2 -translate-y-1/2" />
@@ -95,14 +108,8 @@ export default function History() {
           />
         </div>
       )}
-      {view === 'day' && date <= todayKey() && (
-        <div className="mb-4 grid grid-cols-3 gap-2 text-sm font-semibold" role="group" aria-label="Add to diary" data-testid="diary-add">
-          {([[`/add?date=${date}&voice=1`, Mic, 'Voice log'], [`/add?date=${date}`, Pencil, 'Manual log'], [`/snap${date !== todayKey() ? `?date=${date}` : ''}`, Camera, 'Scan food']] as const).map(([to, Icon, l], i) => (
-            <Link key={l} to={to} className={cx('flex h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl px-1 transition active:scale-95', i === 0 ? 'bg-primary text-on-primary' : 'bg-surface')}><Icon size={17} className="hidden shrink-0 min-[350px]:block" /> {l}</Link>
-          ))}
-        </div>
-      )}
-      {view === 'day' ? <DayDiary date={date} setDate={(d) => go({ date: d })} back={back} onBack={() => back && go({ view: back, back: null })} />
+      {view === 'week' ? <><WeekView date={date} setDate={(d) => go({ date: d })} onEdit={setEditing} /><FoodSheet food={editing ? entryAsFood(editing, lookup) : null} entry={editing ?? undefined} date={date} onClose={() => setEditing(null)} /></>
+        : view === 'day' ? <DayDiary date={date} setDate={(d) => go({ date: d })} back={back} onBack={() => back && go({ view: back, back: null })} />
         : view === 'calendar' ? <><MonthCalendar date={date} onOpen={(d) => open(d, 'calendar')} /><EverythingElse /></>
         : view === 'days' ? <Days query={q} onOpen={(d) => open(d, 'days')} />
         : <Photos onOpen={(d) => open(d, 'photos')} />}
@@ -155,12 +162,10 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const mine = [...new Set([...homeExtras, ...priority])].filter((k) => !['protein', 'carbs', 'fat'].includes(k));
   const waterMl = useStore((s) => s.water?.[date] ?? 0);
   const [focusParams] = useSearchParams();
-  const focusNutrients = focusParams.get('focus') === 'nutrients';
-  useEffect(() => {
-    if (!focusNutrients) return;
-    const t = setTimeout(() => document.querySelector('[data-testid="day-nutrients"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
-    return () => clearTimeout(t);
-  }, [focusNutrients, date]);
+  const [tab, setTab] = useState<DayTab>(focusParams.get('focus') === 'nutrients' ? 'nutrients' : (focusParams.get('tab') as DayTab | null) ?? (date > today ? 'planned' : 'food'));
+  // A day to come only has a plan; a day gone by starts with what was eaten.
+  const future = date > today;
+  useEffect(() => { if (future) setTab('planned'); }, [future]);
   const [target, setTarget] = useState<{ kind: 'copy' | 'move'; list: LogEntry[]; meal?: Meal } | null>(null);
   // Copy a meal or the whole day to several dates at once (each food keeps its meal unless one is given).
   const [repeat, setRepeat] = useState<{ list: LogEntry[]; meal?: Meal; title: string } | null>(null);
@@ -286,16 +291,23 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
         </div>
       </div>
 
-      {entries.length === 0 && date <= today && (
+      {!future && <div className="mt-4"><SubTabs value={tab} onChange={(t) => { haptic(); setTab(t); }} label="This day" testId="day-tabs" options={[{ value: 'food', label: 'Food' }, { value: 'planned', label: 'Planned', count: new Set(planned.map((e) => e.meal)).size }, { value: 'nutrients', label: 'Nutrients' }, { value: 'activity', label: 'Activity' }]} /></div>}
+      {tab === 'food' && !future && (
+        <div className="mt-4 grid grid-cols-3 gap-2 text-sm font-semibold" role="group" aria-label="Add to diary" data-testid="diary-add">
+          {([[`/add?date=${date}&voice=1`, Mic, 'Voice log'], [`/add?date=${date}`, Pencil, 'Manual log'], [`/snap${date !== today ? `?date=${date}` : ''}`, Camera, 'Scan food']] as const).map(([to, Icon, l], i) => (
+            <Link key={l} to={to} className={cx('flex h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl px-1 transition active:scale-95', i === 0 ? 'bg-primary text-on-primary' : 'bg-surface')}><Icon size={17} className="hidden shrink-0 min-[350px]:block" /> {l}</Link>
+          ))}
+        </div>
+      )}
+      {tab === 'food' && entries.length === 0 && !future && (
         <div className="card mt-3 p-4 text-[14px] text-silver" data-testid="day-empty">
           <p className="font-semibold text-ink">Nothing logged for this day.</p>
           <p className="mt-0.5">Add food above. Empty days aren’t counted.</p>
         </div>
       )}
 
-      {date <= today && <h2 className="mb-2 mt-6 px-1 text-[20px] font-extrabold tracking-tight" data-testid="day-consumed">Consumed</h2>}
-      <div className={cx(date <= today ? 'mt-1' : 'mt-3', compact ? 'space-y-2' : 'space-y-3')}>
-        {date <= today && mealOrder.map((m) => {
+      {tab === 'food' && <div className={cx('mt-4', compact ? 'space-y-2' : 'space-y-3')} data-testid="day-consumed">
+        {!future && mealOrder.map((m) => {
           const list = entries.filter((e) => e.meal === m.value && !e.planned && !e.skipped).sort(inOrder);
           const anyOfMeal = entries.some((e) => e.meal === m.value);
           const t = sumEntries(list);
@@ -331,7 +343,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
             </section>
           );
         })}
-      </div>
+      </div>}
 
       {drag && (
         <div className="pointer-events-none fixed z-[60] flex items-center gap-2 rounded-2xl bg-surface px-3 py-3 text-[15px] font-semibold ring-2 ring-accent" style={{ top: drag.y + drag.dy, left: drag.left, width: drag.width, boxShadow: 'var(--shadow)' }} data-testid="drag-ghost">
@@ -339,16 +351,16 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           {drag.over && <span className="ml-auto shrink-0 text-[13px] font-medium text-accent">→ {mealLabel(drag.over.meal)}</span>}
         </div>
       )}
-      <div className="mt-3 flex gap-2">
+      {tab === 'food' && <div className="mt-3 flex gap-2">
         <button onClick={() => { haptic(); setAddingMeal(true); }} className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line py-3 text-[14px] font-semibold text-accent" data-testid="diary-add-meal"><Plus size={16} /> Add custom meal</button>
         <button onClick={() => setSectionsOpen(true)} className="rounded-2xl border border-line px-4 py-3 text-[14px] font-semibold text-silver" data-testid="edit-sections">Edit meals</button>
-      </div>
+      </div>}
 
-      <MealPlanner date={date} entries={entries} order={mealOrder} onEdit={setEditing} />
+      {tab === 'planned' && <MealPlanner date={date} entries={entries} order={mealOrder} onEdit={setEditing} />}
 
-      <section className="card mt-3 p-3"><DayNote noteKey={date} label="Add a note for this day" placeholder="How you felt, what you’d change, anything to remember…" /></section>
+      {(tab === 'food' || future) && <section className="card mt-3 p-3"><DayNote noteKey={date} label="Add a note for this day" placeholder="How you felt, what you’d change, anything to remember…" /></section>}
 
-      {(photos.length > 0 || progress.length > 0) && (
+      {tab === 'food' && (photos.length > 0 || progress.length > 0) && (
         <section className="mt-4" data-testid="day-photos">
           <p className="mb-2 px-1 text-[14px] font-semibold text-silver">Photos from this day</p>
           <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5">
@@ -357,9 +369,8 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           </div>
         </section>
       )}
-      {date <= today && (
-        <div className="mt-5 space-y-3" data-testid="day-more">
-          <DaySection id="nutrients" title="All nutrients" forceOpen={focusNutrients}>
+      {tab === 'nutrients' && !future && (
+        <div className="mt-2" data-testid="day-nutrients">
             {eaten.length === 0
               ? <p className="mt-2 px-1 text-[14px] text-silver">Log food for this day to see every vitamin, mineral and more.</p>
               : <div className="mt-2"><NutrientBreakdown values={knownTotals(totals, eaten)} incomplete={totals.incomplete} highlight={mine}
@@ -372,9 +383,12 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
                     { key: 'fat', label: 'Total fat', value: totals.fat, target: targets?.fat, unit: 'g', incomplete: totals.incomplete.fat },
                     { key: 'fiber', label: 'Fibre', value: totals.fiber, target: targets?.fiber, unit: 'g', incomplete: totals.incomplete.fiber },
                   ]} /></div>}
-          </DaySection>
-          <DaySection id="activity" title="Activity & workouts"><ActivitySummary date={date} title={date === today ? 'Today’s activity' : 'Activity'} /><ExerciseList date={date} /></DaySection>
-          <DaySection id="water" title="Water & sleep"><WaterCard date={date} /><SleepCard date={date} /></DaySection>
+        </div>
+      )}
+      {tab === 'activity' && !future && (
+        <div className="mt-4 space-y-3" data-testid="day-activity">
+          <ActivitySummary date={date} title={date === today ? 'Today’s activity' : 'Activity'} /><ExerciseList date={date} />
+          <WaterCard date={date} /><SleepCard date={date} />
         </div>
       )}
 
@@ -814,22 +828,6 @@ export function EverythingElse({ title = "Everything else", onProgress = false }
 
 const count = (n: number, word: string) => (n === 0 ? `No ${word}s yet` : `${n} ${word}${n === 1 ? '' : 's'}`);
 
-/** A collapsible part of the day (activity, water, sleep). Remembers open/closed on this device. */
-function DaySection({ id, title, children, forceOpen }: { id: string; title: string; children: ReactNode; forceOpen?: boolean }) {
-  const key = `nutivili-diary-${id}`;
-  const [open, setOpen] = useState(() => { if (forceOpen) return true; try { return localStorage.getItem(key) !== '0'; } catch { return true; } });
-  useEffect(() => { if (forceOpen) setOpen(true); }, [forceOpen]);
-  const flip = () => { const v = !open; setOpen(v); try { localStorage.setItem(key, v ? '1' : '0'); } catch { /* private mode */ } };
-  return (
-    <section data-testid={`day-${id}`}>
-      <button onClick={flip} aria-expanded={open} className="flex w-full items-center justify-between px-1 py-1 text-left">
-        <span className="text-[15px] font-semibold">{title}</span>
-        <ChevronDown size={18} className={open ? 'rotate-180 text-silver transition' : 'text-silver transition'} />
-      </button>
-      {open && <div className="[&>section:first-child]:mt-2">{children}</div>}
-    </section>
-  );
-}
 
 /** Pick several dates (this week and next) to copy a meal or a whole day to. Future days are added as planned. */
 function RepeatSheet({ open, onClose, title, from, count, onConfirm }: { open: boolean; onClose: () => void; title: string; from: string; count: number; onConfirm: (days: string[]) => void }) {

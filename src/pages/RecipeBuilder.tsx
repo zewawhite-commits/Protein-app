@@ -11,6 +11,7 @@ import { useHasTier } from '@/lib/perks';
 import { useStore } from '@/store/useStore';
 import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { searchFoods, splitName } from '@/lib/foods';
+import { searchInOrder } from '@/lib/searchOrder';
 import type { Food, RecipeDef } from '@/lib/types';
 import { cx, fmt } from '@/components/ui';
 import { haptic, tappedTwice, toast } from '@/components/fx';
@@ -154,7 +155,7 @@ export default function RecipeBuilder() {
   };
 
   const all = useAllFoods(); // more dishes arrive just after the app opens: search again then
-  const results = useMemo(() => (db && q.trim().length >= 2 ? searchFoods(q, { limit: 6, custom: custom.filter((c) => !c.archived && c.id !== existing?.id) }) : []), [db, all, q, custom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const results = useMemo(() => (db && q.trim().length >= 2 ? searchInOrder(q, { limit: 6, custom: custom.filter((c) => !c.archived && c.id !== existing?.id) }) : []), [db, all, q, custom]); // eslint-disable-line react-hooks/exhaustive-deps
   const rawTotal = items.reduce((s, i) => s + i.grams, 0);
   const cookedGrams = Number(cooked) > 0 ? Number(cooked) : rawTotal;
   const nServings = Math.max(1, Math.round(Number(servings) || 1));

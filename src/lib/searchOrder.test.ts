@@ -16,8 +16,8 @@ describe('search order', () => {
   });
   it('lays out rice: basic, varieties, popular dishes, then dishes from other countries', () => {
     expect(searchSections('rice')!.map((s) => s.tier)).toEqual(['basic', 'varieties', 'dishes', 'world', 'more']);
-    expect(names('rice', 'basic')).toEqual(['Rice (plain, cooked)']);
-    expect(names('rice', 'varieties')).toEqual(expect.arrayContaining(['White rice', 'Coconut rice', 'Jasmine rice', 'Basmati rice', 'Brown rice']));
+    expect(names('rice', 'basic')).toEqual(['Rice']);
+    expect(names('rice', 'varieties')).toEqual(expect.arrayContaining(['White rice, long-grain', 'Coconut rice', 'Jasmine rice', 'Basmati rice', 'Brown rice']));
     expect(names('rice', 'dishes').slice(0, 8)).toEqual(expect.arrayContaining(['Egg fried rice', 'Jollof rice', 'Rice and beans', 'Rice and stew with chicken']));
     expect(names('rice', 'world').slice(0, 10)).toEqual(expect.arrayContaining(['Nigerian fried rice', 'Jollof rice, Ghanaian style', 'Egg fried rice with shrimp, Yangzhou', 'Nasi goreng', 'Chicken biryani', 'Paella valenciana']));
   });

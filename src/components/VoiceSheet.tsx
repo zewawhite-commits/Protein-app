@@ -6,12 +6,14 @@ import { Check, ChevronDown, Layers, Mic, Minus, Pencil, Plus, Trash2, Volume2, 
 import { useStore } from '@/store/useStore';
 import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { naturalServings } from '@/lib/describe';
-import { searchFoods, splitName } from '@/lib/foods';
+import { splitName } from '@/lib/foods';
+import { searchInOrder } from '@/lib/searchOrder';
 import { partsSaid, saidName, answer, amountText, bestHeard, joinHeard, listenLang, nextAsk, reread, setCount, shortName, showName, step, tidy, understand, useFood as withFood, type Ask, type Chip, type VoiceCtx, type VoiceLine } from '@/lib/voiceMeal';
 import { heardShown, mealSaid } from '@/lib/spokenText';
 import { todayKey } from '@/lib/dates';
 import { MEAL_LABELS, rememberMeal, saidOwnMeal, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
+import { DiaryOrPlan, planDay } from './DiaryOrPlan';
 import type { Meal } from '@/lib/types';
 import { useNavigate } from 'react-router-dom';
 import { handOver } from '@/lib/plateDraft';
@@ -35,7 +37,7 @@ const totals = (lines: VoiceLine[]) => lines.flatMap((l) => partsSaid(l) ?? (l.f
  * question at a time, answered by voice, a tap or typing → check it → Log meal. Typing is only there
  * to fix or fill in what voice didn't catch.
  */
-export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { onClose: () => void; onSearch: (text: string) => void; date?: string; meal?: Meal; /** Opened from the planner: added as a plan, not as eaten. */ plan?: boolean }) {
+export function VoiceSheet({ onClose, onSearch, date: startDate, meal: preMeal, plan: startPlan }: { onClose: () => void; onSearch: (text: string) => void; date?: string; meal?: Meal; /** Opened from the planner: added as a plan, not as eaten. */ plan?: boolean }) {
   const { db } = useFoodDb();
   const all = useAllFoods();
   const custom = useStore((s) => s.customFoods);
@@ -58,6 +60,8 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [meal, setMeal] = useState<Meal | undefined>(preMeal);
+  const [date, setDate] = useState(startDate ?? todayKey());
+  const [plan, setPlan] = useState(!!startPlan || date > todayKey());
   const meals = useMealOptions(meal);
   const [speak, setSpeak] = useState(() => { try { return localStorage.getItem('nutivili-voice-replies') === 'on'; } catch { return false; } });
   const talkBack = (v: boolean) => { setSpeak(v); if (!v) window.speechSynthesis?.cancel(); try { localStorage.setItem('nutivili-voice-replies', v ? 'on' : 'off'); } catch { /* ignore */ } toast(v ? 'Questions are read out loud' : 'Questions are written only'); };
@@ -177,7 +181,7 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
     const q = all.length ? nextAsk(all, now.current.ctx) : null;
     now.current = { ...now.current, lines: all, ask: q };
     if (q) say(sayAgain ?? q.spoken ?? q.text, () => listen(true));
-    else if (all.length) say(`I have ${all.map((l) => `${amountText(l).split(' · ')[0]} ${shortName(l.food!).toLowerCase()}`).join(', ')}. Tap log meal if that's right.`);
+    else if (all.length) say(`I have ${all.map((l) => `${amountText(l).split(' · ')[0]} ${shortName(l.food!).toLowerCase()}`).join(', ')}. Tap add to diary if that's right.`);
   }
 
   // Start listening once the food list is ready (so the first words aren't lost).
@@ -191,7 +195,7 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
   /** Everything found, on the plate screen: open a dish, add, swap or take out anything there. */
   function toPlate() {
     const all = now.current.lines;
-    const link = handOver(all.flatMap((l) => partsSaid(l)?.map((p) => ({ food: p.food, grams: p.grams, name: p.name })) ?? [{ food: l.food!, grams: l.grams!, name: showName(l.food!, l.said.text) }]), { date: date ?? todayKey(), meal: meal ?? undefined, plan });
+    const link = handOver(all.flatMap((l) => partsSaid(l)?.map((p) => ({ food: p.food, grams: p.grams, name: p.name })) ?? [{ food: l.food!, grams: l.grams!, name: showName(l.food!, l.said.text) }]), { date, meal: meal ?? undefined, plan });
     haptic();
     close();
     nav(link);
@@ -200,7 +204,7 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
     if (!meal) { toast('Choose which meal first'); return; }
     if (tappedTwice('voice')) return;
     const all = now.current.lines;
-    const base = { date: date ?? todayKey(), meal, note: 'Logged by voice', ...(plan ? { planned: true } : {}) };
+    const base = { date, meal, note: 'Logged by voice', ...(plan ? { planned: true } : {}) };
     // "Pasta without cheese" goes in as that dish's other ingredients, together as one plate.
     const ids = all.flatMap((l) => {
       const parts = partsSaid(l);
@@ -252,6 +256,7 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
           <div className="mt-4 rounded-3xl bg-surface px-3 py-1" style={{ boxShadow: ready && !meal ? '0 0 0 2px rgb(var(--accent) / .6)' : 'var(--shadow)' }}>
             <MealPicker value={meal} onChange={(m) => setMeal(m)} options={meals} className="!min-h-11 !px-1" />
           </div>
+          {lines.length > 0 && <DiaryOrPlan className="mt-3" plan={plan} date={date} onChange={(p, d) => { setPlan(p); setDate(d); }} />}
 
           {lines.length > 0 && (
             <div className="mt-4 rounded-3xl bg-surface px-3.5 pb-1.5 pt-4" style={{ boxShadow: 'var(--shadow)' }} data-testid="voice-found">
@@ -267,7 +272,7 @@ export function VoiceSheet({ onClose, onSearch, date, meal: preMeal, plan }: { o
 
         <div className="shrink-0 px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-2">
           {lines.length > 0 && <p className="num mb-2 text-center text-[14px] text-silver" aria-live="polite">{ask ? 'Answer the question above to finish' : !meal ? 'Choose a meal above' : `${plan ? 'Plan for' : 'Total for'} ${meals.find((m) => m.value === meal)?.label ?? MEAL_LABELS[meal]}: ${fmt(sum.kcal)} kcal · ${fmt(sum.protein, 1)} g protein`}</p>}
-          <button disabled={!ready} onClick={logMeal} className="btn-primary w-full"><Check size={19} /> {plan ? 'Add to plan' : 'Log meal'}</button>
+          <button disabled={!ready} onClick={logMeal} className="btn-primary w-full"><Check size={19} /> {plan ? `Add to Meal Plan · ${planDay(date)}` : 'Add to Diary'}</button>
         </div>
       </div>
     </div>,
@@ -373,7 +378,7 @@ function FoodRow({ line: l, open, onOpen, onChange, custom }: { line: VoiceLine;
 function Fix({ line: l, onChange, custom }: { line: VoiceLine; onChange: (to: (l: VoiceLine) => VoiceLine | null) => void; custom: ReturnType<typeof useStore.getState>['customFoods'] }) {
   const [q, setQ] = useState('');
   const servings = l.food ? naturalServings(l.food).slice(0, 5) : [];
-  const others = q.trim().length > 1 ? searchFoods(q, { custom, limit: 6 }) : l.options.filter((o) => o.id !== l.food?.id).slice(0, 3);
+  const others = q.trim().length > 1 ? searchInOrder(q, { custom, limit: 6 }) : l.options.filter((o) => o.id !== l.food?.id).slice(0, 3);
   const chip = 'min-h-[36px] rounded-full px-3 py-1.5 text-[13px] font-semibold';
   return (
     <div className="mt-3 rounded-2xl bg-raised/60 p-3">

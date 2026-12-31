@@ -7,10 +7,11 @@ import { ArrowLeftRight, Bookmark, Check, ChevronDown, Layers, ListTree, Minus, 
 import { useStore } from '@/store/useStore';
 import { useAllFoods, useFoodDb } from '@/lib/hooks';
 import { foodById, splitName } from '@/lib/foods';
-import { searchInOrder } from '@/lib/searchOrder';
+import { asTyped, plainFood, searchInOrder } from '@/lib/searchOrder';
 import { foodAllergens } from '@/lib/allergens';
 import { fitsDiet } from '@/lib/goals';
-import { addDays, fromKey, todayKey } from '@/lib/dates';
+import { todayKey } from '@/lib/dates';
+import { DiaryOrPlan, planDay } from '@/components/DiaryOrPlan';
 import { MealPicker } from '@/components/MealPicker';
 import { MEAL_LABELS, isMeal, mealLabel, useMealOptions } from '@/lib/meals';
 import { EXTRA_KEYS } from '@/lib/nutrients';
@@ -31,7 +32,6 @@ import { WorldProducts } from './AddFood';
 const restore = (foodId: string, snap: LogEntry['food']): Food => { const rec = partFood(foodId) ?? useStore.getState().customFoods.find((c) => c.id === foodId) ?? useStore.getState().remoteFoods[foodId]; return { ...(rec ?? { category: '', portions: [] }), ...snap, name: rec?.name ?? snap.name, id: foodId } as Food; };
 const isProtein = (i: PlateItem) => { const p = i.food.per100; return p.protein >= 8 && (p.protein * 4) / Math.max(p.kcal ?? 0, 1) >= 0.25; };
 const defaultName = (items: PlateItem[]) => items.slice(0, 2).map((i) => i.name).join(' + ') + (items.length > 2 ? ` + ${items.length - 2} more` : '');
-const DAYS = [-1, 0, 1, 2, 3, 4, 5, 6];
 
 type Picker = { kind: 'protein' | 'side' | 'extra' | 'swap'; swap?: string } | null;
 const SCALES: [number, string][] = [[0.25, '¼'], [0.5, '½'], [0.75, '¾'], [1, 'All of it'], [1.5, '1½×'], [2, '2×']];
@@ -68,6 +68,8 @@ export default function MealBuilder() {
   const [finishing, setFinishing] = useState(false);
   const [meal, setMeal] = useState<Meal | undefined>(isMeal(urlMeal) ? urlMeal : undefined);
   const [date, setDate] = useState(params.get('date') ?? today);
+  /** Eaten now (Diary) or for later (Meal Plan). */
+  const [planning, setPlanning] = useState(fromPlanner || params.get('plan') === '1' || date > today);
   const [keep, setKeep] = useState(false);
   const mealOptions = useMealOptions(meal);
   const { items, dish, size, cooked } = plate;
@@ -231,7 +233,6 @@ export default function MealBuilder() {
   }
   function startOver() { setPlate({ ...EMPTY }); setRestored(false); setOpen(null); }
 
-  const future = date > today;
   const list = items.filter((i) => i.grams > 0);
   const plateName = plate.name.trim() || defaultName(list);
   /** The food as the diary keeps it: the record's own numbers under its everyday name. */
@@ -246,7 +247,7 @@ export default function MealBuilder() {
     if (!list.length) return;
     if (action !== 'save' && !meal) { toast('Choose which meal first'); return; }
     if (tappedTwice('plate')) return;
-    const planned = action === 'plan' || future;
+    const planned = action === 'plan' || date > today;
     if (action !== 'save' && meal) {
       const id = crypto.randomUUID();
       list.forEach((i, k) => addEntry({ date, meal, food: named(i), grams: i.grams, planned, ...(k === 0 && plate.photoId && { photoId: plate.photoId }), ...(i.ai && { note: 'Portion estimated by AI — edit to your real weight' }), plate: { id, name: plateName, dish, unit: i.unit } }));
@@ -256,7 +257,7 @@ export default function MealBuilder() {
     if (action === 'save' || keep) saveMeal(plateName, asSaved().map((x) => ({ ...x, plate: { id: '', name: '', unit: x.unit } }) as unknown as LogEntry), { dish });
     writeDraft(null);
     haptic([10, 30, 10]);
-    toast(action === 'save' ? 'Saved to Saved meals' : planned ? `Planned for ${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}${keep ? ' and saved' : ''}` : `${plateName} added to ${meal ? MEAL_LABELS[meal] ?? mealLabel(meal) : 'your diary'}${keep ? ' and saved' : ''}`);
+    toast(action === 'save' ? 'Saved to Saved meals' : planned ? `Planned for ${planDay(date)}${keep ? ' and saved' : ''}` : `${plateName} added to ${meal ? MEAL_LABELS[meal] ?? mealLabel(meal) : 'your diary'}${keep ? ' and saved' : ''}`);
     if (action === 'save') nav('/add?tab=saved', { replace: true }); else leave();
   }
   /** Changing a logged plate: the same diary entries are updated, so nothing is counted twice. */
@@ -485,21 +486,13 @@ export default function MealBuilder() {
       <Sheet open={finishing} onClose={() => setFinishing(false)} title={plateName}>
         <div className="space-y-4 pb-2" data-testid="plate-finish">
           <MealPicker value={meal} onChange={(m) => setMeal(m)} options={mealOptions} />
-          <div>
-            <p className="label">Day</p>
-            <div className="no-scrollbar -mx-5 -my-1 flex gap-2 overflow-x-auto px-5 py-1">
-              {[...new Set([...(DAYS.some((d) => addDays(today, d) === date) ? [] : [date]), ...DAYS.map((d) => addDays(today, d))])].map((d) => <button key={d} onClick={() => setDate(d)} aria-pressed={date === d} className={cx('chip !h-11 shrink-0 text-[14px]', date === d && 'chip-on')}>{d === today ? 'Today' : d === addDays(today, -1) ? 'Yesterday' : d === addDays(today, 1) ? 'Tomorrow' : fromKey(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</button>)}
-            </div>
-          </div>
+          <DiaryOrPlan plan={planning} date={date} onChange={(p, d) => { setPlanning(p); setDate(d); }} />
           <label className="flex min-h-12 items-center gap-3 rounded-2xl bg-raised px-4 py-3 text-[15px]">
             <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="h-5 w-5 accent-[rgb(var(--accent))]" />
             Also save it to use again
           </label>
           <div className="grid gap-2">
-            {future || fromPlanner
-              ? <button onClick={() => finish('plan')} className="btn-primary w-full">Plan it for {date === today ? 'today' : fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })}</button>
-              : <><button onClick={() => finish('diary')} className="btn-primary w-full" data-testid="plate-log"><Check size={18} /> Add to diary</button>
-                <button onClick={() => finish('plan')} className="btn-ghost w-full">Plan it, I haven’t eaten it yet</button></>}
+            <button onClick={() => finish(planning ? 'plan' : 'diary')} className="btn-primary w-full" data-testid="plate-log"><Check size={18} /> {planning ? `Add to Meal Plan · ${planDay(date)}` : 'Add to Diary'}</button>
             {savedId
               ? <button onClick={() => { if (tappedTwice('plate')) return; updateSavedMeal(savedId, { name: plateName, items: asSaved() }); toast('Saved meal updated'); nav('/add?tab=saved', { replace: true }); }} className="btn-ghost w-full">Update the saved meal only</button>
               : <button onClick={() => finish('save')} className="btn-ghost w-full">Only save it, don’t log</button>}
@@ -542,6 +535,7 @@ function FoodSearch({ onPick, placeholder, empty, autoFocus }: { onPick: (f: Foo
   const [q, setQ] = useState('');
   const all = useAllFoods(); // more dishes arrive just after the app opens: search again then
   const results = useMemo(() => (db && q.trim().length > 1 ? searchInOrder(inEnglish(q), { limit: 15, custom }) : []), [db, all, q, custom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const first = useMemo(() => { const w = inEnglish(q); return results.length ? results.find((f) => f.id === (plainFood(w) ?? searchInOrder(w, { limit: 1 })[0])?.id && splitName(f.name).title.toLowerCase().includes(w.trim().toLowerCase().replace(/e?s$/, ''))) : undefined; }, [results, q]);
   return (
     <>
       <label className="relative block">
@@ -550,8 +544,8 @@ function FoodSearch({ onPick, placeholder, empty, autoFocus }: { onPick: (f: Foo
       </label>
       {q.trim().length < 2 ? empty : results.length > 0 ? (
         <ul className="card mt-2 divide-y divide-line p-1" data-testid="plate-results">
-          {results.map((f) => {
-            const s = splitName(f.name), p = plateFor(f.id);
+          {results.map((f, i) => {
+            const own = splitName(f.name), named = i === 0 && f.id === first?.id, s = named ? { title: asTyped(q.trim()), detail: [own.title, own.detail].filter(Boolean).join(', ') } : own, p = plateFor(f.id);
             return (
               <li key={f.id}><button onClick={() => { onPick(f, s.title); setQ(''); }} className="flex min-h-12 w-full items-center gap-3 px-3 py-2.5 text-left">
                 <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{s.title}</span><span className="block truncate text-[13px] text-silver">{p && p.parts.length > 1 ? `Full plate: ${p.parts.map((x) => x.name).join(', ')}` : `${s.detail || f.category} · ${f.per100.kcal == null ? 'calories unknown' : `${fmt(f.per100.kcal)} kcal`} per 100 g`}</span></span>

@@ -44,7 +44,7 @@ export function PlanCheckSheet({ entry, onClose }: { entry: LogEntry | null; onC
           </div>
           <label className="mt-3 flex items-center gap-2 rounded-2xl bg-raised px-4 py-2"><span className="text-[14px] text-silver">Or exact grams</span><input inputMode="decimal" value={grams} onChange={(e) => setGrams(e.target.value)} placeholder={String(Math.round(plan * part))} className="num w-full bg-transparent text-right text-lg font-bold outline-none" aria-label="Grams eaten" /></label>
           <p className="num mt-3 text-[15px]">{fmt(eaten)} g · {fmt(kcal)} kcal · {fmt(protein)} g protein</p>
-          <button onClick={ate} disabled={eaten <= 0} className="btn-primary mt-3 w-full">Add to food diary</button>
+          <button onClick={ate} disabled={eaten <= 0} className="btn-primary mt-3 w-full">Add to Diary</button>
         </div>
       )}
       {step === 'no' && (

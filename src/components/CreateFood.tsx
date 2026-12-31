@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Calculator, ChevronDown, PenLine, Plus, ScanText, Search, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { NUTRIENTS } from '@/lib/nutrients';
-import { searchFoods, splitName } from '@/lib/foods';
+import { splitName } from '@/lib/foods';
+import { searchInOrder } from '@/lib/searchOrder';
 import { recipePer100 } from '@/lib/recipeMath';
 import type { RecipeDef } from '@/lib/types';
 import { useStore } from '@/store/useStore';
@@ -109,7 +110,7 @@ function FromIngredients({ initialName, onDone }: { initialName?: string; onDone
   const [cooked, setCooked] = useState('');
   const [servings, setServings] = useState(1);
   const foodById = (id: string): Food | undefined => custom.find((c) => c.id === id) ?? dbFood(id);
-  const results = useMemo(() => (q.trim().length >= 2 ? searchFoods(q, { limit: 6, custom: custom.filter((c) => !c.archived) }) : []), [q, custom]);
+  const results = useMemo(() => (q.trim().length >= 2 ? searchInOrder(q, { limit: 6, custom: custom.filter((c) => !c.archived) }) : []), [q, custom]);
   const total = items.reduce((t, i) => t + i.grams, 0);
   const weight = Number(cooked) > 0 ? Number(cooked) : total;
   const per100 = items.length ? recipePer100(items, weight) : null;

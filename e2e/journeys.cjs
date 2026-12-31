@@ -103,7 +103,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   // Edit diary entry: amount + brunch + time; saved recipe untouched
   await go(p, '/history');
   await p.getByText(/jollof/i).first().click(); await p.waitForTimeout(1000);
-  await p.locator('#grams').fill('123');
+  await p.getByTestId('amount-unit').getByRole('radio', { name: /^(g|grams)$/ }).first().click(); await p.getByLabel(/^Amount in/).first().fill('123');
   await p.getByTestId('meal-field').first().click(); const brunch = p.getByRole('radio', { name: 'Brunch' }); if (await brunch.count()) await brunch.first().click();
   await p.getByLabel('Time eaten').fill('11:15');
   await p.getByRole('button', { name: 'Save changes' }).click(); await p.waitForTimeout(1000);
@@ -123,7 +123,7 @@ const IMPORT = { isRecipe: true, title: 'Chicken stir fry', servings: 2, ingredi
   const inputs = p.locator('[data-testid="saved-meal-items"] input');
   await inputs.nth(0).fill('50');
   await p.getByTestId('meal-field').first().click(); await p.getByRole('radio', { name: 'Lunch' }).click(); // a saved meal goes to the meal you pick
-  await p.locator('button.btn-primary').filter({ hasText: /Log to/ }).first().click(); await p.waitForTimeout(1000);
+  await p.locator('button.btn-primary').filter({ hasText: /Add to Diary/ }).first().click(); await p.waitForTimeout(1000);
   st = await state(p);
   const eggE = st.entries.find((e) => e.foodId === 'u:egg'), riceE = st.entries.find((e) => e.foodId === 'u:rice');
   check('saved meal logs edited egg 50 g, rice 200 g', eggE?.grams === 50 && riceE?.grams === 200, JSON.stringify(st.entries.map((e) => [e.foodId, e.grams])));

@@ -154,6 +154,19 @@ export function Segmented<T extends string>({ value, options, onChange, full }: 
   );
 }
 
+/** Sub-headings at the top of a long page: one part shows at a time. */
+export function SubTabs<T extends string>({ value, options, onChange, label, testId }: { value: T; options: { value: T; label: string; count?: number }[]; onChange: (v: T) => void; label: string; testId?: string }) {
+  return (
+    <div role="tablist" aria-label={label} className="no-scrollbar -mx-5 flex gap-6 overflow-x-auto border-b border-line px-5" data-testid={testId}>
+      {options.map((o) => (
+        <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className={cx('-mb-px flex h-12 shrink-0 items-center gap-1.5 border-b-2 text-[15px] font-semibold transition', value === o.value ? 'border-accent text-ink' : 'border-transparent text-silver')} data-testid={`tab-${o.value}`}>
+          {o.label}{!!o.count && <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-raised px-1.5 text-[12px] font-bold">{o.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Empty({ icon, title, body, action }: { icon: ReactNode; title: string; body?: string; action?: ReactNode }) {
   return (
     <div className="card flex flex-col items-center px-6 py-10 text-center">

@@ -33,7 +33,7 @@ export const STATUS_LABEL: Record<DayStatus, string> = { complete: 'Complete', p
  */
 export function copyPlan(list: LogEntry[], date: string, today: string, meal?: Meal) {
   const plate = freshPlates();
-  return list.map((e) => ({ date, meal: meal ?? e.meal, food: e.food, foodId: e.foodId, grams: e.grams, time: e.time, plate: plate(e.plate), planned: date > today ? true : undefined }));
+  return list.map((e) => ({ date, meal: meal ?? e.meal, food: e.food, foodId: e.foodId, grams: e.grams, measure: e.measure, time: e.time, plate: plate(e.plate), planned: date > today ? true : undefined }));
 }
 
 /** Days grouped by ISO week (Monday start) or by month, newest first. */

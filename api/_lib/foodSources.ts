@@ -209,6 +209,9 @@ export async function offByBarcode(code: string, f: typeof fetch = fetch): Promi
     if (food) return { food };
     const name = (p.product_name || p.generic_name || '').trim(), brand = cleanBrand(p.brands);
     if (name && !isDrinkWithAlcohol(p)) return { food: null, known: { name: brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${name}, ${brand}` : name } };
+    // The label's numbers are on file but nobody wrote its name: the numbers are still worth having.
+    const unnamed = name ? null : offToFood({ ...p, code: p.code || c, product_name: 'Product without a name (check the label)' });
+    if (unnamed) return { food: unnamed };
   }
   return { food: null };
 }

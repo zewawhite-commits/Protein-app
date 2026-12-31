@@ -79,7 +79,7 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
     const down: string[] = [];
     const tried = <T>(name: string, p: Promise<T>) => p.catch((e: unknown) => { down.push(name); console.error(`[barcode] ${name} did not answer:`, String((e as Error)?.message ?? e).slice(0, 80)); return null; });
     const ourDb = () => barcodeFoodDb(barcode, foodDb(f));
-    const live = tried('Open Food Facts', offByBarcode(barcode, within(6000)));
+    const live = tried('Open Food Facts', offByBarcode(barcode, within(4500)).catch(async () => { await new Promise((r) => setTimeout(r, 350)); return offByBarcode(barcode, within(5500)); })); // It is often busy for a moment, so it's asked twice.
     const usda = tried('USDA', usdaByBarcode(barcode, within(6000)));
     const mine = await tried('Nutivili food database', ourDb().catch(ourDb));
     // The live label has more nutrients and the ingredient list, so it wins if it comes soon after ours.

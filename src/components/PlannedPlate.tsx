@@ -32,7 +32,7 @@ export function PlannedPlate({ plate, entries, week }: { plate: PlateRef; entrie
     const days = week.filter((d) => d > date);
     for (const d of days) {
       const ref = freshPlates();
-      for (const e of entries) addEntry({ date: d, meal, food: { ...e.food, id: e.foodId } as never, grams: e.grams, planned: true, plate: ref(e.plate) });
+      for (const e of entries) addEntry({ date: d, meal, food: { ...e.food, id: e.foodId } as never, grams: e.grams, measure: e.measure, planned: true, plate: ref(e.plate) });
     }
     toast(days.length ? `Repeated on the next ${days.length} day${days.length === 1 ? '' : 's'} this week` : 'Nothing left this week to repeat on');
   };

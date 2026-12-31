@@ -1,4 +1,4 @@
-import type { Food, Portion } from './types';
+import type { Food, Portion } from './types.js';
 
 /**
  * A typical serving for shop products whose record has no serving of its own (about half of them).

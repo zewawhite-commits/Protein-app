@@ -13,7 +13,7 @@ const base = { profile: { name: 'A', bodyWeightKg: 70, goalMode: 'fixed', gramsP
   p.on('pageerror', (e) => errs.push(e.message)); await p.addInitScript(() => { try { sessionStorage.setItem('nutivili-in-app', '1'); } catch { /* blocked */ } });
   await p.route('**/api/**', (r) => r.fulfill({ json: { foods: [] } })); p.setDefaultTimeout(8000);
   await p.goto(U); const D0 = day(0), D1 = day(1), Y = day(-1);
-  const seed = async (entries, date = D0) => { await p.evaluate((st) => localStorage.setItem('protein-app', JSON.stringify({ state: st, version: 2 })), { ...base, entries }); await p.goto(`${U}/history?date=${date}`); await p.getByTestId('day-numbers').waitFor(); };
+  const seed = async (entries, date = D0) => { await p.evaluate((st) => localStorage.setItem('protein-app', JSON.stringify({ state: st, version: 2 })), { ...base, entries }); await p.goto(`${U}/history?date=${date}&tab=planned`); await p.getByTestId('day-numbers').waitFor(); };
   const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('protein-app')).state.entries);
   const num = async (id) => { await p.waitForTimeout(150); return Number((await p.getByTestId(id).innerText()).replace(/\D/g, '')); };
   const eaten = () => num('day-kcal-eaten'), planned = () => num('day-kcal-planned');
@@ -61,7 +61,7 @@ const base = { profile: { name: 'A', bodyWeightKg: 70, goalMode: 'fixed', gramsP
   // Same meal twice on purpose
   await seed([entry(F.toast, 'lunch', 100, D0), entry(F.toast, 'lunch', 100, D0)]); check('the same food can be eaten twice', (await eaten()) === 400);
   // Edit and delete an eaten food
-  await seed([entry(F.rice, 'lunch', 100, D0), entry(F.chicken, 'lunch', 100, D0)]); await p.locator('[data-entry-id]').first().getByRole('button', { name: /^Delete/ }).click(); check('deleting a food takes its calories away', [165, 130].includes(await eaten()), await eaten()); await p.getByRole('button', { name: 'Undo' }).click(); check('delete can be undone', (await eaten()) === 295, await eaten());
+  await seed([entry(F.rice, 'lunch', 100, D0), entry(F.chicken, 'lunch', 100, D0)]); await p.getByTestId('tab-food').click(); await p.locator('[data-entry-id]').first().getByRole('button', { name: /^Delete/ }).click(); check('deleting a food takes its calories away', [165, 130].includes(await eaten()), await eaten()); await p.getByRole('button', { name: 'Undo' }).click(); check('delete can be undone', (await eaten()) === 295, await eaten());
   check('no page errors anywhere', !errs.length, errs.join(' | '));
   console.log(`\n${pass} passed, ${fail} failed`); await b.close(); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log('ERR', e.message.slice(0, 600)); process.exit(2); });

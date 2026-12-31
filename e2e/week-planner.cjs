@@ -1,0 +1,41 @@
+/* The Diary's Today and This Week, in a real browser: plan, finish, move, skip, copy, and nothing counted twice. */
+const { chromium } = require('playwright');
+const U = process.env.APP_URL || 'http://127.0.0.1:4173', SHOT = process.env.SHOT;
+const key = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+let fails = 0; const check = (n, ok, x = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'} ${n}${ok ? '' : ` [${x}]`}`); };
+(async () => {
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block' })).newPage(), errs = [];
+  p.on('pageerror', (e) => errs.push(e.message)); p.setDefaultTimeout(7000);
+  const T = key(), base = { profile: { bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'] }, settings: { theme: 'light', onboarded: true }, entries: [], exercises: [], scheduledWorkouts: [], workoutLogs: [], water: {}, sleep: {}, steps: {} };
+  const rice = { id: 'r1', foodId: 'x1', date: T, meal: 'dinner', grams: 200, planned: true, loggedAt: 1, food: { name: 'Rice', state: 'cooked', per100: { kcal: 130, protein: 2.7, carbs: 28, fat: 0.3 }, source: 'usda' } };
+  await p.goto(U); await p.evaluate((s) => localStorage.setItem('protein-app', JSON.stringify({ state: s, version: 2 })), { ...base, entries: [rice, { ...rice, id: 'r2', meal: 'lunch', planned: false }] });
+  const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('protein-app')).state);
+  const shot = async (n) => { if (SHOT) { await p.waitForTimeout(350); await p.screenshot({ path: `${SHOT}/wk-${n}.png` }); } };
+  const tap = (id) => p.getByTestId(id).first().click();
+  await p.goto(`${U}/history`); await p.getByTestId('day-tabs').waitFor(); await shot('0-today');
+  check('Today shows eaten food only', (await p.getByTestId('day-diary').innerText()).includes('260 kcal'));
+  check('planned meals are counted on the tab', /Planned\s*1/.test(await p.getByTestId('tab-planned').innerText()));
+  await tap('tab-planned'); check('Planned tab shows dinner', await p.getByTestId('planned-dinner').isVisible()); await shot('1-planned');
+  await tap('tab-nutrients'); await p.getByTestId('day-nutrients').waitFor(); await shot('2-nutrients'); await tap('tab-activity'); check('Activity tab has water', /water/i.test(await p.getByTestId('day-activity').innerText())); await shot('3-activity');
+  const tall = await p.evaluate(() => document.documentElement.scrollHeight); check('no very long page', tall < 2600, tall);
+  await tap('diary-views'); await tap('view-calendar'); check('Calendar opens', await p.getByTestId('to-diary-day').isVisible()); await tap('to-diary-day');
+  await p.getByTestId('diary-switch').getByText('This Week').click(); await p.getByTestId('week-view').waitFor(); await shot('4-week');
+  await tap('week-add-workout'); await p.getByTestId('plan-sheet').getByRole('button', { name: 'Running', exact: true }).click(); await p.getByTestId('plan-minutes').fill('45'); await shot('5-plan'); await tap('plan-save');
+  check('planning logs nothing', (await st()).exercises.length === 0 && (await st()).scheduledWorkouts.length === 1); await p.waitForTimeout(300); await shot('6-planned');
+  await tap('week-tick'); await p.getByTestId('done-minutes').fill('30'); await shot('7-done'); await tap('done-save'); await p.waitForTimeout(200);
+  let s = await st(); check('30 of 45 minutes recorded once', s.exercises.length === 1 && s.exercises[0].minutes === 30 && s.scheduledWorkouts[0].status === 'partial', JSON.stringify(s.exercises));
+  await tap('week-item-open'); await shot('8-menu'); await tap('item-change-done'); await p.getByTestId('done-minutes').fill('40'); await tap('done-save'); await p.waitForTimeout(200); s = await st(); check('changing it keeps one record', s.exercises.length === 1 && s.exercises[0].minutes === 40, JSON.stringify(s.exercises.map((e) => e.minutes)));
+  await p.reload(); await p.getByTestId('week-view').waitFor(); check('same after refresh', (await st()).exercises.length === 1 && /40 of 45 min/.test(await p.getByTestId('week-item').innerText()), await p.getByTestId('week-item').innerText());
+  await tap('week-item-open'); await tap('item-copy'); await p.getByTestId('day-picker').locator('button').first().click(); await p.waitForTimeout(200); s = await st(); const c = s.scheduledWorkouts[1]; check('a copy starts as to do', c && !c.status && c.date !== T);
+  await p.goto(`${U}/history?view=week&date=${c.date}`); await tap('week-item-open'); await tap('item-move'); await p.getByTestId('day-picker').locator('button').nth(1).click(); await p.waitForTimeout(200); const m = (await st()).scheduledWorkouts[1]; check('moved to another day', m.date !== c.date && m.movedFrom === c.date, JSON.stringify(m));
+  await p.goto(`${U}/history?view=week&date=${m.date}`); await tap('week-item-open'); await tap('item-skip'); await p.waitForTimeout(200); check('skipped, nothing logged', (await st()).scheduledWorkouts[1].status === 'skipped' && (await st()).exercises.length === 1);
+  await p.goto(`${U}/history?view=week`); await tap('plan-menu'); await tap('plan-sheet-eaten'); await p.waitForTimeout(300); s = await st(); check('dinner eaten once', s.entries.length === 2 && s.entries.every((e) => !e.planned));
+  await tap('week-add-water'); await p.waitForTimeout(300); await shot('9-water'); await p.keyboard.press('Escape'); await p.goto(`${U}/history?view=week`);
+  await tap('week-customise'); await tap('cat-wellness'); await tap('cat-supplement'); await shot('a-custom'); await p.getByTestId('week-custom').getByRole('button', { name: 'Done' }).click();
+  await tap('week-add-wellness'); await p.getByTestId('plan-sheet').getByRole('button', { name: 'Meditation' }).click(); await tap('plan-save'); await p.waitForTimeout(300); await p.getByTestId('week-wellness').getByTestId('week-tick').click(); await p.waitForTimeout(200); check('one tap finishes a habit', (await st()).scheduledWorkouts.at(-1).status === 'done');
+  await p.waitForTimeout(400); await shot('b-full'); await tap('tab-week'); await shot('c-seven'); await tap('tab-progress'); await shot('d-progress');
+  check('progress comes from real records', /40 min/.test(await p.getByTestId('progress-minutes').innerText()) && /2/.test(await p.getByTestId('progress-meals').innerText()));
+  await p.goto(`${U}/history?tab=activity`); check('the run is in the Diary', /40 min/.test(await p.getByTestId('day-activity').innerText()));
+  for (const w of [320, 360, 430]) { await p.setViewportSize({ width: w, height: 740 }); for (const u of ['/history', '/history?view=week']) { await p.goto(U + u); await p.waitForTimeout(500); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); check(`${w}px ${u} fits`, o <= 1, o); if (w === 320 && u.includes('week')) await shot('e-320'); } }
+  check('no errors', !errs.length, errs.join('|')); console.log(fails ? `${fails} failed` : 'all good'); await b.close(); process.exit(fails ? 1 : 0);
+})().catch((e) => { console.log('FAIL crashed', e.message.slice(0, 400)); process.exit(1); });

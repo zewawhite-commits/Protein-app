@@ -87,6 +87,9 @@ function Start() {
   useEffect(() => {
     const r = routines.find((x) => x.id === params.get('routine'));
     if (r) start(r.name, routineToLive(r), r.id);
+    // A workout from the weekly plan, with the exercises planned for it.
+    const p = useStore.getState().scheduledWorkouts.find((x) => x.id === params.get('planned'));
+    if (p?.exercises?.length) start(p.name, p.exercises.map((e) => ({ ...newExercise(e.name, '', findExercise(e.name)?.kind ?? 'strength', e.sets || 3, e.reps, e.kg), ...(e.rest ? { rest: e.rest } : {}) })), p.routineId);
     const d = params.get('guideDay') != null ? guide?.plan.days[Number(params.get('guideDay'))] : undefined;
     if (d) start(d.name, d.exercises.map((e) => newExercise(e.name, '', findExercise(e.name)?.kind ?? 'strength', e.sets || 3, parseInt(String(e.reps), 10) || undefined)));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

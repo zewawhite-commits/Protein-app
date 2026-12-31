@@ -501,7 +501,7 @@ function CopyYesterday() {
         if (tappedTwice('yesterday')) return;
         haptic([10, 30, 10]);
         const plate = freshPlates();
-        list.forEach((e) => addEntry({ date: todayKey(), meal: e.meal, food: { ...e.food, id: e.foodId, category: '', portions: [] } as Food, grams: e.grams, plate: plate(e.plate) }));
+        list.forEach((e) => addEntry({ date: todayKey(), meal: e.meal, food: { ...e.food, id: e.foodId, category: '', portions: [] } as Food, grams: e.grams, measure: e.measure, plate: plate(e.plate) }));
         toast(`Copied ${list.length} food${list.length > 1 ? 's' : ''} from yesterday — edit anything that changed`);
       }}
       className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-surface text-sm font-semibold"

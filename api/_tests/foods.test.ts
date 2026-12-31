@@ -97,6 +97,15 @@ describe('GET /api/foods', () => {
   const only = (r: (u: string) => Response) => (async (u: string | URL) => r(String(u))) as unknown as typeof fetch;
   const scan = async (code: string, f: typeof fetch) => { const res = await foodsHandler(new Request(`https://x.test/api/foods?barcode=${code}`), f); return { d: await res.json(), cache: res.headers.get('cache-control') }; };
 
+  it('asks a busy source again before giving up', async () => {
+    let n = 0;
+    const { d } = await scan('028400090865', only((u) => (!u.includes('openfoodfacts') ? new Response('{}') : ++n === 1 ? new Response('busy', { status: 503 }) : new Response(JSON.stringify({ product: offProduct })))));
+    expect(n).toBe(2); expect(d.food).toBeTruthy(); expect(d.unavailable).toBeUndefined();
+  });
+  it('keeps a label’s numbers when nobody wrote the product’s name', async () => {
+    const { d } = await scan('028400090865', only(() => new Response(JSON.stringify({ product: { ...offProduct, product_name: '', generic_name: '' } }))));
+    expect(d.food.name).toMatch(/Product without a name/); expect(d.food.per100.kcal).toBeGreaterThan(0);
+  });
   it('says when a source was down instead of "not found", and never keeps that answer', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { d, cache } = await scan('028400090865', only(() => new Response('busy', { status: 503 })));

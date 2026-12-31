@@ -8,9 +8,9 @@
  *    oils and sauces, converted with that food type's density.
  * Where nothing reliable exists we don't invent a size: people weigh it in grams instead.
  */
-import type { Food } from './types';
-import { typicalServing } from './typicalServing';
-import { usualServing } from './usualServing';
+import type { Food } from './types.js';
+import { typicalServing } from './typicalServing.js';
+import { usualServing } from './usualServing.js';
 
 export interface Measure { label: string; grams: number; verified: boolean; volume?: boolean }
 
@@ -47,7 +47,7 @@ const FOR_KIND: Record<string, string[]> = {
 };
 
 /** Labels from source tables that confuse people; the weight is still available in grams. */
-const UNHELPFUL = /guideline amount|linear inch|cubic inch|surface inch|yield from|excluding refuse|\bNFS\b|^1 oz\b|^1 lb\b|^1 fl oz/i;
+const UNHELPFUL = /guideline amount|linear inch|cubic inch|surface inch|yield from|excluding refuse|\bNLEA\b|not eaten|snack-size|\bNFS\b|^1 oz\b|^1 lb\b|^1 fl oz/i;
 
 /** Shorter, clearer names for source-table measure labels. */
 export function tidyLabel(label: string): string {
@@ -230,7 +230,7 @@ function referenceFor(group: FoodGroup, name: string): [string, number][] {
   const named = NAMED.find(([re]) => re.test(n));
   if (named && !/\b(sauce|flavou?r|powder|bean|peanut|nut butter|cocoa)\b/.test(n)) return [...named[1], ...(group === 'mixed' ? [] : REFERENCE[group] ?? [])];
   switch (group) {
-    case 'bread': return /bread|toast|loa(f|ves)/.test(n) ? [['1 slice', 30]] : [['1 piece', 60]];
+    case 'bread': return /^bread\b(?!.*(naan|pita|roll|stick|crumb|pudding|stuffing))|^toast\b|sourdough|loa(f|ves)/.test(n) ? [['1 slice', 30], ['1 large loaf (800 g)', 800]] : /bread|toast/.test(n) ? [['1 slice', 30]] : [['1 piece', 60]];
     case 'tubers': return [['1 medium piece', 150], ['1 chunk', 50]];
     case 'dairy': return /cheese/.test(n) ? [['1 slice', 20]] : /yogh?urt|skyr|curd/.test(n) ? [['1 tub', 150]] : /milk|kefir/.test(n) ? [['1 glass (250 ml)', 258]] : [['1 tbsp', 15]];
     case 'desserts': return /ice cream|sorbet|gelato/.test(n) ? [['1 scoop', 65]] : [['1 piece', 50]];
@@ -280,8 +280,11 @@ export function measuresFor(food: Food): Measure[] {
   const usual = packaged(food) && !own.length ? typicalServing(food) : null;
   if (usual) push({ label: tidyLabel(usual.label), grams: usual.grams, verified: false });
   // The group's reference sizes, only for kinds the record doesn't already have.
+  const wholeItem = out.some((m) => ['piece', 'roll', 'slice'].includes(kindOf(m.label)) && !/\b(serving|portion)\b/i.test(m.label));
   for (const [label, grams] of usual ? [] : referenceFor(group, food.name)) {
     const k = kindOf(label);
+    if (label === '1 piece' && wholeItem) continue; // a taco or a cupcake is already one piece
+    if (label === '1 portion' && food.source === 'recipe' && own.length) continue; // a plate of biryani isn't an 85 g piece of chicken
     const same = (x: string) => x === k || (k === 'egg' && x === 'piece');
     if (k !== 'piece' && out.some((m) => same(kindOf(m.label)))) continue;
     if (k === 'piece' && out.some((m) => /\b(portion|serving)\b/i.test(m.label))) continue;
@@ -369,22 +372,103 @@ export function weightUnitGrams(unit: WeightUnit, food: Pick<Food, 'name' | 'cat
   return unit === 'ml' || unit === 'L' ? base * (densityOf(food)?.gPerMl ?? 1) : base;
 }
 
-/** The units offered for one ingredient: grams first, the group's other weights, then the food's own measures. */
-export function unitOptions(f: Food): { key: string; label: string; grams: number; estimated?: boolean }[] {
-  const weights = WEIGHT_BY_GROUP[groupOf(f)].map((u: WeightUnit) => ({ key: u, label: u, grams: weightUnitGrams(u, f) }));
+/** What the person's own bowl, plate or serving of a food weighs: food id → unit → grams (kept in their settings). */
+let MINE: Record<string, Record<string, number>> = {};
+export const setOwnMeasures = (m: Record<string, Record<string, number>> | undefined) => { MINE = m ?? {}; };
+
+export interface UnitChoice {
+  key: string; label: string; grams: number; estimated?: boolean;
+  /** weight and volume are measured (g, oz, ml); household is counted (bowl, slice, cup). */
+  kind: 'weight' | 'household' | 'volume';
+  /** The person set this size themselves. */
+  mine?: boolean;
+  /** Half or quarter of another measure on the list. */
+  part?: boolean;
+  /** Another way to write a unit already here ("0.5 cup, chopped"): still understood in saved meals, not offered. */
+  alias?: boolean;
+}
+const WEIGHTS: [string, number][] = [['g', 1], ['kg', 1000], ['mg', 0.001], ['oz', 28.3495], ['lb', 453.592]];
+/** US fluid ounce, as on nutrition labels. */
+const FL_OZ = 29.5735;
+/** Groups where half of one item is an ordinary amount (half a banana, half a bagel). */
+const HALVES = new Set<FoodGroup>(['fruit', 'vegetables', 'tubers', 'bread', 'eggs', 'mixed', 'desserts', 'other']);
+
+/**
+ * Every unit one food can be measured in, everywhere in the app: grams first, the weights its group is sold in, the
+ * food's own bowls, cups, slices and pieces, half and quarter of those, one usual serving, then the other weights
+ * and, for liquids, volumes. A household unit is always this food's own size, never one conversion for all foods.
+ */
+export function unitOptions(f: Food): UnitChoice[] {
+  const group = groupOf(f), mine = MINE[f.id] ?? {}, d = densityOf(f);
+  const isMl = (u: string) => u === 'ml' || u === 'L';
+  const weights: UnitChoice[] = WEIGHT_BY_GROUP[group].map((u: WeightUnit) => ({ key: u, label: u, grams: weightUnitGrams(u, f), kind: isMl(u) ? 'volume' as const : 'weight' as const }));
   const seen = new Set<string>(weights.map((w) => w.key));
-  const own = measuresFor(f).filter((m) => m.grams > 0).flatMap((m) => {
-    const label = unitName(m.label).toLowerCase().replace(/\btablespoons?\b/g, 'tbsp').replace(/\bteaspoons?\b/g, 'tsp');
+  // "1 cup" before "1 cup, diced": the short name belongs to the plain measure.
+  const own = measuresFor(f).filter((m) => m.grams > 0).sort((a, b) => Number(/,/.test(a.label)) - Number(/,/.test(b.label))).flatMap((m): UnitChoice[] => {
+    const label = plainUnit(unitName(m.label), f.name);
     // "½ cup" and "0.33 cup" are just amounts of a cup: the quantity box covers those.
     const base = label.replace(/^[\d.\/½¼¾⅓⅔]+\s*/, '');
     if (!label || seen.has(label) || (base !== label && seen.has(base))) return [];
     seen.add(label);
-    return [{ key: m.label, label, grams: m.grams, estimated: !m.verified }];
+    return [{ key: m.label, label, grams: m.grams, estimated: !m.verified, kind: 'household', ...(/^lit(re|er)$/.test(label) && { alias: true }) }];
   });
+  // "½ cup", "3 tacos" and "10 melon balls" are amounts of something already on the list.
+  for (let i = 0; i < own.length; i++) { const m = /^[\d.\/½¼¾⅓⅔]+\s*(.+)$/.exec(own[i].label); if (m && own.some((o, k) => k !== i && !o.alias && [m[1], m[1].replace(/s$/, '')].some((w) => o.label === w || o.label.startsWith(`${w} `)))) own[i].alias = true; }
   // A tablespoon is a sixteenth of a cup, for any food with a cup of its own.
   const cup = own.find((o) => o.label === 'cup') ?? own.find((o) => /^cup\b/.test(o.label));
-  if (cup && !own.some((o) => /^tbsp\b/.test(o.label))) own.push({ key: '1 tbsp', label: 'tbsp', grams: Math.round((cup.grams / 16) * 10) / 10, estimated: true });
-  return [...weights, ...own];
+  if (cup && !own.some((o) => /^tbsp\b/.test(o.label))) own.push({ key: '1 tbsp', label: 'tbsp', grams: Math.round((cup.grams / 16) * 10) / 10, estimated: true, kind: 'household' });
+  if (!own.some((o) => /\b(serving|portion)\b/.test(o.label))) {
+    const one = usualServing(f);
+    if (!/^100 g$/.test(one.label)) own.push({ key: 'usual serving', label: 'serving', grams: one.grams, estimated: true, kind: 'household' });
+  }
+  for (const o of own) if (mine[o.key] > 0) { o.grams = mine[o.key]; o.mine = true; o.estimated = false; }
+  // Half a plate is half of this food's plate, so it follows the person's own plate too.
+  const half = (o: UnitChoice | undefined, word: string, quarter = false) => { if (!o) return; for (const [w, by] of [['half', 2], ...(quarter ? [['quarter', 4]] : [])] as [string, number][]) if (!seen.has(`${w} ${word}`)) { seen.add(`${w} ${word}`); own.push({ key: `${w}:${o.key}`, label: `${w} ${word}`, grams: Math.round((o.grams / by) * 10) / 10, estimated: o.estimated, mine: o.mine, kind: 'household', part: true }); } };
+  const like = (re: RegExp) => own.find((o) => !o.part && !o.alias && re.test(o.label) && /\bmedium\b/.test(o.label)) ?? own.find((o) => !o.part && !o.alias && re.test(o.label));
+  half(like(/\bplate$/), 'plate', true); half(like(/\bbowl$/), 'bowl'); half(cup, 'cup');
+  if (HALVES.has(group)) { const items = own.filter((o) => !o.part && !o.alias && !/\b(cup|tbsp|tsp|bowl|plate|serving|portion|spoon|chunk|chip|fry|ladle|glass|bottle|can|oz)\b/.test(o.label) && ['piece', 'whole', 'egg', 'roll'].includes(kindOf(o.label)) && o.grams >= 20 && o.grams <= 600), one = items.find((o) => /\b(medium|regular)\b/.test(o.label)) ?? items[0]; if (one) half(one, one.label.replace(/^(medium|regular|whole|large)\s+(?=\S)/, '')); }
+  const rest: UnitChoice[] = [
+    ...(d || seen.has('ml') ? ([['ml', 1], ['L', 1000]] as const).filter(([k]) => !seen.has(k)).map(([k, ml]): UnitChoice => ({ key: k, label: k, grams: ml * (d?.gPerMl ?? 1), kind: 'volume' })) : []),
+    ...(d || seen.has('ml') ? [{ key: 'fl oz', label: 'fl oz', grams: FL_OZ * (d?.gPerMl ?? 1), kind: 'volume' as const }] : []),
+    ...WEIGHTS.filter(([k]) => !seen.has(k)).map(([k, g]): UnitChoice => ({ key: k, label: k, grams: g, kind: 'weight' })),
+  ];
+  return [...weights, ...own, ...rest];
+}
+
+const SIZE_ONLY = /^(?:extra |very )?(?:small|medium|large|jumbo|regular)$|^(?:whole|fruit|item)$/;
+const singular = (w: string) => w.replace(/ies$/, 'y').replace(/(o|ch|sh|x)es$/, '$1').replace(/([^s])s$/, '$1');
+/** A table's measure in everyday words: "large" → "large egg", "medium or regular slice" → "medium slice". */
+function plainUnit(label: string, name: string): string {
+  const l = label.toLowerCase().replace(/\btablespoons?\b/g, 'tbsp').replace(/\bteaspoons?\b/g, 'tsp').replace(/\bmedium or regular\b/, 'medium').replace(/\blarge or thick\b/, 'large').replace(/\bsmall or thin(\/very thin)?\b/, 'small')
+    .replace(/^(cup|bowl|plate) cooked$/, '$1').trim();
+  if (!SIZE_ONLY.test(l)) return l;
+  const noun = singular(name.toLowerCase().split(/[ ,(]/)[0].replace(/[^a-z-]/g, ''));
+  return noun.length < 3 ? l : /^(whole|fruit|item)$/.test(l) ? `whole ${noun}` : `${l} ${noun}`;
+}
+/** One chip per kind of measure (not three sizes of plate), in the order people reach for them with this kind of food. */
+const FIRST: Partial<Record<FoodGroup, string[]>> = { rice_grains: ['bowl', 'cup', 'plate', 'serving', 'spoon'], pasta: ['bowl', 'cup', 'plate', 'serving'], bread: ['slice', 'loaf'], soups: ['bowl', 'ladle', 'cup'], salads: ['bowl', 'plate', 'cup'], mixed: ['plate', 'bowl', 'serving', 'portion', 'cup'], beans: ['cup', 'bowl', 'spoon', 'tbsp'], dairy: ['slice', 'tub', 'container', 'glass', 'cup', 'tbsp'], beverages: ['glass', 'cup', 'bottle', 'can'], cereals: ['bowl', 'cup', 'serving'], nuts: ['handful', 'tbsp', 'cup'], desserts: ['slice', 'scoop', 'piece'], oils: ['tsp', 'tbsp'], sauces: ['tbsp', 'tsp', 'packet'], spreads: ['tbsp', 'tsp'], poultry: ['breast', 'thigh', 'drumstick', 'wing', 'piece', 'serving', 'portion'] };
+export function quickUnits(f: Food, units: UnitChoice[]): UnitChoice[] {
+  const group = groupOf(f), first = (f.per100.fat ?? 0) > 60 && group !== 'nuts' ? ['tbsp', 'tsp', 'pat'] : FIRST[group] ?? [], nouns = new Set(f.name.toLowerCase().split(/[ ,(]+/).slice(0, 3).map(singular));
+  const kind = (o: UnitChoice) => { const w = o.label.replace(/\b(extra|very|small|medium|large|jumbo|regular|whole|mini|miniature|baby|new|thin|thick)\b/g, '').trim(); return /^cup\b/.test(w) ? 'cup' : w.replace(/ (packed|not packed|chopped|sliced|diced|mashed|shredded).*$/, '') || w; };
+  const at = (o: UnitChoice) => { const k = kind(o); if (nouns.has(k) || (k === 'hamburger' && nouns.has('burger'))) return -1; const i = first.findIndex((w) => new RegExp(`\\b${w}\\b`).test(k)); return i >= 0 ? i : /^(serving|portion)$/.test(k) ? 20 : 30; };
+  const size = (o: UnitChoice) => (/\b(medium|regular)\b/.test(o.label) ? 0 : /\b(small|large|mini|miniature|baby|new|jumbo|extra|cracker-size)\b/.test(o.label) ? 2 : 1);
+  const own = units.filter((o) => o.kind === 'household' && !o.part && !o.alias).map((o, i) => ({ o, i })).sort((a, b) => at(a.o) - at(b.o) || size(a.o) - size(b.o) || a.i - b.i);
+  const all = [...new Map(own.map(({ o }) => [kind(o), o] as const).reverse()).values()].reverse();
+  // Clumsy record wording ("individual school container") stays in the full list, not on the buttons.
+  const plain = all.filter((o) => o.mine || (o.label.length <= 18 && !/[a-z]\/[a-z]|refuse|container|package|calorie/i.test(o.label)));
+  return (plain.length >= 2 ? plain : all).slice(0, 5);
+}
+
+/** How the person said the amount ("1½ medium bowls"), kept with a diary entry beside its grams. */
+export interface EntryMeasure { qty: number; unit: string; key: string; each: number }
+const SHORT = /^(g|kg|mg|oz|lb|ml|L|fl oz|tbsp|tsp)$/;
+/** "1½ bowls", "half plate", "2 tbsp": or nothing once the grams were changed some other way. */
+export function measureText(e: { grams: number; measure?: EntryMeasure }): string | null {
+  const m = e.measure;
+  if (!m || m.unit === 'g' || !(m.qty > 0) || Math.abs(m.qty * m.each - e.grams) > Math.max(0.6, e.grams * 0.005)) return null;
+  if (/^(half|quarter) /.test(m.unit)) return m.qty === 1 ? m.unit : `${fmtQty(m.qty)} × ${m.unit}`;
+  const many = m.qty > 1 && !SHORT.test(m.unit) && /^[a-z ]+[a-rt-z]$/i.test(m.unit) && !/\b(chopped|sliced|diced|mashed|cooked)$/.test(m.unit);
+  return `${fmtQty(m.qty)} ${m.unit}${many ? (/(ch|sh|x)$/.test(m.unit) ? 'es' : 's') : ''}`;
 }
 
 /** A sensible first amount: one usual serving, in the food's own unit where it has one. */
