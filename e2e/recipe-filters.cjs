@@ -44,7 +44,7 @@ const profile = (x = {}) => JSON.stringify({ state: { profile: { bodyWeightKg: 7
     }
     await p.getByRole('button', { name: /^Filter/ }).click(); await p.waitForTimeout(500);
     await p.getByTestId('filter-panel').getByRole('button', { name: 'Dinner' }).click(); await wait(p); await shot(p, 'panel');
-    const say = await p.getByTestId('filter-apply').innerText(); check('the panel says how many match', /Show \d+\+? recipes?/.test(say), say);
+    const say = await p.getByTestId('filter-apply').innerText(); check('the panel says how many match', /Show \d+\+? recipes?|No matches/.test(say), say);
     await p.getByTestId('filter-apply').click(); await p.waitForTimeout(400);
     check('a filter from the panel shows and comes off', /Dinner/.test(await p.getByTestId('active-filters').innerText()));
     await p.getByTestId('active-filters').getByRole('button').first().click(); await wait(p); check('filter taken off', !(await p.getByTestId('active-filters').count()));

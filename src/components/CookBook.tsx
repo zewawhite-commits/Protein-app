@@ -22,7 +22,7 @@ import { EXTRA_KEYS, type ExtraKey } from '@/lib/nutrients';
 import { GroupedNutrientList, usePriorityNutrients } from './Nutrients';
 
 /** Recipes with full steps, served from the food database (/api/recipes). */
-export interface CookCard { id: string; name: string; meal: string; minutes: number | null; servings: number | null; kcal: number | null; protein: number | null; carbs?: number | null; fiber?: number | null; /** At least this much: one ingredient has no fibre value. */ fiberMin?: boolean; image: string | null; plus: boolean; source: string }
+export interface CookCard { id: string; name: string; meal: string; minutes: number | null; servings: number | null; kcal: number | null; protein: number | null; carbs?: number | null; fiber?: number | null; /** At least this much: one ingredient has no fibre value. */ fiberMin?: boolean; /** Numbers are for the whole recipe: it doesn't say how many it serves. */ whole?: boolean; image: string | null; plus: boolean; source: string }
 /** One ingredient; `per100` is the matched USDA food's values, so amounts can be changed and the dish recounted. */
 export interface CookIngredient { text: string; grams: number | null; food?: string; per100?: { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; fiber: number | null } & Partial<Record<ExtraKey, number | null>> }
 export interface CookStep { text: string; minutes?: number; heat?: string; oven_c?: number }
@@ -120,7 +120,7 @@ export function CookRow({ r, onOpen, locked, show = [] }: { r: CookCard; onOpen:
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[15px] font-bold leading-snug">{r.name}</span>
         <span className="num mt-0.5 block text-[13px] font-semibold">{r.kcal != null ? `${fmt(r.kcal)} kcal` : ''}{r.protein != null ? ` · ${fmt(r.protein)} g protein` : ''}</span>
-        <span className="block text-[13px] text-silver">{[...extra, r.minutes ? `${r.minutes} min` : '', r.servings ? `Serves ${r.servings}` : ''].filter(Boolean).join(' · ')}</span>
+        <span className="block text-[13px] text-silver">{[...extra, r.minutes ? `${r.minutes} min` : '', r.whole ? 'whole recipe' : r.servings ? `Serves ${r.servings}` : ''].filter(Boolean).join(' · ')}</span>
       </span>
       {locked && <Lock size={15} className="shrink-0 text-silver" aria-label="Plus" />}
     </button>
@@ -238,7 +238,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
   const food: Food | null = r && g ? {
     id: `cook:${r.id}`, name: r.name, category: 'Recipe', state: 'na', source: 'recipe',
     per100: { ...Object.fromEntries(EXTRA_KEYS.map((x) => [x, r.per100[x] ?? null])), kcal: r.per100.kcal, protein: r.per100.protein ?? 0, carbs: r.per100.carbs, fat: r.per100.fat, fiber: r.per100.fiber },
-    portions: [{ label: '1 serving', grams: Math.round(g) }], sourceNote: r.ingredients.map((i) => i.text).join('; '),
+    portions: r.whole ? [{ label: '100 g', grams: 100 }, { label: 'whole recipe', grams: Math.round(g) }] : [{ label: '1 serving', grams: Math.round(g) }], sourceNote: r.ingredients.map((i) => i.text).join('; '),
     recipe: editableRecipe(r),
   } as Food : null;
   return (
@@ -267,12 +267,12 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
             ))}
           </div>
           <div className="mt-1.5 flex items-center justify-center gap-3 text-xs text-silver">
-            <span>Per serving{g ? ` (${fmt(g)} g)` : ''}</span>
+            <span>{r.whole ? 'Whole recipe' : 'Per serving'}{g ? ` (${fmt(g)} g)` : ''}</span>
             <button onClick={() => { haptic(); setFull((f) => !f); }} className="font-semibold text-accent" aria-expanded={full} data-testid="cook-full-nutrition">{full ? 'Hide full nutrition' : 'Full nutrition'}</button>
           </div>
           {full && (
             <section className="mt-3 rounded-2xl border border-line p-3" data-testid="cook-nutrition">
-              <p className="text-[15px] font-bold">Nutrition per serving</p>
+              <p className="text-[15px] font-bold">{r.whole ? 'Nutrition for the whole recipe' : 'Nutrition per serving'}</p>
               <ul className="mt-1 divide-y divide-line text-[14px]">
                 {([['Calories', r.per100.kcal, 'kcal'], ['Protein', r.per100.protein, 'g'], ['Carbs', r.per100.carbs, 'g'], ['Fibre', r.per100.fiber, 'g'], ['Fat', r.per100.fat, 'g']] as const).map(([l, v, u]) => (
                   <li key={l} className="flex justify-between py-2"><span className="font-medium">{l}</span><b className="num">{per(v) == null ? <span className="font-normal text-dim">no data</span> : `${fmt(per(v)!, per(v)! < 10 ? 1 : 0)} ${u}`}</b></li>
@@ -295,7 +295,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
             <p className="text-[17px] font-bold">Ingredients</p>
             <div className="flex items-center rounded-full border-2 border-line" role="group" aria-label="Servings">
               <button onClick={() => setServings((s) => Math.max(1, s - 1))} className="grid h-9 w-9 place-items-center" aria-label="Fewer servings"><Minus size={15} /></button>
-              <span className="num min-w-[5.5rem] text-center text-[14px] font-semibold" data-testid="cook-servings">Serves {servings}</span>
+              <span className="num min-w-[5.5rem] text-center text-[14px] font-semibold" data-testid="cook-servings">{r.whole ? `${servings} × recipe` : `Serves ${servings}`}</span>
               <button onClick={() => setServings((s) => Math.min(24, s + 1))} className="grid h-9 w-9 place-items-center" aria-label="More servings"><Plus size={15} /></button>
             </div>
           </div>
@@ -311,10 +311,10 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
           <button onClick={() => {
             haptic();
             const items = r.ingredients.filter((i) => i.grams).map((i) => makeItem(groceryName(i.text), Math.round((i.grams ?? 0) * k), 'g', { from: [r.name] }));
-            toGrocery(items, r.name, (n) => `Ingredients for ${servings} serving${servings === 1 ? '' : 's'} added to “${n}”`);
+            toGrocery(items, r.name, (n) => `Ingredients ${r.whole ? '' : `for ${servings} serving${servings === 1 ? '' : 's'} `}added to “${n}”`);
           }} className="btn-ghost mt-3 w-full !h-11 text-sm" data-testid="cook-to-grocery"><ShoppingBasket size={16} /> Add ingredients to grocery list</button>
-          {food && g && <button onClick={() => setPrep(true)} className="btn-ghost mt-2 w-full !h-11 text-sm"><CalendarPlus size={16} /> Meal prep: plan over several days</button>}
-          {food && g && <MealPrepSheet food={food} servingGrams={Math.round(g)} maxServings={base} open={prep} onClose={() => setPrep(false)} />}
+          {food && g && !r.whole && <button onClick={() => setPrep(true)} className="btn-ghost mt-2 w-full !h-11 text-sm"><CalendarPlus size={16} /> Meal prep: plan over several days</button>}
+          {food && g && !r.whole && <MealPrepSheet food={food} servingGrams={Math.round(g)} maxServings={base} open={prep} onClose={() => setPrep(false)} />}
           {grocerySheet}
           {cooking && <CookMode title={r.name} servings={servings} ingredients={r.ingredients.map((i) => scaleLine(i.text, k))} steps={r.steps} onClose={() => setCooking(false)} />}
 

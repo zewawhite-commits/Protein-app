@@ -40,11 +40,11 @@ export function suggestionReason(goal: FitnessGoal, activity: ActivityLevel, gPe
   return 'Within the 1.4–2.0 g/kg range recommended for people who exercise regularly.';
 }
 
-const MEAT = /\b(chicken|beef|pork|lamb|turkey|veal|ham|bacon|sausages?|duck|goat|mutton|venison|rabbit|liver|tripe|(?<!beans, )kidneys?(?! beans?)|gizzards?|oxtails?|suya|meats?|lard|gelatin|gelatine|pepperoni|salami|chorizo|frankfurters?|hot dogs?|bologna|pastrami|jerky|game|quail|goose|pigeon|snail|stock, (beef|chicken)|broth, (beef|chicken)|bone broth|kielbasas?|\w*wursts?|braunschweigers?|wieners?|mortadella|prosciutto|pancetta|andouille|boerewors|biltong|(?<!(falafel|tofu|halloumi|seitan) )gyros?|doner)\b/i;
+const MEAT = /\b((?<!\b(cauliflower|tofu|mushroom|seitan|tempeh|cabbage|celeriac|aubergine|eggplant|sauce,|tuna|salmon|swordfish|halibut|cod|marlin|fish|shark|trout|mackerel|hake|monkfish) )steaks?\b(?! (fries|fry|cut|sauce|seasoning|spice))|sirloin|rib-?eye|brisket|spare ribs?|short ribs?|filet mignon|meatballs?|meatloaf|chicken|beef|pork|lamb|turkey|veal|ham|bacon|sausages?|duck|goat|mutton|venison|rabbit|liver|tripe|(?<!beans, )kidneys?(?! beans?)|gizzards?|oxtails?|suya|meats?|lard|gelatin|gelatine|pepperoni|salami|chorizo|frankfurters?|hot dogs?|bologna|pastrami|jerky|game|quail|goose|pigeon|snail|stock, (beef|chicken)|broth, (beef|chicken)|bone broth|kielbasas?|\w*wursts?|braunschweigers?|wieners?|mortadella|prosciutto|pancetta|andouille|boerewors|biltong|(?<!(falafel|tofu|halloumi|seitan) )gyros?|doner)\b/i;
 const FISH = /\b(fish|salmon|tuna|shrimps?|prawns?|crustaceans|mollusks|cod|sardines?|catfish|tilapia|mackerel|anchov(y|ies)|crabs?|lobsters?|oysters?|mussels?|clams?|scallops?|squid|octopus|crayfish|periwinkles?|herring|trout|haddock|hake|croaker|stockfish|seafood|calamari|worcestershire|caesar dressing|dashi|bonito)\b/i;
-const ANIMAL = /\b(eggs?|milk|cheeses?|yogh?urts?|whey|casein|cream|butter|honey|ghee|mayonnaise|paneer|custard|kefir|buttermilk|lactose|pesto|mayo|mayonnaise|meringues?|lassi|tzatziki|labneh|ricotta|mozzarella|feta|parmesan)\b/i;
+const ANIMAL = /\b(eggs?|milk|cheeses?|yogh?urts?|whey|casein|cream|butter|honey|ghee|mayonnaise|paneer|custard|kefir|buttermilk|lactose|pesto|mayo|mayonnaise|meringues?|lassi|tzatziki|labneh|ricotta|mozzarella|feta|parmesan|cheddar|gouda|brie|camembert|halloumi|gruyere|gruyère|mascarpone|pecorino|emmental|provolone|gorgonzola|stilton|manchego|edam)\b/i;
 /** Plant foods whose names contain an animal word ("peanut butter", "soy milk", "eggplant" is fine already). */
-const PLANT_ALIKE = /\b(vegetarian|vegan|veggie|plant-based|meat-free) (sausages?( rolls?)?|burgers?|mince|nuggets|bacon|hot dogs?)\b|\b(peanut|almond|cashew|nut|seed|shea|cocoa|apple|soy|soya|sunflower|groundnut|sesame)\s+butter\b|\b(coconut|soy|soya|almond|oat|rice|cashew|hemp|pea)\s+(milk|cream|yogh?urt|cheese)\b|\byogh?urt, (coconut|soy|almond)( milk)?\b|\bcheese substitute\b|\bvegan mayonnaise\b|\bmeatless\b|\bveggie\b|\bvegan\b|\bcream of tartar\b|\b(coconut|grated) meat\b|\bplant-based\b|\b(non-?dairy|dairy-free)\b/gi;
+const PLANT_ALIKE = /\b(vegetarian|vegan|veggie|plant-based|meat-free) (sausages?( rolls?)?|burgers?|mince|nuggets|bacon|hot dogs?|meatloaf|meatballs?|steaks?)\b|\b(peanut|almond|cashew|nut|seed|shea|cocoa|apple|soy|soya|sunflower|groundnut|sesame)\s+butter\b|\b(coconut|soy|soya|almond|oat|rice|cashew|hemp|pea)\s+(milk|cream|yogh?urt|cheese)\b|\byogh?urt, (coconut|soy|almond)( milk)?\b|\bcheese substitute\b|\bvegan mayonnaise\b|\bmeatless\b|\bveggie\b|\bvegan\b|\bcream of tartar\b|\b(coconut|grated) meat\b|\bplant-based\b|\b(non-?dairy|dairy-free)\b/gi;
 
 /**
  * Food-table names don't always say "meat" ("Bison, ground", "Whopper", "Bass, sea, raw"), but their food group does.
@@ -128,7 +128,7 @@ export function fitsDiet(food: Pick<Food, 'name'> & { category?: string; source?
 }
 
 const EGG = /\b(eggs?|meringues?|mayo|mayonnaise|custard|omelett?es?|frittata|quiche)\b/i;
-const DAIRY = /\b(milk|cheeses?|yogh?urts?|whey|casein|cream|butter|ghee|paneer|kefir|buttermilk|lactose|lassi|tzatziki|labneh|ricotta|mozzarella|feta|parmesan|custard|ice cream)\b/i;
+const DAIRY = /\b(milk|cheeses?|yogh?urts?|whey|casein|cream|butter|ghee|paneer|kefir|buttermilk|lactose|lassi|tzatziki|labneh|ricotta|mozzarella|feta|parmesan|custard|ice cream|cheddar|gouda|brie|camembert|halloumi|gruyere|gruyère|mascarpone|pecorino|emmental|provolone|gorgonzola|stilton|manchego|edam)\b/i;
 /** A food's name and (for dishes) its ingredients, with plant foods named like animal ones taken out. */
 /** The word lists behind fitsDiet for something with an ingredient list, for the recipe search on the server. */
 export const DIET_WORDS = { MEAT, FISH, ANIMAL, PLANT_ALIKE, EGG, DAIRY };

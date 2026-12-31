@@ -19,9 +19,12 @@ const NUTRITION_SQL: Record<string, string> = {
   high_protein: `${serving('f.protein_100g')} >= ${LIMITS.protein}`, low_carb: `${serving('f.carbs_100g')} <= ${LIMITS.carbs}`, low_fat: `${serving('f.fat_100g')} <= ${LIMITS.fat}`,
   high_iron: `${serving("(d.nutrients->>'iron')::numeric")} >= ${LIMITS.iron}`, high_fibre: `${FIBRE} >= ${LIMITS.fibre}`,
 };
-const SORT_SQL: Record<string, string> = { protein: `${serving('f.protein_100g')} DESC NULLS LAST, f.id`, kcal: `${serving('f.kcal_100g')} ASC NULLS LAST, f.id`, time: 'd.prep_minutes ASC NULLS LAST, f.id' };
+/** Some collected recipes don't say how many they serve, so a whole cake is down as one serving. Those never count as "high protein" and sort last. */
+export const WHOLE_G = 700;
+const BELIEVABLE = `(f.serving_size_g <= CASE WHEN COALESCE(d.servings, 1) = 1 THEN ${WHOLE_G} ELSE 1000 END AND ${serving('f.kcal_100g')} <= 1500)`;
+const SORT_SQL: Record<string, string> = { protein: `${BELIEVABLE} DESC NULLS LAST, ${serving('f.protein_100g')} DESC NULLS LAST, f.id`, kcal: `${BELIEVABLE} DESC NULLS LAST, ${serving('f.kcal_100g')} ASC NULLS LAST, f.id`, time: 'd.prep_minutes ASC NULLS LAST, f.id' };
 /** What the dish is made of as its cook wrote it, and the matched food names too (an allergy check would rather warn once too often). */
-const MADE_OF = "SELECT string_agg(i->>'text', '; ') AS made, f.name || '; ' || string_agg(COALESCE(i->>'text', '') || '; ' || COALESCE(i->>'food', ''), '; ') AS all_of FROM jsonb_array_elements(d.ingredients) i";
+const MADE_OF = "SELECT string_agg(i->>'text', '; ') AS made, COALESCE(string_agg(i->>'food', '; '), '') AS matched, f.name || '; ' || string_agg(COALESCE(i->>'text', '') || '; ' || COALESCE(i->>'food', ''), '; ') AS all_of FROM jsonb_array_elements(d.ingredients) i";
 /** The app's own word lists in Postgres spelling. */
 const pg = (source: string) => source.replace(/\\b/g, '\\y');
 
@@ -44,14 +47,16 @@ function filterSql(f: RecipeFilters, params: unknown[]): { quick: string[]; deep
   const add = (v: unknown) => { params.push(v); return `$${params.length}`; }, quick: string[] = [], deep: string[] = [];
   if ((MEALS as readonly string[]).includes(f.meal)) quick.push(`f.meal_type = ${add(f.meal)}::meal_type`);
   for (const n of f.nutrition) (n === 'high_fibre' ? deep : quick).push(NUTRITION_SQL[n]);
+  if (f.nutrition.length) quick.push(BELIEVABLE);
   if (f.kcal) quick.push(`${serving('f.kcal_100g')} < ${Number(f.kcal)}`);
   if (f.time) quick.push(`d.prep_minutes <= ${Number(f.time)}`);
   if (f.diet) {
     // As in fitsDiet: "Vegan tigelle" is judged by what's in it, not by the dish it's named after.
-    const text = `regexp_replace(CASE WHEN f.name ~* '^(vegan|vegetarian)\\y' THEN '' ELSE f.name END || '; ' || COALESCE(m.made, ''), ${add(pg(DIET_WORDS.PLANT_ALIKE.source))}, ' ', 'gi')`;
-    const no = (re: RegExp) => deep.push(`${text} !~* ${add(pg(re.source))}`);
-    no(DIET_WORDS.MEAT);
-    if (f.diet !== 'pescatarian') no(DIET_WORDS.FISH);
+    // Meat and fish are also looked for in the matched food ("flank" is "Beef, flank, steak").
+    const alike = add(pg(DIET_WORDS.PLANT_ALIKE.source)), everything = "m.made || '; ' || m.matched";
+    const no = (re: RegExp, of = 'm.made') => deep.push(`regexp_replace(CASE WHEN f.name ~* '^(vegan|vegetarian)\\y' THEN '' ELSE f.name END || '; ' || COALESCE(${of}, ''), ${alike}, ' ', 'gi') !~* ${add(pg(re.source))}`);
+    no(DIET_WORDS.MEAT, everything);
+    if (f.diet !== 'pescatarian') no(DIET_WORDS.FISH, everything);
     if (f.diet === 'vegan') no(DIET_WORDS.ANIMAL);
     if (f.diet === 'lacto-vegetarian') no(DIET_WORDS.EGG);
     if (f.diet === 'ovo-vegetarian') no(DIET_WORDS.DAIRY);
@@ -67,6 +72,7 @@ const SOURCES = ['nutivili', 'wikibooks'];
 export interface RecipeCard {
   id: string; name: string; meal: string; minutes: number | null; servings: number | null;
   kcal: number | null; protein: number | null; carbs?: number | null; fiber?: number | null; /** The fibre is at least this much: an ingredient has no value for it. */ fiberMin?: boolean;
+  /** The recipe doesn't say how many it serves, so the numbers are for all of it. */ whole?: boolean;
   image: string | null; plus: boolean; source: string;
 }
 /** One ingredient: its weight and, when it was matched to a USDA food, that food's values per 100 g. */
@@ -100,8 +106,9 @@ export function toCard(r: Record<string, string | null>): RecipeCard | null {
   const kcal = per(r.kcal_100g);
   const protein = per(r.protein_100g);
   const one = (v: number | null) => (v == null ? null : r1(v));
+  const servings = num(r.servings), whole = (servings ?? 1) === 1 && g != null && (g > WHOLE_G || (kcal ?? 0) > 1500);
   return {
-    id: `${src}:${r.source_id}`, name: r.name, meal: r.meal ?? 'any', minutes: num(r.prep_minutes), servings: num(r.servings),
+    ...(whole && { whole: true }), id: `${src}:${r.source_id}`, name: r.name, meal: r.meal ?? 'any', minutes: num(r.prep_minutes), servings: whole ? null : servings,
     kcal: kcal == null ? null : Math.round(kcal), protein: protein == null ? null : r1(protein), carbs: one(per(r.carbs_100g ?? null)), fiber: one(per(r.fiber_100g ?? null) ?? num(r.fibre_min)),
     ...(r.fiber_100g == null && num(r.fibre_min) != null && { fiberMin: true }), image: r.image_url || null,
     plus: r.is_plus === 't' || r.is_plus === 'true', source: src,
@@ -164,8 +171,9 @@ export async function listRecipes(q: string, f: Partial<RecipeFilters>, page: nu
 /** How many recipes match, up to 200 ("200+"). */
 export const COUNT_CAP = 200;
 export async function countRecipes(q: string, f: Partial<RecipeFilters>, run: Query): Promise<number> {
-  const { params, sql } = matching(q, { ...NO_FILTERS, ...f });
-  const rows = await run(`SELECT count(*) AS n FROM (SELECT 1 ${sql} LIMIT ${COUNT_CAP + 1}) x`, params);
+  const { params, sql, order } = matching(q, { ...NO_FILTERS, ...f });
+  // The order only matters here when it uses a parameter: Postgres refuses one that's sent but never used.
+  const rows = await run(`SELECT count(*) AS n FROM (SELECT 1 ${sql}${order.includes('$') ? order : ''} LIMIT ${COUNT_CAP + 1}) x`, params);
   return Number(rows[0]?.n ?? 0);
 }
 

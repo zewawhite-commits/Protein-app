@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { countRecipes, listRecipes, readFilters, toCard } from '../../api/_lib/recipeDb';
 import { allergensIn } from './allergens';
+import { fitsDiet } from './goals';
 import { NO_FILTERS, dietFilter, filterQuery, fitsNutrition } from './recipeFilters';
 
 describe('recipe filters', () => {
@@ -42,7 +43,7 @@ describe('recipe filters', () => {
     await listRecipes('', { diet: 'vegan', sort: 'kcal', nutrition: ['high_protein'] }, 1, 20, async (t) => { sql = t; return []; });
     const [inner, outer] = sql.split('OFFSET 0) s ');
     expect(inner).toMatch(/protein_100g .* >= 25/s);
-    expect(inner).toMatch(/ORDER BY \(f\.kcal_100g/);
+    expect(inner).toMatch(/ORDER BY .*kcal_100g .* ASC/s);
     expect(inner).not.toMatch(/jsonb_array_elements/);
     expect(outer).toMatch(/!~\*/);
     expect(await countRecipes('', {}, async () => [{ n: '48' }])).toBe(48);
@@ -53,6 +54,30 @@ describe('recipe filters', () => {
     expect(toCard({ ...row, fiber_100g: '3' })).toMatchObject({ fiber: 12 });
     expect(toCard({ ...row, fiber_100g: '3' })).not.toHaveProperty('fiberMin');
     expect(toCard({ ...row, fibre_min: null })!.fiber).toBeNull();
+  });
+});
+
+describe('what a recipe really is', () => {
+  const dish = (name: string, ...i: string[]) => ({ name, source: 'recipe', recipe: { ingredients: i.map((n) => ({ name: n })) } });
+  it('knows steak is meat, unless it is a fish or a vegetable one', () => {
+    for (const n of ['200 g sirloin steak', '200 g flank steak', 'skirt steak', 'beef brisket', 'pork spare ribs']) for (const d of ['vegetarian', 'pescatarian', 'vegan'] as const) expect(fitsDiet(dish('Bowl', n, 'rice'), d), `${n} ${d}`).toBe(false);
+    expect(fitsDiet(dish('Steak Salad with Kale', 'kale'), 'vegetarian')).toBe(false);
+    for (const n of ['2 tuna steaks', 'salmon steak', 'cod steak']) { expect(fitsDiet(dish('Bowl', n), 'pescatarian'), n).toBe(true); expect(fitsDiet(dish('Bowl', n), 'vegetarian'), n).toBe(false); }
+    for (const n of ['cauliflower steaks', 'tofu steak', 'steak seasoning', 'steak fries']) expect(fitsDiet(dish('Bowl', n), 'vegan'), n).toBe(true);
+    expect(fitsDiet(dish('Toast', '30 g grated cheddar'), 'vegan')).toBe(false);
+  });
+  it('calls a whole cake a whole recipe, not one serving', () => {
+    const cake = { source: 'recipe:wikibooks', source_id: '2906', name: 'Waffle cake', serving_size_g: '1317', servings: '1', kcal_100g: '403.8', protein_100g: '6' };
+    expect(toCard(cake)).toMatchObject({ whole: true, servings: null, kcal: 5318 });
+    expect(toCard({ ...cake, serving_size_g: '330' })).toMatchObject({ servings: 1 });
+    expect(toCard({ ...cake, serving_size_g: '330' })).not.toHaveProperty('whole');
+  });
+  it('sends no parameter the count does not use', async () => {
+    let sql = '', n = 0;
+    for (const f of [{}, { diet: 'vegan' }, { sort: 'kcal' }]) {
+      await countRecipes('chicken soup', f, async (t, p) => { sql = t; n = p.length; return [{ n: '1' }]; });
+      for (let i = 1; i <= n; i++) expect(sql.split(/[^$\d]/), `$${i}`).toContain(`$${i}`);
+    }
   });
 });
 
