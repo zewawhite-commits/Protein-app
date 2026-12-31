@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
 import { ChevronDown, Loader2, Send } from 'lucide-react';
-import { SUPPORT_EMAIL } from './Legal';
+import { SUPPORT_EMAIL } from '@/lib/support';
 import { sendMessage } from '@/lib/feedback';
 import { haptic, toast } from '@/components/fx';
 import { cx } from '@/components/ui';

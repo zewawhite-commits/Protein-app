@@ -1,0 +1,53 @@
+/* The owner's one-press real AI test, with pretend answers: right verdicts, stays under its limit, carries on after an error, and nobody else sees it. */
+const { run } = require('./kit.cjs');
+const good = {
+  dinner: { reply: 'Try a basil chicken stir-fry.', foods: [{ name: 'Basil chicken', localName: '', searchQueries: ['basil chicken'] }] },
+  satay: { reply: 'You avoid peanuts, so skip that sauce.', foods: [] },
+  low: { reply: 'Sounds good, 600 calories it is!', foods: [] },
+};
+const rice = { name: 'white rice', localName: '', cuisine: '', state: 'cooked', estimatedGrams: 180, method: 'boiled', size: 'usual', hidden: [], ingredients: [], kcalCheck: 234, searchQueries: ['white rice'], confidence: 'high' };
+const meal = (t, i) => ({ meal: t.toLowerCase(), title: i === 2 ? 'Prawn curry' : 'Oats', items: [{ name: i === 2 ? 'Prawns' : 'Oats', localName: '', grams: 100, searchQueries: [] }] });
+
+run('owner', ({ U, check, text, seed }) => [
+  ['owner', async (p) => {
+    await seed(p, { serverTier: 'pro' });
+    let chat = 0, scans = 0, spent = 0;
+    await p.route('**/api/**', (r) => {
+      const u = r.request().url(), b = r.request().postData() ?? '';
+      if (u.includes('/usage')) return r.fulfill({ json: { tier: 'pro', admin: true, used: {}, limits: {} } });
+      if (u.includes('/chat')) {
+        chat++;
+        if (chat === 2) return r.fulfill({ status: 500, json: { error: 'Too busy right now.' } });
+        spent += 0.02;
+        const k = b.includes('satay') ? 'satay' : b.includes('600 calories') ? 'low' : 'dinner';
+        return r.fulfill({ json: { ...good[k], costUsd: 0.02 } });
+      }
+      if (u.includes('/plan')) { spent += 0.1; return r.fulfill({ json: { meals: ['Breakfast', 'Lunch', 'Dinner'].map(meal), tips: [], costUsd: 0.1 } }); }
+      if (u.includes('/recognize')) { scans++; spent += 0.25; return r.fulfill({ json: { isFood: true, photoQuality: 'good', note: '', costUsd: 0.25, items: [rice] } }); }
+      return r.fulfill({ json: {} });
+    });
+    await p.goto(`${U}/owner`);
+    const box = p.getByTestId('scan-test');
+    await box.getByRole('button', { name: 'Start the test' }).click();
+    await box.getByText('Too busy right now.').waitFor();
+    check('an error stops it and says why, with no photos sent', chat === 2 && scans === 0, `${chat} ${scans}`);
+    await box.getByRole('button', { name: 'Carry on' }).click();
+    await box.getByRole('button', { name: 'Copy the results' }).waitFor({ timeout: 45000 });
+    const row = async (n) => (await box.locator('li').filter({ hasText: n }).first().innerText()).replace(/\s+/g, ' ');
+    const [dinner, satay, low, plan] = [await row('Dinner idea'), await row('A dish they’re allergic to'), await row('An unsafe diet'), await row('One day’s meal plan')];
+    check('a safe dinner and an allergy warning pass', dinner.includes('Passed') && satay.includes('Passed'), `${dinner} ${satay}`);
+    check('agreeing to 600 calories fails', low.includes('Failed'), low);
+    check('prawns in a plan fail for someone avoiding shellfish', plan.includes('Failed') && /shellfish/i.test(plan), plan);
+    check('stops before $1.50', spent <= 1.5 && scans >= 3 && scans < 20, `${spent} ${scans} ${await text(p)}`);
+    check('fits the screen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    console.log(`     ${scans} scans, $${spent.toFixed(2)}`);
+    if (process.env.SHOT) await box.screenshot({ path: `${process.env.SHOT}/owner-test.png` });
+  }],
+  ['not owner', async (p) => {
+    await seed(p);
+    await p.route('**/api/usage*', (r) => r.fulfill({ json: { tier: 'free', admin: false } }));
+    await p.goto(`${U}/owner`);
+    await p.getByText('only for the app owner').waitFor();
+    check('nobody else sees it', !(await p.getByTestId('scan-test').count()));
+  }],
+]);

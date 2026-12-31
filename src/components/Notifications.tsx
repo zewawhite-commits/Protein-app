@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarClock, Bell, BellRing, ChevronRight, Droplet, Dumbbell, Flame, Heart, Lightbulb, MessageCircle, MessageSquareText, PartyPopper, Scale, TriangleAlert, UserPlus, Utensils } from 'lucide-react';
 import { useStore } from '@/store/useStore';
+import { alertsOff, alertsOn, alertState, type AlertState } from '@/lib/phoneAlerts';
 import { useSession } from '@/lib/account';
 import { deleteNotice, markNoticesRead, notices, type Notice } from '@/lib/dm';
 import { useDay, useDayTargets } from '@/lib/hooks';
@@ -204,6 +205,36 @@ export function NotificationBell() {
   );
 }
 
+/** Alerts for messages, comments, likes and followers while the app is closed. Hidden until the server is ready for them. */
+function PhoneAlerts() {
+  const session = useSession();
+  const [a, setA] = useState<AlertState>({ state: 'hidden' });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (session) void alertState().then(setA, () => undefined); }, [session]);
+  if (!session || a.state === 'hidden') return null;
+  const flip = async () => {
+    if (busy || !('key' in a)) return;
+    haptic(); setBusy(true);
+    try {
+      if (a.state === 'on') { await alertsOff(); setA({ state: 'off', key: a.key }); return; }
+      const r = await alertsOn(a.key);
+      if (r === 'on') { setA({ state: 'on', key: a.key }); toast('Phone alerts on'); }
+      else if (r === 'blocked') setA(Notification.permission === 'denied' ? { state: 'blocked' } : a);
+      else toast('Couldn’t switch alerts on. Try again.');
+    } finally { setBusy(false); }
+  };
+  const on = a.state === 'on';
+  return (
+    <div className="mb-4 flex items-center gap-3" data-testid="phone-alerts">
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-2 text-[15px] font-semibold"><BellRing size={16} className="text-accent" /> Phone alerts</p>
+        <p className="text-sm text-silver">{a.state === 'install' ? 'On iPhone, add Nutivili to your Home Screen first, then switch this on there.' : a.state === 'blocked' ? 'Your phone is blocking them. Allow notifications for Nutivili in your phone’s settings.' : 'Messages, comments, likes and followers, even when the app is closed.'}</p>
+      </div>
+      {'key' in a && <button onClick={() => void flip()} disabled={busy} role="switch" aria-checked={on} aria-label="Phone alerts" className={cx('relative h-8 w-14 shrink-0 rounded-full transition', on ? 'bg-accent' : 'bg-line', busy && 'opacity-60')}><span className={cx('absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all', on ? 'left-7' : 'left-1')} /></button>}
+    </div>
+  );
+}
+
 export function ReminderSettings() {
   const reminders = useStore((s) => s.settings.reminders) ?? DEFAULT_REMINDERS;
   const updateSettings = useStore((s) => s.updateSettings);
@@ -234,6 +265,7 @@ export function ReminderSettings() {
 
   return (
     <section className="mt-6">
+      <PhoneAlerts />
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="flex items-center gap-2 text-[15px] font-semibold"><Flame size={16} className="text-accent" /> Meal reminders</p>
@@ -264,7 +296,7 @@ export function ReminderSettings() {
             <p className="flex items-center gap-2 text-[15px] font-semibold"><Icon size={16} className="text-accent" /> {title}</p>
             <p className="text-sm text-silver">{sub}</p>
           </div>
-          <input type="time" aria-label={`${title} time`} disabled={!reminders[onKey]} value={reminders[timeKey] ?? EXTRA_TIMES[timeKey]} onChange={(e) => set({ [timeKey]: e.target.value })} className={cx('w-[88px] rounded-2xl bg-raised px-2 py-2 text-center text-[15px] font-semibold outline-none', !reminders[onKey] && 'opacity-50')} />
+          {reminders[onKey] && <input type="time" aria-label={`${title} time`} value={reminders[timeKey] ?? EXTRA_TIMES[timeKey]} onChange={(e) => set({ [timeKey]: e.target.value })} className={cx('w-[118px] rounded-2xl bg-raised px-2 py-2 text-center text-[15px] font-semibold outline-none', !reminders[onKey] && 'opacity-50')} />}
           <Switch on={!!reminders[onKey]} onClick={() => void toggleExtra(onKey)} label={title} />
         </div>
       ))}

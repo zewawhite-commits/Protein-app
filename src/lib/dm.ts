@@ -2,6 +2,7 @@
  * Direct messages, privacy and safety: everything here is also enforced by the database
  * (supabase/privacy-messaging.sql), so the app can't be used to get round a block or a setting.
  */
+import { tellThem } from './phoneAlerts';
 import { supabase } from './account';
 import { conversations, myUserId, profilesFor, type Conversation, type DirectMessage, type PublicProfile, type SharedRecipe } from './social';
 
@@ -78,6 +79,7 @@ export async function sendDM(to: string, m: { body?: string; reply_to?: string |
   const row = { recipient: to, body: m.body?.trim().slice(0, 2000) || null, reply_to: m.reply_to ?? null, recipe: m.recipe ?? null, attachment: m.attachment ?? null, shared_post: m.shared_post ?? null };
   const { data, error } = await db().from('direct_messages').insert(row).select('*').single();
   hint(error);
+  tellThem();
   return data as DM;
 }
 export async function editDM(id: string, body: string) { const { error } = await db().from('direct_messages').update({ body: body.trim().slice(0, 2000) }).eq('id', id); hint(error); }

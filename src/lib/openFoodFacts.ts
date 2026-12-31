@@ -1,3 +1,4 @@
+import { brandInName } from './brands.js';
 import { packBrand, plainText } from './packText';
 import { isAlcoholic } from './alcohol';
 import { barcodeForms, labelEnergy } from './barcodes';
@@ -53,7 +54,7 @@ export function offToFood(p: OffProduct): Food | null {
   if (protein == null || protein > 100 || !name) return null;
   // No alcohol at all in Nutivili: alcoholic drinks, drinks that imitate them, and anything with alcohol listed.
   if ((p.categories_tags ?? []).some((t) => /alcoholic-beverages|beers|wines|spirits|ciders|liqueurs|cocktails|kombuchas|mocktails|imitating-alcohol/.test(t)) || (n(nu.alcohol_100g) ?? 0) > 0 || isAlcoholic(name)) return null;
-  const brand = packBrand(p.brands);
+  const brand = packBrand(p.brands) || brandInName(name);
   const serving = n(p.serving_quantity);
   return {
     id: `off:${p.code}`,

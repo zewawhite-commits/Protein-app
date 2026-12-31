@@ -152,6 +152,8 @@ export async function signOut() {
       if (unsynced) throw new Error('Couldn’t save your latest changes to your account. Check your connection and try again.');
     }
   }
+  // While still signed in, so the server can forget this phone.
+  await import('./phoneAlerts').then((m) => m.alertsOff()).catch(() => undefined);
   await supabase.auth.signOut();
   if (userId) {
     lastPushed = '';

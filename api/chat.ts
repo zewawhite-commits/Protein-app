@@ -77,7 +77,8 @@ export async function POST(request: Request): Promise<Response> {
     return new Response(out, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
   }
   try {
-    return json({ ...(await coachWithClient(aiClient('coach', coach.who), turns, cleanContext(body?.context), image, { pro })), quota });
+    const reply = await coachWithClient(aiClient('coach', coach.who), turns, cleanContext(body?.context), image, { pro });
+    return json({ ...reply, quota, ...(coach.who.tier === 'admin' && { costUsd: coach.who.spent ?? null }) });
   } catch (e) {
     await logAiError('chat', e);
     await coach.refund?.(); await scanGate?.refund?.();

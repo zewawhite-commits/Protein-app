@@ -283,7 +283,7 @@ function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey()
 
   return (
     <section className="space-y-3">
-      <AllergyTextBanner what="plan" texts={plan.meals.flatMap((m) => [m.title, ...m.items.map((i) => `${i.name} ${i.localName}`)])} />
+      <AllergyTextBanner what="plan" texts={plan.meals.flatMap((m) => [m.title, ...m.items.map((i) => `${i.name} ${i.localName}`)]).concat(plan.tips)} />
       <div className="card p-5">
         <div className="flex items-start justify-between gap-3">
           <p className="text-[17px] font-bold leading-snug">{plan.title}</p>

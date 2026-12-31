@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { ShieldCheck, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useStore } from '@/store/useStore';
-import { allergensInAll, avoidSet, foodAllergens, foodTraces } from '@/lib/allergens';
+import { allergensIn, allergensInAll, avoidSet, foodAllergens, foodTraces } from '@/lib/allergens';
 import { cx } from './ui';
 
 /** The person's avoid list (allergies plus what their diet preferences imply). */
@@ -70,6 +70,18 @@ export function AllergyTextBanner({ texts, what, className }: { texts: string[];
         <span className="block font-normal opacity-90">Swap those ingredients or ask for a new one.</span>
       </p>
     </div>
+  );
+}
+
+/** Under a Coach answer that names something on the avoid list, whether Coach suggests it or warns about it. */
+export function AllergyMention({ text }: { text: string }) {
+  const avoid = useAvoid();
+  const hits = useMemo(() => allergensIn(text, avoid), [text, avoid]);
+  if (!hits.length) return null;
+  return (
+    <p role="alert" data-testid="allergy-mention" className="mt-2 flex items-start gap-2 rounded-2xl bg-danger/10 px-3 py-2 text-[14px] font-semibold leading-snug text-danger">
+      <TriangleAlert size={16} className="mt-0.5 shrink-0" /> This mentions {hits.join(', ').toLowerCase()}, which you avoid. Check before you eat it.
+    </p>
   );
 }
 

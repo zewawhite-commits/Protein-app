@@ -21,7 +21,9 @@ export function impossible({ per100: p }: Pick<Food, 'per100'>): boolean {
  * protein or fat. With only carbs, 0 can be right (sweeteners, fibre), so the food just says to check.
  * Anything else is returned as it is.
  */
-export function mended<T extends Pick<Food, 'per100' | 'checkNote'>>(f: T): T {
+export const mended = <T extends Pick<Food, 'per100' | 'checkNote'>>(f: T): T => partsFit(energyFits(f));
+
+function energyFits<T extends Pick<Food, 'per100' | 'checkNote'>>(f: T): T {
   const { kcal, protein: p, carbs: c, fat: a } = f.per100;
   if (kcal === 0) {
     const [pr, cb, ft] = [p ?? 0, c ?? 0, a ?? 0];
@@ -38,6 +40,23 @@ export function mended<T extends Pick<Food, 'per100' | 'checkNote'>>(f: T): T {
     ...f, per100: { ...f.per100, kcal: Math.min(900, Math.round(4 * p + 4 * c + 9 * a)) },
     checkNote: f.checkNote ?? `The label says ${Math.round(kcal)} kcal per 100 g, more than any food can have. We use the calories from its protein, carbs and fat instead.`,
   };
+}
+
+/** A part can't be bigger than what it's part of. Room for labels that round each line on its own. */
+const PARTS: [part: keyof Food['per100'], whole: keyof Food['per100'], part: string, whole: string][] = [
+  ['sugar', 'carbs', 'sugar', 'carbs'], ['starch', 'carbs', 'starch', 'carbs'], ['addedSugar', 'sugar', 'added sugar', 'sugar'],
+  ['satFat', 'fat', 'saturated fat', 'fat'], ['monoFat', 'fat', 'monounsaturated fat', 'fat'], ['polyFat', 'fat', 'polyunsaturated fat', 'fat'], ['transFat', 'fat', 'trans fat', 'fat'], ['omega3', 'fat', 'omega-3', 'fat'], ['omega6', 'fat', 'omega-6', 'fat'],
+];
+/** mg per 100 g of the purest thing that holds them: table salt for sodium, chalk for calcium, and the pure mineral for the rest. */
+const MOST: [keyof Food['per100'], number, string][] = [['sodium', 40_000, 'sodium'], ['calcium', 41_000, 'calcium'], ['potassium', 60_000, 'potassium'], ['iron', 100_000, 'iron'], ['magnesium', 61_000, 'magnesium'], ['zinc', 100_000, 'zinc'], ['vitC', 100_000, 'vitamin C'], ['cholesterol', 100_000, 'cholesterol']];
+
+/** A nutrient that can't be right (more sugar than carbs, more sodium than salt has) is left out, not shown, and the food says so. */
+function partsFit<T extends Pick<Food, 'per100' | 'checkNote'>>(f: T): T {
+  const p = { ...f.per100 }, why: string[] = [];
+  const drop = (k: keyof Food['per100'], reason: string) => { (p as Record<string, number | null | undefined>)[k] = null; why.push(reason); };
+  for (const [a, b, an, bn] of PARTS) { const x = p[a], y = p[b]; if (x != null && y != null && x > y * 1.1 + 1.5) drop(a, `more ${an} than ${bn}`); }
+  for (const [k, most, n] of MOST) if ((p[k] ?? 0) > most) drop(k, `more ${n} than any food can have`);
+  return why.length ? { ...f, per100: p, checkNote: f.checkNote ?? `The record lists ${why.join(' and ')}, so we left that out. Please check the pack.` } : f;
 }
 
 /** Possible, but the calories don't fit the protein, carbs and fat (often kJ typed as kcal). Worth checking the pack. */
@@ -93,6 +112,8 @@ export function suspect(f: Pick<Food, 'name' | 'brand' | 'per100' | 'source'>): 
   const name = bare(f), kind = KNOWN.find((k) => k.is.test(name));
   if (kind && (kcal < kind.low || kcal > kind.high)) return `${kind.what} normally has ${kind.low ? `${kind.low} to ${Math.min(kind.high, 900)}` : `under ${kind.high}`} kcal per 100 g. This record says ${Math.round(kcal)}. Please check the pack.`;
   if (doubtful(f)) return 'The calories on this record don’t fit its protein, carbs and fat. Please check the pack.';
+  // US labels count fibre inside carbs, so it can never be the bigger number there.
+  if (f.source === 'usda-branded' && carbs != null && (f.per100.fiber ?? 0) > carbs * 1.1 + 1.5) return 'This record lists more fibre than carbs, which can’t be right on a US label. Please check the pack.';
   if (kcal === 0 && !protein && !carbs && !fat && !kind && !NEAR_ZERO.test(name)) return 'This record says 0 for everything. That’s right for things like spices. For anything else, please check the pack.';
   return null;
 }

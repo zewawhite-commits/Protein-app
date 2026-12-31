@@ -14,3 +14,17 @@ self.addEventListener('notificationclick', (event) => {
     await self.clients.openWindow(url);
   })());
 });
+
+// A message, comment, like or follow while the app is closed.
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { /* shown without details */ }
+  event.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window' });
+    // The app is on screen: its own bell shows it. (iPhones insist on an alert for every push, so there it shows anyway.)
+    if (open.some((c) => c.visibilityState === 'visible') && !/iPhone|iPad|Macintosh/.test(self.navigator.userAgent)) return;
+    await self.registration.showNotification(typeof d.title === 'string' ? d.title : 'Something new in Nutivili', {
+      icon: new URL('icons/icon-192.png', self.registration.scope).href, tag: d.tag || 'nutivili', data: { link: d.link || '/' },
+    });
+  })());
+});

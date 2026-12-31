@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from '@/lib/support';
 import { useEffect, useState } from 'react';
 import type { FoodPhoto } from '@/data/foodPhotos';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -7,7 +8,6 @@ import { APP_NAME } from '@/components/fx';
 import { USD_PRICES } from '@/lib/prices';
 
 /** Set these in Vercel (Settings → Environment Variables) so the policies name the business. */
-export const SUPPORT_EMAIL: string | undefined = import.meta.env.VITE_SUPPORT_EMAIL || 'nutiviliai@gmail.com';
 const BUSINESS: string = import.meta.env.VITE_BUSINESS_NAME || APP_NAME;
 const ADDRESS: string | undefined = import.meta.env.VITE_BUSINESS_ADDRESS || undefined;
 const UPDATED = '29 December 2026';
@@ -62,6 +62,7 @@ export function Privacy() {
         <li><b>Account:</b> if you sign in, your email address and, with Google, your name and profile picture. With Apple you can hide your email; Apple then gives us a private address that forwards to you.</li>
         <li><b>Photos:</b> meal photos you scan and progress photos. They’re stored on your phone, not on our servers, unless you post one to the feed. Before a photo is stored or sent anywhere, the app re-saves it, which removes hidden details such as the location it was taken.</li>
         <li><b>Community:</b> posts, comments, reactions, your username and profile photo, who you follow, and direct messages (including photos or files you send in them). Posts are visible according to your privacy settings; direct messages are visible only to the people in that conversation.</li>
+        <li><b>Phone alerts:</b> only if you switch them on, the address your browser gives us to reach this phone. It’s deleted when you switch them off or sign out. Alerts say who and what kind (“Ama sent you a message”), never what the message says.</li>
         <li><b>Safety:</b> people you block or restrict, and reports you make or that are made about content you posted, so we can review them and keep the community safe. The person you report is not told who reported them.</li>
         <li><b>Payments:</b> handled by Paystack. We receive your plan, payment status, and the card brand and last four digits — never your full card number.</li>
         <li><b>Usage counts:</b> how many AI features you used this month, to apply plan limits.</li>

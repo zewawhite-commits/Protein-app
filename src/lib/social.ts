@@ -3,6 +3,7 @@
  * comments and a small public profile. Row-level security means people only ever see
  * the groups they belong to.
  */
+import { tellThem } from './phoneAlerts';
 import { supabase } from './account';
 
 export const REACTIONS = ['🔥', '💪', '👏', '😋', '❤️'] as const;
@@ -206,6 +207,7 @@ export async function toggleReaction(postId: string, emoji: Reaction, on: boolea
     : db().from('reactions').delete().eq('post_id', postId).eq('user_id', uid).eq('emoji', emoji);
   const { error } = await q;
   fail(error);
+  if (on) tellThem();
 }
 
 /** A post's comments, oldest first. `canLike` is false until supabase/comment-replies.sql has been run. */
@@ -251,6 +253,7 @@ export async function addComment(postId: string, body: string, parentId?: string
   if (error && parentId && /parent_id.*(column|schema)|column.*parent_id/i.test(error.message)) ({ error } = await db().from('comments').insert(row));
   if (error && parentId && /comments_parent_same_post/.test(error.message)) throw new Error('That comment was deleted.');
   fail(error);
+  tellThem();
 }
 
 export async function deleteComment(id: string) {
@@ -265,6 +268,7 @@ export async function likeComment(id: string, on: boolean) {
     ? await db().from('comment_likes').insert({ comment_id: id, user_id: uid })
     : await db().from('comment_likes').delete().eq('comment_id', id).eq('user_id', uid);
   if (error && !/duplicate/i.test(error.message)) fail(error);
+  if (on) tellThem();
 }
 
 /** Friendly relative time ("5m", "3h", "2d"). */
@@ -377,6 +381,7 @@ export async function thread(other: string): Promise<DirectMessage[]> {
 export async function sendDirect(to: string, body: string, recipe?: SharedRecipe) {
   const { error } = await db().from('direct_messages').insert({ recipient: to, body: body.trim().slice(0, 2000) || null, recipe: recipe ?? null });
   setupHint(error);
+  tellThem();
 }
 
 export async function findUser(username: string): Promise<(PublicProfile & { user_id: string }) | null> {
@@ -420,8 +425,10 @@ async function accepted(): Promise<Set<string>> {
 export async function acceptChat(other: string): Promise<void> {
   const { error } = await db().from('dm_accepts').insert({ other });
   if (error && !/duplicate/i.test(error.message)) throw new Error(error.message);
+  tellThem();
 }
 export async function setFollow(userId: string, on: boolean): Promise<void> {
   const { error } = on ? await db().from('follows').insert({ followee: userId }) : await db().from('follows').delete().eq('followee', userId);
   if (error && !/duplicate/i.test(error.message)) throw new Error(error.message);
+  if (on) tellThem();
 }

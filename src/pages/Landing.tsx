@@ -5,7 +5,7 @@ import { Camera, Check, CloudOff, Globe2, Mic, Scale, Search, ShieldCheck } from
 import { Logo } from '@/components/Logo';
 import { BrandName } from '@/components/fx';
 import { USD_PRICES } from '@/lib/prices';
-import { SUPPORT_EMAIL } from './Legal';
+import { SUPPORT_EMAIL } from '@/lib/support';
 import { CREDITS_NOTE, FREE_FEATURES, PLUS_FEATURES } from '@/lib/plans';
 
 const usd = (n: number) => `$${n.toFixed(2)}`;

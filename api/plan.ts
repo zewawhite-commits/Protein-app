@@ -37,7 +37,7 @@ export async function POST(request: Request): Promise<Response> {
     // The prompt asks the AI to respect the avoid list; check it did, and try once more if not.
     if (found(r).length) r = await planWithClient(aiClient('plan', g.who), context, `${ask || ''}\nImportant: it must not contain ${found(r).join(', ').toLowerCase()} — I avoid them.`.trim(), contextText);
     if (current) r = applyEdit(current, r, only);
-    return json({ ...r, allergens: found(r) });
+    return json({ ...r, allergens: found(r), ...(g.who.tier === 'admin' && { costUsd: g.who.spent ?? null }) });
   } catch (e) {
     await logAiError('plan', e);
     if (e instanceof Anthropic.RateLimitError) return refundOnError(g, json({ error: 'Busy — try again in a moment.' }, 429));

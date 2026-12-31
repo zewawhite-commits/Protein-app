@@ -20,13 +20,13 @@ import { NetStatus } from './components/NetStatus';
 import { ResumeRoute } from './lib/resume';
 import Today from './pages/Today';
 import AddFood from './pages/AddFood';
-import History from './pages/History';
-import Goals from './pages/Goals';
+// The screens people open next: fetched as soon as Home is up, so tapping one never waits.
+const next = { History: () => import('./pages/History'), Goals: () => import('./pages/Goals'), Profile: () => import('./pages/Profile') };
+const History = lazy(next.History), Goals = lazy(next.Goals), Profile = lazy(next.Profile);
+const Onboarding = lazy(() => import('./pages/Onboarding'));
 const Cycle = lazy(() => import('./pages/Cycle'));
 const Grocery = lazy(() => import('./pages/Grocery'));
 const SearchPage = lazy(() => import('./pages/Search'));
-import Profile from './pages/Profile';
-import Onboarding from './pages/Onboarding';
 
 const Insights = lazy(() => import('./pages/Insights'));
 const NutrientsPage = lazy(() => import('./pages/NutrientsPage'));
@@ -74,6 +74,7 @@ export default function App() {
   useEffect(() => { void refreshPremium(); }, []);
   // A daily copy of the data on this device, for restoring after a mistake.
   useEffect(() => { const t = setTimeout(() => void backupToday(), 4000); return () => clearTimeout(t); }, []);
+  useEffect(() => { const t = setTimeout(() => { for (const f of Object.values(next)) void f().catch(() => undefined); }, 1200); return () => clearTimeout(t); }, []);
   const session = useCloudSync();
   usePerksSync();
   useMealReminders();
@@ -97,7 +98,7 @@ export default function App() {
   if (path === '/r') return <Suspense fallback={<Booting />}><Toaster /><SharedRecipePage /></Suspense>;
   // The public website for visitors: not signed in, nothing started, opened in a browser (the installed app goes straight in).
   if (website) return <Suspense fallback={<Booting />}><Landing signedIn={!!profile} /></Suspense>;
-  if (!profile) return <Onboarding />;
+  if (!profile) return <Suspense fallback={<Booting />}><Onboarding /></Suspense>;
   return (
     <Suspense fallback={<Booting />}>
       <Toaster />

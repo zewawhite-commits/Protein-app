@@ -8,6 +8,7 @@
  * Without DATABASE_URL (or if the database is slow or down) this returns null and search falls back to the
  * live USDA and Open Food Facts lookups.
  */
+import { brandInName } from '../../src/lib/brands.js';
 import { barcodeForms } from '../../src/lib/barcodes.js';
 import type { ExtFood, ExtSource, Kind } from './foodSources.js';
 import { correctSearch } from './spelling.js';
@@ -74,7 +75,7 @@ const titleCase = (s: string) => (s === s.toUpperCase() ? s.toLowerCase().replac
 export function rowToFood(r: Record<string, string | null>): ExtFood | null {
   const source = SOURCE[r.source ?? ''];
   if (!source || !r.name || !r.source_id) return null;
-  const brand = r.brand ? titleCase(plain(r.brand).replace(/^\s*[a-z]{2}:\s*/, '')) : '';
+  const brand = r.brand ? titleCase(plain(r.brand).replace(/^\s*[a-z]{2}:\s*/, '')) : source === 'off' || source === 'usda-branded' ? brandInName(plain(r.name)) : '';
   // A record with only a number for a name is a barcode nobody named: the brand says more.
   const named = plain(r.name);
   const name = /\p{L}/u.test(named) ? titleCase(named) : brand ? `${brand} product` : 'Product without a name';

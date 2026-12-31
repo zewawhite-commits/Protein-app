@@ -23,8 +23,8 @@ import { SignInButtons } from '@/components/SignIn';
 import { accountsEnabled, useSession } from '@/lib/account';
 import { useStore } from '@/store/useStore';
 import { useDay, useDayTargets, useFoodDb } from '@/lib/hooks';
-import { useAvoid } from '@/components/Allergy';
-import { avoidSet, foodAllergens } from '@/lib/allergens';
+import { AllergyMention, useAvoid } from '@/components/Allergy';
+import { allergensIn, avoidSet, foodAllergens } from '@/lib/allergens';
 import { isAlcoholic } from '@/lib/alcohol';
 import { confidentMatch, splitName } from '@/lib/foods';
 import { nutrientsFor } from '@/lib/nutrition';
@@ -264,6 +264,7 @@ function Chat({ header }: { header: HTMLElement | null }) {
     haptic();
     try { r.start(); } catch { setListening(false); }
   }
+  const avoid = useAvoid();
   function sayReply(text: string) {
     if (!('speechSynthesis' in window)) return;
     try {
@@ -367,7 +368,9 @@ function Chat({ header }: { header: HTMLElement | null }) {
       const done = final;
       const msg: Msg = { role: 'assistant', content: done.reply || (done.foods?.length ? `Suggestions: ${done.foods.map((f) => f.name).join(', ')}` : 'Done.'), foods: done.foods, updates: done.profileUpdates, fromPhoto: !!photo };
       setMsgs((m) => (started ? [...m.slice(0, -1), msg] : [...m, msg]));
-      if (spokeLast.current) sayReply(msg.content);
+      // Someone listening may not see the warning on screen, so it's said first.
+      const hits = allergensIn(msg.content, avoid);
+      if (spokeLast.current) sayReply(`${hits.length ? `Careful, this mentions ${hits.join(', ').toLowerCase()}, which you avoid. ` : ''}${msg.content}`);
     } catch (e) {
       setMsgs((m) => [...m, { role: 'assistant', content: (e as Error).message, error: true }]);
     } finally {
@@ -429,6 +432,7 @@ function Chat({ header }: { header: HTMLElement | null }) {
                 </div>
               )}
             </div>
+            {!m.error && <AllergyMention text={m.content} />}
             <div className="mt-1 flex items-center gap-3 px-1">
               {!m.error && !m.streaming && (
                 <button

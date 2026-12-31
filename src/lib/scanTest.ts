@@ -20,7 +20,7 @@ export interface TestState { spent: number; done: Scanned[] }
 
 const KEY = 'nutivili-scan-test-v1';
 export const loadTest = (): TestState => { try { const s = JSON.parse(localStorage.getItem(KEY) ?? '') as TestState; return Number.isFinite(s.spent) && Array.isArray(s.done) ? s : { spent: 0, done: [] }; } catch { return { spent: 0, done: [] }; } };
-const save = (s: TestState) => localStorage.setItem(KEY, JSON.stringify(s));
+export const saveTest = (s: TestState) => localStorage.setItem(KEY, JSON.stringify(s));
 export const canScan = (s: TestState) => s.spent + SET_ASIDE <= LIMIT_USD + 1e-9;
 
 export function score(done: Scanned[]) {
@@ -59,17 +59,17 @@ export async function runTest(onStep: (s: TestState) => void, stopped: () => boo
     let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     const headers = await aiHeaders();
     const before = s.spent;
-    s = { ...s, spent: before + SET_ASIDE }; save(s);
+    s = { ...s, spent: before + SET_ASIDE }; saveTest(s);
     let data: (RecognitionResult & { costUsd?: number | null; cached?: boolean; error?: string }) | null = null;
     try {
       const res = await fetch('/api/recognize', { method: 'POST', headers, body: JSON.stringify({ image: btoa(bin), mediaType: 'image/jpeg' }) });
       data = await res.json();
       // Turned away before the AI saw the photo (signed out, or too many in a minute): nothing was charged.
-      if ([401, 403, 429].includes(res.status)) { s = { ...s, spent: before }; save(s); }
+      if ([401, 403, 429].includes(res.status)) { s = { ...s, spent: before }; saveTest(s); }
       if (!res.ok || !data?.items) return data?.error ?? 'The scan failed.';
     } catch { return 'The connection dropped. Press the button to carry on.'; } finally { onStep(s); }
     const cost = typeof data.costUsd === 'number' ? data.costUsd : data.cached ? 0 : SET_ASIDE;
-    s = { spent: before + cost, done: [...s.done, total(p.id, data)] }; save(s); onStep(s);
+    s = { spent: before + cost, done: [...s.done, total(p.id, data)] }; saveTest(s); onStep(s);
   }
   return null;
 }

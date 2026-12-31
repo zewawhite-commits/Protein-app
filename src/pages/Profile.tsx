@@ -12,7 +12,7 @@ import { useEffect } from 'react';
 import { Beef, Bell, Type, Settings, CalendarHeart, Target, Utensils, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, XCircle, Plus } from 'lucide-react';
 import { useStore, exportData } from '@/store/useStore';
 import { cancelSubscription, fetchBilling, isPremiumActive, manageSubscription, type Billing } from '@/lib/premium';
-import { SUPPORT_EMAIL } from '@/pages/Legal';
+import { SUPPORT_EMAIL } from '@/lib/support';
 import { ImportHistoryRow } from '@/components/ImportHistory';
 import { setMarketingOptIn } from '@/lib/account';
 import { accountsEnabled, cleanPhone, deleteAccount, setPhoneNumber, signOut, syncNow, useSession, useSyncStatus, validPhone } from '@/lib/account';

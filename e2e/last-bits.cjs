@@ -39,4 +39,8 @@ run('last', ({ U, check, text, st, seed, shot }) => [
     const mine = { id: 'custom:r1', name: 'My bean stew', category: 'My recipes', state: 'na', source: 'custom', per100: { kcal: 90, protein: 6, carbs: 12, fat: 2 }, portions: [{ label: '1 serving', grams: 300 }], recipe: { servings: 2, ingredients: [{ foodId: 'x', name: 'Beans', grams: 400 }], method: ['Cook'] }, createdAt: 1, updatedAt: 1 };
     await seed(p, { customFoods: [mine] }); await p.goto(`${U}/my/custom%3Ar1`); await p.getByRole('button', { name: 'Duplicate' }).click(); await p.waitForTimeout(400); const c = (await st(p)).customFoods; check('copying a recipe makes a second one and leaves the first alone', c.length === 2 && c.some((x) => x.id === 'custom:r1' && x.name === 'My bean stew') && new Set(c.map((x) => x.id)).size === 2 && c.every((x) => x.per100.kcal === 90), JSON.stringify(c.map((x) => x.name)));
   }],
+  ['coach allergy', async (p) => {
+    await seed(p, { profile: { avoid: ['Peanuts'] }, serverTier: 'plus' }); await p.route('**/api/chat*', (r) => r.fulfill({ contentType: 'application/x-ndjson', body: `${JSON.stringify({ done: { reply: 'Try chicken satay with rice.', foods: [] } })}\n` }));
+    await p.goto(`${U}/coach`); const box = p.getByRole('textbox').last(); await box.fill('dinner idea'); await box.press('Enter'); const w = p.getByTestId('allergy-mention'); await w.waitFor({ timeout: 8000 }); check('a Coach answer that names an allergy food warns', /peanuts, which you avoid/.test(await w.innerText())); await p.screenshot({ path: `${process.env.SHOT || '/tmp'}/coach-allergy.png` });
+  }],
 ], { at: 3 });
