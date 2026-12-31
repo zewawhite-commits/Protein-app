@@ -1,3 +1,4 @@
+import { mapInSteps, pageShown } from './pageFirst';
 import { addFoodWords } from './foodWords';
 import { addsMore } from './nameFit';
 import { EXTRA_KEYS, knownAddedSugar } from './nutrients';
@@ -133,11 +134,12 @@ export function loadFoodDb(): Promise<FoodDb> {
     // Food names in other languages: search works without them, so nothing waits.
     wordsPromise = fetch(`${import.meta.env.BASE_URL}data/food-languages.json`).then((r) => (r.ok ? r.json() : null)).then((d: { words?: Record<string, string> } | null) => { if (d?.words) addFoodWords(d.words); }).catch(() => {});
     dbPromise = fetch(`${import.meta.env.BASE_URL}data/foods.json`)
-      .then((r) => {
+      .then(async (r) => {
         if (!r.ok) throw new Error(`Could not load food database (${r.status})`);
+        await pageShown(); // draw the opened screen first
         return r.json() as Promise<FoodsFile>;
       })
-      .then((file) => {
+      .then(async (file) => {
         const toFood = ([key, name, cat, state, protein, kcal, fat, carbs, fiber, portions, src, extra, note]: FoodsFile['foods'][number]): Food => {
           const usda = src === 's' || src === 'f';
           // Recipe rows carry their other names in brackets: "Egusi soup (egushi, melon seed soup)".
@@ -160,21 +162,23 @@ export function loadFoodDb(): Promise<FoodDb> {
             ...(file.checkNotes?.[`${src}:${key}`] && { checkNote: file.checkNotes[`${src}:${key}`] }),
           };
         };
-        const foods: Food[] = file.foods.filter((r) => !isAlcoholic(r[1], file.categories[r[2]])).map(toFood);
+        const foods: Food[] = (await mapInSteps(file.foods, (r) => (isAlcoholic(r[1], file.categories[r[2]]) ? null : toFood(r)))).filter((f): f is Food => !!f);
         // Other versions of the dishes (other proteins, vegetarian, vegan) load right after, without holding up the app.
         morePromise = fetch(`${import.meta.env.BASE_URL}data/foods-more.json`)
           .then((r) => (r.ok ? (r.json() as Promise<Pick<FoodsFile, 'foods'>>) : null))
-          .then((more) => {
+          .then(async (more) => {
             if (!more?.foods || !loadedById) return;
-            const extra = more.foods.filter((r) => !isAlcoholic(r[1], file.categories[r[2]])).map(toFood).filter((f) => !loadedById!.has(f.id));
+            const extra = (await mapInSteps(more.foods, (r) => (isAlcoholic(r[1], file.categories[r[2]]) ? null : toFood(r)))).filter((f): f is Food => !!f && !loadedById!.has(f.id));
+            const words = await mapInSteps(extra, toIndexed);
             for (const f of extra) loadedById.set(f.id, f);
-            index = [...(index ?? []), ...extra.map(toIndexed)];
+            index = [...(index ?? []), ...words];
           })
           .catch(() => {});
+        const indexed = await mapInSteps(foods, toIndexed);
         const byId = new Map(foods.map((f) => [f.id, f]));
         loadedById = byId;
         redirectIds = new Map(Object.entries(file.redirects ?? {}).map(([from, to]) => { const [fs, fk] = from.split(':'); const [ts, tk] = to.split(':'); return [`${ID_PREFIX[fs as SourceCode]}:${fk}`, `${ID_PREFIX[ts as SourceCode]}:${tk}`]; }));
-        index = foods.map(toIndexed);
+        index = indexed;
         quickPickIds = new Set(file.quickPicks.map((id) => `usda:${id}`));
         return {
           foods,

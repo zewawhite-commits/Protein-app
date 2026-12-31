@@ -277,7 +277,8 @@ export default function AddFood() {
           ))}
         </div>
       )}
-      {moreFirst && moreList}
+      {/* Products wait for the basic foods, so the first result never changes under your finger. */}
+      {moreFirst && (db || error || packaged) && moreList}
       {moreFirst && !more.loading && list.length > 0 && <h2 className="mb-1.5 mt-5 px-1 text-[15px] font-bold">Similar foods</h2>}
       {db && !(moreFirst && more.loading) && searching && !packaged && sections && sortBy === 'relevance' && list.length > 0 && <SearchSections key={dq} sections={sections} allowed={list} onPick={setSelected} />}
       {db && !(moreFirst && more.loading) && (searching ? !packaged || more.offline : !kind) && list.length > 0 && !(tab === 'saved' && !searching) && !(sections && sortBy === 'relevance') && (
@@ -309,7 +310,7 @@ export default function AddFood() {
           <span className="min-w-0 flex-1"><span className="block font-bold">Build this plate</span><span className="block truncate text-sm text-silver">{plateParts(dq).join(' + ')}: each item with its own amount, then the total</span></span>
         </Link>
       )}
-      {!moreFirst && moreList}
+      {!moreFirst && (db || error || packaged) && moreList}
       {searching && (
         <div className="card mt-6 p-5">
           <p className="text-[17px] font-bold">Can’t find it?</p>

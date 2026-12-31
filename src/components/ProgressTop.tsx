@@ -49,7 +49,7 @@ export function WeightAndStreak() {
               </>
             ) : <p className="mt-2 text-sm text-silver">Set a goal in Goals</p>}
             {current && !weights.length && <p className="mt-1 text-xs text-dim">From your profile — log today’s weight below</p>}
-            <button onClick={() => { haptic(); setStartOpen(true); }} className="num mt-1 text-[13px] font-semibold text-silver underline decoration-dotted underline-offset-4" data-testid="start-weight">Start {start ? `${fmt(fromKg(start, unit), 1)} ${unit}` : 'not set'} · Edit</button>
+            <button onClick={() => { haptic(); setStartOpen(true); }} className="hit num mt-1 text-[13px] font-semibold text-silver underline decoration-dotted underline-offset-4" data-testid="start-weight">Start {start ? `${fmt(fromKg(start, unit), 1)} ${unit}` : 'not set'} · Edit</button>
           </div>
           <button onClick={() => { haptic(); setOpen(true); }} className="flex h-12 items-center justify-between bg-primary px-4 text-sm font-bold text-on-primary transition active:opacity-90">
             Log weight <ArrowRight size={17} />

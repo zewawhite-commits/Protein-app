@@ -41,7 +41,7 @@ export function VersionLine() {
           if (found) { toast('Updating to the latest version…'); updater()?.apply(); }
           else toast('You have the latest version');
         }}
-        className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent disabled:opacity-50"
+        className="hit mt-1 inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent disabled:opacity-50"
         data-testid="check-updates"
       >
         <RefreshCw size={13} className={busy ? 'animate-spin' : ''} /> {busy ? 'Checking…' : 'Check for updates'}

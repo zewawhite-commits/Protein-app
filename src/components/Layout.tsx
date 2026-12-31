@@ -1,6 +1,6 @@
 import { UpgradePrompt } from './UpgradePrompt';
 import { Logo } from './Logo';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LogMenu } from './LogMenu';
 import { BarChart3, Camera, House, MessageCircle, Plus, UserRound, Users, Utensils } from 'lucide-react';
@@ -21,7 +21,7 @@ const sideTabs = [tabs[0], { to: '/search?db=1', label: 'Food', icon: Utensils }
  * Phones: content column + floating bottom bar. Tablets: wider column.
  * Laptops/desktops (lg+): fixed side menu and a wide content area.
  */
-export function Layout() {
+export function Layout({ loading }: { loading?: React.ReactNode }) {
   const nav = useNavigate();
   const loc = useLocation();
   const day = new URLSearchParams(loc.search).get('date');
@@ -70,7 +70,7 @@ export function Layout() {
       </aside>
 
       <main className="relative mx-auto max-w-lg px-5 pb-nav">
-        <Outlet />
+        <Suspense fallback={loading}><Outlet /></Suspense>
       </main>
       <UpgradePrompt />
 

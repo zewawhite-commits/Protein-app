@@ -57,6 +57,16 @@ const Train = lazy(() => import('./pages/Train'));
 const SharedRecipePage = lazy(() => import('./pages/SharedRecipePage'));
 const Feed = lazy(() => import('./pages/Groups').then((m) => ({ default: m.CommunityFeedPage })));
 
+/** While a screen's code loads: quiet shapes, never an empty page (index.html shows the logo before this). */
+function Booting() {
+  return (
+    <div data-booting aria-busy="true" aria-label="Loading" className="mx-auto max-w-lg px-5 pt-[calc(env(safe-area-inset-top)+20px)]">
+      <div className="h-8 w-40 rounded-full bg-raised" /><div className="mt-6 h-12 rounded-2xl bg-raised" />
+      <div className="mt-4 h-28 rounded-[20px] bg-raised" /><div className="mt-4 h-28 rounded-[20px] bg-raised" />
+    </div>
+  );
+}
+
 export default function App() {
   useThemeSync();
   useEffect(() => { void refreshPremium(); }, []);
@@ -79,15 +89,15 @@ export default function App() {
   // Bigger text, a choice inside the app (the website keeps its own size).
   const textSize = useStore((s) => s.settings.textSize ?? 'md');
   useEffect(() => { document.documentElement.dataset.text = website || !profile ? 'md' : textSize; }, [website, profile, textSize]);
-  if (!profile && (path === '/privacy' || path === '/terms' || path === '/refunds')) return <Suspense fallback={null}>{path === '/privacy' ? <Privacy /> : path === '/terms' ? <Terms /> : <Refunds />}</Suspense>;
+  if (!profile && (path === '/privacy' || path === '/terms' || path === '/refunds')) return <Suspense fallback={<Booting />}>{path === '/privacy' ? <Privacy /> : path === '/terms' ? <Terms /> : <Refunds />}</Suspense>;
   // Prices are visible before sign-up, so nobody meets a surprise paywall.
-  if (!profile && path === '/premium') return <Suspense fallback={null}><Toaster /><Premium /></Suspense>;
-  if (path === '/r') return <Suspense fallback={null}><Toaster /><SharedRecipePage /></Suspense>;
+  if (!profile && path === '/premium') return <Suspense fallback={<Booting />}><Toaster /><Premium /></Suspense>;
+  if (path === '/r') return <Suspense fallback={<Booting />}><Toaster /><SharedRecipePage /></Suspense>;
   // The public website for visitors: not signed in, nothing started, opened in a browser (the installed app goes straight in).
-  if (website) return <Suspense fallback={null}><Landing signedIn={!!profile} /></Suspense>;
+  if (website) return <Suspense fallback={<Booting />}><Landing signedIn={!!profile} /></Suspense>;
   if (!profile) return <Onboarding />;
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<Booting />}>
       <Toaster />
       <UpdateBanner />
       <Confetti />
@@ -95,7 +105,7 @@ export default function App() {
       <NetStatus />
       <ResumeRoute />
       <Routes>
-        <Route element={<Layout />}>
+        <Route element={<Layout loading={<Booting />} />}>
           <Route index element={<Today />} />
           <Route path="history" element={<History />} />
           <Route path="food" element={<Navigate to="/add" replace />} />
