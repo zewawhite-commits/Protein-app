@@ -14,7 +14,7 @@ const HINT: Record<FoodKind, string> = { simple: 'Fruit, meat, rice, eggs', dish
 
 /** The four ways in: a simple food, a dish, a product, or a meal of your own. */
 export function CategoryCards({ onKind, mealUrl }: { onKind: (k: FoodKind) => void; mealUrl: string }) {
-  const cls = 'card flex min-h-[72px] items-center gap-3 p-3 text-left transition active:scale-[.98]';
+  const cls = 'tile card flex min-h-[72px] items-center gap-3 p-3 text-left transition active:scale-[.98]';
   const body = (Icon: typeof Apple, title: string, hint: string) => (
     <><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent"><Icon size={20} /></span>
       <span className="min-w-0 text-[15px] font-bold leading-tight">{title}<span className="sr-only">. {hint}</span></span></>

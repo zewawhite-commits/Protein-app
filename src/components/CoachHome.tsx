@@ -91,7 +91,7 @@ export function CoachHelp({ onAsk, onStart, onPhoto }: { onAsk: (q: string) => v
         <div className="grid grid-cols-2 gap-2.5" data-testid="coach-help">
           {HELP.map((h, i) => (
             <button key={h.id} onClick={() => pick(h.id)} data-testid={`help-${h.id}`}
-              className={cx('card flex items-center gap-3 p-3.5 text-left active:scale-[0.98]', i === HELP.length - 1 && 'col-span-2')}>
+              className={cx('tile card flex items-center gap-3 p-3.5 text-left active:scale-[0.98]', i === HELP.length - 1 && 'col-span-2')}>
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><h.icon size={17} /></span>
               <span className="min-w-0"><span className="block text-[15px] font-semibold leading-snug">{h.title}</span></span>
             </button>

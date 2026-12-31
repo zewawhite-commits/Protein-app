@@ -12,3 +12,9 @@ export async function getJson<T>(url: string, headers?: () => Promise<Record<str
     await new Promise((f) => setTimeout(f, wait));
   }
 }
+
+/** The rows of a list answer that can really be shown. Not a list at all counts as a failed answer, so the screen offers "Try again". */
+export function rowsOf<T extends { id: unknown; name: string }>(x: unknown): T[] {
+  if (!Array.isArray(x)) throw new Error('Not a list');
+  return x.filter((r): r is T => !!r && typeof r === 'object' && (r as T).id != null && !!(r as T).name);
+}

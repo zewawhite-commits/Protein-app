@@ -82,6 +82,13 @@
   /* Text size setting: scales the whole app evenly so nothing overlaps (pixel sizes included). */
   html[data-text='lg'] body { zoom: 1.1; }
   html[data-text='xl'] body { zoom: 1.2; }
+  /* The smallest phones have no room for a full step: a smaller one, with tile pictures above their words. */
+  @media (max-width: 359px) {
+    html[data-text='lg'] body { zoom: 1.07; }
+    html[data-text='xl'] body { zoom: 1.13; }
+    html[data-text='xl'] .tile { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+    html[data-text='xl'] .roomy { display: none; }
+  }
   @media (hover: hover) and (pointer: fine) { :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; } }
   input[type='number']::-webkit-inner-spin-button,
   input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -110,7 +117,7 @@
   .label { @apply block text-sm font-semibold mb-2; }
   .eyebrow { @apply text-[13px] font-semibold text-silver; }
   .num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-  .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom) + 9rem); }
+  .pb-nav { padding-bottom: calc(env(safe-area-inset-bottom) + 7rem); }
   .pt-safe { padding-top: max(env(safe-area-inset-top), 1.25rem); }
 }
 
@@ -151,10 +158,6 @@ button, a, [role='radio'], [role='switch'], label { touch-action: manipulation; 
 .sound-on { animation: sound .9s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .sound-on { animation: none; } }
 /* Bottom bar arch: soft upward shadow and the same faint edge as cards. */
-.nav-arch { filter: drop-shadow(0 -6px 10px rgb(30 40 30 / 0.06)); }
-.nav-arch-edge { stroke: rgb(30 40 30 / 0.05); }
-[data-theme='dark'] .nav-arch { filter: drop-shadow(0 -8px 14px rgb(0 0 0 / 0.35)); }
-[data-theme='dark'] .nav-arch-edge { stroke: rgb(255 255 255 / 0.05); }
 
 /* iPhones zoom the whole page when a text box under 16px is tapped, so on iPhones none is smaller. */
 @supports (-webkit-touch-callout: none) {

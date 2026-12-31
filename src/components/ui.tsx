@@ -136,14 +136,14 @@ export function PageHeader({ title, right, sub }: { title: string; right?: React
 
 export function Segmented<T extends string>({ value, options, onChange, full }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; full?: boolean }) {
   return (
-    <div className={cx('inline-flex rounded-full bg-raised p-1', full && 'flex w-full')}>
+    <div className={cx('inline-flex rounded-full bg-raised p-1', full && 'flex w-full', full && 'overflow-x-auto no-scrollbar')}>
       {options.map((o) => (
         <button
           key={o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            'rounded-full text-sm font-semibold leading-tight transition',
-            full ? 'min-h-9 min-w-0 flex-1 px-1.5 py-1' : 'h-9 whitespace-nowrap px-4',
+            'rounded-full font-semibold leading-tight transition', !(full && options.length > 4) && 'text-sm',
+            full && options.length > 4 ? 'min-h-9 min-w-fit flex-1 whitespace-nowrap px-1 py-1 text-[13px] min-[370px]:px-2 min-[370px]:text-sm' : full ? 'min-h-9 min-w-min flex-1 px-1.5 py-1' : 'h-9 whitespace-nowrap px-4',
             value === o.value ? 'bg-pick text-ink shadow-[0_1px_2px_rgb(0_0_0/0.10)]' : 'text-silver',
           )}
         >

@@ -365,7 +365,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           <p className="mb-2 px-1 text-[14px] font-semibold text-silver">Photos from this day</p>
           <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5">
             {photos.map((e) => <DayPhoto key={e.id} photoId={e.photoId!} label={mealLabel(e.meal)} onClick={() => setEditing(e)} />)}
-            {progress.map((p) => <Link key={p.id} to="/insights" className="shrink-0"><DayPhoto photoId={p.photoId} label="Progress" /></Link>)}
+            {progress.map((p) => <Link key={p.id} to="/insights" aria-label="Progress photo" className="shrink-0"><DayPhoto photoId={p.photoId} label="Progress" /></Link>)}
           </div>
         </section>
       )}
@@ -393,7 +393,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
       )}
 
       {selecting && (
-        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+9.25rem)] z-30 px-4" data-testid="select-bar">
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-30 px-4" data-testid="select-bar">
           <div className="mx-auto flex max-w-lg items-center gap-2 rounded-full bg-surface p-2 pl-4" style={{ boxShadow: 'var(--shadow)' }}>
             <span className="flex-1 text-[14px] font-semibold">{picked.length} selected</span>
             <button disabled={!picked.length} onClick={() => setTarget({ kind: 'copy', list: pickedList })} className="chip !h-9 text-[13px] disabled:opacity-40" data-testid="select-copy"><Copy size={14} /> Copy</button>
@@ -714,7 +714,7 @@ function Photos({ onOpen }: { onOpen: (d: string) => void }) {
         </div>
       )) : (!prog.length ? <Empty icon={<Images size={22} />} title="No progress photos yet" body="Add them from Progress. They're kept apart from food photos." /> : (
         <div className="grid grid-cols-3 gap-2">
-          {prog.map((p) => <Link key={p.id} to="/insights" className="block"><ProgressTile photoId={p.photoId} date={p.date} kg={p.kg} /></Link>)}
+          {prog.map((p) => <Link key={p.id} to="/insights" aria-label={`Progress photo, ${p.date}`} className="block"><ProgressTile photoId={p.photoId} date={p.date} kg={p.kg} /></Link>)}
         </div>
       ))}
       <PhotoViewer entry={live} onClose={() => setViewing(null)} onEdit={(e) => { setViewing(null); setEditing(e); }} onOpenDay={(d) => { setViewing(null); onOpen(d); }} />

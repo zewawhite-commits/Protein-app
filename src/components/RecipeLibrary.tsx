@@ -148,7 +148,7 @@ export function RecipeSheet({ recipe, onClose }: { recipe: LibraryRecipe | null;
           <button disabled={!food} onClick={() => { haptic(); setLogFood(food!); onClose(); }} className="btn-primary !h-12 text-[15px]">Log a serving</button>
           {plus
             ? <button onClick={() => { haptic(); nav(`/coach?ask=${encodeURIComponent(ask)}`); }} className="btn-ghost !h-12 text-[15px]"><MessageCircle size={16} /> Make it mine</button>
-            : <Link to="/premium?tier=pro" className="btn-ghost !h-12 text-[14px]"><Lock size={15} /> Make it mine · Plus</Link>}
+            : <Link to="/premium?tier=pro" aria-label="Make it mine, with Plus" className="btn-ghost !h-12 text-[15px]"><Lock size={15} /> Make it mine</Link>}
         </div>
         {!plus && <p className="mt-1.5 text-center text-xs text-silver">With Plus, your coach adapts any recipe to your targets, diet and what’s in your kitchen.</p>}
 

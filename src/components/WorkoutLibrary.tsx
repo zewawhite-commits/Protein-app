@@ -4,7 +4,7 @@ import { Bookmark, CalendarDays, ChevronRight, Clock, Dumbbell, Flame, Lock, Pla
 import { SearchAndFilter, type FilterGroup } from '@/components/FilterMenu';
 import { useStore } from '@/store/useStore';
 import { useHasTier } from '@/lib/perks';
-import { getJson as readJson } from '@/lib/getJson';
+import { getJson as readJson, rowsOf } from '@/lib/getJson';
 import { LoadError, Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import { HeartButton } from '@/components/HeartButton';
@@ -75,7 +75,7 @@ export function WorkoutLibrary({ extra = [], onOffline }: { extra?: FilterGroup[
     setErr(false); setBusy(true);
     getJson<{ workouts: LibCard[]; hasMore: boolean }>(`/api/workouts?${p}`)
       .finally(() => { if (n === seq.current) setBusy(false); })
-      .then((d) => { if (n !== seq.current) return; setList((l) => (page === 1 ? d.workouts : [...(l ?? []), ...d.workouts])); setMore(d.hasMore); })
+      .then((d) => { if (n !== seq.current) return; const got = rowsOf<LibCard>(d?.workouts); setList((l) => (page === 1 ? got : [...(l ?? []), ...got])); setMore(!!d.hasMore); })
       .catch(() => { if (n === seq.current) { setErr(true); if (page === 1) setList([]); } });
   }, [f, page, kg, turn]);
   const pick = (k: keyof typeof f) => (v: string[]) => setF((x) => ({ ...x, [k]: v[0] ?? '' }));
@@ -140,7 +140,7 @@ export function LibraryWorkoutSheet({ id, onClose }: { id: number | null; onClos
     setD(null); setErr(false); setMode('plan'); setSwapped({}); setPlanOpen(false);
     if (id == null) return;
     let live = true;
-    getJson<LibDetail>(`/api/workouts?id=${id}&kg=${kg}`, true).then((x) => { if (!live) return; setD(x); setMinutes(Math.max(10, Math.round(x.exact_timer_seconds / 60) - 10)); }, () => live && setErr(true));
+    getJson<LibDetail>(`/api/workouts?id=${id}&kg=${kg}`, true).then((x) => { if (!Array.isArray(x?.exercises) && !x?.locked) throw new Error('Not a workout'); if (!live) return; setD(x); setMinutes(Math.max(10, Math.round(x.exact_timer_seconds / 60) - 10)); }).catch(() => live && setErr(true));
     return () => { live = false; };
   }, [id, kg, turn]);
   const rows: LibRow[] = useMemo(() => {
@@ -304,7 +304,7 @@ export function ExerciseInfoSheet({ id, onClose }: { id: number | null; onClose:
     setE(null); setErr(false);
     if (cur == null) return;
     let live = true;
-    getJson<ExInfo>(`/api/workouts?exercise=${cur}`, true).then((x) => live && setE(x), () => live && setErr(true));
+    getJson<ExInfo>(`/api/workouts?exercise=${cur}`, true).then((x) => { if (!x?.name || !Array.isArray(x.primary_muscles)) throw new Error('Not an exercise'); if (live) setE({ ...x, photo_urls: x.photo_urls ?? [], secondary_muscles: x.secondary_muscles ?? [] }); }).catch(() => live && setErr(true));
     return () => { live = false; };
   }, [cur, turn]);
   if (id == null) return null;
@@ -372,7 +372,7 @@ export function ExerciseSearchAll({ extra = [] }: { extra?: FilterGroup[] }) {
     if (key) p.set('q', key); if (cat) p.set('category', cat); if (muscle) p.set('muscle', muscle); if (originals) p.set('originals', '1');
     setErr(false);
     getJson<{ exercises: ExCard[]; hasMore: boolean }>(`/api/workouts?${p}`)
-      .then((d) => { if (n !== seq.current) return; setList((l) => (page === 1 ? d.exercises : [...(l ?? []), ...d.exercises])); setMore(d.hasMore); })
+      .then((d) => { if (n !== seq.current) return; const got = rowsOf<ExCard>(d?.exercises); setList((l) => (page === 1 ? got : [...(l ?? []), ...got])); setMore(!!d.hasMore); })
       .catch(() => { if (n === seq.current) { setErr(true); setList([]); } });
   }, [key, cat, muscle, originals, page, turn]);
   return (

@@ -1,0 +1,12 @@
+// Food logged late at night stays on that day, and a new day starts empty, wherever the phone is.
+const {chromium}=require('playwright');const U=process.env.APP_URL||'http://127.0.0.1:4173';
+(async()=>{const b=await chromium.launch();let bad=0;const check=(n,ok,x='')=>{if(!ok)bad++;console.log(ok?'PASS':'FAIL',n,ok?'':x)};
+await Promise.all([['Pacific/Auckland','2026-12-06T23:40:00+13:00','2026-12-06','2026-12-07'],['America/Los_Angeles','2026-12-06T23:40:00-08:00','2026-12-06','2026-12-07'],['Europe/London','2026-03-28T23:40:00Z','2026-03-28','2026-03-29'],['Asia/Dubai','2026-12-31T23:40:00+04:00','2026-12-31','2027-01-01']].map(async([tz,at,day,next])=>{
+const c=await b.newContext({viewport:{width:390,height:800},timezoneId:tz,serviceWorkers:'block'});const p=await c.newPage();p.setDefaultTimeout(15000);await p.clock.install({time:new Date(at)});await p.route('**/api/**',r=>r.fulfill({json:{foods:[]}}));
+await p.addInitScript(()=>{sessionStorage.setItem('nutivili-in-app','1');if(!localStorage.getItem('protein-app'))localStorage.setItem('protein-app',JSON.stringify({state:{profile:{name:'Sam',bodyWeightKg:70,goals:['maintain'],goalMode:'perKg',gramsPerKg:1.6,diet:'all',termsAcceptedAt:1,createdAt:1},settings:{}},version:2}))});
+const st=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('protein-app')).state.entries);
+await p.goto(U+'/add?q=garlic naan');await p.getByText('Garlic naan',{exact:true}).first().click();await p.getByRole('button',{name:/^Add to Diary/}).click();await p.waitForTimeout(500);let e=await st();check(`${tz}: food at 23:40 is logged on ${day}`,e.length===1&&e[0].date===day,JSON.stringify(e.map(x=>x.date)));
+await p.goto(U+'/');await p.waitForTimeout(900);const t1=(await p.locator('body').innerText()).replace(/\s+/g,' ');check(`${tz}: Home counts it`,/1 food logged/.test(t1),t1.slice(0,200));
+await p.clock.fastForward('00:30:00');await p.waitForTimeout(600);await p.goto(U+'/');await p.waitForTimeout(900);const t2=(await p.locator('body').innerText()).replace(/\s+/g,' ');check(`${tz}: after midnight the new day is empty`,!/1 food logged/.test(t2),t2.slice(0,200));
+await p.goto(U+'/history?date='+day);await p.waitForTimeout(900);check(`${tz}: and it is still in that day's Diary`,/Garlic naan/.test(await p.locator('body').innerText()));await c.close()}));
+console.log(bad?`${bad} failed`:'ALL PASSED');await b.close();process.exit(bad?1:0)})().catch(e=>{console.log('FAIL',e.message.slice(0,300));process.exit(1)})

@@ -21,7 +21,7 @@ type Result = GroceryAiResult & { allergens?: string[] };
 const DRAFT = 'nutivili-ai-grocery';
 interface Draft { listId?: string; name: string; text: string; res: Result; rows: Row[]; ask?: { goal: AiGoal; diet: string; budget: string; people: number; days: number; exclude: string } }
 function readDraft(listId?: string): Draft | null {
-  try { const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null') as Draft | null; return d && d.listId === listId && d.res && Array.isArray(d.rows) ? d : null; } catch { return null; }
+  try { const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null') as Draft | null; return d && d.listId === listId && Array.isArray(d.res?.meals) && Array.isArray(d.res.notes) && Array.isArray(d.rows) ? d : null; } catch { return null; }
 }
 const writeDraft = (d: Draft | null) => { try { if (d) sessionStorage.setItem(DRAFT, JSON.stringify(d)); else sessionStorage.removeItem(DRAFT); } catch { /* storage blocked: the list still works */ } };
 
@@ -97,6 +97,9 @@ export function AiList({ list, draft, onSkip, onDone }: {
       if (r.status === 401) throw new Error('Sign in to use AI suggestions.');
       if (r.status === 402) throw Object.assign(new Error(data.error || 'AI suggestions come with Plus.'), { plus: true });
       if (!r.ok) throw new Error(data.error || 'Couldn’t get suggestions. Try again.');
+      // An answer with parts missing is treated as no answer: it never replaces what's on screen.
+      if (!Array.isArray(data.items) || !data.items.length) throw new Error('Couldn’t get suggestions. Try again.');
+      data.meals = Array.isArray(data.meals) ? data.meals : []; data.notes = Array.isArray(data.notes) ? data.notes : [];
       setRes(data);
       const stamp = Date.now();
       const next: Row[] = data.items.map((x, i) => ({ ...x, unit: x.unit as GroceryUnit, shelf: x.shelf as Aisle, on: true, key: stamp + i }));
@@ -104,7 +107,7 @@ export function AiList({ list, draft, onSkip, onDone }: {
       setRows(m.rows);
       setChanged(res && !fresh ? [`${m.added} new`, `${m.removed} removed`, m.kept ? `${m.kept} of yours kept` : ''].filter(Boolean).join(' · ') : '');
       setAsking(false);
-      if (!name || name === 'My grocery list') setName(data.title);
+      if (!name || name === 'My grocery list') setName(data.title || 'My grocery list');
     } catch (e) {
       setErr({ msg: (e as Error).name === 'TimeoutError' ? 'That took too long. Try again.' : (e as Error).message, plus: !!(e as { plus?: boolean }).plus });
     } finally { setBusy(false); }

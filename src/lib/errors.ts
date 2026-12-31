@@ -6,7 +6,7 @@
 let sent = 0;
 const seen = new Set<string>();
 
-function report(message: string, stack?: string) {
+export function report(message: string, stack?: string) {
   if (!import.meta.env.PROD || sent >= 5) return;
   const key = message.slice(0, 120);
   if (seen.has(key)) return;

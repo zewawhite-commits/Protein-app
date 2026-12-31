@@ -16,7 +16,7 @@ import { CookMode } from './CookMode';
 import { FoodVisual, RecipePhoto } from './FoodIcon';
 import { FoodSheet } from './FoodSheet';
 import { LoadError, Sheet, fmt } from './ui';
-import { getJson } from '@/lib/getJson';
+import { getJson, rowsOf } from '@/lib/getJson';
 import { haptic, toast } from './fx';
 import { HEAT, heatText } from '@/lib/heat';
 import { EXTRA_KEYS, type ExtraKey } from '@/lib/nutrients';
@@ -154,7 +154,7 @@ export function CookBook({ logTo }: { logTo?: LogTo } = {}) {
     setErr(false);
     if (page === 1) setList(null);
     api<{ recipes: CookCard[]; hasMore: boolean }>(`/api/recipes?${key}${key ? '&' : ''}page=${page}&size=20`)
-      .then((d) => { if (n !== seq.current) return; setList((l) => (page === 1 ? d.recipes : [...(l ?? []), ...d.recipes])); setMore(d.hasMore); })
+      .then((d) => { if (n !== seq.current) return; const got = rowsOf<CookCard>(d?.recipes); setList((l) => (page === 1 ? got : [...(l ?? []), ...got])); setMore(!!d.hasMore); })
       .catch(() => { if (n === seq.current) { setErr(true); if (page === 1) setList([]); } });
   }, [key, page, turn]);
   // The count is a nicety: without it the list still works.
@@ -229,7 +229,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
     rememberViewed(card);
     if (locked) return;
     let live = true;
-    api<{ recipe: CookRecipe }>(`/api/recipes?id=${encodeURIComponent(card.id)}`).then((d) => { if (live) { setR(d.recipe); setServings(d.recipe.servings ?? 1); } }).catch(() => live && setErr(true));
+    api<{ recipe: CookRecipe }>(`/api/recipes?id=${encodeURIComponent(card.id)}`).then((d) => { if (!Array.isArray(d?.recipe?.ingredients) || !Array.isArray(d.recipe.steps) || !d.recipe.per100) throw new Error('Not a recipe'); if (live) { setR(d.recipe); setServings(d.recipe.servings ?? 1); } }).catch(() => live && setErr(true));
     return () => { live = false; };
   }, [card, locked, turn]);
   if (!card) return <FoodSheet food={log?.food ?? null} date={logTo?.date ?? todayKey()} preset={log ? { grams: log.food.portions?.[0]?.grams, meal: logTo?.meal, plan: log.plan || logTo?.plan } : undefined} onClose={() => setLog(null)} />;

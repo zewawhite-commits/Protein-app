@@ -1,3 +1,4 @@
+import { todayKey } from '@/lib/dates';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
@@ -155,7 +156,7 @@ function GoalEditor({ kind, onClose }: { kind: GoalKind | null; onClose: () => v
         {kind === 'weight' && (
           <label className="block text-sm">
             <span className="font-semibold">By a date? <span className="font-normal text-silver">(optional)</span></span>
-            <input type="date" className="field mt-1" value={deadline} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDeadline(e.target.value)} aria-label="Target date" />
+            <input type="date" className="field mt-1" value={deadline} min={todayKey()} onChange={(e) => setDeadline(e.target.value)} aria-label="Target date" />
             <span className="mt-1 block text-xs text-dim">A steady 0.5–1 kg a week is a common safe pace. We’ll tell you if a date needs faster than that.</span>
           </label>
         )}

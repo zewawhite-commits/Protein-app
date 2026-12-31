@@ -215,6 +215,7 @@ export default function SearchPage() {
   return (
     <RowActions.Provider value={rowActions}>
     <div className="mx-auto max-w-lg animate-fade-up px-5 pb-32" data-testid="universal-search">
+      <h1 className="sr-only">Search</h1>
       <header className="pt-safe sticky top-0 z-20 -mx-5 bg-bg/95 px-5 pb-2 pt-3 backdrop-blur">
         <div className="flex items-center gap-2">
           <BackButton onClick={() => goBack(nav)} />

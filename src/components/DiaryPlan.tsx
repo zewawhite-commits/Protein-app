@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useLayoutEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CalendarClock, Check, CheckCircle2, MoreHorizontal, Pencil, Plus, RefreshCw, Scale, Trash2, UtensilsCrossed, XCircle } from 'lucide-react';
 import { useStore } from '@/store/useStore';
@@ -45,12 +45,14 @@ export function EatMealSheet({ list, label, onClose }: { list: LogEntry[] | null
   const today = todayKey();
   const [grams, setGrams] = useState<Record<string, string>>({});
   const [day, setDay] = useState(today);
-  useEffect(() => {
+  // Filled in before the sheet is drawn, and once per meal: nothing typed is ever written over.
+  const which = list?.map((e) => e.id).join();
+  useLayoutEffect(() => {
     if (!list) return;
     setGrams(Object.fromEntries(list.map((e) => [e.id, String(Math.round(e.planGrams ?? e.grams))])));
     setDay(list[0].date > today ? today : list[0].date);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list]);
+  }, [which]);
   if (!list) return null;
   const num = (e: LogEntry) => { const v = Number((grams[e.id] ?? '').replace(',', '.')); return Number.isFinite(v) && v > 0 ? Math.min(v, 5000) : 0; };
   const all = (part: number) => { haptic(); setGrams(Object.fromEntries(list.map((e) => [e.id, String(Math.round((e.planGrams ?? e.grams) * part))]))); };

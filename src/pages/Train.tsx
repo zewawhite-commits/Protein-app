@@ -266,7 +266,7 @@ export function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: (
           </div>
           {ex.images.length > 1 && (
             <div className="mt-2 grid grid-cols-2 gap-2">
-              {ex.images.map((src, i) => <button key={src} onClick={() => setImg(i)} aria-pressed={img === i} className={cx('overflow-hidden rounded-xl border-2', img === i ? 'border-accent' : 'border-transparent')}><img src={src} alt="" className="h-20 w-full object-cover" /></button>)}
+              {ex.images.map((src, i) => <button key={src} onClick={() => setImg(i)} aria-label={`Picture ${i + 1}`} aria-pressed={img === i} className={cx('overflow-hidden rounded-xl border-2', img === i ? 'border-accent' : 'border-transparent')}><img src={src} alt="" className="h-20 w-full object-cover" /></button>)}
             </div>
           )}
         </div>
@@ -282,7 +282,7 @@ export function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: (
       </dl>
       <p className="mt-3 text-[14px]"><span className="font-semibold">Suggested:</span> {suggested(ex)}</p>
       <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
-        <button onClick={add} className="btn-primary w-full">{active ? <><Plus size={18} /> Add to my workout</> : <><Play size={18} /> Start a workout with this</>}</button>
+        <button onClick={add} className="btn-primary w-full">{active ? <><Plus size={18} /> Add to workout</> : <><Play size={18} /> Start workout</>}</button>
         <button onClick={() => { haptic(); toggleSaved(ex.id); toast(isSaved ? 'Removed from saved exercises' : 'Saved to your exercises'); }} aria-pressed={isSaved} data-testid="save-exercise" className={cx('btn-ghost !px-4', isSaved && '!text-accent')}>{isSaved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />} {isSaved ? 'Saved' : 'Save'}</button>
       </div>
       <HowToPanel h={howTo(ex)} />

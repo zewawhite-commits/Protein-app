@@ -193,7 +193,7 @@ export default function Coach() {
       <header className="pt-safe flex items-center gap-2 pb-4">
         <h1 className="tab-title min-w-0 flex-1">Coach {!(paid || freePro) && <span className="ml-1 inline-block rounded-full bg-accent/15 px-2 py-0.5 align-middle text-[12px] font-bold tracking-wide text-accent">PLUS</span>}</h1>
         <span ref={setSlot} className="flex items-center gap-2" />
-        <button onClick={() => { haptic(); setCreations(true); }} className="chip !h-11 shrink-0 !bg-surface !px-3.5" data-testid="my-creations-btn" aria-label="My Creations"><FolderOpen size={16} /> Saved</button>
+        <button onClick={() => { haptic(); setCreations(true); }} className="chip !h-11 shrink-0 !bg-surface !px-3.5" data-testid="my-creations-btn" aria-label="My Creations"><FolderOpen size={16} /> <span className="roomy">Saved</span></button>
       </header>
       <div className="mb-4"><Segmented full value={view} onChange={(v) => { haptic(); setView(v); }} options={[{ value: 'chat', label: 'Chat' }, { value: 'plan', label: 'Meal Plans' }, { value: 'workouts', label: 'Workouts' }]} /></div>
       {view === 'chat' ? <Chat header={slot} /> : view === 'plan' ? <MealPlans key={params.get('sub') ?? ''} /> : <CoachWorkouts />}
@@ -384,7 +384,7 @@ function Chat({ header }: { header: HTMLElement | null }) {
     <div className="flex min-h-[calc(100dvh-14rem)] flex-col">
       {header && createPortal(<>
         {msgs.length > 0 && <button onClick={() => { haptic(); setChatId(crypto.randomUUID()); setMsgs([]); }} className="grid h-11 w-11 place-items-center rounded-full bg-surface" aria-label="New chat"><SquarePen size={18} /></button>}
-        <button onClick={() => { haptic(); setShowPast(true); }} className="chip !h-11 !bg-surface !px-3.5" data-testid="chat-history" aria-label="Chat history"><History size={16} /> Chats</button>
+        <button onClick={() => { haptic(); setShowPast(true); }} className="chip !h-11 !bg-surface !px-3.5" data-testid="chat-history" aria-label="Chat history"><History size={16} /> <span className="roomy">Chats</span></button>
       </>, header)}
       <PastChats open={showPast} current={chatId} onClose={() => setShowPast(false)} onPick={(c) => { setShowPast(false); setChatId(c.id); setMsgs(c.msgs); }} />
 
@@ -475,7 +475,7 @@ function Chat({ header }: { header: HTMLElement | null }) {
       </div>
 
       {pending && (
-        <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+14.25rem)] z-20 mb-2 flex items-center gap-3 self-start rounded-3xl bg-surface p-2 pr-3" style={{ boxShadow: 'var(--shadow)' }}>
+        <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+10.75rem)] z-20 mb-2 flex items-center gap-3 self-start rounded-3xl bg-surface p-2 pr-3" style={{ boxShadow: 'var(--shadow)' }}>
           <img src={pending.thumb} alt="Photo to send" className="h-14 w-14 rounded-2xl object-cover" />
           <span className="text-sm font-medium text-silver">Photo ready — add a question or just send</span>
           <button onClick={() => setPending(null)} className="grid h-8 w-8 place-items-center rounded-full bg-raised" aria-label="Remove photo"><X size={15} /></button>
@@ -485,7 +485,7 @@ function Chat({ header }: { header: HTMLElement | null }) {
         msgs.length > 0 && <Link to="/premium" className="btn-primary w-full" data-testid="coach-plus">Chat with Coach on Plus</Link>
       ) : (
       // The box stays put above the tab bar; messages scroll above it and never sit underneath it.
-      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+9.25rem)] z-20 pt-4" style={{ background: 'linear-gradient(to top, rgb(var(--bg)) 0%, rgb(var(--bg)) 78%, rgb(var(--bg) / 0) 100%)' }}>
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-20 pt-4" style={{ background: 'linear-gradient(to top, rgb(var(--bg)) 0%, rgb(var(--bg)) 78%, rgb(var(--bg) / 0) 100%)' }}>
       <p className="mt-1.5 text-center text-[13px] text-dim" data-testid="coach-disclaimer">ⓘ For general wellness only. Not a substitute for professional medical advice.</p>
       <form
         onSubmit={(e) => { e.preventDefault(); spokeLast.current = false; void send(text); }}

@@ -449,6 +449,7 @@ export default function Snap() {
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-12">
       {sheets}
+      <h1 className="sr-only">Scan food</h1>
       <header className="pt-safe flex items-center justify-between pb-4">
         <button onClick={back} className="grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label="Close">
           <X size={20} strokeWidth={2.4} />

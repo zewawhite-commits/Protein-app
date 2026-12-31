@@ -4,6 +4,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import './index.css';
 import App from './App';
+import { SafePage } from './components/SafePage';
 import { loadFoodDb } from './lib/foods';
 import { installErrorReporting } from './lib/errors';
 import { registerSW } from 'virtual:pwa-register';
@@ -60,7 +61,7 @@ void loadFoodDb().catch(() => {});
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <App />
+      <SafePage><App /></SafePage>
     </BrowserRouter>
   </React.StrictMode>,
 );

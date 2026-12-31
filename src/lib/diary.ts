@@ -1,3 +1,4 @@
+import { weekOf } from './dates';
 /**
  * Shared diary rules for the Day, Calendar, All days and Photos views, so all four agree.
  * An empty day is "not logged", never "0 kcal eaten".
@@ -39,7 +40,5 @@ export function copyPlan(list: LogEntry[], date: string, today: string, meal?: M
 /** Days grouped by ISO week (Monday start) or by month, newest first. */
 export function groupKey(date: string, by: 'week' | 'month'): string {
   if (by === 'month') return date.slice(0, 7);
-  const d = new Date(`${date}T12:00:00`);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return d.toISOString().slice(0, 10);
+  return weekOf(date)[0];
 }

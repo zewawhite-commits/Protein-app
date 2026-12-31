@@ -184,7 +184,7 @@ export default function AddFood() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={kind === 'brand' ? 'Search brands' : kind === 'dish' ? 'Search dishes' : 'Search any food'}
-              className="h-[52px] w-full rounded-2xl bg-surface pl-13 pr-12 font-medium outline-none placeholder:text-dim focus:ring-2 focus:ring-accent"
+              className={cx('h-[52px] w-full rounded-2xl bg-surface pl-12 font-medium outline-none placeholder:text-dim focus:ring-2 focus:ring-accent', q ? 'pr-12' : 'pr-2')}
               style={{ boxShadow: 'var(--shadow)', paddingLeft: '3.25rem' }}
               enterKeyHint="search"
             />

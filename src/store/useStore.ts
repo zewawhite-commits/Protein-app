@@ -538,6 +538,12 @@ export const useStore = create<State>()(
         if (from < 2 && s.settings) delete s.settings.aiApiKey;
         return s as never;
       },
+      // Data saved by an older version, or damaged, keeps everything it has; only what's missing takes its default.
+      merge: (persisted, current) => {
+        const p = { ...((persisted ?? {}) as Partial<State>) } as Record<string, unknown>, base = current as unknown as Record<string, unknown>;
+        for (const [k, v] of Object.entries(base)) if (Array.isArray(v) ? !Array.isArray(p[k]) : p[k] == null && v != null) delete p[k];
+        return { ...current, ...p, settings: { ...current.settings, ...(p.settings as Settings | undefined) } } as State;
+      },
     },
   ),
 );
