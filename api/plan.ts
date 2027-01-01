@@ -23,7 +23,7 @@ export async function POST(request: Request): Promise<Response> {
   if (body?.grocery) return grocery(request, body.context, body.grocery);
   const current = body?.current ? sanitizePlan(body.current) : null;
   const only = current && Number.isInteger(body?.only) && (body!.only as number) >= 0 && (body!.only as number) < current.meals.length ? (body!.only as number) : undefined;
-  let ask = typeof body?.request === 'string' ? body.request.trim().slice(0, 500) : '';
+  let ask = typeof body?.request === 'string' ? body.request.trim().slice(0, 1200) : '';
   if (current && !current.meals.length) return json({ error: 'That plan is empty.' }, 400);
   if (current && only == null && !ask) return json({ error: 'Say what to change.' }, 400);
   const g = await gate(request, current ? 'ideas' : 'plan');

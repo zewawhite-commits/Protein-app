@@ -70,7 +70,7 @@ select pg_temp.be(:c); select pg_temp.ok('followers only: others see the tip, no
 select pg_temp.be(:a); update privacy_settings set show_activity = false, posts_to = 'nobody';
 select pg_temp.ok('the old switch and the new choice stay in step', (select activity_to = 'nobody' from privacy_settings));
 select pg_temp.be(:b); select pg_temp.ok('only me: nobody else sees posts or activity', (select count(*) = 0 from profile_activity where user_id = :a) and (select count(*) = 0 from posts where user_id = :a));
-select pg_temp.be(:a); select pg_temp.ok('I still see my own', (select count(*) = 1 from profile_activity) and (select count(*) = 2 from posts where user_id = :a));
+select pg_temp.be(:a); select pg_temp.ok('I still see my own', (select count(*) = 1 from profile_activity where user_id = :a) and (select count(*) = 2 from posts where user_id = :a));
 update privacy_settings set activity_to = 'everyone', progress_to = 'everyone', posts_to = 'everyone';
 update profiles_public set streak = 7 where user_id = :a; select pg_temp.ok('no streak is left on the open profile row', (select streak = 0 from profiles_public where user_id = :a));
 select pg_temp.ok('nobody can read or change someone else''s settings', (select count(*) = 1 from privacy_settings) and pg_temp.refused($$insert into privacy_settings (user_id) values ('b1b1b1b1-0000-0000-0000-000000000002')$$));

@@ -10,6 +10,8 @@
  * or scrolling the same results costs no network at all.
  */
 import { foodById } from './foods';
+import { barcodeCountry } from './barcodeCountry';
+import { packCode } from './packPhotos';
 import { productByBarcode, searchProducts } from './openFoodFacts';
 import { isAlcoholic } from './alcohol';
 import { impossible, mended, saneServings, suspect } from './foodCheck';
@@ -18,7 +20,7 @@ import type { Food, FoodSource, PrepState } from './types';
 interface ExtFood {
   id: string; fdcId?: number; ref?: string; name: string; brand?: string; barcode?: string; category: string;
   state: PrepState; method?: string; kind: 'generic' | 'branded' | 'restaurant' | 'meal';
-  per100: Food['per100']; portions: Food['portions']; source: FoodSource; sourceNote?: string; label?: Food['label']; image?: string;
+  per100: Food['per100']; portions: Food['portions']; source: FoodSource; sourceNote?: string; label?: Food['label']; image?: string; asOf?: string;
 }
 export interface ExternalPage { foods: Food[]; page: number; hasMore: boolean; unavailable: string[]; via: 'server' | 'direct' }
 
@@ -27,7 +29,7 @@ export const KIND_LABEL: Record<ExtFood['kind'], string> = { generic: 'Ingredien
 const toFood = (x: ExtFood): Food => mended<Food>({
   id: x.id, ...(x.fdcId && { fdcId: x.fdcId }), ...((x.ref ?? x.barcode) && { ref: x.ref ?? x.barcode }), name: x.name,
   category: x.kind === 'restaurant' ? 'Restaurant food' : x.category, state: x.state, per100: x.per100, portions: saneServings(x), source: x.source,
-  ...(x.sourceNote && { sourceNote: x.sourceNote }),
+  ...(x.sourceNote && { sourceNote: x.sourceNote }), ...(x.asOf && { asOf: x.asOf }),
   ...(x.label && { label: x.label }),
   ...(x.brand && { brand: x.brand }),
   ...(x.image && { image: x.image }),
@@ -106,6 +108,31 @@ export async function lookupBarcode(code: string): Promise<BarcodeResult> {
   return r;
 }
 const found = new Map<string, BarcodeResult>();
+
+/** The same product in other countries' packs, one per country. */
+export async function otherPacks(food: Food): Promise<{ country: string; food: Food }[]> {
+  const mine = barcodeCountry(packCode(food)), code = packCode(food);
+  if (!code) return [];
+  const d = (await viaServer(`/api/foods?barcode=${code}&others=1`)) as { foods?: ExtFood[] } | null, out = new Map<string, Food>();
+  for (const x of (d?.foods ?? []).map(toFood).filter(notLocal)) { const c = barcodeCountry(packCode(x)); if (c && c !== mine && !out.has(c) && x.per100.kcal != null) out.set(c, x); }
+  return [...out].map(([country, f]) => ({ country, food: f })).slice(0, 6);
+}
+/** What a packaged product is, without its brand, sizes and numbers: "Crunchy peanut butter, Acme 340 g" → "crunchy peanut butter". */
+export function plainProduct(food: Pick<Food, 'name' | 'brand'>): string {
+  const skip = new Set((food.brand ?? '').toLowerCase().match(/\p{L}+/gu) ?? []);
+  return (food.name.toLowerCase().split(',')[0].match(/\p{L}{3,}/gu) ?? []).filter((w) => !skip.has(w) && !/^(the|and|with|new|original|pack|brand)$/.test(w)).slice(0, 5).join(' ');
+}
+/** Up to 3 other makers' versions of the same kind of product. */
+export async function similarProducts(food: Food): Promise<Food[]> {
+  const all = plainProduct(food).split(' ').filter(Boolean);
+  for (const words of [all, all.slice(-2)]) {
+    if (!words.length) continue;
+    const page = await searchExternal(words.join(' '), 1, undefined, true), brands = new Set([(food.brand ?? '').toLowerCase()]);
+    const hits = page.foods.filter((f) => { const b = (f.brand ?? '').toLowerCase(); if (!b || brands.has(b) || f.id === food.id || f.per100.kcal == null) return false; brands.add(b); return true; });
+    if (hits.length >= 2 || words.length <= 2) return hits.slice(0, 3);
+  }
+  return [];
+}
 
 async function askBarcode(c: string): Promise<BarcodeResult> {
   const usable = (f: Food | null): BarcodeResult => (f && isAlcoholic(f.name) ? { food: null } : f && impossible(f) ? { food: null, known: f.name } : { food: f && noted(f) });

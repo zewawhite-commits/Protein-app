@@ -92,10 +92,11 @@ export function rowToFood(r: Record<string, string | null>): ExtFood | null {
     state: 'na', kind, source,
     per100: { kcal: num(r.kcal_100g), protein: num(r.protein_100g), carbs: num(r.carbs_100g), fat: num(r.fat_100g), fiber: num(r.fiber_100g) },
     portions: serving ? [{ label: '1 serving', grams: serving }] : [],
+    ...(r.as_of && { asOf: r.as_of }),
   };
 }
 
-const COLS = 'name, brand, barcode, category, food_form::text AS food_form, kcal_100g, protein_100g, carbs_100g, fat_100g, fiber_100g, serving_size_g, source, source_id';
+const COLS = 'name, brand, barcode, category, food_form::text AS food_form, kcal_100g, protein_100g, carbs_100g, fat_100g, fiber_100g, serving_size_g, source, source_id, updated_at::date::text AS as_of';
 // Recipes and the regional tables are already in the app itself; this adds everything else.
 const ONLY = `(source IN ('off', 'usda_sr', 'usda_foundation', 'usda_fndds', 'usda_branded'))`;
 
@@ -189,6 +190,14 @@ export async function searchFoodDb(q: string, page: number, size: number, run: Q
   const foods = Array.from({ length: size }, (_, i) => lists.map((l) => l[i]).filter(Boolean)).flat().map(rowToFood)
     .filter((x): x is ExtFood => !!x && !seen.has(x.id) && !!seen.add(x.id));
   return { foods, hasMore: lists.some((l) => l.length > size) };
+}
+
+/** The same product under other barcodes (other countries' packs): up to 40 records with the same name that aren't this one. */
+export async function otherPacksDb(code: string, run: Query | null): Promise<ExtFood[]> {
+  if (!run) return [];
+  const forms = `{${barcodeForms(code).join(',')}}`;
+  const rows = await run(`SELECT DISTINCT ON (left(lpad(barcode, 13, '0'), 3)) ${COLS} FROM foods WHERE search_name = (SELECT search_name FROM foods WHERE barcode = ANY($1::text[]) AND ${ONLY} LIMIT 1) AND barcode IS NOT NULL AND barcode <> ALL($1::text[]) AND ${PACKAGED} AND NOT ${MISFIT} LIMIT 40`, [forms]);
+  return rows.map(rowToFood).filter((x): x is ExtFood => !!x);
 }
 
 export async function barcodeFoodDb(code: string, run: Query | null): Promise<ExtFood | null> {

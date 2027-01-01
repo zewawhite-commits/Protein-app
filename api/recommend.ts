@@ -1,4 +1,4 @@
-import { busyMessage } from './_lib/aiErrors.js';
+import { busyMessage, logAiError } from './_lib/aiErrors.js';
 /**
  * POST /api/recommend { country?, diet?, remainingGrams, eatenToday? } → { ideas: [...] }
  * AI meal ideas (food names only). Requires a Premium pass when payments are configured.
@@ -45,6 +45,7 @@ export async function POST(request: Request): Promise<Response> {
       .map((i) => (allergensIn(i.swap, avoid).length ? { ...i, swap: '' } : i));
     return json({ ideas });
   } catch (e) {
+    await logAiError('ideas', e);
     if (e instanceof Anthropic.RateLimitError) return refundOnError(g, json({ error: 'Busy — try again in a moment.' }, 429));
     if (e instanceof Anthropic.APIError) console.error('[ai]', e.status, e.message);
     if (e instanceof Anthropic.APIError) return refundOnError(g, json({ error: busyMessage(e) }, 502));

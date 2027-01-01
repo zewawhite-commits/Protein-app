@@ -18,6 +18,8 @@ export const GOALS: [string, string][] = [['', 'Any goal'], ['strength', 'Streng
 export const PLACES: [string, string][] = [['', 'Anywhere'], ['home_bodyweight', 'Home, no equipment'], ['home_equipment', 'Home with equipment'], ['gym', 'Gym'], ['outdoor', 'Outdoors']];
 const LEVELS: [string, string][] = [['', 'Any level'], ['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['expert', 'Advanced']];
 const FOCI: [string, string][] = [['', 'Whole body or part'], ['full_body', 'Full body'], ['upper', 'Upper body'], ['lower', 'Lower body'], ['push', 'Push'], ['pull', 'Pull'], ['core', 'Core']];
+/** What someone has. Only workouts that need nothing else are shown; the names are the library's own. */
+const KIT: [string, string][] = [['dumbbell', 'Dumbbells'], ['bands', 'Bands'], ['kettlebells', 'Kettlebell'], ['barbell', 'Barbell'], ['exercise ball', 'Exercise ball'], ['medicine ball', 'Medicine ball'], ['foam roll', 'Foam roller'], ['pull-up bar', 'Pull-up bar'], ['dip bars', 'Dip bars'], ['cable', 'Cable machine'], ['machine', 'Gym machines'], ['e-z curl bar', 'EZ bar']];
 const TIMES: [string, string][] = [['', 'Any length'], ['10-15', '10–15 min'], ['20-30', '20–30 min'], ['35-45', '35–45 min'], ['50-60', '50–60 min']];
 export const label = (list: [string, string][], v: string) => list.find(([k]) => k === v)?.[1] ?? v;
 const LEVEL_NAME: Record<string, string> = { beginner: 'Beginner', intermediate: 'Intermediate', expert: 'Advanced' };
@@ -53,7 +55,7 @@ const favOf = (w: LibCard) => ({ id: `lib-${w.id}`, name: w.name, detail: `${w.d
 export function WorkoutLibrary({ extra = [], onOffline }: { extra?: FilterGroup[]; onOffline?: () => void }) {
   const plus = useHasTier('plus');
   const kg = useStore((s) => s.profile?.bodyWeightKg) || 70;
-  const [f, setF] = useState({ goal: '', place: '', time: '', level: '', focus: '', q: '' });
+  const [f, setF] = useState({ goal: '', place: '', time: '', level: '', focus: '', kit: [] as string[], q: '' });
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [list, setList] = useState<LibCard[] | null>(null);
@@ -71,14 +73,14 @@ export function WorkoutLibrary({ extra = [], onOffline }: { extra?: FilterGroup[
     const n = ++seq.current;
     const [min, max] = f.time ? f.time.split('-') : ['', ''];
     const p = new URLSearchParams({ page: String(page), size: '20', kg: String(kg) });
-    for (const [k, v] of Object.entries({ goal: f.goal, place: f.place, level: f.level, focus: f.focus, q: f.q, min, max })) if (v) p.set(k, v);
+    for (const [k, v] of Object.entries({ goal: f.goal, place: f.place, level: f.level, focus: f.focus, have: f.kit.join(','), uses: f.kit.length ? '1' : '', q: f.q, min, max })) if (v) p.set(k, v);
     setErr(false); setBusy(true);
     getJson<{ workouts: LibCard[]; hasMore: boolean }>(`/api/workouts?${p}`)
       .finally(() => { if (n === seq.current) setBusy(false); })
       .then((d) => { if (n !== seq.current) return; const got = rowsOf<LibCard>(d?.workouts); setList((l) => (page === 1 ? got : [...(l ?? []), ...got])); setMore(!!d.hasMore); })
       .catch(() => { if (n === seq.current) { setErr(true); if (page === 1) setList([]); } });
   }, [f, page, kg, turn]);
-  const pick = (k: keyof typeof f) => (v: string[]) => setF((x) => ({ ...x, [k]: v[0] ?? '' }));
+  const pick = (k: Exclude<keyof typeof f, 'kit'>) => (v: string[]) => setF((x) => ({ ...x, [k]: v[0] ?? '' }));
   return (
     <section aria-label="Workout library" className="space-y-3" data-testid="workout-library">
       <SearchAndFilter q={q} setQ={setQ} placeholder="Search workouts" label="Search workouts" title="Filter workouts" quick={[['Goal', 'strength'], ['Goal', 'fat_loss'], ['Where', 'home_bodyweight'], ['Length', '10-15'], ['Level', 'beginner'], ['Goal', 'mobility'], ['Where', 'gym']]} groups={[
@@ -88,6 +90,7 @@ export function WorkoutLibrary({ extra = [], onOffline }: { extra?: FilterGroup[
         { title: 'Length', options: some(TIMES), value: one(f.time), onChange: pick('time') },
         { title: 'Level', options: some(LEVELS), value: one(f.level), onChange: pick('level') },
         { title: 'Where', options: some(PLACES), value: one(f.place), onChange: pick('place') },
+        { title: 'Equipment I have', multi: true, options: KIT, value: f.kit, onChange: (kit) => setF((x) => ({ ...x, kit })), note: 'Workouts that use these and need nothing else.' },
       ]} />
       {err && <div className="card p-4 text-center"><LoadError what="workouts" onRetry={() => setTurn((t) => t + 1)} className="!text-[15px]" />{onOffline && <button onClick={() => { haptic(); onOffline(); }} className="btn-ghost mt-3 w-full !h-12" data-testid="offline-workouts">Show workouts that work offline</button>}</div>}
       {!list && !err && <p className="text-sm text-silver">Loading workouts…</p>}

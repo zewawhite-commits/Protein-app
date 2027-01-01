@@ -13,6 +13,7 @@ interface Stats {
   aiCost?: { estimatedUsd: number; perActivePerson: number; people: number };
   funnel?: { step: string; people: number }[];
   signups?: Record<string, number>;
+  faults?: { feature: string; message: string; times: number; last: string }[];
 }
 const AI_LABEL: Record<string, string> = { scan: 'AI scans', coach: 'Coach messages', workout: 'Workout guides', recipe: 'AI recipes', plan: 'Eating plans', ideas: 'Meal ideas' };
 
@@ -103,6 +104,12 @@ export function OwnerStats() {
               ))}
             </div>
             <p className="mt-2 text-[13px] text-dim">Share of people who logged food in that window after joining.</p>
+          </div>
+        )}
+        {s.faults && (
+          <div className="mt-3 rounded-2xl bg-raised p-3.5" data-testid="owner-faults">
+            <p className="text-[14px] font-semibold">Problems in the last 7 days</p>
+            {s.faults.length ? <ul className="mt-1.5 space-y-2 text-[13px]">{s.faults.map((f) => <li key={`${f.feature}${f.message}`}><span className="font-semibold">{f.feature === 'app' ? 'App' : f.feature}</span><span className="text-silver"> · {f.times} {f.times === 1 ? 'time' : 'times'} · {new Date(f.last).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span><span className="block break-words text-silver">{f.message}</span></li>)}</ul> : <p className="mt-1 text-[13px] text-silver">None. Switch on Phone alerts in Settings to hear about new ones straight away.</p>}
           </div>
         )}
         {s.topFoods && s.topFoods.length > 0 && (

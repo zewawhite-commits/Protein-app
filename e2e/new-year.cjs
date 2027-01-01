@@ -87,7 +87,7 @@ const state = (x = {}) => JSON.stringify({ state: { profile: { bodyWeightKg: 70,
     },
     bell: async () => {
       const now = new Date(), t = `${String(now.getHours()).padStart(2, '0')}:00`, rt = { 'simple-morning-face': { time: t, title: 'A simple morning face routine' } };
-      const p = await open('/', { settings: { routineTimes: rt } }); await p.getByRole('link', { name: /notification/i }).first().click(); await p.waitForTimeout(500); await shot(p, 'bell');
+      const p = await open('/', { settings: { routineTimes: rt } }); await p.getByRole('link', { name: /notification/i }).first().click(); await p.getByText(/Time for: A simple morning/).first().waitFor({ timeout: 10000 }).catch(() => {}); await shot(p, 'bell');
       check('a routine’s reminder is in the bell at its time', /Time for: A simple morning face routine/.test(await p.locator('body').innerText()));
       await p.context().close();
       const q = await open('/', { settings: { routineTimes: rt }, routineDays: [{ id: `simple-morning-face:${key()}`, createdAt: 1 }] }); await q.getByRole('link', { name: /notification/i }).first().click(); await q.waitForTimeout(500);

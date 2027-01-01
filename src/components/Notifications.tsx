@@ -1,7 +1,7 @@
 import { NATIVE } from '@/lib/web';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, Bell, BellRing, Droplet, Dumbbell, Flame, Lightbulb, Scale } from 'lucide-react';
+import { CalendarClock, Bell, BellRing, Droplet, Dumbbell, Flame, Heart, Lightbulb, MessageCircle, MessagesSquare, Scale, UserPlus } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { alertsOff, alertsOn, alertState, type AlertState } from '@/lib/phoneAlerts';
 import { useSession } from '@/lib/account';
@@ -17,6 +17,7 @@ import { weekStart } from '@/lib/workoutStats';
 import { waterGoal } from './Water';
 import { duePlans, planItems, dueTitle, routineItems } from '@/lib/planReminders';
 import { mealLabel } from '@/lib/meals';
+import { isOff } from '@/lib/alertKinds';
 
 export const READ_KEY = 'provora-read';
 export const readSet = (): string[] => { try { return JSON.parse(localStorage.getItem(READ_KEY) ?? '[]'); } catch { return []; } };
@@ -56,12 +57,13 @@ export function useNudges(): Nudge[] {
   const tracksWater = useStore((s) => !!s.settings.waterGoalMl || Object.entries(s.water ?? {}).some(([d, ml]) => ml > 0 && d >= addDays(date, -7)));
   const session = useSession();
   const [social, setSocial] = useState<Nudge[]>([]);
+  const off = (reminders?.socialOff ?? []).join();
   useEffect(() => {
     if (!session) return;
     let live = true;
     const pull = () => notices().then((list) => {
       if (!live) return;
-      setSocial(list.slice(0, 20).map((n) => ({
+      setSocial(list.filter((n) => !isOff(n.kind, off.split(','))).slice(0, 20).map((n) => ({
         id: `n-${n.id}`, kind: 'win' as const, at: new Date(n.created_at).getTime(), read: !!n.read_at,
         icon: n.kind === 'like' ? 'like' as const : n.kind === 'comment' || n.kind === 'reply' ? 'comment' as const : n.kind.startsWith('follow') ? 'follow' as const : 'message' as const,
         ...words(n),
@@ -71,7 +73,7 @@ export function useNudges(): Nudge[] {
     void pull();
     const t = setInterval(pull, 60_000);
     return () => { live = false; clearInterval(t); };
-  }, [session]);
+  }, [session, off]);
   const paid = useStore((s) => !!s.premium && s.premium.exp > Date.now());
   const targets = useDayTargets(date, goal);
   const all = useStore((s) => s.entries);
@@ -214,7 +216,7 @@ export function ReminderSettings() {
         </div>
       ))}
       <h3 className="mb-1 mt-6 text-[13px] font-semibold uppercase tracking-wider text-silver">In the bell</h3>
-      <p className="text-sm text-silver">Turn off any kind you don’t want. Messages and social activity always show.</p>
+      <p className="text-sm text-silver">Turn off any kind you don’t want.</p>
       {([['waterOn', 'Water check', 'Only if you track water: a nudge when you’re under your goal.', Droplet], ['streakOn', 'Streak reminders', '“Keep your streak going” and streak celebrations.', Flame], ['tipsOn', 'Nutrition tips', 'Protein to go, low fibre, salt and bigger-day notices.', Lightbulb]] as const).map(([key, title, sub, Icon]) => (
         <div key={key} className="mt-4 flex items-center gap-3" data-testid={`bell-${key}`}>
           <div className="min-w-0 flex-1">
@@ -224,6 +226,17 @@ export function ReminderSettings() {
           <Switch on={reminders[key] !== false} onClick={() => { haptic(); set({ [key]: reminders[key] === false }); }} label={title} />
         </div>
       ))}
+      <h3 className="mb-1 mt-6 text-[13px] font-semibold uppercase tracking-wider text-silver">From other people</h3>
+      <p className="text-sm text-silver">In the bell and as phone alerts.</p>
+      {([['message', 'Messages', MessagesSquare], ['like', 'Likes', Heart], ['comment', 'Comments and replies', MessageCircle], ['follow', 'Followers', UserPlus]] as const).map(([k, title, Icon]) => {
+        const offNow = reminders.socialOff ?? [], on = !offNow.includes(k);
+        return (
+          <div key={k} className="mt-4 flex items-center gap-3" data-testid={`social-${k}`}>
+            <p className="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-semibold"><Icon size={16} className="text-accent" /> {title}</p>
+            <Switch on={on} onClick={() => { haptic(); set({ socialOff: on ? [...offNow, k] : offNow.filter((x) => x !== k) }); }} label={title} />
+          </div>
+        );
+      })}
     </section>
   );
 }

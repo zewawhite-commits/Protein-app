@@ -23,6 +23,7 @@ import { splitName } from '@/lib/foods';
 import type { Meal } from '@/lib/types';
 import { PageHeader, Fold, Segmented, fmt } from '@/components/ui';
 import { FoodVisual } from '@/components/FoodIcon';
+import { PlanFollowed } from '@/components/PlanFollowed';
 import { useStreak } from './Today';
 import { WeightAndStreak, WeightChart, BeyondTheScale, SmartTarget } from '@/components/ProgressTop';
 import { ProgressPhotos } from '@/components/ProgressPhotos';
@@ -56,6 +57,7 @@ export default function Insights() {
   const exercises = useStore((s) => s.exercises);
   const streak = useStreak();
 
+  const rangeDays = useMemo(() => lastNDays(todayKey(), Number(range)), [range]);
   const data = useMemo(() => {
     const days = lastNDays(todayKey(), Number(range));
     const set = new Set(days);
@@ -130,6 +132,7 @@ export default function Insights() {
         <h2 className="text-xl font-bold">What you ate</h2>
         <Segmented value={range} onChange={setRange} options={[{ value: '7', label: '7D' }, { value: '30', label: '30D' }, { value: '90', label: '90D' }]} />
       </div>
+      <PlanFollowed dates={rangeDays} />
       <div className="mb-4"><Segmented full value={metric} onChange={setMetric} options={METRICS.map(({ value, label }) => ({ value, label }))} /></div>
       {metric !== 'kcal' && <MacroAverages range={Number(range)} />}
       {metric === 'kcal' && <EnergyBalance range={Number(range)} />}

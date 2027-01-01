@@ -90,6 +90,11 @@ export async function listWorkouts(p: URLSearchParams, run: Query): Promise<{ wo
     where.push(`w.equipment <@ ${add(have)}::text[]`);
     const missing = NEEDS_KIT.filter(([, k]) => !have.includes(k)).map(([m]) => m);
     if (missing.length) where.push(`NOT ${has(add(missing))}`);
+    // "uses": and it does use at least one of them (someone who picks Barbell wants barbell workouts).
+    if (p.get('uses') === '1') {
+      const moves = NEEDS_KIT.filter(([, k]) => have.includes(k)).map(([m]) => m);
+      where.push(`(w.equipment && ${add(have)}::text[]${moves.length ? ` OR ${has(add(moves))}` : ''})`);
+    }
   }
   if (p.get('free') === '1') where.push('NOT w.is_plus');
   const q = searchKey(p.get('q') ?? '').slice(0, 60);

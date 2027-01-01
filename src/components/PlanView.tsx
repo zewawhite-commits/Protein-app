@@ -11,6 +11,11 @@ import { confidentMatch, splitName } from '@/lib/foods';
 import { dailyTargets } from '@/lib/energy';
 import { nutrientsFor } from '@/lib/nutrition';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
+import { FOCUS, MINUTES, dailyBudget, planAsk, planCost, repeats, type FocusKey } from '@/lib/planChoices';
+import { useDetails, valueOf } from '@/lib/nutrientDetails';
+import { NUTRIENTS } from '@/lib/nutrients';
+import { reference } from '@/lib/references';
+import { money, pricesFor } from '@/lib/shopCountry';
 import { planFloor, raisePlan, type DayPlan, type PlanItem } from '@/lib/plan';
 import type { CustomFood, Food } from '@/lib/types';
 import { useCoachContext } from '@/pages/Coach';
@@ -41,7 +46,7 @@ export async function editPlanAI(context: CoachContext, current: DayPlan, ask: s
 }
 
 const MEAL_LABEL = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' } as const;
-const IDEAS = ['Cheap and simple', 'High protein', 'Vegetarian day', 'Training day', 'Quick to cook', 'Mix of world foods'];
+const IDEAS = ['Cheap and simple', 'High protein', 'Vegetarian day', 'Vegan day', 'Training day', 'Mix of world foods'];
 
 /** An AI eating plan for today: foods and portions picked by AI, every number calculated from the database. */
 export function PlanView() {
@@ -59,8 +64,10 @@ export function PlanView() {
   const [ask, setAsk] = useState(() => url.get('ask') ?? '');
   const budget = useStore((s) => s.settings.planBudget ?? '');
   const updateSettings = useStore((s) => s.updateSettings);
-  /** Their budget, in their own words, steers the AI towards cheaper staples. No prices or currencies are written. */
-  const withBudget = (extra: string) => (budget.trim() ? `${extra ? `${extra}. ` : ''}My budget (in my own words): ${budget.trim()}. Keep the plan within it by choosing cheaper everyday staples; don't write prices or currencies` : extra);
+  const [focus, setFocus] = useState<FocusKey[]>([]);
+  const [minutes, setMinutes] = useState(0);
+  /** Their choices and budget in words for the AI. No prices or currencies are written. */
+  const withBudget = (extra: string, notAgain?: string[]) => planAsk(extra, { budget, focus, minutes, notAgain });
   const [state, setState] = useState<{ busy: boolean; error?: string; premium?: boolean; signIn?: boolean }>({ busy: false });
   const [span, setSpanDays] = useState<number>(() => { const n = Number(url.get('days')); return [1, 3, 7, 14].includes(n) ? n : 1; });
   const [week, setWeek] = useState<{ date: string; plan: DayPlan }[] | null>(null);
@@ -73,10 +80,10 @@ export function PlanView() {
     setState({ busy: true });
     const days = Array.from({ length: n }, (_, i) => addDays(todayKey(), i));
     const THEMES = ['a familiar favourite', 'something from a different cuisine', 'quick and simple', 'a hearty one', 'light and fresh', 'a weekend treat that still fits', 'batch-cook friendly'];
-    const headers = await aiHeaders();
+    const headers = await aiHeaders(), tastes = context.cuisines ?? [];
     const results = await Promise.allSettled(days.map((d, i) => fetch('/api/plan', {
       method: 'POST', headers, signal: AbortSignal.timeout(90_000),
-      body: JSON.stringify({ context, request: `${extra ? `${extra}. ` : ''}This is ${fromKey(d).toLocaleDateString('en-GB', { weekday: 'long' })}, day ${i + 1} of a ${n}-day plan — make it ${THEMES[i % THEMES.length]} and different from the other days.` }),
+      body: JSON.stringify({ context, request: `${extra ? `${extra}. ` : ''}This is ${fromKey(d).toLocaleDateString('en-GB', { weekday: 'long' })}, day ${i + 1} of a ${n}-day plan — make it ${THEMES[i % THEMES.length]} and different from the other days.${tastes.length > 1 ? ` Lead with ${tastes[i % tastes.length]} food.` : ''}` }),
     }).then(async (res) => {
       const data = (await res.json().catch(() => ({}))) as DayPlan & { error?: string };
       if (res.status === 401) throw Object.assign(new Error(data.error || 'Sign in first.'), { signIn: true });
@@ -93,6 +100,21 @@ export function PlanView() {
     }
     setWeek(ok); setDayIdx(0); setPlan(null); setSavedId(null);
     setState({ busy: false, error: ok.length < n ? `${n - ok.length} day${n - ok.length > 1 ? 's' : ''} didn’t come through — tap Make again to fill them.` : undefined });
+  }
+
+  /** One tap makes just this day again, different from the days around it. */
+  const [renewDay, setRenewDay] = useState(false);
+  async function newDay(i: number) {
+    if (!week || renewDay) return;
+    haptic(); setRenewDay(true);
+    try {
+      const others = week.flatMap((d) => d.plan.meals.map((m) => m.title));
+      const res = await fetch('/api/plan', { method: 'POST', headers: await aiHeaders(), signal: AbortSignal.timeout(90_000), body: JSON.stringify({ context, request: withBudget(ask, [...new Set(others)]) }) });
+      const d = (await res.json().catch(() => ({}))) as DayPlan & { error?: string };
+      if (!res.ok || !Array.isArray(d.meals)) throw new Error(d.error || 'Could not make that day.');
+      setWeek((w) => w && w.map((x, n) => (n === i ? { ...x, plan: d } : x)));
+      toast('New day ready');
+    } catch (e) { toast((e as Error).name === 'TimeoutError' ? 'That took too long. Try again.' : (e as Error).message); } finally { setRenewDay(false); }
   }
 
   async function make(extra0 = ask) {
@@ -154,6 +176,17 @@ export function PlanView() {
         <div className="mt-3 flex flex-wrap gap-2">
           {IDEAS.map((i) => <button key={i} onClick={() => setAsk((a) => (a === i ? '' : i))} className={cx('chip !h-9', ask === i && 'chip-on')}>{i}</button>)}
         </div>
+        <details className="mt-3" data-testid="plan-more">
+          <summary className="cursor-pointer py-1 text-[14px] font-semibold text-accent">Nutrients and cooking time{focus.length || minutes ? ` (${focus.length + (minutes ? 1 : 0)})` : ''}</summary>
+          <p className="mt-2 text-[14px] text-silver">Rich in (up to 3)</p>
+          <div className="mt-1.5 flex flex-wrap gap-2" role="group" aria-label="Nutrients to focus on">
+            {FOCUS.map(([k, l]) => <button key={k} aria-pressed={focus.includes(k)} onClick={() => setFocus((f) => (f.includes(k) ? f.filter((x) => x !== k) : f.length < 3 ? [...f, k] : f))} className={cx('chip !h-9', focus.includes(k) && 'chip-on')} data-testid={`plan-focus-${k}`}>{l}</button>)}
+          </div>
+          <p className="mt-3 text-[14px] text-silver">Time for each meal</p>
+          <div className="mt-1.5 flex flex-wrap gap-2" role="group" aria-label="Time for each meal">
+            {MINUTES.map((m) => <button key={m} aria-pressed={minutes === m} onClick={() => setMinutes((x) => (x === m ? 0 : m))} className={cx('chip !h-9', minutes === m && 'chip-on')} data-testid={`plan-minutes-${m}`}>{m} min or less</button>)}
+          </div>
+        </details>
         <input value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={300} placeholder="Anything else? e.g. ‘no cooking at lunch’" className="field mt-3" />
         <label className="mt-3 block"><span className="text-[14px] font-semibold text-silver">Budget (optional)</span>
           <input value={budget} onChange={(e) => updateSettings({ planBudget: e.target.value.slice(0, 60) })} maxLength={60} placeholder="Your budget and currency, or e.g. ‘tight this week’" className="field mt-1" data-testid="plan-budget" />
@@ -191,13 +224,19 @@ export function PlanView() {
             {week.map((d, i) => <button key={d.date} onClick={() => { haptic(); setDayIdx(i); }} className={cx('chip shrink-0', i === dayIdx && 'chip-on')}>{fromKey(d.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</button>)}
           </div>
           <PlanTools plans={week.map((d) => ({ label: fromKey(d.date).toLocaleDateString(undefined, { weekday: 'long' }), plan: d.plan }))} onSaveAll={() => { week.forEach((d) => savePlan({ title: `${fromKey(d.date).toLocaleDateString(undefined, { weekday: 'short' })}: ${d.plan.title}`, plan: d.plan })); toast('Plan saved — find each day under Saved plans and My Creations'); }} />
-          <PlanCard key={week[dayIdx].date} date={week[dayIdx].date} plan={week[dayIdx].plan} savedId={null} onSave={() => { savePlan({ title: week[dayIdx].plan.title, plan: week[dayIdx].plan }); toast('Day saved'); }} onDelete={() => undefined} onChange={(next) => setWeek((w) => w && w.map((d, i) => (i === dayIdx ? { ...d, plan: next } : d)))} />
+          {repeats(week.map((d) => d.plan)).filter((r) => r.days.includes(dayIdx)).map((r) => (
+            <p key={r.title} className="px-1 text-[14px] text-silver" data-testid="plan-repeat">{r.title} is also planned on {r.days.filter((x) => x !== dayIdx).map((x) => fromKey(week[x].date).toLocaleDateString(undefined, { weekday: 'long' })).join(' and ')}. “New idea” changes just that meal.</p>
+          ))}
+          <button onClick={() => void newDay(dayIdx)} disabled={renewDay} className="btn-ghost w-full !h-11 text-[14px]" data-testid="plan-new-day">{renewDay ? <><Loader2 size={15} className="animate-spin" /> Making a new day…</> : <><RefreshCw size={15} /> Make a new {fromKey(week[dayIdx].date).toLocaleDateString(undefined, { weekday: 'long' })}</>}</button>
+          <PlanCard focus={focus} minutes={minutes} key={week[dayIdx].date} date={week[dayIdx].date} plan={week[dayIdx].plan} savedId={null} onSave={() => { savePlan({ title: week[dayIdx].plan.title, plan: week[dayIdx].plan }); toast('Day saved'); }} onDelete={() => undefined} onChange={(next) => setWeek((w) => w && w.map((d, i) => (i === dayIdx ? { ...d, plan: next } : d)))} />
         </section>
       )}
 
       {plan && !week && <PlanTools plans={[{ label: 'Today', plan }]} />}
       {plan && !week && (
         <PlanCard
+          focus={focus}
+          minutes={minutes}
           plan={plan}
           savedId={savedId}
           onSave={() => { const p = savePlan({ title: plan.title, plan }); setSavedId(p.id); toast('Plan saved'); }}
@@ -212,7 +251,7 @@ export function PlanView() {
 /** Our food record for something the AI planned. */
 const matchPlanItem = (it: PlanItem, custom: CustomFood[]) => confidentMatch([...it.searchQueries, it.localName, it.name].filter(Boolean), { custom });
 
-function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey() }: { plan: DayPlan; savedId: string | null; onSave: () => void; onDelete: () => void; onChange: (p: DayPlan) => void; date?: string }) {
+function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey(), focus, minutes }: { focus: FocusKey[]; minutes: number; plan: DayPlan; savedId: string | null; onSave: () => void; onDelete: () => void; onChange: (p: DayPlan) => void; date?: string }) {
   const nav = useNavigate();
   const context = useCoachContext();
   const plus = useHasTier('plus');
@@ -295,6 +334,16 @@ function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey()
     return t;
   }, [matched]);
 
+  // The nutrients they asked for, added up from the same records. A food with no value is said, not guessed.
+  useDetails(focus.length > 0);
+  const rich = focus.map((k) => {
+    let sum = 0, unknown = 0;
+    for (const m of matched) for (const r of m.rows) { const v = r.food && (k === 'fiber' ? r.food.per100.fiber : valueOf(r.food, k)); if (v == null) unknown++; else sum += (v * r.it.grams) / 100; }
+    return { k, label: FOCUS.find(([x]) => x === k)![1], sum, unknown, target: k === 'fiber' ? targets?.fiber ?? null : reference(k, profile).amount, unit: k === 'fiber' ? 'g' : NUTRIENTS[k].unit };
+  });
+  const chosen = useStore((s) => s.settings.shopCountry), budgetText = useStore((s) => s.settings.planBudget ?? '');
+  const shop = pricesFor(chosen, profile?.country), cost = shop ? planCost(matched.flatMap((m) => m.rows.map((r) => r.it)), shop.code) : null;
+  const dayMoney = dailyBudget(budgetText);
   const floor = planFloor(context), low = matched.length > 0 && totals.kcal > 0 && totals.kcal < floor - 5;
 
   return (
@@ -317,6 +366,12 @@ function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey()
           <MacroBar label="Carbs" value={totals.carbs} target={targets?.carbs} color="carbs" />
           <MacroBar label="Fat" value={totals.fat} target={targets?.fat} color="fat" />
         </div>
+        {rich.length > 0 && (
+          <ul className="num mt-3 space-y-1 text-[14px]" data-testid="plan-rich">{rich.map((r) => <li key={r.k} className="flex justify-between"><span className="font-medium">{r.label}</span><span><b>{fmt(r.sum, r.sum < 10 ? 1 : 0)}{r.unknown ? '+' : ''} {r.unit}</b>{r.target ? ` of ${fmt(r.target, r.target < 10 ? 1 : 0)}` : ''}</span></li>)}</ul>
+        )}
+        {cost && shop && cost.priced > 0 && (
+          <p className="num mt-3 text-[13px] text-silver" data-testid="plan-cost">About {money(cost.total, shop.cur)} for {cost.priced} of {cost.of} foods, at national average prices. An estimate; your shop may differ.{dayMoney != null && cost.total > dayMoney ? <b className="text-ink"> That’s over your {money(dayMoney, shop.cur)} a day.</b> : ''}</p>
+        )}
         {low
           ? <p className="mt-3 rounded-2xl bg-danger/10 px-3 py-2 text-sm" role="status" data-testid="plan-low">{totals.missing ? 'The foods we could count come' : 'This day comes'} to {fmt(totals.kcal)} kcal. We don’t suggest eating under {fmt(floor)} kcal a day without a doctor. Choose bigger portions or add a snack.</p>
           : plan.raised && <p className="mt-2 text-[13px] text-silver" data-testid="plan-raised">Portions are a little bigger so the day reaches {fmt(plan.raised)} kcal.</p>}
@@ -329,7 +384,7 @@ function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey()
       </div>
       {matched.map((m, i) => (
         <div key={i} className="card p-2" data-testid="plan-meal">
-          <p className="px-3 pb-1 pt-2.5 text-sm font-semibold text-silver">{MEAL_LABEL[m.meal]} · <span className="text-ink">{m.title}</span>{swap[i] && <span className="ml-1 text-[13px] text-accent">swapped</span>}</p>
+          <p className="px-3 pb-1 pt-2.5 text-sm font-semibold text-silver">{MEAL_LABEL[m.meal]} · <span className="text-ink">{m.title}</span>{!swap[i] && m.minutes ? <span className={cx('ml-1 text-[13px]', minutes > 0 && m.minutes > minutes && 'text-danger')}>about {m.minutes} min</span> : null}{swap[i] && <span className="ml-1 text-[13px] text-accent">swapped</span>}</p>
           {m.rows.map(({ it, food }, j) => <PlanRow key={j} item={it} food={food} onOpen={(f) => setOpen({ food: f, grams: it.grams })} />)}
           <div className="flex flex-wrap items-center gap-1.5 px-2 pb-2 pt-1">
             {[0.5, 1, 1.5].map((k) => <button key={k} onClick={() => setScale((x) => ({ ...x, [i]: k }))} aria-pressed={(scale[i] ?? 1) === k} className={cx('chip !h-8 !px-2.5 text-[13px]', (scale[i] ?? 1) === k && 'chip-on')}>{k === 0.5 ? '½' : k === 1.5 ? '1½' : '1'}×</button>)}

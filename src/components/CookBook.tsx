@@ -2,7 +2,8 @@ import { ResultBar, SearchAndFilter } from '@/components/FilterMenu';
 import { AllergyGuard, useAvoid } from './Allergy';
 import { useStore } from '@/store/useStore';
 import { DIET_INFO } from '@/lib/goals';
-import { DIETS, KCAL, LIMITS_NOTE, NO_FILTERS, NUTRITION, SORTS, LEVELS, TIME, WITHOUT, dietFilter, filterQuery, type RecipeFilters } from '@/lib/recipeFilters';
+import { safetyNotes, swapsFor, timeSplit } from '@/lib/recipeFacts';
+import { COOK, CUISINE, DIETS, KCAL, LIMITS_NOTE, NO_FILTERS, NUTRITION, SORTS, LEVELS, TIME, WITHOUT, dietFilter, filterQuery, type RecipeFilters } from '@/lib/recipeFilters';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CookSave } from '@/lib/schedule';
 import { AddToCollection } from './Collections';
@@ -40,7 +41,7 @@ export interface CookRecipe extends CookCard {
 
 const MEALS: [string, string][] = [['', 'All'], ['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snacks'], ['starter', 'Starters'], ['dessert', 'Desserts'], ['drink', 'Drinks']];
 /** The filters most people want, one tap away. */
-const QUICK: [string, string][] = [['Nutrition', 'high_protein'], ['Nutrition', 'low_carb'], ['Nutrition', 'high_fibre'], ['Calories', '400'], ['Time', '15'], ['Diet', 'vegetarian'], ['Diet', 'vegan'], ['Nutrition', 'low_fat']];
+const QUICK: [string, string][] = [['Nutrition', 'high_protein'], ['Nutrition', 'low_carb'], ['Nutrition', 'high_fibre'], ['Calories', '400'], ['Total time', '15'], ['Diet', 'vegetarian'], ['Diet', 'vegan'], ['Nutrition', 'low_fat']];
 /** Where a logged serving goes: the day and meal the person came from (Diary → Add food → Choose recipe). */
 export interface LogTo { date: string; meal?: Meal; /** Opened from the planner: the recipe is planned, not logged. */ plan?: boolean }
 
@@ -171,7 +172,9 @@ export function CookBook({ logTo }: { logTo?: LogTo } = {}) {
       <SearchAndFilter q={q} setQ={setQ} placeholder="Search recipes" label="Search recipes" title="Filter recipes" quick={QUICK} result={!total ? undefined : count?.total ? `Show ${total}` : 'No matches'} groups={[
         { title: 'Nutrition', multi: true, options: NUTRITION, value: f.nutrition, onChange: (nutrition) => set({ nutrition }), note: LIMITS_NOTE },
         { title: 'Calories', options: KCAL, value: one(f.kcal), onChange: (v) => set({ kcal: v[0] ?? '' }) },
-        { title: 'Time', options: TIME, value: one(f.time), onChange: (v) => set({ time: v[0] ?? '' }) },
+        { title: 'Total time', options: TIME, value: one(f.time), onChange: (v) => set({ time: v[0] ?? '' }) },
+        { title: 'Cooking time', options: COOK, value: one(f.cook), onChange: (v) => set({ cook: v[0] ?? '' }) },
+        { title: 'Cuisine', options: CUISINE, value: one(f.cuisine), onChange: (v) => set({ cuisine: v[0] ?? '' }) },
         { title: 'Difficulty', options: LEVELS, value: one(f.level), onChange: (v) => set({ level: v[0] ?? '' }) },
         { title: 'Diet', options: diets, value: one(f.diet), onChange: (v) => set({ diet: v[0] ?? '' }) },
         { title: 'Leave out', multi: true, options: WITHOUT, value: f.without, onChange: (without) => set({ without }), note: 'Checked against the ingredient list. Always read the pack if you have an allergy.' },
@@ -218,6 +221,8 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
   const [cooking, setCooking] = useState(false);
   const [prep, setPrep] = useState(false);
   const [full, setFull] = useState(false);
+  const [swaps, setSwaps] = useState(false);
+  const diet = useStore((s) => s.profile?.diet), avoid = useAvoid();
   const priority = usePriorityNutrients();
   useDetails(!!card);
   const [toGrocery, grocerySheet] = useAddToGrocery();
@@ -234,6 +239,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
   if (!card) return <FoodSheet food={log?.food ?? null} date={logTo?.date ?? todayKey()} preset={log ? { grams: log.food.portions?.[0]?.grams, meal: logTo?.meal, plan: log.plan || logTo?.plan } : undefined} onClose={() => setLog(null)} />;
   const isSaved = saved.some((c) => c.id === card.id);
   const base = r?.servings ?? 1;
+  const split = r ? timeSplit(r.steps, r.minutes) : null, safety = r ? safetyNotes(r.ingredients.map((i) => i.text)) : [];
   const k = servings / base;
   const g = r?.servingGrams ?? null;
   const per = (v: number | null | undefined) => (v != null && g != null ? (v * g) / 100 : null);
@@ -261,6 +267,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
           ) : <RecipePhoto name={r.name} />}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-silver">
             {r.minutes ? <span className="flex items-center gap-1.5"><Clock size={14} /> {r.minutes} min</span> : null}
+            {split && <span data-testid="cook-split">{split.cook ? `Prep ${split.prep} min · Cook ${split.cook} min` : 'No cooking'}</span>}
             {levelName(r.level) && <span className="flex items-center gap-1.5" data-testid="cook-level"><ChefHat size={14} /> {levelName(r.level)}</span>}
             {r.servings ? <span className="flex items-center gap-1.5"><Users size={14} /> Serves {r.servings}</span> : null}
           </div>
@@ -306,11 +313,13 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
           <ul className="mt-2 divide-y divide-line">
             {r.ingredients.map((i, n) => (
               <li key={n} className="flex justify-between gap-3 py-2 text-[15px]">
-                <span>{scaleLine(i.text, k)}</span>
+                <span>{scaleLine(i.text, k)}{swaps && swapsFor(i.text, diet, avoid).length > 0 && <span className="mt-0.5 block text-[13px] text-accent">Or: {swapsFor(i.text, diet, avoid).join(' · ')}</span>}</span>
                 {i.grams && !/^[\d.¼½¾⅓⅔⅛]+\s*g\b/.test(i.text) ? <span className="num shrink-0 text-[13px] text-silver">{fmt(i.grams * k)} g</span> : null}
               </li>
             ))}
           </ul>
+          {r.ingredients.some((i) => swapsFor(i.text, diet, avoid).length > 0) && <button onClick={() => { haptic(); setSwaps((v) => !v); }} aria-expanded={swaps} className="mt-1 h-10 text-[14px] font-semibold text-accent" data-testid="cook-swaps">{swaps ? 'Hide swaps' : 'Missing something? See swaps'}</button>}
+          {swaps && <p className="text-[13px] text-silver">A swap changes the taste and the numbers. The nutrition above is for the recipe as written.</p>}
 
           <button onClick={() => {
             haptic();
@@ -340,6 +349,12 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
               </li>
             ))}
           </ol>
+          {safety.length > 0 && (
+            <section className="mt-6" data-testid="cook-safety">
+              <p className="text-[15px] font-bold">Cook it safely</p>
+              <ul className="mt-1.5 space-y-1.5 text-[14px] text-silver">{safety.map((t) => <li key={t}>{t}</li>)}</ul>
+            </section>
+          )}
           {r.source === 'wikibooks' && (
             <p className="mt-5 text-xs leading-relaxed text-dim">
               Recipe adapted from the <a href={r.sourceUrl ?? 'https://en.wikibooks.org/wiki/Cookbook:Recipes'} target="_blank" rel="noreferrer" className="underline">Wikibooks Cookbook</a>, CC BY-SA 4.0.

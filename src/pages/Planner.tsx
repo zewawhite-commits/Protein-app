@@ -20,6 +20,7 @@ import { mealLabel, useMealOptions } from '@/lib/meals';
 import { AddMealChip } from '@/components/AddMeal';
 import { entryAsFood } from './Today';
 import { planStatus, plannedVsActual } from '@/lib/mealPlan';
+import { PlanFollowed } from '@/components/PlanFollowed';
 import { haptic, tappedTwice, toast } from '@/components/fx';
 import { WeekGrocery } from '@/components/grocery/WeekGrocery';
 
@@ -181,6 +182,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
       })}
       <div className="mt-4"><AddMealChip onAdded={(m) => setTimeout(() => document.getElementById(`plan-${m}`)?.scrollIntoView({ block: 'center' }), 50)} /></div>
       <WeekGrocery from={week[0]} to={week[6]} />
+      <div className="mt-4"><PlanFollowed dates={week} title="This week, planned and eaten" /></div>
       <p className="mt-6 text-[13px] leading-relaxed text-dim">Planned food isn’t counted as eaten. When you have it, tap “Did you make it?” and enter how much you ate: your diary gets what you actually ate, and the plan keeps what you planned.</p>
 
       <Sheet open={!!copyFrom} onClose={() => setCopyFrom(null)} title="Copy this day to…">

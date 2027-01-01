@@ -84,6 +84,8 @@ export interface Food {
   label?: { ingredients?: string; tags?: string[]; allergens?: string[]; traces?: string[] };
   /** Packaged products: a photo of the front of the pack. */
   image?: string;
+  /** Packaged products: the day our copy of the pack's record was taken (YYYY-MM-DD). */
+  asOf?: string;
   /** A reviewed caveat about this food's published values. */
   checkNote?: string;
   /** Other names and spellings (searchable, e.g. "egushi" for egusi soup). */
@@ -252,6 +254,8 @@ export interface Reminders {
   streakOn?: boolean;
   /** Nutrition tips and notices: protein to go, low fibre, salt, a bigger day (on unless switched off). */
   tipsOn?: boolean;
+  /** Kinds of account notices switched off (messages, likes, comments, followers). */
+  socialOff?: import('./alertKinds.js').AlertKind[];
 }
 
 export interface Settings {

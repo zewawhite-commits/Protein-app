@@ -32,7 +32,7 @@ describe('phone alerts', () => {
       q.delete = () => { del = true; return q; };
       q.in = (_: string, v: string[]) => { if (del) gone.push(v); return q; };
       q.maybeSingle = async () => ({ data: { display_name: 'Ama' } });
-      q.then = (ok: (x: unknown) => void) => ok({ data: t === 'notifications' ? [{ id: 1, user_id: 'bo', kind: 'message', ref: '5' }] : phones });
+      q.then = (ok: (x: unknown) => void) => ok({ data: t === 'notifications' ? [{ id: 1, user_id: 'bo', kind: 'message', ref: '5' }, { id: 2, user_id: 'bo', kind: 'like', ref: '5' }] : t === 'user_data' ? [{ user_id: 'bo', off: ['like'] }] : phones });
       return q;
     } };
     const sent: string[] = [];

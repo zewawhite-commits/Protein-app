@@ -24,6 +24,8 @@ import { ALL_KEYS } from '@/lib/nutrients';
 import { useDetails, valueOf } from '@/lib/nutrientDetails';
 import { GroupedNutrientList, MACRO_COLOR, PriorityGlance, usePriorityNutrients, RefNote } from './Nutrients';
 import { useFullProduct } from '@/lib/productDetails';
+import { cookingChoices, tinChoices } from '@/lib/prepChoices';
+import { ProductCompare } from './ProductCompare';
 import { boneInFood, counterparts, dataQuality, recipeText, similarFoods, splitName } from '@/lib/foods';
 import { fitsDiet } from '@/lib/goals';
 import { ingredientParts, plateFor } from '@/lib/plates';
@@ -287,7 +289,16 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   const weighHint = food.state === 'cooked' ? 'Weigh after cooking' : food.state === 'dry' ? 'Weigh dry, before cooking' : food.state === 'raw' ? 'Weigh raw, before cooking' : null;
 
   const quality = dataQuality(food);
-  const prepSwitch = alt.length > 0 && onSwitchFood && !entry && (
+  // Chicken cuts have their own, fuller switch. Everything else: each real record of the same food, and drained or not for tins.
+  const how = useMemo(() => (db && !entry && !variants ? cookingChoices(food, db.foods) : []), [db, food, entry, variants]);
+  const tins = useMemo(() => (db && !entry ? tinChoices(food, db.foods) : []), [db, food, entry]);
+  const pickRow = (label: string, list: { label: string; food: Food }[], id: string) => list.length > 1 && onSwitchFood && (
+    <div className="mb-3" data-testid={id}>
+      <p className="mb-1.5 px-1 text-[14px] font-semibold">{label}</p>
+      <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">{list.map((c) => <button key={c.label} aria-pressed={c.food.id === food.id} onClick={() => { haptic(); if (c.food.id !== food.id) onSwitchFood(c.food); }} className={cx('chip !h-10 !px-3.5', c.food.id === food.id && 'chip-on')}>{c.label}</button>)}</div>
+    </div>
+  );
+  const prepSwitch = how.length > 1 || tins.length > 1 ? <>{pickRow('How was it cooked?', how, 'cooked-how')}{pickRow('From a tin', tins, 'tin-how')}</> : alt.length > 0 && onSwitchFood && !entry && (
     <>
           {(food.state === 'raw' || food.state === 'cooked' || food.state === 'dry') && (
             <div className="mb-3 flex items-center justify-between gap-3 px-1">
@@ -472,6 +483,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
             {((food.source === 'recipe' && recipeText(food.sourceNote)) || (food.source === 'custom' && food.sourceNote) || entry) && (
               <p className="mt-3 text-xs leading-relaxed text-silver">{[food.source === 'recipe' ? recipeText(food.sourceNote) : food.source === 'custom' ? food.sourceNote : '', entry && 'Values as logged'].filter(Boolean).join(' · ')}</p>
             )}
+            {food.asOf && !entry && <p className="mt-3 text-xs text-silver" data-testid="as-of">From the pack’s record as of {new Date(`${food.asOf}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. Makers change recipes, so your pack comes first.</p>}
             {reported ? (
               <p className="mt-2 text-xs font-semibold text-accent">Thanks — we’ll check this food.</p>
             ) : (
@@ -518,6 +530,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
             {history.times > 0 ? `You’ve had this ${history.times === 1 ? 'once' : `${history.times} times`} in the last 30 days · ` : ''}last on {relativeDay(history.last)}
           </p>
         )}
+      {!entry && onSwitchFood && (food.source === 'off' || food.source === 'usda-branded') && <ProductCompare food={food} onPick={onSwitchFood} />}
       {(food.source === 'off' || food.source === 'usda-branded' || food.label) && <VeganCheck food={food} onSwitchFood={entry ? undefined : onSwitchFood} />}
 
       {versions.length > 0 && onSwitchFood && !entry && (

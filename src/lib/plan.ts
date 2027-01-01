@@ -11,7 +11,7 @@ import type { CoachContext } from './coach.js';
 import { minKcal } from './energy.js';
 
 export interface PlanItem { name: string; localName: string; searchQueries: string[]; grams: number }
-export interface PlanMeal { meal: 'breakfast' | 'lunch' | 'dinner' | 'snack'; title: string; items: PlanItem[] }
+export interface PlanMeal { meal: 'breakfast' | 'lunch' | 'dinner' | 'snack'; title: string; items: PlanItem[]; /** About how long it takes to make (the AI's estimate). */ minutes?: number }
 export interface DayPlan { title: string; meals: PlanMeal[]; tips: string[]; /** Portions were made bigger so the day reaches this many calories. */ raised?: number }
 
 const ITEM = {
@@ -36,8 +36,9 @@ const SCHEMA = {
           meal: { type: 'string', enum: ['breakfast', 'lunch', 'dinner', 'snack'] },
           title: { type: 'string' },
           items: { type: 'array', items: ITEM },
+          minutes: { type: 'number' },
         },
-        required: ['meal', 'title', 'items'],
+        required: ['meal', 'title', 'items', 'minutes'],
         additionalProperties: false,
       },
     },
@@ -58,6 +59,7 @@ Make a realistic, enjoyable day (breakfast, lunch, dinner and 1–2 snacks) for 
 - Use everyday, affordable foods and simple dishes; nothing extreme. Never plan below this person's calorie minimum (given below), even when they ask for less: plan to the minimum and say so kindly in a tip. Pregnancy: avoid raw/undercooked fish, meat or eggs, unpasteurised dairy and high-mercury fish.
 
 For each item: "name" (English), "localName" (or ""), "searchQueries" (2–3 food-composition-style queries naming the main ingredient and its form, most specific first, e.g. ["spaghetti bolognese", "spaghetti with meat sauce", "pasta cooked"]), and "grams" = the edible weight as eaten for a sensible portion.
+For each meal: "minutes" = a realistic time to make it at home, preparing and cooking together (0 when there is nothing to do). When they give a time limit, keep every meal within it.
 Do NOT state any nutrient values — the app calculates them from its database.
 "title": a short, friendly name for the day. "tips": 2–3 short practical tips (no numbers about nutrients).`;
 
@@ -145,6 +147,7 @@ export function sanitizePlan(raw: unknown): DayPlan {
       searchQueries: (Array.isArray(i?.searchQueries) ? i.searchQueries : []).map((q) => String(q).slice(0, 60)).filter(Boolean).slice(0, 3),
       grams: Number.isFinite(i?.grams) && i.grams > 0 && i.grams <= 1500 ? Math.round(i.grams) : 100,
     })).filter((i) => i.name),
+    ...(Number.isFinite(m.minutes) && m.minutes! >= 0 && m.minutes! <= 600 && { minutes: Math.round(m.minutes!) }),
   })).filter((m) => m.items.length);
   return {
     title: String(r.title ?? 'Your day').slice(0, 80),

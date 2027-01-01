@@ -316,7 +316,7 @@ export default function Onboarding() {
           </div>
         )}
         {at === 'goals' && (
-          <Question title="What are your goals?" sub="Pick all that apply.">
+          <Question title="What are your goals?" sub="They set your calories and protein. Pick all that apply.">
             {GOALS.map((o) => <Choice key={o.value} option={o} multi selected={goals.includes(o.value)} onClick={() => toggleGoal(o.value)} />)}
             <div className="flex-1" />
             <button onClick={next} disabled={!goals.length} className="btn-primary mt-6 w-full">
@@ -325,18 +325,18 @@ export default function Onboarding() {
           </Question>
         )}
         {at === 'activity' && (
-          <Question title="How many workouts do you do per week?">
+          <Question title="How many workouts do you do per week?" sub="So your calories match how much you move.">
             {ACTIVITY.map((o) => <Choice key={o.value} option={o} selected={activity === o.value} onClick={() => answer(() => pickActivity(o.value))} />)}
           </Question>
         )}
         {at === 'diet' && (
-          <Question title="How do you eat?">
+          <Question title="How do you eat?" sub="So we only suggest food you eat.">
             {DIETS.map((o) => <Choice key={o.value} option={o} selected={diets.includes(o.value)} onClick={() => answer(() => setDiets([o.value]))} />)}
             <button onClick={() => { setDiets([]); next(); }} className="mt-2 h-12 w-full font-bold text-silver">Skip for now</button>
           </Question>
         )}
         {at === 'prefs' && (
-          <Question title="Anything else about how you eat?" sub="Pick as many as you like.">
+          <Question title="Anything else about how you eat?" sub="So meal ideas fit you. Pick as many as you like.">
             <div className="flex flex-wrap gap-2.5">
               {DIET_PREFS.map((c) => (
                 <button key={c} onClick={() => { haptic(); setDietPrefs((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c])); }} aria-pressed={dietPrefs.includes(c)} className={cx('inline-flex h-12 items-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-colors duration-150 active:scale-95', dietPrefs.includes(c) ? 'bg-accent text-white' : 'bg-raised text-ink')}>
@@ -373,14 +373,14 @@ export default function Onboarding() {
         )}
 
         {at === 'cuisines' && (
-          <Question title="Which cuisines do you love?" sub="From anywhere in the world.">
+          <Question title="Which cuisines do you love?" sub="So meal ideas are food you enjoy.">
             <PickField label="Cuisines" placeholder="Choose cuisines" options={CUISINES.map((value) => ({ value }))} picked={cuisines} onToggle={(c) => setCuisines((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]))} testId="cuisine" />
             <div className="flex-1" />
             <button onClick={next} className="btn-primary mt-6 w-full">{cuisines.length ? <Next /> : 'Skip for now'}</button>
           </Question>
         )}
         {at === 'avoid' && (
-          <Question title="Any allergies or foods you avoid?">
+          <Question title="Any allergies or foods you avoid?" sub="We warn you when a food seems to contain them.">
             <AvoidPicker avoid={avoid} setAvoid={setAvoid} />
             <div className="flex-1" />
             <button onClick={next} className="btn-primary mt-6 w-full">{avoid.length ? <Next /> : 'None'}</button>
@@ -408,7 +408,7 @@ export default function Onboarding() {
           </Question>
         )}
         {at === 'name' && (
-          <Question title="What should I call you?">
+          <Question title="What should I call you?" sub="Only so I can greet you.">
             <input id="ob-name" aria-label="First name" className="field !h-[60px] !rounded-full !px-6 text-[18px]" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') next(); }} placeholder="First name" autoComplete="given-name" enterKeyHint="next" />
             <div className="flex-1" />
             <button onClick={next} className="btn-primary mt-6 w-full">{first ? <Next /> : 'Skip for now'}</button>
@@ -422,7 +422,7 @@ export default function Onboarding() {
           </Question>
         )}
         {at === 'age' && (
-          <Question title="How old are you?">
+          <Question title="How old are you?" sub="Calorie and vitamin needs change with age.">
             <Dial id="ob-age" label="Age" unit="years" value={ageNum >= 13 && ageNum <= 110 ? ageNum : null} show={age} min={13} max={100} start={30} onChange={(v) => setAge(String(v))} onType={(v) => setAge(v.replace(/\D/g, '').slice(0, 3))} error={!ageOk} />
             {!ageOk && <p className="text-center text-sm text-danger" role="alert">Enter an age between 13 and 110.</p>}
             <div className="flex-1" />
@@ -430,14 +430,14 @@ export default function Onboarding() {
           </Question>
         )}
         {at === 'pregnant' && (
-          <Question title="Are you pregnant or breastfeeding?">
+          <Question title="Are you pregnant or breastfeeding?" sub="Your needs are higher, and we won’t plan a calorie cut.">
             {([[true, 'Yes'], [false, 'No']] as const).map(([v, l]) => (
               <Choice key={l} option={{ value: v, label: l, sub: '' }} selected={pregnantPicked && pregnant === v} onClick={() => answer(() => { setPregnant(v); setPregnantPicked(true); })} />
             ))}
           </Question>
         )}
         {at === 'height' && (
-          <Question title="How tall are you?">
+          <Question title="How tall are you?" sub="Height is part of your calorie sum.">
             <div className="flex justify-center"><Segmented value={unit} onChange={changeUnit} options={[{ value: 'kg', label: 'kg · cm' }, { value: 'lb', label: 'lb · ft' }]} /></div>
             {unit === 'kg'
               ? <Dial id="ob-height" label="Height" unit="cm" value={heightOk ? heightNum : null} show={heightCm} min={130} max={215} start={168} onChange={(v) => setHeightCm(String(v))} onType={(v) => setHeightCm(v.replace(/\D/g, '').slice(0, 3))} error={!!heightError} />
@@ -448,7 +448,7 @@ export default function Onboarding() {
           </Question>
         )}
         {at === 'weight' && (
-          <Question title="What do you weigh now?">
+          <Question title="What do you weigh now?" sub="The starting point for your calories and protein.">
             <div className="flex justify-center"><Segmented value={unit} onChange={changeUnit} options={[{ value: 'kg', label: 'kg · cm' }, { value: 'lb', label: 'lb · ft' }]} /></div>
             <Dial id="ob-weight" label="Weight" unit={unit} value={weightOk ? weightNum : null} show={weight} min={unit === 'kg' ? 35 : 80} max={unit === 'kg' ? 180 : 400} start={unit === 'kg' ? 70 : 155} onChange={(v) => setWeight(String(v))} onType={(v) => setWeight(v.replace(/[^\d.,]/g, ''))} error={!!weightError} />
             {weightError && <p className="mt-1 text-sm text-danger" role="alert">{weightError}</p>}
@@ -457,7 +457,7 @@ export default function Onboarding() {
           </Question>
         )}
         {at === 'direction' && (
-          <Question title="Do you want to lose or gain weight?">
+          <Question title="Do you want to lose or gain weight?" sub="This decides if you eat under or over what you burn.">
             {healthy && weightKg && (
               <div className="mb-5 text-center">
                 <p className="num text-[46px] font-extrabold leading-none tracking-tight">{fmt(fromKg(healthy[0], unit), 0)}–{fmt(fromKg(healthy[1], unit), 0)} <span className="text-lg font-semibold text-silver">{unit}</span></p>
@@ -477,7 +477,7 @@ export default function Onboarding() {
           </Question>
         )}
         {at === 'goalweight' && (
-          <Question title="What’s your goal weight?">
+          <Question title="What’s your goal weight?" sub="So we can set a safe pace.">
             <Dial
               id="ob-goalweight" label={healthy ? 'Goal weight · the coloured part is your healthy range' : 'Goal weight'} unit={unit} value={goalWeightNum >= minW && goalWeightNum <= maxW ? goalWeightNum : null} show={goalWeight} step={unit === 'kg' ? 0.5 : 1}
               min={unit === 'kg' ? 35 : 80} max={unit === 'kg' ? 180 : 400} start={weightNum || (unit === 'kg' ? 70 : 155)} onChange={(v) => setGoalWeight(String(v))} onType={(v) => setGoalWeight(v.replace(/[^\d.,]/g, ''))} error={goalTooLow}
@@ -516,7 +516,7 @@ export default function Onboarding() {
           </Question>
         )}
         {at === 'aim' && (
-          <Question title="What would you like to accomplish?">
+          <Question title="What would you like to accomplish?" sub="So your coach knows what matters to you.">
             {AIMS.map((o) => <Choice key={o.value} option={o} selected={aim === o.value} onClick={() => answer(() => setAim(o.value))} />)}
           </Question>
         )}

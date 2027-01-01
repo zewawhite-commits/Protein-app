@@ -15,7 +15,7 @@
  */
 import { barcodeForms } from '../../src/lib/barcodes.js';
 import { admin } from './accounts.js';
-import { barcodeFoodDb, foodDb, searchFoodDb } from './foodDb.js';
+import { barcodeFoodDb, otherPacksDb, foodDb, searchFoodDb } from './foodDb.js';
 import { priceHandler } from './shopPrices.js';
 import { TooBusy, dedupe, interleave, offByBarcode, offSearch, usdaByBarcode, usdaKeyCheck, usdaSearch, type ExtFood } from './foodSources.js';
 
@@ -73,6 +73,10 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
   const barcode = (params.get('barcode') ?? '').replace(/\D/g, '');
   if (params.has('barcode')) {
     if (barcode.length < 8 || barcode.length > 14) return reply({ error: 'A barcode has 8 to 14 digits.' }, 400, 'no-store');
+    if (params.get('others') === '1') {
+      const foods = await otherPacksDb(barcode, foodDb(f)).catch(() => null);
+      return reply({ foods: foods ?? [] }, 200, foods ? 'public, s-maxage=86400' : 'no-store');
+    }
     const key = `barcode3:${barcode}`;
     const hit = await cached(db, key).catch(() => null);
     if (hit) return reply(hit);

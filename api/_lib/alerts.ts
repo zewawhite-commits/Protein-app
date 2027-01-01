@@ -6,6 +6,7 @@
  * the notices that person just caused. Each is claimed first, so it goes out once. What a message says is never
  * included: alerts show on a locked phone.
  */
+import { isOff } from '../../src/lib/alertKinds.js';
 import { createECDH, hkdfSync } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import webpush from 'web-push';
@@ -72,18 +73,26 @@ const send: Send = async (p, body) => {
   await webpush.sendNotification({ endpoint: p.endpoint, keys: { p256dh: p.p256dh, auth: p.auth } }, body, { vapidDetails: { subject: CONTACT, ...keys }, TTL: 86_400, timeout: 5000 });
 };
 
+/** One alert to each of these phones. */
+export const ring = (phones: Phone[], say: { title: string; link: string; tag: string }, deliver: Send = send) => Promise.allSettled(phones.map((p) => deliver(p, JSON.stringify(say))));
+
 /** Pass on the notices this person caused in the last two minutes. Returns how many alerts went out. */
 export async function passOn(db: SupabaseClient, actor: string, deliver: Send = send, now = Date.now()): Promise<number> {
   const { data: rows } = await db.from('notifications').update({ pushed_at: new Date(now).toISOString() })
     .eq('actor', actor).is('pushed_at', null).is('read_at', null).gt('created_at', new Date(now - 120_000).toISOString()).select('id, user_id, kind, ref');
   const list = (rows ?? []) as NoticeRow[];
   if (!list.length) return 0;
-  const [{ data: phones }, { data: me }] = await Promise.all([
-    db.from('push_subscriptions').select('endpoint, p256dh, auth, user_id').in('user_id', [...new Set(list.map((r) => r.user_id))]),
+  const ids = [...new Set(list.map((r) => r.user_id))];
+  const [{ data: phones }, { data: me }, { data: prefs }] = await Promise.all([
+    db.from('push_subscriptions').select('endpoint, p256dh, auth, user_id').in('user_id', ids),
     db.from('profiles_public').select('display_name').eq('user_id', actor).maybeSingle(),
+    // The kinds each person switched off in the app (part of their saved settings).
+    db.from('user_data').select('user_id, off:data->settings->reminders->socialOff').in('user_id', ids),
   ]);
+  const off = new Map(((prefs ?? []) as { user_id: string; off?: unknown }[]).map((x) => [x.user_id, x.off]));
   const who = String((me as { display_name?: string } | null)?.display_name || 'Someone').slice(0, 40);
   const jobs = list.flatMap((r) => {
+    if (isOff(r.kind, off.get(r.user_id))) return [];
     const w = wording(r.kind, who, actor, r.ref);
     return w ? ((phones ?? []) as (Phone & { user_id: string })[]).filter((p) => p.user_id === r.user_id).map((p) => ({ p, body: JSON.stringify({ ...w, tag: `${r.kind}-${actor}` }) })) : [];
   }).slice(0, 50);

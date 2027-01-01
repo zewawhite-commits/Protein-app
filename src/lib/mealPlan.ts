@@ -46,6 +46,32 @@ export function plannedVsActual(entries: LogEntry[], date: string) {
   return { planned, actual, counts, hasPlan: fromPlan.length > 0 };
 }
 
+export interface PlanFollowed { days: { date: string; planned: number; actual: number }[]; full: number; part: number; missed: number; total: number; share: number | null }
+/**
+ * How closely the plan was followed over some days. A meal counts as eaten when everything planned for it was eaten,
+ * partly when only some was. Today's meals that are still open aren't judged yet, and days without a plan are left out.
+ */
+export function planFollowed(entries: LogEntry[], dates: string[], today: string): PlanFollowed {
+  const out: PlanFollowed = { days: [], full: 0, part: 0, missed: 0, total: 0, share: null }, of = new Map<string, LogEntry[]>();
+  for (const e of entries) if (e.date <= today) of.set(e.date, [...(of.get(e.date) ?? []), e]);
+  for (const date of dates) {
+    const list = of.get(date) ?? [], meals = new Map<string, { eaten: number; not: number; open: number }>();
+    for (const e of list) {
+      const s = planStatus(e);
+      if (s === 'logged') continue;
+      const m = meals.get(e.meal) ?? { eaten: 0, not: 0, open: 0 };
+      if (s === 'eaten') m.eaten++; else if (s === 'skipped' || date < today) m.not++; else m.open++;
+      meals.set(e.meal, m);
+    }
+    let judged = 0;
+    for (const m of meals.values()) { if (m.open) continue; judged++; if (!m.not) out.full++; else if (m.eaten) out.part++; else out.missed++; }
+    if (judged) { const d = plannedVsActual(list, date); out.days.push({ date, planned: d.planned.kcal, actual: d.actual.kcal }); }
+  }
+  out.total = out.full + out.part + out.missed;
+  if (out.total) out.share = Math.round(((out.full + out.part / 2) / out.total) * 100);
+  return out;
+}
+
 /** Planned meals whose time has come and that haven't been answered yet (for the "Did you make it?" prompt). */
 export function dueToConfirm(entries: LogEntry[], today: string, hour: number): LogEntry[] {
   const due: Record<string, number> = { breakfast: 10, lunch: 14, dinner: 20, snack: 16, snack2: 16, snack3: 21, extra: 21 };

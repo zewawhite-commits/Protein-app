@@ -61,6 +61,8 @@ export interface GroceryItem {
   edited?: boolean;
   /** The brand or kind the person buys, in their own words. */
   brand?: string;
+  /** The exact product picked for this item, so its nutrition can be opened from the list. */
+  product?: { id: string; name: string; code?: string };
   /** Packs the person is comparing, with the prices they typed. */
   packs?: Pack[];
   /** What the person paid or expects to pay: the amount of money for `qty` of this item, in one currency. */

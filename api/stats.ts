@@ -39,6 +39,7 @@ export async function GET(request: Request): Promise<Response> {
   const { data: usage } = await db.from('scan_usage').select('subscriber, scans').eq('month', month);
   const ai: Record<string, { people: number; uses: number }> = {};
   for (const u of usage ?? []) {
+    if (String(u.subscriber).startsWith('alert:')) continue; // the owner's own alerts
     const f = String(u.subscriber).includes(':') ? String(u.subscriber).split(':')[0] : 'scan';
     ai[f] ??= { people: 0, uses: 0 };
     ai[f].people++;
@@ -63,7 +64,14 @@ export async function GET(request: Request): Promise<Response> {
     for (const u of list?.users ?? []) if (u.created_at >= since) signups[u.created_at.slice(0, 10)] = (signups[u.created_at.slice(0, 10)] ?? 0) + 1;
     if (!list || list.users.length < 1000) break;
   }
-  return json({ ...summarize(rows), aiThisMonth: ai, aiCost, funnel, signups });
+  // What went wrong in the last 7 days, the same fault counted together.
+  const { data: errs } = await db.from('ai_errors').select('at, feature, status, message').gt('at', new Date(Date.now() - 7 * 864e5).toISOString()).order('at', { ascending: false }).limit(300);
+  const faults = new Map<string, { feature: string; message: string; times: number; last: string }>();
+  for (const r of (errs ?? []) as { at: string; feature: string; status: number | null; message: string | null }[]) {
+    const message = `${r.status ? `${r.status} ` : ''}${r.message ?? ''}`.slice(0, 160), k = `${r.feature}|${message}`, had = faults.get(k);
+    if (had) had.times++; else faults.set(k, { feature: r.feature, message, times: 1, last: r.at });
+  }
+  return json({ ...summarize(rows), aiThisMonth: ai, aiCost, funnel, signups, faults: [...faults.values()].slice(0, 10) });
 }
 
 /** AI cost dashboard: real metered spend (ai_usage), by feature and account, with revenue and margin. */

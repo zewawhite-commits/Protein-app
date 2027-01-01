@@ -26,6 +26,8 @@ export interface ExtFood {
   label?: { ingredients?: string; tags?: string[] };
   /** The front of the pack. */
   image?: string;
+  /** The day our copy of the record was taken. */
+  asOf?: string;
   fdcId?: number;
   ref?: string;
   name: string;

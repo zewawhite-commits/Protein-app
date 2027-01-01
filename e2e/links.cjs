@@ -7,7 +7,7 @@ run('links', ({ U, check, text, seed }) => [0, 1, 2, 3].map((part) => [`links ${
   for (const u of P.filter((_, i) => i % 4 === part)) {
     await p.goto(U + u); await p.waitForTimeout(700);
     const hrefs = await p.evaluate(() => [...new Set([...document.querySelectorAll('a[href^="/"]')].map((a) => a.getAttribute('href')))]); links += hrefs.length;
-    for (const h of hrefs) { if (seen.has(h)) continue; seen.add(h); await p.goto(U + h); await p.waitForTimeout(260); const t = await text(p); if (/page (isn’t|is not|wasn’t) (here|found)|not found|can’t find that page/i.test(t) || t.length < 30) dead.push(`${u} → ${h}: ${t.slice(0, 60)}`); }
+    for (const h of hrefs) { if (seen.has(h)) continue; seen.add(h); await p.goto(U + h); await p.waitForTimeout(260); let t = await text(p); for (let i = 0; i < 20 && t.length < 30; i++) { await p.waitForTimeout(300); t = await text(p); } if (/page (isn’t|is not|wasn’t) (here|found)|not found|can’t find that page/i.test(t) || t.length < 30) dead.push(`${u} → ${h}: ${t.slice(0, 60)}`); }
     await p.goto(U + u); await p.waitForTimeout(600); const n = Math.min(await p.locator('main button:visible, #root button:visible').count(), 14);
     for (let i = 0; i < n; i++) {
       const b = p.locator('main button:visible, #root button:visible').nth(i); if (!await b.count()) break; const name = (await b.getAttribute('aria-label').catch(() => '')) || (await b.innerText().catch(() => '')).slice(0, 40).replace(/\n/g, ' '); if (seenB.has(name) || !await b.isEnabled().catch(() => false) || /sign out|delete|google|download|pdf|export|install|print|copy|share|send me/i.test(name)) continue; seenB.add(name);

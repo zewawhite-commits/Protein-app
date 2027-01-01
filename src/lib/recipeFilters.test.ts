@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { countRecipes, listRecipes, readFilters, toCard } from '../../api/_lib/recipeDb';
 import { allergensIn } from './allergens';
 import { fitsDiet } from './goals';
-import { NO_FILTERS, dietFilter, filterQuery, fitsNutrition } from './recipeFilters';
+import { NO_FILTERS, cuisinePattern, dietFilter, filterQuery, fitsNutrition } from './recipeFilters';
+import { safetyNotes, swapsFor, timeSplit } from './recipeFacts';
 
 describe('recipe filters', () => {
   it('judges one serving', () => {
@@ -94,5 +95,39 @@ describe('allergy words', () => {
     expect(allergensIn('almond butter', ['Tree nuts'])).toEqual(['Tree nuts']);
     expect(allergensIn('Butter, salted', ['Dairy'])).toEqual(['Dairy']);
     expect(allergensIn('coconut cake with butter', ['Dairy'])).toEqual(['Dairy']);
+  });
+});
+
+describe('cuisine and cooking time', () => {
+  const ok = (k: string, name: string) => new RegExp(cuisinePattern(k), 'i').test(name);
+  it('goes by the dish, never by one ingredient', () => {
+    expect(ok('mediterranean', 'Strawberry Greek Yogurt Bowl')).toBe(false); expect(ok('mediterranean', 'Greek Salad')).toBe(true);
+    expect(ok('japanese', 'Tuna Salad with Edamame')).toBe(false); expect(ok('japanese', 'Teriyaki-Style Salmon with Rice')).toBe(true);
+    expect(ok('italian', 'Tomato Basil Tuna Linguine')).toBe(true); expect(ok('african', 'Water Ice')).toBe(false); expect(ok('african', 'Atkilt Wat')).toBe(true);
+  });
+  it('asks the database with the word list as a parameter', async () => {
+    let sql = '', params: unknown[] = [];
+    await listRecipes('', { cuisine: 'mexican', cook: '0' }, 1, 20, async (t, p) => { sql = t; params = p; return []; });
+    expect(params.some((x) => String(x).includes('quesadillas'))).toBe(true); expect(sql).toMatch(/NOT EXISTS .*heat/s); expect(sql).not.toMatch(/\\b/);
+    expect(readFilters(new URLSearchParams("cuisine=mexican'--&cook=7"))).toMatchObject({ cuisine: '', cook: '' });
+  });
+  it('splits the time only when the steps allow it', () => {
+    expect(timeSplit([{ text: 'Chop the onion.' }, { text: 'Simmer for 20 minutes.', minutes: 20 }], 35)).toEqual({ prep: 15, cook: 20 });
+    expect(timeSplit([{ text: 'Chill for 60 minutes.', minutes: 60 }, { text: 'Bake.', minutes: 25, oven_c: 180 }], 100)).toEqual({ prep: 75, cook: 25 });
+    expect(timeSplit([{ text: 'Fill the bread and cut in half.' }], 10)).toEqual({ prep: 10, cook: 0 });
+    expect(timeSplit([{ text: 'Fry the egg.' }], 10)).toBeNull(); expect(timeSplit([{ text: 'Simmer', minutes: 50 }], 45)).toBeNull(); expect(timeSplit([], null)).toBeNull();
+  });
+});
+describe('safety and swaps', () => {
+  it('gives the official temperature for what is in the dish', () => {
+    expect(safetyNotes(['500 g chicken thighs']).join()).toMatch(/74°C/); expect(safetyNotes(['500 g minced beef']).join()).toMatch(/71°C/); expect(safetyNotes(['500 g minced beef']).join()).not.toMatch(/63°C/);
+    expect(safetyNotes(['2 sirloin steaks', '200 g cooked rice'])).toHaveLength(2);
+    expect(safetyNotes(['200 ml chicken stock', '1 eggplant', '1 tbsp fish sauce', '100 g rice noodles', '1 cauliflower steak'])).toEqual([]);
+  });
+  it('never suggests what someone avoids or does not eat', () => {
+    expect(swapsFor('200 g chicken breast', 'vegan', [])).toEqual(['Firm tofu', 'Chickpeas']);
+    expect(swapsFor('2 tbsp peanut butter', 'all', ['Tree nuts', 'Sesame'])).toEqual(['Sunflower seed butter']);
+    expect(swapsFor('1 tbsp butter', 'all', ['Dairy']).join()).toMatch(/Olive oil/); expect(swapsFor('400 g butternut squash', 'all', [])[0]).toBe('Sweet potato');
+    expect(swapsFor('250 ml milk', 'vegan', ['Soy'])).toEqual(['Oat milk']); expect(swapsFor('a pinch of salt', 'all', [])).toEqual([]);
   });
 });

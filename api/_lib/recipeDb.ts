@@ -8,7 +8,8 @@
 import { foodDb, searchKey, type Query } from './foodDb.js';
 import { allergenPattern } from '../../src/lib/allergens.js';
 import { DIET_WORDS } from '../../src/lib/goals.js';
-import { KCAL, LIMITS, NO_FILTERS, SORTS, LEVELS, TIME, type RecipeFilters } from '../../src/lib/recipeFilters.js';
+import { COOKS, WAITING } from '../../src/lib/recipeFacts.js';
+import { COOK, CUISINE, KCAL, LIMITS, NO_FILTERS, SORTS, LEVELS, TIME, cuisinePattern, type RecipeFilters } from '../../src/lib/recipeFilters.js';
 
 export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack', 'starter', 'dessert', 'drink'] as const;
 /** One serving's value of a per-100 g column. */
@@ -21,6 +22,10 @@ const NUTRITION_SQL: Record<string, string> = {
 };
 /** Our own recipes are marked 1 to 3; the collected ones 1 to 5, where 1 and 2 are both easy. One with no mark is in no group. */
 const LEVEL_SQL = "(CASE WHEN d.difficulty IS NULL THEN NULL WHEN f.source = 'recipe:wikibooks' THEN (CASE WHEN d.difficulty <= 2 THEN 'easy' WHEN d.difficulty = 3 THEN 'medium' ELSE 'hard' END) WHEN d.difficulty <= 1 THEN 'easy' WHEN d.difficulty = 2 THEN 'medium' ELSE 'hard' END)";
+/** Cooking minutes, as timeSplit counts them: the steps' own minutes without waiting. Null when no step says. */
+const pgWords = (source: string) => source.replace(/\\b/g, '\\y').replace(/'/g, "''");
+const COOK_MIN = `(SELECT sum((s->>'minutes')::numeric) FROM jsonb_array_elements(d.instructions) s WHERE jsonb_typeof(s) = 'object' AND s ? 'minutes' AND s->>'text' !~* '${pgWords(WAITING)}')`;
+const NO_COOK = `NOT EXISTS (SELECT 1 FROM jsonb_array_elements(d.instructions) s WHERE s ? 'heat' OR s ? 'oven_c' OR s ? 'minutes' OR COALESCE(s->>'text', s #>> '{}') ~* '${pgWords(COOKS)}')`;
 /** Some collected recipes don't say how many they serve, so a whole cake is down as one serving. Those never count as "high protein" and sort last. */
 export const WHOLE_G = 700;
 const BELIEVABLE = `(f.serving_size_g <= CASE WHEN COALESCE(d.servings, 1) = 1 THEN ${WHOLE_G} ELSE 1000 END AND ${serving('f.kcal_100g')} <= 1500)`;
@@ -34,7 +39,7 @@ const pg = (source: string) => source.replace(/\\b/g, '\\y');
 export function readFilters(p: URLSearchParams): RecipeFilters {
   const list = (k: string) => (p.get(k) ?? '').split(',').map((x) => x.trim()).filter(Boolean), known = (o: [string, string][], v: string | null) => (v && o.some(([k]) => k === v) ? v : '');
   const f: RecipeFilters = {
-    meal: p.get('meal') ?? '', nutrition: list('nutrition').filter((n) => n in NUTRITION_SQL), kcal: known(KCAL, p.get('kcal')), time: known(TIME, p.get('time')), level: known(LEVELS, p.get('level')),
+    meal: p.get('meal') ?? '', nutrition: list('nutrition').filter((n) => n in NUTRITION_SQL), kcal: known(KCAL, p.get('kcal')), time: known(TIME, p.get('time')), level: known(LEVELS, p.get('level')), cook: known(COOK, p.get('cook')), cuisine: known(CUISINE, p.get('cuisine')),
     diet: ['vegetarian', 'vegan', 'pescatarian', 'lacto-vegetarian', 'ovo-vegetarian'].includes(p.get('diet') ?? '') ? p.get('diet')! : '',
     without: [...new Set(list('without'))].filter((w) => w.length > 1 && w.length <= 30 && /^[\p{L}\p{N} '’-]+$/u.test(w)).slice(0, 20), sort: known(SORTS, p.get('sort')),
   };
@@ -53,6 +58,8 @@ function filterSql(f: RecipeFilters, params: unknown[]): { quick: string[]; deep
   if (f.kcal) quick.push(`${serving('f.kcal_100g')} < ${Number(f.kcal)}`);
   if (f.time) quick.push(`d.prep_minutes <= ${Number(f.time)}`);
   if (f.level) quick.push(`${LEVEL_SQL} = ${add(f.level)}`);
+  if (f.cuisine) quick.push(`f.name ~* ${add(pg(cuisinePattern(f.cuisine)))}`);
+  if (f.cook) deep.push(f.cook === '0' ? NO_COOK : `${COOK_MIN} <= ${Number(f.cook)}`);
   if (f.diet) {
     // As in fitsDiet: "Vegan tigelle" is judged by what's in it, not by the dish it's named after.
     // Meat and fish are also looked for in the matched food ("flank" is "Beef, flank, steak").

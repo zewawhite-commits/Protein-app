@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Flag, MoreHorizontal, Pencil, Send, ShieldOff, Trash2 } from 'lucide-react';
+import { Flag, Link2, MoreHorizontal, Pencil, Send, ShieldOff, Trash2 } from 'lucide-react';
 import { deletePost, type Post } from '@/lib/social';
 import { block } from '@/lib/dm';
 import { useMeStore } from '@/lib/me';
@@ -8,6 +8,7 @@ import { useFollows } from '@/lib/follows';
 import { ReportSheet } from '@/components/messages/ReportSheet';
 import { Sheet } from '../ui';
 import { toast } from '../fx';
+import { shareLink } from '@/lib/shareProfile';
 
 /** The ⋯ on a post: edit or delete your own; send, report or block for someone else's. */
 export function PostMenu({ post, me, onGone, className }: { post: Post; me?: string; onGone: (all?: boolean) => void; className?: string }) {
@@ -28,6 +29,7 @@ export function PostMenu({ post, me, onGone, className }: { post: Post; me?: str
         <div className="grid gap-2">
           {mine && rich && <button onClick={() => { setOpen(false); nav(`/post/${post.id}/edit`); }} className={row} data-testid="edit-post"><Pencil size={16} /> Edit post</button>}
           <button onClick={() => { setOpen(false); nav(`/messages?post=${post.id}&title=${encodeURIComponent(post.title.slice(0, 120))}`); }} className={row}><Send size={16} /> Send in a message</button>
+          <button onClick={() => { setOpen(false); void shareLink(`/post/${post.id}`, 'A post on Nutivili AI', 'Post link copied'); }} className={row} data-testid="share-post"><Link2 size={16} /> Share a link</button>
           {mine && <button disabled={busy} onClick={() => void run('Delete this post? This can’t be undone.', () => deletePost(post), 'Post deleted')} className={`${row} text-danger`} aria-label="Delete post"><Trash2 size={16} /> Delete post</button>}
           {!mine && <button onClick={() => { setOpen(false); setReporting(true); }} className={row}><Flag size={16} /> Report post</button>}
           {!mine && <button disabled={busy} onClick={() => void run(`Block ${name}? You won’t see each other’s posts and they can’t message or follow you. They won’t be told.`, async () => { await block(post.user_id); await useFollows.getState().load(true); }, `${name} is blocked`, true)} className={`${row} text-danger`}><ShieldOff size={16} /> Block {name}</button>}

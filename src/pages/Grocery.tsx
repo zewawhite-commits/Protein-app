@@ -1,3 +1,4 @@
+import { PickProduct } from '@/components/grocery/PickProduct';
 import { MealPrepSheet } from '@/components/MealPrep';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -696,6 +697,7 @@ function ItemSheet({ list, id, shop, onClose, onPatch, onRemove }: { list: Groce
           <label className="mt-3 block text-[13px] font-semibold text-silver">Brand or type (optional)
             <input value={x.brand ?? ''} onChange={(e) => onPatch(x.id, { brand: e.target.value.slice(0, 40) || undefined })} placeholder="The one you like to buy" className="field mt-1 !h-11" data-testid="item-brand" />
           </label>
+          <PickProduct item={x} onPatch={(p) => onPatch(x.id, p)} />
           <div className="mt-3 divide-y divide-line rounded-2xl bg-raised px-4">
             {row('Amount', (
               <span className="flex flex-wrap items-center justify-end gap-2"><QtyEdit typed item={x} onChange={(qty) => onPatch(x.id, { qty })} />

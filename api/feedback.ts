@@ -10,6 +10,7 @@
  */
 import { createClient } from '@supabase/supabase-js';
 import { json } from './_lib/premium.js';
+import { logCrash } from './_lib/aiErrors.js';
 import { supabaseServiceKey, supabaseUrl, userFromToken } from './_lib/accounts.js';
 
 interface Item { aiName: string; localName?: string; cuisine?: string; chosenFoodId: string; chosenName: string; rank: number; kind: 'item' | 'ingredient' }
@@ -62,6 +63,8 @@ export async function POST(request: Request): Promise<Response> {
 
   if (body?.type === 'error') {
     console.error('[app-error]', JSON.stringify({ message: clip(body.message, 300), path: clip(body.path, 100), stack: clip(body.stack, 1500) }));
+    // Only the first part of the page's address: the rest can name a person or a post.
+    await logCrash(clip(body.message, 300) ?? 'Error', /^\/[a-z-]{0,24}/.exec(clip(body.path, 100) ?? '')?.[0] ?? '/');
     return json({ ok: true });
   }
 
