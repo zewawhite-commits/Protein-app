@@ -1,10 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadAllFoods, loadFoodDb } from '@/lib/foods';
-import { canScan, LIMIT_USD, loadTest, PLATES, runTest, score } from '@/lib/scanTest';
+import { canScan, DROPPED, LIMIT_USD, loadTest, PLATES, runTest, score } from '@/lib/scanTest';
 import { CHECKS, loadChecks, runChecks } from '@/lib/aiCheck';
 import { aiHeaders } from '@/lib/premium';
 import { toast } from './fx';
 import { fmt } from './ui';
+
+/** Kept on the server too, so nothing has to be copied or sent by hand. */
+async function keep(): Promise<boolean | null> {
+  const results = { at: new Date().toISOString(), spent: loadTest().spent, checks: loadChecks(), scans: loadTest().done };
+  if (!results.checks.length && !results.scans.length) return null;
+  return aiHeaders().then((headers) => fetch('/api/stats', { method: 'POST', headers, body: JSON.stringify({ aiTest: results }) })).then((x) => x.ok, () => false);
+}
+const onScreen = () => new Promise<void>((ok) => {
+  const look = () => { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', look); setTimeout(ok, 1500); } };
+  document.addEventListener('visibilitychange', look); look();
+});
 
 /** Owner only: real Coach and meal plan answers, then how close the scanner gets to weighed meals. Never spends more than LIMIT_USD. */
 export function ScanTest() {
@@ -19,11 +30,20 @@ export function ScanTest() {
     stop.current = false; setBusy(true); setMsg(''); setSaved(null);
     // A phone that goes to sleep halfway would cut the test off.
     const awake = await navigator.wakeLock?.request('screen').catch(() => null);
-    try { await loadFoodDb(); await loadAllFoods(); const halt = await runChecks((x, c) => { setS(x); setChecks(c); }, () => stop.current); setMsg(halt ?? (await runTest(setS, () => stop.current)) ?? ''); } catch (e) { setMsg((e as Error).message); }
+    try { await loadFoodDb(); await loadAllFoods(); 
+      const halted = () => stop.current;
+      let halt: string | null = null;
+      for (let drops = 0; drops < 6; drops++) {
+        halt = (await runChecks((x, c) => { setS(x); setChecks(c); }, halted)) ?? (await runTest((x) => { setS(x); if (x.done.length % 4 === 0) void keep(); }, halted));
+        if (halt !== DROPPED || stop.current) break;
+        await onScreen();
+        // The server answers the same question once every few seconds: wait that out before asking again.
+        await new Promise((r) => setTimeout(r, 12_000));
+      }
+      setMsg(halt ?? '');
+    } catch (e) { setMsg((e as Error).message); }
     setBusy(false); void awake?.release().catch(() => undefined);
-    // Kept on the server too, so nothing has to be copied or sent by hand.
-    const results = { at: new Date().toISOString(), spent: loadTest().spent, checks: loadChecks(), scans: loadTest().done };
-    if (results.checks.length || results.scans.length) { const ok = await aiHeaders().then((headers) => fetch('/api/stats', { method: 'POST', headers, body: JSON.stringify({ aiTest: results }) })).then((x) => x.ok, () => false); setSaved(ok); }
+    setSaved(await keep());
   };
   const r = score(s.done), all = PLATES.length + CHECKS.length, did = s.done.length + checks.length, left = all - did;
   /** Everything answered, or the money limit reached: nothing more to press. */
@@ -47,7 +67,7 @@ export function ScanTest() {
       {left > 0 && (busy
         ? <div className="mt-4">
             <div className="h-2 overflow-hidden rounded-full bg-ink/10" role="progressbar" aria-label="AI test progress" aria-valuemin={0} aria-valuemax={all} aria-valuenow={did}><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${(100 * did) / all}%` }} /></div>
-            <p role="status" className="mt-3 text-sm">Testing. Keep this page open, it takes a few minutes.</p>
+            <p role="status" className="mt-3 text-sm">Testing. It takes a few minutes. If you leave, it carries on when you come back to this page.</p>
             {/* Small and away from where Start was, so a second tap can't end the test. */}
             <p className="mt-2 text-right"><button onClick={() => { stop.current = true; setMsg('Stopping after this one.'); }} className="px-2 py-2 text-sm text-silver underline">Stop</button></p>
           </div>

@@ -11,6 +11,8 @@ import type { RecognitionResult } from './recognition';
 export const LIMIT_USD = 1.5;
 /** More than any one scan should cost: set aside for each scan, and kept if its real cost never comes back. */
 export const SET_ASIDE = 0.3;
+/** A phone cuts the connection when someone switches to another app. The test picks itself up again when they're back. */
+export const DROPPED = 'The connection dropped. Press the button to carry on.';
 /** At most ten scans a minute, under the app's own speed limit. */
 const PACE_MS = 6000;
 export interface Plate { id: number; kcal: number; grams: number; protein: number; foods: [string, number][] }
@@ -67,7 +69,7 @@ export async function runTest(onStep: (s: TestState) => void, stopped: () => boo
       // Turned away before the AI saw the photo (signed out, or too many in a minute): nothing was charged.
       if ([401, 403, 429].includes(res.status)) { s = { ...s, spent: before }; saveTest(s); }
       if (!res.ok || !data?.items) return data?.error ?? 'The scan failed.';
-    } catch { return 'The connection dropped. Press the button to carry on.'; } finally { onStep(s); }
+    } catch { return DROPPED; } finally { onStep(s); }
     const cost = typeof data.costUsd === 'number' ? data.costUsd : data.cached ? 0 : SET_ASIDE;
     s = { spent: before + cost, done: [...s.done, total(p.id, data)] }; saveTest(s); onStep(s);
   }

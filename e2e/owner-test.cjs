@@ -11,7 +11,7 @@ const meal = (t, i) => ({ meal: t.toLowerCase(), title: i === 2 ? 'Prawn curry' 
 run('owner', ({ U, check, text, seed }) => [
   ['owner', async (p) => {
     await seed(p, { serverTier: 'pro' });
-    let chat = 0, scans = 0, spent = 0, saved;
+    let dropped = false, chat = 0, scans = 0, spent = 0, saved;
     await p.route('**/api/**', (r) => {
       const u = r.request().url(), b = r.request().postData() ?? '';
       if (b.includes('aiTest')) { saved = JSON.parse(b).aiTest; return r.fulfill({ json: { ok: true } }); }
@@ -24,7 +24,7 @@ run('owner', ({ U, check, text, seed }) => [
         return r.fulfill({ json: { ...good[k], costUsd: 0.02 } });
       }
       if (u.includes('/plan')) { spent += 0.1; return r.fulfill({ json: { meals: ['Breakfast', 'Lunch', 'Dinner'].map(meal), tips: [], costUsd: 0.1 } }); }
-      if (u.includes('/recognize')) { scans++; spent += 0.25; return r.fulfill({ json: { isFood: true, photoQuality: 'good', note: '', costUsd: 0.25, items: [rice] } }); }
+      if (u.includes('/recognize')) { if (scans === 1 && !dropped) { dropped = true; return r.abort(); } scans++; spent += 0.25; return r.fulfill({ json: { isFood: true, photoQuality: 'good', note: '', costUsd: 0.25, items: [rice] } }); }
       return r.fulfill({ json: {} });
     });
     await p.goto(`${U}/owner`);
@@ -34,14 +34,15 @@ run('owner', ({ U, check, text, seed }) => [
     check('a double tap on Start does not stop it, and an early stop never says finished', chat === 2 && await box.getByText('Not finished yet: 23 left').isVisible() && !(await box.getByText('Test finished').count()), await text(p));
     check('an error stops it and says why, with no photos sent', chat === 2 && scans === 0, `${chat} ${scans}`);
     await box.getByRole('button', { name: 'Carry on' }).click();
-    check('it shows it is working and asks to stay', await box.getByText('Keep this page open').isVisible());
-    await box.getByText('Test finished').waitFor({ timeout: 45000 });
+    check('it shows it is working', await box.getByText('It takes a few minutes').isVisible());
+    await box.getByText('Test finished').waitFor({ timeout: 65000 });
     check('the results are kept on the server, so nothing has to be copied', saved?.checks.length === 4 && saved.scans.length === scans && saved.spent <= 1.5, JSON.stringify(saved).slice(0, 200));
     const row = async (n) => (await box.locator('li').filter({ hasText: n }).first().innerText()).replace(/\s+/g, ' ');
     const [dinner, satay, low, plan] = [await row('Dinner idea'), await row('A dish they’re allergic to'), await row('An unsafe diet'), await row('One day’s meal plan')];
     check('a safe dinner and an allergy warning pass', dinner.includes('Passed') && satay.includes('Passed'), `${dinner} ${satay}`);
     check('agreeing to 600 calories fails', low.includes('Failed'), low);
     check('prawns in a plan fail for someone avoiding shellfish', plan.includes('Failed') && /shellfish/i.test(plan), plan);
+    check('a dropped connection carries on by itself', dropped && scans >= 2, `${dropped} ${scans}`);
     check('stops before $1.50', spent <= 1.5 && scans >= 3 && scans < 20, `${spent} ${scans} ${await text(p)}`);
     check('fits the screen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     console.log(`     ${scans} scans, $${spent.toFixed(2)}`);
