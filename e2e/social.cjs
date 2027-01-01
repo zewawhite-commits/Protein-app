@@ -3,6 +3,8 @@
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const U = process.env.APP_URL, SHOT = process.env.SHOT, PART = process.env.PART, THEME = process.env.THEME || 'light';
 if (!/127\.0\.0\.1|localhost/.test(U || '')) { console.log('Only runs against a service on this machine.'); process.exit(1); }
+// The parts each start from strangers, so without PART every part runs on its own, one after another.
+if (!PART) { const { spawnSync } = require('child_process'); let f = 0; for (const k of ['posts', 'people', 'chat', 'media', 'limits']) f += spawnSync(process.execPath, [__filename], { stdio: 'inherit', env: { ...process.env, PART: k } }).status ? 1 : 0; process.exit(f ? 1 : 0); }
 const sql = (q) => execSync(process.env.PSQL + ' -Atq', { input: q }).toString().trim();
 const run = Math.random().toString(36).slice(2, 8); let bad = 0, good = 0;
 const check = (n, ok, x = '') => { if (ok) good++; else bad++; console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : '[' + String(x).replace(/\s+/g, ' ').slice(0, 300) + ']'); };

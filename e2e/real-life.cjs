@@ -19,7 +19,8 @@ const entries = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('protein
     job('camera', async () => {
       const p = await phone(); let sent = null; await p.route('**/api/recognize', (r) => { sent = JSON.parse(r.request().postData()); r.fulfill({ json: { isFood: true, photoQuality: 'good', note: '', items: [it('grilled chicken breast', 150), it('white rice', 180)] } }); });
       await p.goto(U + '/snap'); await p.waitForFunction(() => document.querySelector('video')?.videoWidth > 0); if (SH) await p.screenshot({ path: SH + '/r-cam.png' });
-      await p.getByRole('button', { name: /Take (a )?photo|Scan food|Capture|shutter/i }).last().click(); await p.waitForTimeout(3500);
+      await p.getByRole('button', { name: /Take (a )?photo|Scan food|Capture|shutter/i }).last().click(); const t0 = Date.now(); for (let i = 0; i < 100 && !(sent && /grilled chicken/i.test(await text(p)) && !/Estimating portions/.test(await text(p))); i++) await p.waitForTimeout(200);
+      console.log(`     scan to answer: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
       const size = sent?.image ? await p.evaluate((d) => new Promise((r) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); const q = x.getImageData(0, 0, i.width, i.height).data; let lo = 255, hi = 0; for (let k = 0; k < q.length; k += 400) { lo = Math.min(lo, q[k]); hi = Math.max(hi, q[k]); } r([i.width, i.height, hi - lo]); }; i.src = 'data:image/jpeg;base64,' + d; }), sent.image) : [0, 0, 0];
       check('the photo the camera took is sent: sharp enough and not black', size[0] >= 640 && size[2] > 60 && sent.image.length < 3e6, size.join() + ' ' + (await text(p)));
       const t = await text(p); check('both foods found, called estimates', /chicken/i.test(t) && /rice/i.test(t) && /estimate/i.test(t), t); if (SH) await p.screenshot({ path: SH + '/r-scan.png' });
