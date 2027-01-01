@@ -40,7 +40,7 @@ const SETTINGS_SECTIONS: [string, string, string][] = [
   ['plan', 'Subscription and invites', 'Your plan, credits, friends'],
   ['appearance', 'Appearance', 'Theme, colour, text size and Home'],
   ['privacy', 'Privacy', 'Private profile, messages, blocked'],
-  ['account', 'Account', 'Sign-in, password, delete account'],
+  ['account', 'Account', 'Sign-in, your data, delete account'],
   ['data', 'Your data', 'Download, backup, restore'],
   ['help', 'Help & legal', 'Support, privacy policy, terms'],
   ['about', 'About', 'Where our nutrition data comes from'],

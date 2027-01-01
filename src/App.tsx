@@ -41,6 +41,7 @@ const AllNutrients = lazy(() => import('./pages/AllNutrients'));
 const ReportsPage = lazy(() => import('./pages/Reports'));
 const Plants = lazy(() => import('./pages/Plants'));
 const Streak = lazy(() => import('./pages/Streak'));
+const Notifications = lazy(() => import('./pages/Notifications'));
 const Recipes = lazy(() => import('./pages/Recipes'));
 const MyItem = lazy(() => import('./pages/MyItem'));
 const MealBuilder = lazy(() => import('./pages/MealBuilder'));
@@ -139,6 +140,7 @@ export default function App() {
         <Route path="recipe" element={<RecipeBuilder />} />
         <Route path="plants" element={<Plants />} />
         <Route path="streak" element={<Streak />} />
+        <Route path="notifications" element={<Notifications />} />
         <Route path="recipes" element={<Recipes />} />
         <Route path="my/:id" element={<MyItem />} />
         <Route path="meal" element={<MealBuilder />} />

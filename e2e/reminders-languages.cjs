@@ -19,8 +19,8 @@ const inApp = (p) => p.addInitScript(() => { try { sessionStorage.setItem('nutiv
     return r.fulfill({ json: code ? { food: food(code, 'Olive oil', 130, 14) } : { foods: [food('1', 'Olive oil', 130, 14), food('2', 'Olive oil, Good', 824, 91.6), food('3', 'Fish and chips', 0, 0)], hasMore: false, unavailable: [] } }); });
   await p.goto(U); await p.evaluate((s) => localStorage.setItem('protein-app', JSON.stringify({ state: s, version: 2 })), { ...base, entries: [rice], scheduledWorkouts: [run, rest] });
   const shot = async (n) => { if (SHOT) { await p.clock.runFor(500); await p.screenshot({ path: `${SHOT}/rl-${n}.png` }); } };
-  await p.goto(`${U}/`); await p.waitForTimeout(1500); if (SHOT) await p.screenshot({ path: `${SHOT}/rl-home.png` }); await p.getByRole('button', { name: /notification/i }).first().click(); await p.getByText('Planned: Morning run').waitFor();
-  const bell = await p.locator('[role=dialog]').last().innerText(); check('bell lists the run, lunch and the untimed one', /Planned: Lunch/.test(bell) && /Planned today: Stretching/.test(bell), bell.slice(0, 300)); await shot('bell');
+  await p.goto(`${U}/`); await p.waitForTimeout(1500); if (SHOT) await p.screenshot({ path: `${SHOT}/rl-home.png` }); await p.getByRole('link', { name: /notification/i }).first().click(); await p.getByText('Planned: Morning run').waitFor();
+  const bell = await p.evaluate(() => document.body.innerText); check('bell lists the run, lunch and the untimed one', /Planned: Lunch/.test(bell) && /Planned today: Stretching/.test(bell), bell.slice(0, 300)); await shot('bell');
   check('nothing is sent until it is switched on', (await p.evaluate(() => window.__sent.length)) === 0);
   await p.goto(`${U}/history?view=week`); await p.getByTestId('week-remind').click(); await p.getByTestId('remind-sheet').waitFor(); await shot('sheet');
   const text = await p.getByTestId('to-calendar').innerText(); check('two things have a time', /Add 2 to my calendar/.test(text), text);

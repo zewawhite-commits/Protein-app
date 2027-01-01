@@ -12,12 +12,25 @@ export interface Nudge {
   title: string;
   body: string;
   link?: string;
+  /** News about their progress rather than something to do (the Updates filter). */
+  update?: boolean;
   /** Picks a more specific icon than the kind's (heart for a like, droplet for water…). */
-  icon?: 'like' | 'comment' | 'follow' | 'message' | 'water' | 'streak';
-  /** When it happened or became due (ms), shown as "2 minutes ago". */
+  icon?: 'like' | 'comment' | 'follow' | 'message' | 'water' | 'streak' | 'goal' | 'routine';
+  /** When it happened or became due (ms), shown as "2m ago". */
   at?: number;
   /** Already read on another device (account notices). */
   read?: boolean;
+}
+
+/** "Now", "30m ago", "2h ago", "Yesterday", "4 Dec". */
+export function shortAgo(at: number, now = Date.now()): string {
+  const m = Math.floor(Math.max(0, now - at) / 60_000);
+  if (m < 1) return 'Now';
+  if (m < 60) return `${m}m ago`;
+  if (new Date(at).toDateString() === new Date(now).toDateString()) return `${Math.floor(m / 60)}h ago`;
+  const y = new Date(now); y.setDate(y.getDate() - 1);
+  if (new Date(at).toDateString() === y.toDateString()) return 'Yesterday';
+  return new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
 export const MEAL_TIMES: Record<'breakfast' | 'lunch' | 'dinner', string> = { breakfast: '09:30', lunch: '14:00', dinner: '20:00' };
@@ -30,10 +43,15 @@ export function computeNudges(o: {
   /** What's still to do in today's plan. */
   plans?: { id: string; time?: string; title: string; detail: string; meal?: string; routine?: boolean; link: string }[];
   workedOut?: boolean; weighed?: boolean; gentle?: boolean;
+  /** Protein so far this week (Monday to today) as a share of seven days' goals, and how many days have food. */
+  week?: { share: number; days: number };
   /** Today's water against the goal; `tracks` = they log water (a goal set or water logged this week). */
   water?: { ml: number; goal: number; tracks: boolean };
 }): Nudge[] {
   const out: Nudge[] = [];
+  // Progress news happened when the last food was logged, which is what moved it.
+  const last = Math.max(0, ...o.entries.filter((e) => !e.planned).map((e) => e.loggedAt || 0));
+  const since = last > 0 && last <= o.now.getTime() ? { at: last } : {};
   const nowMin = o.now.getHours() * 60 + o.now.getMinutes();
   const atMin = (min: number) => { const d = new Date(o.now); d.setHours(Math.floor(min / 60), min % 60, 0, 0); return d.getTime(); };
   const logged = (m: Meal) => o.entries.some((e) => e.meal === m);
@@ -41,11 +59,11 @@ export function computeNudges(o: {
   for (const meal of ['breakfast', 'lunch', 'dinner'] as const) {
     // No nagging badge for unlogged meals unless they asked for meal reminders.
     if (o.times?.enabled && nowMin >= minutes(times[meal]) && !logged(meal) && !(o.plans ?? []).some((p) => p.meal === meal)) {
-      out.push({ id: `${o.date}:meal:${meal}`, kind: 'meal', at: atMin(minutes(times[meal])), title: `Log your ${meal}`, body: `Whenever you’re ready — snap it, say it or search. A few seconds is enough.`, link: '/add' });
+      out.push({ id: `${o.date}:meal:${meal}`, kind: 'meal', at: atMin(minutes(times[meal])), title: 'Meal reminder', body: `${meal[0].toUpperCase()}${meal.slice(1)} time! Log it when you’re ready.`, link: '/add' });
     }
   }
   // Wellness routines have their own switch, so they come whatever the planner's says.
-  for (const p of (o.plans ?? []).filter((x) => x.routine && x.time && nowMin >= minutes(x.time))) out.push({ id: `${o.date}:${p.id}`, kind: 'tip', at: atMin(minutes(p.time!)), title: `Time for: ${p.title}`, body: p.detail, link: p.link });
+  for (const p of (o.plans ?? []).filter((x) => x.routine && x.time && nowMin >= minutes(x.time))) out.push({ id: `${o.date}:${p.id}`, kind: 'tip', at: atMin(minutes(p.time!)), icon: 'routine', title: 'Routine reminder', body: `Time for: ${p.title}`, link: p.link });
   if (o.times?.planOn !== false) {
     for (const p of (o.plans ?? []).filter((x) => !x.routine && x.time && nowMin >= minutes(x.time))) out.push({ id: `${o.date}:${p.id}`, kind: p.meal ? 'meal' : 'tip', at: atMin(minutes(p.time!)), title: `Planned: ${p.title}`, body: p.detail || 'Tap to mark it done, move it or skip it.', link: p.link });
     const anytime = (o.plans ?? []).filter((x) => !x.time);
@@ -61,26 +79,26 @@ export function computeNudges(o: {
   // Each kind can be switched off on its own in Notifications & reminders.
   const tips = o.times?.tipsOn !== false; const waterOn = o.times?.waterOn !== false; const streakOn = o.times?.streakOn !== false;
   if (!tips) { /* no nutrition tips or notices */ } else if (o.proteinGoal > 0 && p >= o.proteinGoal) {
-    out.push({ id: `${o.date}:win:protein`, kind: 'win', title: 'Protein goal hit', body: `${Math.round(p)} g of ${o.proteinGoal} g today. Nice work.` });
+    out.push({ id: `${o.date}:win:protein`, kind: 'win', update: true, ...since, icon: 'goal', title: 'Protein goal hit', body: `${Math.round(p)} g of ${o.proteinGoal} g today. Nice work.` });
   } else if (o.entries.length > 0 && o.proteinGoal > 0 && nowMin >= 17 * 60 && p < o.proteinGoal * 0.75) {
     // Only a tip for days they're actually tracking — never a badge for a day off.
-    out.push({ id: `${o.date}:tip:protein`, kind: 'tip', title: `${Math.round(o.proteinGoal - p)} g protein to go`, body: 'A protein-rich dinner or snack can close the gap. Ask the coach for ideas.', link: '/coach' });
+    out.push({ id: `${o.date}:tip:protein`, kind: 'tip', update: true, title: `${Math.round(o.proteinGoal - p)} g protein to go`, body: 'A protein-rich dinner or snack can close the gap. Ask the coach for ideas.', link: '/coach' });
   }
   if (tips && !o.gentle && o.targets && o.totals.kcal > o.targets.kcal * 1.1) {
-    out.push({ id: `${o.date}:warn:kcal`, kind: 'warn', title: 'A bigger day today', body: `About ${Math.round(o.totals.kcal - o.targets.kcal)} kcal above your target. One day doesn’t change your trend — it’s the week that counts.` });
+    out.push({ id: `${o.date}:warn:kcal`, kind: 'warn', update: true, ...since, title: 'A bigger day today', body: `About ${Math.round(o.totals.kcal - o.targets.kcal)} kcal above your target. One day doesn’t change your trend — it’s the week that counts.` });
   }
   if (tips && o.totals.sodium > 2300) {
-    out.push({ id: `${o.date}:warn:sodium`, kind: 'warn', title: 'Salt is high today', body: `About ${Math.round(o.totals.sodium)} mg sodium (daily value 2,300 mg). Water and fresh foods help.` });
+    out.push({ id: `${o.date}:warn:sodium`, kind: 'warn', update: true, ...since, title: 'Salt is high today', body: `About ${Math.round(o.totals.sodium)} mg sodium (daily value 2,300 mg). Water and fresh foods help.` });
   }
   if (tips && o.targets && nowMin >= 18 * 60 && o.entries.length >= 2 && o.totals.fiber < o.targets.fiber * 0.5) {
-    out.push({ id: `${o.date}:tip:fiber`, kind: 'tip', title: 'Low on fibre', body: 'Beans, lentils, vegetables, fruit or whole grains would help.', link: '/add?q=beans cooked' });
+    out.push({ id: `${o.date}:tip:fiber`, kind: 'tip', update: true, title: 'Low on fibre', body: 'Beans, lentils, vegetables, fruit or whole grains would help.', link: '/add?q=beans cooked' });
   }
   // Water: only for people who track it, mid-afternoon if under half, evening if under 80%.
   if (waterOn && o.water?.tracks && o.water.goal > 0) {
     const share = o.water.ml / o.water.goal;
     if ((nowMin >= 15 * 60 && share < 0.5) || (nowMin >= 20 * 60 && share < 0.8)) {
       const l = (ml: number) => `${(Math.round(ml / 100) / 10).toFixed(1)} L`;
-      out.push({ id: `${o.date}:water`, kind: 'tip', at: atMin(nowMin >= 20 * 60 && share < 0.8 ? 20 * 60 : 15 * 60), title: 'Water check', icon: 'water', body: `${l(o.water.ml)} of ${l(o.water.goal)} so far today. A glass now helps.`, link: '/?water=1' });
+      out.push({ id: `${o.date}:water`, kind: 'tip', at: atMin(nowMin >= 20 * 60 && share < 0.8 ? 20 * 60 : 15 * 60), title: 'Hydration check', icon: 'water', body: `You’ve had ${l(o.water.ml)} today. Aim for ${l(o.water.goal)}.`, link: '/?water=1' });
     }
   }
   // Keep a streak going: nothing logged yet by early evening. Gentle wording, never a guilt trip.
@@ -88,7 +106,12 @@ export function computeNudges(o: {
     out.push({ id: `${o.date}:streak:keep`, kind: 'meal', at: atMin(18 * 60), title: `Keep your ${o.streak}-day streak going`, icon: 'streak', body: 'Log today’s meals when you’re ready. One meal is a good start.', link: '/add' });
   }
   if (streakOn && !o.gentle && o.streak >= 3 && !out.some((n) => n.id.endsWith(':streak:keep'))) {
-    out.push({ id: `${o.date}:win:streak`, kind: 'win', title: `${o.streak}-day streak`, icon: 'streak', body: 'You’ve hit your protein goal several days running. Lovely consistency.' });
+    out.push({ id: `${o.date}:win:streak`, kind: 'win', update: true, ...since, title: 'Streak update', icon: 'streak', body: `You’re on a ${o.streak}-day logging streak! 🎉`, link: '/streak' });
+  }
+  // The week's protein, once it's well under way. Nothing for a week they haven't really tracked.
+  if (tips && !o.gentle && o.week && o.week.days >= 2 && o.week.share >= 0.5) {
+    const pct = Math.floor(o.week.share * 100);
+    out.push({ id: `${o.date}:goal:week`, kind: 'win', update: true, ...since, title: 'Goal progress', icon: 'goal', body: pct >= 100 ? 'You’ve reached your weekly protein goal.' : `You’re ${pct}% towards your weekly protein goal.`, link: '/insights' });
   }
   return out;
 }

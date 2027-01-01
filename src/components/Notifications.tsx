@@ -1,32 +1,49 @@
 import { NATIVE } from '@/lib/web';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, Bell, BellRing, ChevronRight, Droplet, Dumbbell, Flame, Heart, Lightbulb, MessageCircle, MessageSquareText, PartyPopper, Scale, TriangleAlert, UserPlus, Utensils } from 'lucide-react';
+import { CalendarClock, Bell, BellRing, Droplet, Dumbbell, Flame, Lightbulb, Scale } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { alertsOff, alertsOn, alertState, type AlertState } from '@/lib/phoneAlerts';
 import { useSession } from '@/lib/account';
-import { deleteNotice, markNoticesRead, notices, type Notice } from '@/lib/dm';
+import { notices, type Notice } from '@/lib/dm';
 import { useDay, useDayTargets } from '@/lib/hooks';
 import { addDays, todayKey } from '@/lib/dates';
 import { computeNudges, dueExtra, dueReminder, EXTRA_TIMES, MEAL_TIMES, type Nudge } from '@/lib/nudges';
 import type { Reminders } from '@/lib/types';
-import { Sheet, cx } from './ui';
-import { SwipeAway } from './Swipe';
+import { cx } from './ui';
 import { haptic, toast } from './fx';
-import { useGoalStats } from '@/pages/Today';
+import { loggingStreak } from '@/lib/streak';
+import { weekStart } from '@/lib/workoutStats';
 import { waterGoal } from './Water';
 import { duePlans, planItems, dueTitle, routineItems } from '@/lib/planReminders';
 import { mealLabel } from '@/lib/meals';
 
-const READ_KEY = 'provora-read';
-const readSet = (): string[] => { try { return JSON.parse(localStorage.getItem(READ_KEY) ?? '[]'); } catch { return []; } };
+export const READ_KEY = 'provora-read';
+export const readSet = (): string[] => { try { return JSON.parse(localStorage.getItem(READ_KEY) ?? '[]'); } catch { return []; } };
 export const DEFAULT_REMINDERS: Reminders = { enabled: false, ...MEAL_TIMES };
 
-function useNudges(): Nudge[] {
+const handle = (n: Notice) => (n.who?.username ? `@${n.who.username}` : n.who?.display_name ?? 'Someone');
+/** What happened, then who did it. */
+function words(n: Notice): { title: string; body: string } {
+  const who = handle(n), said = n.body ? `: “${n.body}”` : '', onComment = !!n.ref?.includes('#');
+  switch (n.kind) {
+    case 'message': return { title: 'New message', body: `${who} sent you a message.` };
+    case 'request': return { title: 'Message request', body: `${who} wants to message you.` };
+    case 'request_accepted': return { title: 'Message request accepted', body: `${who} accepted your message request.` };
+    case 'follow': return { title: 'New follower', body: `${who} started following you.` };
+    case 'follow_request': return { title: 'Follow request', body: `${who} asked to follow you.` };
+    case 'follow_accepted': return { title: 'Follow request accepted', body: `You’re now following ${who}.` };
+    case 'like': return { title: 'New like', body: `${who} liked your ${onComment ? 'comment' : 'post'}.` };
+    case 'reply': return { title: 'New reply', body: `${who} replied to you${said}` };
+    case 'comment': return { title: 'New comment', body: `${who} commented${said}` };
+    default: return { title: 'Notice', body: n.body ?? '' };
+  }
+}
+
+export function useNudges(): Nudge[] {
   const date = todayKey();
   const { entries, totals, goal } = useDay(date);
   const reminders = useStore((s) => s.settings.reminders);
-  const { streak } = useGoalStats();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
   const gentle = useStore((s) => !!s.settings.gentle);
@@ -44,12 +61,10 @@ function useNudges(): Nudge[] {
     let live = true;
     const pull = () => notices().then((list) => {
       if (!live) return;
-      const name = (n: Notice) => n.who?.display_name ?? 'Someone';
       setSocial(list.slice(0, 20).map((n) => ({
         id: `n-${n.id}`, kind: 'win' as const, at: new Date(n.created_at).getTime(), read: !!n.read_at,
         icon: n.kind === 'like' ? 'like' as const : n.kind === 'comment' || n.kind === 'reply' ? 'comment' as const : n.kind.startsWith('follow') ? 'follow' as const : 'message' as const,
-        title: n.kind === 'message' ? `${name(n)} sent you a message` : n.kind === 'request' ? `${name(n)} wants to message you` : n.kind === 'request_accepted' ? `${name(n)} accepted your message request` : n.kind === 'follow' ? `${name(n)} started following you` : n.kind === 'follow_request' ? `${name(n)} asked to follow you` : n.kind === 'follow_accepted' ? `${name(n)} accepted your follow request` : n.kind === 'like' ? `${name(n)} ${n.ref?.includes('#') ? 'liked your comment' : 'reacted to your post'}` : n.kind === 'reply' ? `${name(n)} replied to your comment` : n.kind === 'comment' ? `${name(n)} commented on your post` : n.body ?? 'Account notice',
-        body: (n.kind === 'comment' || n.kind === 'reply') && n.body ? `“${n.body}”` : n.kind === 'like' ? (n.ref?.includes('#') ? 'Tap to see the comments.' : 'Tap to see your post.') : n.kind === 'follow_request' ? 'Tap to answer.' : n.kind.startsWith('follow') ? 'Tap to see their profile.' : n.kind === 'message' ? 'Open the conversation.' : '',
+        ...words(n),
         link: n.kind === 'message' || n.kind === 'request_accepted' ? `/messages?with=${n.actor}` : n.kind === 'request' ? '/messages?tab=requests' : n.kind === 'follow_request' ? '/people' : (n.kind === 'follow' || n.kind === 'follow_accepted') && n.actor ? `/u/${n.actor}` : (n.kind === 'like' || n.kind === 'comment' || n.kind === 'reply') && n.ref ? `/post/${n.ref.split('#')[0]}` : '/feed',
       })));
     }, () => undefined);
@@ -59,152 +74,47 @@ function useNudges(): Nudge[] {
   }, [session]);
   const paid = useStore((s) => !!s.premium && s.premium.exp > Date.now());
   const targets = useDayTargets(date, goal);
-  const all = useStore((s) => s.entries), scheduled = useStore((s) => s.scheduledWorkouts), moves = useStore((s) => s.exercises), logs = useStore((s) => s.workoutLogs);
+  const all = useStore((s) => s.entries);
+  const streak = useMemo(() => loggingStreak(all, date).current, [all, date]);
+  const week = useMemo(() => {
+    const from = weekStart(date), eaten = all.filter((e) => e.date >= from && e.date <= date && !e.planned && !e.skipped);
+    return { share: goal > 0 ? eaten.reduce((a, e) => a + ((e.food.per100.protein ?? 0) * e.grams) / 100, 0) / (goal * 7) : 0, days: new Set(eaten.map((e) => e.date)).size };
+  }, [all, date, goal]);
+  const scheduled = useStore((s) => s.scheduledWorkouts), moves = useStore((s) => s.exercises), logs = useStore((s) => s.workoutLogs);
   const routineTimes = useStore((s) => s.settings.routineTimes), routineDays = useStore((s) => s.routineDays), lists = useStore((s) => s.groceryLists);
   const plans = useMemo(() => [...planItems([date], { entries: all, plans: scheduled, exercises: moves, workoutLogs: logs }, mealLabel, (m) => reminders?.[m as 'lunch']), ...routineItems([date], routineTimes, routineDays)], [date, all, scheduled, moves, logs, reminders, routineTimes, routineDays]);
   return useMemo(() => {
-    const list = computeNudges({ date, now, entries, totals, proteinGoal: goal, targets, streak, times: reminders, workedOut, weighed, gentle, plans, water: { ml: waterMl, goal: waterGoal(weightKg, waterGoalMl), tracks: tracksWater } });
+    const list = computeNudges({ date, now, entries, totals, proteinGoal: goal, targets, streak, week, times: reminders, workedOut, weighed, gentle, plans, water: { ml: waterMl, goal: waterGoal(weightKg, waterGoalMl), tracks: tracksWater } });
     // Free Plus time ending: say so a day ahead. Nothing is ever charged when it ends.
     const left = perks?.until ? perks.until - now.getTime() : 0;
     if (!paid && left > 0 && left < 36 * 3600e3) {
-      list.unshift({ id: `trial-end-${new Date(perks!.until).toISOString().slice(0, 10)}`, kind: 'tip', title: 'Your free Plus time ends soon', body: `It ends ${new Date(perks!.until).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. Nothing will be charged; you’ll simply move to Free and keep all your data.` } as Nudge);
+      list.unshift({ id: `trial-end-${new Date(perks!.until).toISOString().slice(0, 10)}`, kind: 'tip', update: true, title: 'Your free Plus time ends soon', body: `It ends ${new Date(perks!.until).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. Nothing will be charged; you’ll simply move to Free and keep all your data.` } as Nudge);
     }
     for (const l of lists) if (l.made === date && l.status === 'active') list.push({ id: `${date}:list:${l.id}`, kind: 'tip', title: `“${l.name}” is ready again`, body: `${l.items.length} item${l.items.length === 1 ? '' : 's'}, nothing ticked yet.`, link: `/grocery?list=${encodeURIComponent(l.id)}` });
     return [...social, ...list];
-  }, [date, now, entries, totals, goal, targets, streak, reminders, workedOut, weighed, gentle, perks, paid, social, waterMl, waterGoalMl, weightKg, tracksWater, plans, lists]);
+  }, [date, now, entries, totals, goal, targets, streak, week, reminders, workedOut, weighed, gentle, perks, paid, social, waterMl, waterGoalMl, weightKg, tracksWater, plans, lists]);
 }
 
-const ICON = { meal: Utensils, win: PartyPopper, tip: Lightbulb, warn: TriangleAlert } as const;
-const SPECIFIC = { like: Heart, comment: MessageSquareText, follow: UserPlus, message: MessageCircle, water: Droplet, streak: Flame } as const;
-const TONE = { meal: 'bg-accent/10 text-accent', win: 'bg-accent/10 text-accent', tip: 'bg-raised text-ink', warn: 'bg-warn/15 text-warn' } as const;
+export const GONE_KEY = 'nutivili-dismissed';
+export const goneSet = (): string[] => { try { return JSON.parse(localStorage.getItem(GONE_KEY) ?? '[]'); } catch { return []; } };
+export const saveList = (key: string, ids: string[]) => { try { localStorage.setItem(key, JSON.stringify(ids.slice(-300))); } catch { /* storage unavailable */ } };
 
-const GONE_KEY = 'nutivili-dismissed';
-const goneSet = (): string[] => { try { return JSON.parse(localStorage.getItem(GONE_KEY) ?? '[]'); } catch { return []; } };
-const saveList = (key: string, ids: string[]) => { try { localStorage.setItem(key, JSON.stringify(ids.slice(-300))); } catch { /* storage unavailable */ } };
+/** Account notices have ids "n-…"; messages live in the Messages inbox, not in the list. */
+export const isAccount = (n: Nudge) => n.id.startsWith('n-');
+export const isMessage = (n: Nudge) => isAccount(n) && !!n.link?.startsWith('/messages');
+export type NoticeGroup = 'reminders' | 'social' | 'updates';
+export const groupOf = (n: Nudge): NoticeGroup => (isAccount(n) ? 'social' : n.update ? 'updates' : 'reminders');
 
-/** "Just now", "2 minutes ago", "3 hours ago", "Yesterday", "Mon 4 Dec". */
-export function ago(at: number, now = Date.now()): string {
-  const s = Math.max(0, Math.round((now - at) / 1000));
-  if (s < 60) return 'Just now';
-  const m = Math.round(s / 60);
-  if (m < 60) return `${m} minute${m === 1 ? '' : 's'} ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24 && new Date(at).toDateString() === new Date(now).toDateString()) return `${h} hour${h === 1 ? '' : 's'} ago`;
-  const y = new Date(now); y.setDate(y.getDate() - 1);
-  if (new Date(at).toDateString() === y.toDateString()) return 'Yesterday';
-  return new Date(at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-}
-
-/** Bell (top right of Home): social activity and reminders, with a shortcut to Messages. */
+/** Bell (top right of Home): opens the Notifications page. */
 export function NotificationBell() {
   const all = useNudges();
-  const [open, setOpen] = useState(false);
-  const [read, setRead] = useState<string[]>(readSet);
-  const [gone, setGone] = useState<string[]>(goneSet);
-  const [view, setView] = useState<'all' | 'social' | 'app'>('all');
-  const nudges = all.filter((n) => !gone.includes(n.id));
-  // Account notices have ids "n-…"; messages live in the Messages inbox, not in this list.
-  const isAccount = (n: Nudge) => n.id.startsWith('n-');
-  const isMessage = (n: Nudge) => isAccount(n) && !!n.link?.startsWith('/messages');
-  const isSocial = (n: Nudge) => isAccount(n) && !isMessage(n);
-  const isNew = (n: Nudge) => !n.read && !read.includes(n.id);
-  const unread = nudges.filter(isNew).length;
-  const unreadMessages = nudges.filter((n) => isMessage(n) && isNew(n)).length;
-  const list = nudges.filter((n) => !isMessage(n));
-  const shown = list.filter((n) => (view === 'all' ? true : view === 'social' ? isSocial(n) : !isSocial(n)));
-  const unreadIn = (v: 'social' | 'app') => list.filter((n) => (v === 'social' ? isSocial(n) : !isSocial(n)) && isNew(n)).length;
-
-  const markRead = (ids: string[]) => { const next = [...new Set([...read, ...ids])]; setRead(next); saveList(READ_KEY, next); };
-  function markAll() {
-    haptic();
-    markRead(nudges.map((n) => n.id));
-    void markNoticesRead().catch(() => undefined);
-  }
-  function dismiss(n: Nudge) {
-    const next = [...new Set([...gone, n.id])];
-    setGone(next); saveList(GONE_KEY, next);
-    if (isAccount(n)) void deleteNotice(Number(n.id.slice(2))).catch(() => undefined);
-    toast('Notification removed', { action: { label: 'Undo', run: () => { const back = goneSet().filter((id) => id !== n.id); setGone(back); saveList(GONE_KEY, back); } }, ms: 5000 });
-  }
-
-  const tabs = [
-    { value: 'all' as const, label: 'All', count: unread - unreadMessages },
-    { value: 'social' as const, label: 'Social', count: unreadIn('social') },
-    { value: 'app' as const, label: 'Reminders', count: unreadIn('app') },
-  ];
-  const empty = view === 'social'
-    ? { title: 'No social activity yet', body: 'Likes, comments and new followers will show up here.' }
-    : view === 'app'
-      ? { title: 'No reminders right now', body: 'Meal, water, goal and streak reminders appear here when they’re due.' }
-      : { title: 'You’re all caught up', body: 'Nothing new right now. Enjoy your day.' };
-
+  const read = readSet(), gone = goneSet();
+  const unread = all.filter((n) => !gone.includes(n.id) && !n.read && !read.includes(n.id)).length;
   return (
-    <>
-      <button onClick={() => { haptic(); setOpen(true); }} className="relative grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label={`Notifications${unread ? `, ${unread} new` : ''}`}>
-        {unread ? <BellRing size={20} className="text-ink" /> : <Bell size={20} />}
-        {unread > 0 && <span className="num absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[13px] font-bold text-on-primary" data-testid="bell-unread">{unread > 9 ? '9+' : unread}</span>}
-      </button>
-      <Sheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Notifications"
-        action={<button onClick={markAll} disabled={!unread} className={cx('text-sm font-semibold', unread ? 'text-accent' : 'text-dim')} data-testid="mark-all-read">Mark all as read</button>}
-      >
-        <div className="flex gap-2" role="tablist" aria-label="Show">
-          {tabs.map((t) => (
-            <button key={t.value} role="tab" aria-selected={view === t.value} onClick={() => { haptic(); setView(t.value); }} className={cx('flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition', view === t.value ? 'bg-accent text-on-primary' : 'bg-raised text-silver')}>
-              {t.label}
-              {t.count > 0 && <span className={cx('num grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] font-bold', view === t.value ? 'bg-white/25 text-on-primary' : 'bg-primary text-white')}>{t.count}</span>}
-            </button>
-          ))}
-        </div>
-        <div className="mt-3 overflow-hidden rounded-3xl bg-surface" style={{ boxShadow: 'var(--shadow)' }}>
-          {shown.length === 0 ? (
-            <div className="px-5 py-8 text-center" data-testid="notif-empty">
-              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-accent/10 text-accent"><Bell size={22} /></span>
-              <p className="mt-3 text-[15px] font-semibold">{empty.title}</p>
-              <p className="mt-1 text-sm text-silver">{empty.body}</p>
-            </div>
-          ) : (
-            <ul className="divide-y divide-line" data-testid="notif-list">
-              {shown.map((n) => {
-                const Icon = n.icon ? SPECIFIC[n.icon] : ICON[n.kind];
-                const fresh = isNew(n);
-                const row = (
-                  <div className="flex gap-3 bg-surface px-4 py-3.5">
-                    <span className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-full', n.icon === 'water' ? 'bg-[#4AA3DF]/15 text-[#2F86C4]' : n.icon === 'like' ? 'bg-primary/15 text-[#DB2777]' : TONE[n.kind])}><Icon size={18} /></span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-semibold leading-snug">{n.title}</p>
-                      {n.body && <p className="mt-0.5 text-sm text-silver">{n.body}</p>}
-                      {n.at && <p className="mt-1 text-xs text-dim">{ago(n.at)}</p>}
-                    </div>
-                    {fresh && <span className="mt-0.5 h-fit shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[12px] font-bold text-accent" data-testid="notif-new">New</span>}
-                  </div>
-                );
-                return (
-                  <li key={n.id}>
-                    <SwipeAway action="delete" testId="swipe-notif" className="rounded-none" onSwipe={() => dismiss(n)}>
-                      {n.link
-                        ? <Link to={n.link} onClick={() => { markRead([n.id]); setOpen(false); }} className="block">{row}</Link>
-                        : <button onClick={() => markRead([n.id])} className="block w-full text-left">{row}</button>}
-                    </SwipeAway>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-        {shown.length > 0 && <p className="mt-2 text-center text-xs text-dim">Swipe a notification sideways to delete it.</p>}
-        <Link to="/messages" onClick={() => setOpen(false)} className="mt-3 flex items-center gap-3 rounded-3xl bg-surface px-4 py-3.5" style={{ boxShadow: 'var(--shadow)' }} data-testid="open-messages">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><MessageCircle size={18} /></span>
-          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">Messages</span>{unreadMessages > 0 && <span className="block text-sm text-silver">{unreadMessages} unread</span>}</span>
-          {unreadMessages > 0 && <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1.5 text-[13px] font-bold text-white">{unreadMessages}</span>}
-          <span className="text-sm font-semibold text-accent">Open inbox</span>
-          <ChevronRight size={18} className="-ml-2 text-accent" />
-        </Link>
-        <Link to="/settings?s=notifications" onClick={() => setOpen(false)} className="mt-4 block w-full pb-1 text-center text-sm font-semibold text-accent" data-testid="notif-settings">Notification settings</Link>
-      </Sheet>
-    </>
+    <Link to="/notifications" onClick={() => haptic()} className="relative grid h-11 w-11 place-items-center rounded-full bg-surface" style={{ boxShadow: 'var(--shadow)' }} aria-label={`Notifications${unread ? `, ${unread} new` : ''}`}>
+      {unread ? <BellRing size={20} className="text-ink" /> : <Bell size={20} />}
+      {unread > 0 && <span className="num absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[13px] font-bold text-on-primary" data-testid="bell-unread">{unread > 9 ? '9+' : unread}</span>}
+    </Link>
   );
 }
 

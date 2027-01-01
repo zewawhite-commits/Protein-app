@@ -402,44 +402,14 @@ export async function deleteAccount() {
   useStore.setState({ ownerId: undefined, lastModified: undefined });
 }
 
-/** Sets or changes the account password (optional: Google and email codes keep working). */
-export async function setPassword(password: string) {
-  if (!supabase) return;
-  const { error } = await supabase.auth.updateUser({ password });
-  if (error) throw error;
-}
-
 /** Plain-English versions of the auth errors people actually hit. */
 function friendly(message: string): string {
   if (/rate limit|too many/i.test(message)) return 'Too many emails were sent in the last hour. Please try again a bit later, or continue with Google.';
   if (/provider is not enabled|unsupported provider/i.test(message)) return 'This sign-in isn’t switched on yet. Please use an email code.';
-  if (/invalid login/i.test(message)) return 'Wrong email or password. Forgot it? Use a code by email instead.';
   if (/email not confirmed/i.test(message)) return 'Please confirm your email first: tap the link in the email we sent you.';
   if (/already registered|already been registered|already exists/i.test(message)) return 'An account with this email already exists. Log in instead.';
-  if (/password should be|weak password|at least/i.test(message)) return 'Choose a stronger password: at least 8 characters.';
   if (/expired|invalid.*(token|otp)|token.*invalid/i.test(message)) return 'That code is wrong or has expired. Check it, or tap Resend code.';
   return message;
-}
-
-/** Logs in with email and password. No email is sent, so it never hits email limits. */
-export async function signInWithPassword(email: string, password: string) {
-  if (!supabase) return;
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) throw new Error(friendly(error.message));
-}
-
-/**
- * Creates an account with email and password. Returns 'signed-in' when the project lets
- * people in straight away, or 'confirm' when Supabase first emails a confirmation
- * (6-digit code if the "Confirm signup" template has {{ .Token }}, plus a link).
- */
-export async function signUpWithPassword(email: string, password: string, phone?: string, marketing = false): Promise<'signed-in' | 'confirm'> {
-  if (!supabase) return 'signed-in';
-  const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: returnUrl(), data: { ...(phone ? { phone_number: phone } : {}), marketing_opt_in: marketing } } });
-  if (error) throw new Error(friendly(error.message));
-  // Supabase hides whether an email is taken by returning a user with no identities.
-  if (data.user && (data.user.identities?.length ?? 0) === 0) throw new Error(friendly('already registered'));
-  return data.session ? 'signed-in' : 'confirm';
 }
 
 /** Confirms a new account with the 6-digit code from the sign-up email. */

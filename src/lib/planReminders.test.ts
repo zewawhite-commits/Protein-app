@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calendarFile, duePlans, dueTitle, planItems, routineItems } from './planReminders';
 import { alertsAhead } from './ahead';
-import { computeNudges } from './nudges';
+import { computeNudges, shortAgo } from './nudges';
 import type { LogEntry } from './types';
 import type { ScheduledWorkout } from './schedule';
 
@@ -24,8 +24,21 @@ describe('planner reminders', () => {
   it('shows in the bell, unless switched off, and replaces that meal’s own nudge', () => {
     const plans = planItems([D], rec({ entries: [food({ time: '13:00' })], plans: [plan({ time: '07:30' }), plan({ id: 'd', name: 'Stretching', kind: 'recovery' })] }), () => 'Lunch');
     const base = { date: D, now: at(14, 30), entries: [], totals: { kcal: 0, protein: 0, sodium: 0, fiber: 0 } as never, proteinGoal: 0, targets: null, streak: 0, plans };
-    expect(computeNudges({ ...base, times: { enabled: true } }).map((n) => n.title)).toEqual(['Log your breakfast', 'Planned: Run', 'Planned: Lunch', 'Planned today: Stretching']);
+    expect(computeNudges({ ...base, times: { enabled: true } }).map((n) => n.title)).toEqual(['Meal reminder', 'Planned: Run', 'Planned: Lunch', 'Planned today: Stretching']);
     expect(computeNudges({ ...base, times: { planOn: false } }).some((n) => /Planned/.test(n.title))).toBe(false);
+  });
+  it('gives streak and weekly goal news, and only when it is earned', () => {
+    const ate = { ...food({ planned: false }), loggedAt: at(8).getTime() } as LogEntry;
+    const base = { date: D, now: at(10), entries: [ate], totals: { kcal: 0, protein: 0, sodium: 0, fiber: 0 } as never, proteinGoal: 100, targets: null, streak: 7 };
+    const news = computeNudges({ ...base, week: { share: 0.8, days: 5 } }).filter((n) => n.update);
+    expect(news.map((n) => [n.title, n.body, n.at])).toEqual([['Streak update', 'You’re on a 7-day logging streak! 🎉', at(8).getTime()], ['Goal progress', 'You’re 80% towards your weekly protein goal.', at(8).getTime()]]);
+    for (const week of [undefined, { share: 0.4, days: 5 }, { share: 0.9, days: 1 }]) expect(computeNudges({ ...base, week }).some((n) => n.title === 'Goal progress')).toBe(false);
+    expect(computeNudges({ ...base, gentle: true, week: { share: 0.8, days: 5 } }).filter((n) => n.update)).toEqual([]);
+    expect(computeNudges({ ...base, week: { share: 1.2, days: 7 } }).at(-1)!.body).toBe('You’ve reached your weekly protein goal.');
+  });
+  it('says how long ago in a few letters', () => {
+    const now = at(10).getTime(), m = 60_000;
+    expect([0, 30, 125, 11 * 60].map((x) => shortAgo(now - x * m, now))).toEqual(['Now', '30m ago', '2h ago', 'Yesterday']);
   });
   it('brings routines at their time, until they are done', () => {
     const times = { a: { time: '07:30', title: 'Morning face' }, w: { time: '10:00', day: 1, title: 'Hair wash day' }, bad: { time: 'x', title: 'Broken' } };
@@ -42,7 +55,7 @@ describe('planner reminders', () => {
     expect(alertsAhead(at(6), [D], { planOn: false }, { ...rest, plans })).toHaveLength(1);
     expect(alertsAhead(at(6), [D], undefined, { ...rest, plans: [] })).toEqual([]);
     const base = { date: D, now: at(8), entries: [], totals: { kcal: 0, protein: 0, sodium: 0, fiber: 0 } as never, proteinGoal: 0, targets: null, streak: 0, plans };
-    for (const planOn of [true, false]) expect(computeNudges({ ...base, times: { planOn } }).filter((n) => /Morning face/.test(n.title))).toHaveLength(1);
+    for (const planOn of [true, false]) expect(computeNudges({ ...base, times: { planOn } }).filter((n) => /Morning face/.test(n.body))).toHaveLength(1);
   });
   it('makes a calendar file with an alert, local times and safe text', () => {
     const items = planItems([D], rec({ plans: [plan({ time: '23:45', minutes: 30, name: 'Legs, core; abs', note: 'Bring\nwater ' + 'é'.repeat(60) }), plan({ id: 'd', name: 'Rest day', kind: 'recovery' })] }), (m) => m);
