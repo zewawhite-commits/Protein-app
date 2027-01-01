@@ -5,12 +5,13 @@
  */
 import type { LogEntry } from './types';
 import { MEAL_TIMES } from './nudges';
+import { addDays, fromKey } from './dates';
 import { statusOf } from './weekPlan';
 import { isWorkout, type ScheduledWorkout } from './schedule';
 import type { ExerciseEntry } from './exercise';
 import type { WorkoutLog } from './liveWorkout';
 
-export interface PlanItem { id: string; date: string; /** HH:MM; nothing = any time that day. */ time?: string; title: string; detail: string; minutes?: number; meal?: string; link: string }
+export interface PlanItem { id: string; date: string; /** HH:MM; nothing = any time that day. */ time?: string; title: string; detail: string; minutes?: number; meal?: string; /** A wellness routine: it has its own switch, apart from the planner's. */ routine?: boolean; link: string }
 const TIME = /^\d{2}:\d{2}$/;
 const USUAL: Record<string, string> = { ...MEAL_TIMES, brunch: '11:00', snack: '16:00', snacks: '16:00' };
 
@@ -28,6 +29,19 @@ export function planItems(days: string[], rec: { entries: LogEntry[]; plans: Sch
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '99').localeCompare(b.time ?? '99'));
 }
+
+/** Wellness routines with a reminder that aren't done yet. A weekly one comes on its day, unless it was done in the week before. */
+export function routineItems(days: string[], times: Record<string, { time: string; day?: number; title: string }> | undefined, done: { id: string }[] | undefined): PlanItem[] {
+  const ticked = new Set((done ?? []).map((x) => x.id)), out: PlanItem[] = [];
+  for (const date of days) for (const [id, r] of Object.entries(times ?? {})) {
+    if (!TIME.test(r?.time ?? '') || (r.day != null && fromKey(date).getDay() !== r.day)) continue;
+    if ((r.day != null ? Array.from({ length: 7 }, (_, i) => addDays(date, -i)) : [date]).some((d) => ticked.has(`${id}:${d}`))) continue;
+    out.push({ id: `routine:${date}:${id}`, date, time: r.time, title: r.title, detail: 'Your routine is ready when you are.', routine: true, link: `/library/${id}` });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.time!.localeCompare(b.time!));
+}
+/** The line for one thing that's due. */
+export const dueTitle = (p: Pick<PlanItem, 'title' | 'routine'>) => (p.routine ? `Time for: ${p.title}` : `Planned: ${p.title}`);
 
 const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 /** Things to remind about right now: their time came in the last 2 hours and nobody was told yet. */

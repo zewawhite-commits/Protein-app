@@ -11,8 +11,8 @@ import { confidentMatch, splitName } from '@/lib/foods';
 import { dailyTargets } from '@/lib/energy';
 import { nutrientsFor } from '@/lib/nutrition';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
-import type { DayPlan, PlanItem } from '@/lib/plan';
-import type { Food } from '@/lib/types';
+import { planFloor, raisePlan, type DayPlan, type PlanItem } from '@/lib/plan';
+import type { CustomFood, Food } from '@/lib/types';
 import { useCoachContext } from '@/pages/Coach';
 import { aiHeaders } from '@/lib/premium';
 import { useHasTier } from '@/lib/perks';
@@ -121,6 +121,17 @@ export function PlanView() {
     }
   }
 
+  // Every plan is added up from the food records: a day below the person's minimum gets bigger portions.
+  const { db } = useFoodDb();
+  const custom = useStore((s) => s.customFoods);
+  const floor = planFloor(context);
+  useEffect(() => {
+    if (!db) return;
+    const check = (p: DayPlan) => raisePlan(p, floor, (it) => matchPlanItem(it, custom)?.per100.kcal);
+    if (plan) { const next = check(plan); if (next !== plan) { setPlan(next); if (savedId) updateSavedPlan(savedId, next); } }
+    if (week) { const next = week.map((d) => { const p = check(d.plan); return p === d.plan ? d : { ...d, plan: p }; }); if (next.some((d, i) => d !== week[i])) setWeek(next); }
+  }, [db, custom, floor, plan, week, savedId, updateSavedPlan]);
+
   // Started from Coach's "Let's personalise it" → Continue: make the plan straight away, once.
   const started = useRef(false);
   useEffect(() => {
@@ -198,6 +209,9 @@ export function PlanView() {
   );
 }
 
+/** Our food record for something the AI planned. */
+const matchPlanItem = (it: PlanItem, custom: CustomFood[]) => confidentMatch([...it.searchQueries, it.localName, it.name].filter(Boolean), { custom });
+
 function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey() }: { plan: DayPlan; savedId: string | null; onSave: () => void; onDelete: () => void; onChange: (p: DayPlan) => void; date?: string }) {
   const nav = useNavigate();
   const context = useCoachContext();
@@ -242,7 +256,7 @@ function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey()
       const sw = swap[i];
       const k = scale[i] ?? 1;
       const rows = sw ? [{ it: { name: sw.name, localName: '', searchQueries: [], grams: Math.round(sw.grams * k) } as PlanItem, food: sw.food as Food | undefined }]
-        : m.items.map((it) => ({ it: { ...it, grams: Math.round(it.grams * k) }, food: confidentMatch([...it.searchQueries, it.localName, it.name].filter(Boolean), { custom }) }));
+        : m.items.map((it) => ({ it: { ...it, grams: Math.round(it.grams * k) }, food: matchPlanItem(it, custom) }));
       return { ...m, title: sw ? sw.name : m.title, rows };
     }) : []),
     [db, plan, custom, scale, swap],
@@ -281,6 +295,8 @@ function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey()
     return t;
   }, [matched]);
 
+  const floor = planFloor(context), low = matched.length > 0 && totals.kcal > 0 && totals.kcal < floor - 5;
+
   return (
     <section className="space-y-3">
       <AllergyTextBanner what="plan" texts={plan.meals.flatMap((m) => [m.title, ...m.items.map((i) => `${i.name} ${i.localName}`)]).concat(plan.tips)} />
@@ -301,6 +317,9 @@ function PlanCard({ plan, savedId, onSave, onDelete, onChange, date = todayKey()
           <MacroBar label="Carbs" value={totals.carbs} target={targets?.carbs} color="carbs" />
           <MacroBar label="Fat" value={totals.fat} target={targets?.fat} color="fat" />
         </div>
+        {low
+          ? <p className="mt-3 rounded-2xl bg-danger/10 px-3 py-2 text-sm" role="status" data-testid="plan-low">{totals.missing ? 'The foods we could count come' : 'This day comes'} to {fmt(totals.kcal)} kcal. We don’t suggest eating under {fmt(floor)} kcal a day without a doctor. Choose bigger portions or add a snack.</p>
+          : plan.raised && <p className="mt-2 text-[13px] text-silver" data-testid="plan-raised">Portions are a little bigger so the day reaches {fmt(plan.raised)} kcal.</p>}
         {totals.missing > 0 && <p className="mt-2 text-xs text-dim">{totals.missing} item{totals.missing > 1 ? 's' : ''} not in our database yet — not counted.</p>}
       </div>
 

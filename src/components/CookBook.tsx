@@ -2,7 +2,7 @@ import { ResultBar, SearchAndFilter } from '@/components/FilterMenu';
 import { AllergyGuard, useAvoid } from './Allergy';
 import { useStore } from '@/store/useStore';
 import { DIET_INFO } from '@/lib/goals';
-import { DIETS, KCAL, LIMITS_NOTE, NO_FILTERS, NUTRITION, SORTS, TIME, WITHOUT, dietFilter, filterQuery, type RecipeFilters } from '@/lib/recipeFilters';
+import { DIETS, KCAL, LIMITS_NOTE, NO_FILTERS, NUTRITION, SORTS, LEVELS, TIME, WITHOUT, dietFilter, filterQuery, type RecipeFilters } from '@/lib/recipeFilters';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CookSave } from '@/lib/schedule';
 import { AddToCollection } from './Collections';
@@ -26,7 +26,7 @@ import { useDetails, valueOf } from '@/lib/nutrientDetails';
 import { GroupedNutrientList, usePriorityNutrients } from './Nutrients';
 
 /** Recipes with full steps, served from the food database (/api/recipes). */
-export interface CookCard { id: string; name: string; meal: string; minutes: number | null; servings: number | null; kcal: number | null; protein: number | null; carbs?: number | null; fiber?: number | null; /** At least this much: one ingredient has no fibre value. */ fiberMin?: boolean; /** Numbers are for the whole recipe: it doesn't say how many it serves. */ whole?: boolean; image: string | null; plus: boolean; source: string }
+export interface CookCard { level?: string | null; id: string; name: string; meal: string; minutes: number | null; servings: number | null; kcal: number | null; protein: number | null; carbs?: number | null; fiber?: number | null; /** At least this much: one ingredient has no fibre value. */ fiberMin?: boolean; /** Numbers are for the whole recipe: it doesn't say how many it serves. */ whole?: boolean; image: string | null; plus: boolean; source: string }
 /** One ingredient; `per100` is the matched USDA food's values, so amounts can be changed and the dish recounted. */
 export interface CookIngredient { text: string; grams: number | null; food?: string; per100?: { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; fiber: number | null } & Partial<Record<ExtraKey, number | null>> }
 export interface CookStep { text: string; minutes?: number; heat?: string; oven_c?: number }
@@ -108,6 +108,7 @@ export function groceryName(text: string): string {
   return text.replace(/^[\d.¼½¾⅓⅔⅛]+\s*(g|ml|tsp|tbsp|cloves?|large|medium|small)?\s+/i, '').replace(/^(a few pinches|a pinch) of\s+/i, '').split(',')[0].replace(/\s*\(.*?\)/g, '').trim();
 }
 
+const levelName = (l?: string | null) => LEVELS.find(([k]) => k === l)?.[1] ?? '';
 /** `show` adds the number a filter is about ("6 g carbs"), so people can see why the recipe is there. */
 export function CookRow({ r, onOpen, locked, show = [] }: { r: CookCard; onOpen: () => void; locked: boolean; show?: string[] }) {
   const extra = [show.includes('low_carb') && r.carbs != null ? `${fmt(r.carbs)} g carbs` : '', show.includes('high_fibre') && r.fiber != null ? `${fmt(r.fiber)}${r.fiberMin ? '+' : ''} g fibre` : ''].filter(Boolean);
@@ -117,7 +118,7 @@ export function CookRow({ r, onOpen, locked, show = [] }: { r: CookCard; onOpen:
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[15px] font-bold leading-snug">{r.name}</span>
         <span className="num mt-0.5 block text-[13px] font-semibold">{r.kcal != null ? `${fmt(r.kcal)} kcal` : ''}{r.protein != null ? ` · ${fmt(r.protein)} g protein` : ''}</span>
-        <span className="block text-[13px] text-silver">{[...extra, r.minutes ? `${r.minutes} min` : '', r.whole ? 'whole recipe' : r.servings ? `Serves ${r.servings}` : ''].filter(Boolean).join(' · ')}</span>
+        <span className="block text-[13px] text-silver">{[...extra, r.minutes ? `${r.minutes} min` : '', levelName(r.level), r.whole ? 'whole recipe' : r.servings ? `Serves ${r.servings}` : ''].filter(Boolean).join(' · ')}</span>
       </span>
       {locked && <Lock size={15} className="shrink-0 text-silver" aria-label="Plus" />}
     </button>
@@ -171,6 +172,7 @@ export function CookBook({ logTo }: { logTo?: LogTo } = {}) {
         { title: 'Nutrition', multi: true, options: NUTRITION, value: f.nutrition, onChange: (nutrition) => set({ nutrition }), note: LIMITS_NOTE },
         { title: 'Calories', options: KCAL, value: one(f.kcal), onChange: (v) => set({ kcal: v[0] ?? '' }) },
         { title: 'Time', options: TIME, value: one(f.time), onChange: (v) => set({ time: v[0] ?? '' }) },
+        { title: 'Difficulty', options: LEVELS, value: one(f.level), onChange: (v) => set({ level: v[0] ?? '' }) },
         { title: 'Diet', options: diets, value: one(f.diet), onChange: (v) => set({ diet: v[0] ?? '' }) },
         { title: 'Leave out', multi: true, options: WITHOUT, value: f.without, onChange: (without) => set({ without }), note: 'Checked against the ingredient list. Always read the pack if you have an allergy.' },
         { title: 'Meal', options: MEALS.filter(([v]) => v), value: one(f.meal), onChange: (v) => set({ meal: v[0] ?? '' }) },
@@ -259,6 +261,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
           ) : <RecipePhoto name={r.name} />}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-silver">
             {r.minutes ? <span className="flex items-center gap-1.5"><Clock size={14} /> {r.minutes} min</span> : null}
+            {levelName(r.level) && <span className="flex items-center gap-1.5" data-testid="cook-level"><ChefHat size={14} /> {levelName(r.level)}</span>}
             {r.servings ? <span className="flex items-center gap-1.5"><Users size={14} /> Serves {r.servings}</span> : null}
           </div>
           <div className="mt-4 grid grid-cols-4 gap-2 text-center">

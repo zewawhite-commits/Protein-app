@@ -11,13 +11,14 @@ import { mealTypeOf } from '@/lib/recipeIndex';
 import { useMealOptions } from '@/lib/meals';
 import { AISLE_ORDER, type Aisle } from '@/lib/mealPlan';
 import { BrowseSheet, SeasoningTips, useListEdits } from '@/components/grocery/Browse';
-import { PERIOD_LABEL, SOURCE_LABEL, UNITS, groupedByMeal, workedOut, lineCost, applyDiff, applyPantry, planDiff, planKey, type PlanDiff, copyList, everyday, fmtQty, grouped, listText, mergeItems, needsFromPlanned, newList, outstanding, periodRange, periodText, purchased, reuseList, sourcesOf, toBuy, type GroceryItem, type GroceryList, type GroceryUnit, type ListPeriod } from '@/lib/grocery';
+import { PERIOD_LABEL, SOURCE_LABEL, UNITS, groupedByMeal, workedOut, lineCost, applyDiff, applyPantry, planDiff, planKey, type PlanDiff, copyList, everyday, fmtQty, grouped, listText, mergeItems, needsFromPlanned, newList, outstanding, periodRange, periodText, purchased, reuseList, sourcesOf, toBuy, type GroceryItem, type GroceryList, type GroceryUnit, type ListPeriod, REPEAT_LABEL, repeatAfter, type RepeatEvery } from '@/lib/grocery';
 import { HelpPlan } from '@/components/grocery/HelpPlan';
 import { AiList } from '@/components/grocery/AiList';
 import { ManualAdd, UNIT_PICK } from '@/components/grocery/ManualAdd';
 import { WeekPlanList, listNeeds, plannerList } from '@/components/grocery/WeekPlanList';
 import { GroceryShell, outline } from '@/components/grocery/Shell';
 import { Amount } from '@/components/grocery/Amount';
+import { Packs } from '@/components/grocery/Packs';
 import { costWith, estimate, useShopPrices } from '@/lib/shopPrices';
 import type { ShopPrice } from '@/lib/priceTags';
 import { PRICED_COUNTRIES, inCountry, money, moneySign, perText, pricesFor, type ShopCountry, CURRENCIES, inCurrency } from '@/lib/shopCountry';
@@ -112,7 +113,7 @@ function ListRow({ l, onOpen, onMenu }: { l: GroceryList; onOpen: () => void; on
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[17px] font-bold">{l.name}</span>
           <span className="block text-[15px] text-silver" data-testid="grocery-row-count">{l.items.length} item{l.items.length === 1 ? '' : 's'} · {purchased(l)} purchased{l.status === 'completed' ? ' · Completed' : l.status === 'archived' ? ' · Archived' : ''}</span>
-          {when && <span className="block truncate text-[13px] text-dim">{when}</span>}
+          {(when || l.repeat) && <span className="block truncate text-[13px] text-dim">{[when, l.repeat && `${REPEAT_LABEL[l.repeat.every]}, next ${short(l.repeat.next)}`].filter(Boolean).join(' · ')}</span>}
         </span>
       </button>
       <button onClick={onMenu} className="grid h-11 w-10 shrink-0 place-items-center text-dim" aria-label={`Options for ${l.name}`} data-testid="grocery-row-menu"><MoreHorizontal size={18} /></button>
@@ -216,6 +217,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
   const [clearing, setClearing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [dates, setDates] = useState(false);
+  const [repeating, setRepeating] = useState(false);
   const [closed, setClosed] = useState<string[]>([]);
   const [by, setBy] = useState<'section' | 'meal' | 'az'>('section');
   const country = inCurrency(pricesFor(useStore((s) => s.settings.shopCountry), useStore((s) => s.profile?.country)), useStore((s) => s.settings.currency));
@@ -381,7 +383,7 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
                     <li key={x.id} className="flex items-center gap-1 py-1" data-testid="grocery-item">
                       <button onClick={() => { haptic(); patch(x.id, { bought: !x.bought }); }} role="checkbox" aria-checked={!!x.bought} aria-label={`Bought ${x.name}`} className="-ml-2 grid h-11 w-11 shrink-0 place-items-center" data-testid="grocery-tick"><span className={cx('grid h-7 w-7 place-items-center rounded-md border-2', x.bought ? 'border-accent bg-primary text-on-primary' : 'border-line')}>{x.bought && <Check size={15} strokeWidth={3} />}</span></button>
                       <button onClick={() => setDetail(x.id)} className="min-h-11 min-w-0 flex-1 py-1 text-left" aria-label={`${x.name}: change or see details`} data-testid="grocery-item-open">
-                        <span className={cx('block text-[15px] font-semibold leading-snug', (x.bought || x.atHome) && 'text-silver line-through')}>{x.name}</span>
+                        <span className={cx('block text-[15px] font-semibold leading-snug', (x.bought || x.atHome) && 'text-silver line-through')}>{x.name}{x.brand && <span className="font-normal text-silver"> · {x.brand}</span>}</span>
                         <span className="line-clamp-2 block text-[13px] text-silver" data-testid="grocery-item-for">{x.from?.length ? `Used for: ${x.from.join(', ')}` : sourcesOf(x, list)[0]}</span>
                       </button>
                       {editing ? <QtyEdit item={x} onChange={(qty) => patch(x.id, { qty })} />
@@ -404,11 +406,13 @@ function ListView({ list, onBack, pantryOpen, setPantryOpen }: { list: GroceryLi
         </div>
       </div>
 
+      <RepeatListSheet open={repeating} list={list} onClose={() => setRepeating(false)} onSave={(repeat) => { save({ ...list, repeat }); setRepeating(false); toast(repeat ? `A fresh list comes on ${short(repeat.next)}` : 'It won’t repeat any more'); }} />
       <Sheet open={menu} onClose={() => setMenu(false)} title={list.name}>
         <div className="pb-2" data-testid="list-menu-sheet">
           <MenuItem icon={Pencil} label="Rename" onClick={() => { setMenu(false); setRenaming(true); }} />
           <MenuItem icon={Plus} label="Add items" onClick={() => { setMenu(false); addMore(); }} />
           <MenuItem icon={CalendarDays} label="Change dates (daily, weekly, monthly…)" onClick={() => { setMenu(false); setDates(true); }} />
+          {list.source !== 'planner' && <MenuItem icon={RefreshCw} label={list.repeat ? `${REPEAT_LABEL[list.repeat.every]}: change or stop` : 'Repeat this list'} testId="menu-repeat" onClick={() => { setMenu(false); setRepeating(true); }} />}
           <MenuItem icon={Lightbulb} label="Organise with AI (optional)" onClick={() => { setMenu(false); nav(`/grocery?list=${list.id}&ai=1`); }} testId="menu-ai" />
           <MenuItem icon={Copy} label="Duplicate list" testId="menu-copy" onClick={() => { const c = copyList(list); save(c); setMenu(false); toast('Copy saved', { action: { label: 'Open', run: () => nav(`/grocery?list=${c.id}`) } }); }} />
           <MenuItem icon={Share2} label="Share" onClick={() => { setMenu(false); shareList(list); }} />
@@ -498,6 +502,28 @@ function Tile({ icon: Icon, label, onClick, on, testId }: { icon: LucideIcon; la
 }
 function MenuItem({ icon: Icon, label, onClick, danger, testId }: { icon: LucideIcon; label: string; onClick: () => void; danger?: boolean; testId?: string }) {
   return <button onClick={onClick} className={cx('flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-[15px] font-semibold active:bg-raised', danger && 'text-danger')} data-testid={testId}><Icon size={18} />{label}</button>;
+}
+
+/** A list that comes back by itself, unticked, every week, two weeks or month. */
+function RepeatListSheet({ open, list, onClose, onSave }: { open: boolean; list: GroceryList; onClose: () => void; onSave: (r: GroceryList['repeat']) => void }) {
+  const today = todayKey(), first = (e: RepeatEvery) => repeatAfter({ every: e, next: today });
+  const [every, setEvery] = useState<RepeatEvery>('week'), [next, setNext] = useState(today);
+  useEffect(() => { if (open) { const e = list.repeat?.every ?? (list.period === 'month' ? 'month' : 'week'); setEvery(e); setNext(list.repeat?.next ?? first(e)); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Sheet open={open} onClose={onClose} title="Repeat this list">
+      <div data-testid="repeat-sheet">
+        <p className="text-[14px] text-silver">You get a fresh copy with the same items, nothing ticked.</p>
+        <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="How often">
+          {(Object.keys(REPEAT_LABEL) as RepeatEvery[]).map((e) => <button key={e} role="radio" aria-checked={every === e} onClick={() => { haptic(); setEvery(e); setNext(first(e)); }} className={cx('chip', every === e && 'chip-on')} data-testid={`repeat-${e}`}>{REPEAT_LABEL[e]}</button>)}
+        </div>
+        <label className="mt-4 block text-[14px] font-semibold text-silver">Next list on
+          <input type="date" value={next} min={addDays(today, 1)} onChange={(e) => e.target.value && setNext(e.target.value)} className="field mt-1 !h-12" data-testid="repeat-next" />
+        </label>
+        <button disabled={next <= today} onClick={() => onSave({ every, next, ...(every === 'month' && { dom: Number(next.slice(8)) }) })} className="btn-primary mt-5 w-full" data-testid="repeat-save">Repeat it</button>
+        {list.repeat && <button onClick={() => onSave(undefined)} className="mt-2 w-full py-2 text-center text-[14px] font-semibold text-danger" data-testid="repeat-stop">Stop repeating</button>}
+      </div>
+    </Sheet>
+  );
 }
 
 /** Change how long a list is for (or remove its dates). */
@@ -667,6 +693,9 @@ function ItemSheet({ list, id, shop, onClose, onPatch, onRemove }: { list: Groce
           <label className="block text-[13px] font-semibold text-silver">Name
             <input value={nm} onChange={(e) => setNm(e.target.value)} onBlur={() => nm.trim() && nm.trim() !== x.name && onPatch(x.id, { name: nm.trim() })} maxLength={60} className="field mt-1 !h-11" data-testid="item-name" />
           </label>
+          <label className="mt-3 block text-[13px] font-semibold text-silver">Brand or type (optional)
+            <input value={x.brand ?? ''} onChange={(e) => onPatch(x.id, { brand: e.target.value.slice(0, 40) || undefined })} placeholder="The one you like to buy" className="field mt-1 !h-11" data-testid="item-brand" />
+          </label>
           <div className="mt-3 divide-y divide-line rounded-2xl bg-raised px-4">
             {row('Amount', (
               <span className="flex flex-wrap items-center justify-end gap-2"><QtyEdit typed item={x} onChange={(qty) => onPatch(x.id, { qty })} />
@@ -691,6 +720,7 @@ function ItemSheet({ list, id, shop, onClose, onPatch, onRemove }: { list: Groce
             <span>Currency{country.cur !== pricesFor(chosen, home)?.cur ? '. Average shop prices only show in your country’s own money.' : ''}</span>
             <select value={country.cur} onChange={(e) => updateSettings({ currency: e.target.value })} className="field !h-11 !w-32 shrink-0 !px-2 !py-0 text-[13px]" aria-label="Currency" data-testid="shop-currency">{CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</select>
           </label>}
+          {country && <Packs key={`${x.id}${country.cur}`} x={x} cur={country.cur} onPatch={(p) => onPatch(x.id, p)} />}
           {x.price && country && x.price.cur !== country.cur && <p className="mt-1 px-1 text-[13px] text-silver">You saved {money(x.price.amount, x.price.cur)} for this before. It isn’t converted.</p>}
           <label className="mt-4 block text-[13px] font-semibold text-silver">What’s it for?
             <input value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== (x.note ?? '') && onPatch(x.id, { note: note.trim() || undefined })} maxLength={60} placeholder="e.g. Sunday dinner" className="field mt-1 !h-11" data-testid="item-note" />

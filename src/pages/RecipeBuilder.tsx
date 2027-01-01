@@ -173,7 +173,10 @@ export default function RecipeBuilder() {
       setItems((cur) => cur.map((x, k) => (k === swapping ? { ...item, grams: x.grams, unit: 'g', qty: String(Math.round(x.grams)) } : x)));
       toast(`Swapped for ${item.name}`);
       setSwapping(null);
-    } else setItems((cur) => [...cur, item]);
+    } else {
+      if (items.some((x) => x.foodId === f.id)) toast(`${item.name} is already in this recipe. It’s listed twice now.`);
+      setItems((cur) => [...cur, item]);
+    }
     setQ('');
   };
 

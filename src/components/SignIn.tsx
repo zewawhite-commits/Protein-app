@@ -43,6 +43,12 @@ export function QuickSignIn({ onError, disabled }: { onError: (message: string) 
   );
 }
 
+/** No email came: signing in another way needs no code. */
+function NoCode({ onError, disabled }: { onError: (m: string) => void; disabled?: boolean }) {
+  const on = useSignInOptions();
+  return on.google || on.apple ? <div className="mt-2 border-t border-line pt-4" data-testid="no-code"><p className="mb-2.5 text-center text-[14px] font-semibold">No code? Sign in without one</p><QuickSignIn onError={onError} disabled={disabled} /></div> : null;
+}
+
 /**
  * Email accounts use a 6-digit code — no passwords and no links to open in another tab.
  * New people agree to the terms first; whoever is new then goes through the setup questions.
@@ -105,7 +111,8 @@ export function EmailAuth({ start = 'signup', quick = true, onBack, onPreview }:
         <button type="button" disabled={busy || wait > 0} onClick={() => void send()} className="h-10 text-sm font-semibold text-accent disabled:text-dim">
           {wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}
         </button>
-        <p className="text-center text-[13px] text-dim">Can’t find it? Check spam or promotions.</p>
+        <p className="text-center text-[13px] text-dim">Can’t find it? Check spam or promotions. It can take a few minutes.</p>
+        {quick && <NoCode onError={setErr} disabled={busy} />}
         <button type="button" onClick={() => { setStep('email'); setErr(''); setAuthDraft(null); }} className="h-9 text-sm font-semibold text-silver">Wrong email? Change it</button>
         {onPreview && signup && (
           <button type="button" onClick={() => { setPending(addr); onPreview(); }} className="btn-ghost mt-1 w-full">Look around first</button>

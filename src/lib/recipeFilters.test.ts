@@ -19,7 +19,7 @@ describe('recipe filters', () => {
     expect(fitsNutrition({}, [])).toBe(true);
   });
   it('travels to the service and back unchanged', () => {
-    const f = { ...NO_FILTERS, meal: 'dinner', nutrition: ['high_protein', 'low_carb'], kcal: '400', time: '30', diet: 'vegan', without: ['Gluten', 'Soy'], sort: 'protein' };
+    const f = { ...NO_FILTERS, meal: 'dinner', nutrition: ['high_protein', 'low_carb'], kcal: '400', time: '30', level: 'easy', diet: 'vegan', without: ['Gluten', 'Soy'], sort: 'protein' };
     expect(readFilters(filterQuery(f))).toEqual(f);
     expect(filterQuery(NO_FILTERS).toString()).toBe('');
     // The person's own avoid list joins what they picked, once each.
@@ -28,6 +28,12 @@ describe('recipe filters', () => {
   it('ignores anything it does not know', () => {
     const f = readFilters(new URLSearchParams("nutrition=high_protein,x;drop&kcal=1 OR 1&time=9&diet=all&sort=id;--&without=Soy,a'); drop table foods"));
     expect(f).toEqual({ ...NO_FILTERS, nutrition: ['high_protein'], without: ['Soy'] });
+  });
+  it('asks for a difficulty, and shows it on the recipe', async () => {
+    let sql = '', params: unknown[] = [];
+    await listRecipes('', { ...NO_FILTERS, level: 'hard' }, 1, 20, async (t, p) => { sql = t; params = p; return []; });
+    expect(sql).toContain('d.difficulty IS NULL THEN NULL'); expect(params).toContain('hard');
+    expect(readFilters(new URLSearchParams("level=hard'--")).level).toBe('');
   });
   it('still answers older copies of the app', () => {
     expect(readFilters(new URLSearchParams('collection=low_calorie')).kcal).toBe('400');

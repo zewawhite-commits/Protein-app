@@ -182,7 +182,10 @@ revoke all on function public.username_available(text) from public, anon;
 grant execute on function public.username_available(text) to authenticated;
 
 -- Profile photos: public bucket (anyone with the link can view), each user writes only their own folder.
-insert into storage.buckets (id, name, public) values ('avatars', 'avatars', true) on conflict (id) do nothing;
+-- Profile photos: pictures only, 5 MB at most (the app sends a small square JPEG).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('avatars', 'avatars', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+  on conflict (id) do update set file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 drop policy if exists "avatars: upload own" on storage.objects;
 create policy "avatars: upload own" on storage.objects for insert
   with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);

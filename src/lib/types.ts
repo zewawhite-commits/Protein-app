@@ -286,6 +286,8 @@ export interface Settings {
   bodyUnit: BodyUnit;
   adminMode: boolean;
   reminders?: Reminders;
+  /** Wellness routines with a reminder: the time, and the day of the week for a weekly one (0 = Sunday). */
+  routineTimes?: Record<string, { time: string; day?: number; title: string }>;
   /** Add calories burned by logged exercise to the day's calorie budget. */
   addBurned?: boolean;
   /** How much of the exercise calories to add (percent, default 100). */

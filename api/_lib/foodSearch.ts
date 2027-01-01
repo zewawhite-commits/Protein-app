@@ -17,7 +17,7 @@ import { barcodeForms } from '../../src/lib/barcodes.js';
 import { admin } from './accounts.js';
 import { barcodeFoodDb, foodDb, searchFoodDb } from './foodDb.js';
 import { priceHandler } from './shopPrices.js';
-import { dedupe, interleave, offByBarcode, offSearch, usdaByBarcode, usdaKeyCheck, usdaSearch, type ExtFood } from './foodSources.js';
+import { TooBusy, dedupe, interleave, offByBarcode, offSearch, usdaByBarcode, usdaKeyCheck, usdaSearch, type ExtFood } from './foodSources.js';
 
 const DAY = 86400;
 const reply = (d: unknown, status = 200, cache = `public, max-age=3600, s-maxage=${DAY}, stale-while-revalidate=${7 * DAY}`) =>
@@ -36,9 +36,9 @@ async function cached(db: Db | null, key: string): Promise<unknown | null> {
   return data && new Date(data.expires_at as string) > new Date() ? data.results : null;
 }
 
-async function remember(db: Db | null, key: string, results: unknown, foods: ExtFood[]): Promise<void> {
+async function remember(db: Db | null, key: string, results: unknown, foods: ExtFood[], days = 7): Promise<void> {
   if (!db) return;
-  const expires = new Date(Date.now() + 7 * DAY * 1000).toISOString();
+  const expires = new Date(Date.now() + days * DAY * 1000).toISOString();
   await db.from('food_search_cache').upsert({ key, results, expires_at: expires });
   if (foods.length) {
     await db.from('external_foods').upsert(foods.map((f) => ({ id: f.id, source: f.source, name: f.name, brand: f.brand ?? null, barcode: f.barcode ?? null, kind: f.kind, data: f, updated_at: new Date().toISOString() })));
@@ -59,6 +59,8 @@ export function complete(label: ExtFood, ours: ExtFood): ExtFood {
   return { ...label, per100: per100 as ExtFood['per100'], portions: label.portions.length ? label.portions : ours.portions };
 }
 
+/** Days a scanned label is used before its source is asked again. */
+const KEEP_LABEL = 90;
 /** This many of our own matches is a full enough answer. */
 const ENOUGH = 8;
 const SLOW_MS = 2500;
@@ -74,21 +76,26 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
     const key = `barcode3:${barcode}`;
     const hit = await cached(db, key).catch(() => null);
     if (hit) return reply(hit);
-    // Our own copy and the live sources are asked together, so one slow source can't hold up the scan.
+    // Our own copy and the live label are asked together, so one slow source can't hold up the scan.
     const within = (ms: number): typeof fetch => ((u: RequestInfo | URL, i?: RequestInit) => f(u as string, { ...i, signal: AbortSignal.timeout(ms) })) as typeof fetch;
     const down: string[] = [];
     const tried = <T>(name: string, p: Promise<T>) => p.catch((e: unknown) => { down.push(name); console.error(`[barcode] ${name} did not answer:`, String((e as Error)?.message ?? e).slice(0, 80)); return null; });
     const ourDb = () => barcodeFoodDb(barcode, foodDb(f));
-    const live = tried('Open Food Facts', offByBarcode(barcode, within(4500)).catch(async () => { await new Promise((r) => setTimeout(r, 350)); return offByBarcode(barcode, within(5500)); })); // It is often busy for a moment, so it's asked twice.
-    const usda = tried('USDA', usdaByBarcode(barcode, within(6000)));
+    // A label somebody scanned in the last months is kept: no need to ask for it again.
+    const stored = async () => (db ? (((await db.from('external_foods').select('data, updated_at').in('barcode', barcodeForms(barcode)).limit(1)).data ?? [])[0] as { data: ExtFood; updated_at?: string } | undefined) ?? null : null);
+    const kept = await stored().catch(() => null);
+    const fresh = !!kept?.updated_at && Date.now() - Date.parse(kept.updated_at) < KEEP_LABEL * DAY * 1000;
+    // It is often busy for a moment, so it's asked twice, but never again straight after "too many requests".
+    const live = fresh ? Promise.resolve({ food: kept!.data, known: undefined }) : tried('Open Food Facts', offByBarcode(barcode, within(4500)).catch(async (e: unknown) => { if (e instanceof TooBusy) throw e; await new Promise((r) => setTimeout(r, 350)); return offByBarcode(barcode, within(5500)); }));
     const mine = await tried('Nutivili food database', ourDb().catch(ourDb));
+    // USDA is only needed when we don't have the product ourselves.
+    const usda = mine || fresh ? null : tried('USDA', usdaByBarcode(barcode, within(6000)));
     // The live label has more nutrients and the ingredient list, so it wins if it comes soon after ours.
     const off = await (mine ? Promise.race([live, new Promise<null>((r) => setTimeout(() => r(null), 1500))]) : live);
-    const stored = async () => (db ? (((await db.from('external_foods').select('data').in('barcode', barcodeForms(barcode)).limit(1)).data ?? [])[0] as { data: ExtFood } | undefined)?.data ?? null : null);
-    const food = (off?.food && mine ? complete(off.food, mine) : off?.food) ?? mine ?? (await usda) ?? (await stored().catch(() => null));
+    const food = (off?.food && mine ? complete(off.food, mine) : off?.food) ?? mine ?? (await usda) ?? kept?.data ?? null;
     if (food) {
       const body = { food, attribution: ATTRIBUTION };
-      if (off?.food) await remember(db, key, body, [food]).catch(() => undefined);
+      if (off?.food) await remember(db, key, body, fresh ? [] : [food], 30).catch(() => undefined);
       // Without the live label, ask again sooner: it may add the missing nutrients.
       return reply(body, 200, off?.food ? undefined : 'public, s-maxage=3600');
     }

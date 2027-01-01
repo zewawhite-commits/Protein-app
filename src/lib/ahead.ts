@@ -4,7 +4,7 @@
  */
 import type { LogEntry } from './types';
 import { EXTRA_TIMES, MEAL_TIMES } from './nudges';
-import type { PlanItem } from './planReminders';
+import { dueTitle, type PlanItem } from './planReminders';
 
 export interface Alert { at: Date; title: string; body: string; link: string }
 type Times = { enabled?: boolean; breakfast?: string; lunch?: string; dinner?: string; workoutOn?: boolean; workout?: string; weighOn?: boolean; weigh?: string; planOn?: boolean };
@@ -14,13 +14,14 @@ export const MOST = 60;
 const at = (date: string, time: string) => { const [y, m, d] = date.split('-').map(Number), [h, n] = time.split(':').map(Number); return new Date(y, m - 1, d, h, n); };
 
 export function alertsAhead(now: Date, days: string[], r: Times | undefined, rec: { entries: LogEntry[]; plans: PlanItem[]; workedOut: boolean; weighed: boolean }): Alert[] {
-  if (!r) return [];
+  if (!r && !rec.plans.some((p) => p.routine)) return [];
+  r ??= {};
   const out: Alert[] = [], today = days[0];
   for (const date of days) {
-    const planned = r.planOn ? rec.plans.filter((p) => p.date === date && p.time) : [];
+    const planned = rec.plans.filter((p) => p.date === date && p.time && (r!.planOn || p.routine));
     const together = new Map<string, PlanItem[]>();
     for (const p of planned) together.set(p.time!, [...(together.get(p.time!) ?? []), p]);
-    for (const [time, list] of together) out.push({ at: at(date, time), title: list.length === 1 ? `Planned: ${list[0].title}` : `${list.length} things planned now`, body: list.length === 1 ? list[0].detail || 'Open Nutivili to mark it done.' : list.map((p) => p.title).join(', '), link: list[0].link });
+    for (const [time, list] of together) out.push({ at: at(date, time), title: list.length === 1 ? dueTitle(list[0]) : `${list.length} things planned now`, body: list.length === 1 ? list[0].detail || 'Open Nutivili to mark it done.' : list.map((p) => p.title).join(', '), link: list[0].link });
     if (r.enabled) for (const meal of ['breakfast', 'lunch', 'dinner'] as const) {
       // A planned meal already has its own reminder, and a meal that's logged needs none.
       if (planned.some((p) => p.meal === meal) || (date === today && rec.entries.some((e) => e.date === date && e.meal === meal))) continue;

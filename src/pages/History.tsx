@@ -93,6 +93,7 @@ export default function History() {
       <PageHeader title={extra?.label ?? 'Diary'} right={extra
         ? <button onClick={() => go({ view: 'day', back: null })} className="hit flex items-center gap-1.5 text-sm font-semibold text-accent" data-testid="to-diary-day"><ArrowLeft size={16} /> Diary</button>
         : <span className="flex items-center gap-1"><Link to="/recipes" className="hit flex h-11 items-center gap-1.5 px-2 text-sm font-semibold text-accent" data-testid="diary-recipes"><BookOpen size={16} /> Recipes</Link>
+          <button onClick={() => { haptic(); go({ view: 'days', back: null }); }} className="grid h-11 w-11 place-items-center rounded-full" aria-label="Search your diary" data-testid="diary-search"><Search size={20} /></button>
           <button onClick={() => { haptic(); setMore(true); }} className="grid h-11 w-11 place-items-center rounded-full" aria-label="Calendar, all days and photos" data-testid="diary-views"><CalendarDays size={20} /></button></span>} />
       <Sheet open={more} onClose={() => setMore(false)} title="Look back">
         <div className="divide-y divide-line pb-2">{MORE.map((m) => <button key={m.value} onClick={() => { haptic(); setMore(false); go({ view: m.value, back: null }); }} className="flex min-h-14 w-full items-center gap-3 text-left text-[16px] font-semibold" data-testid={`view-${m.value}`}><m.icon size={20} className="text-accent" /> {m.label}</button>)}</div>
@@ -105,6 +106,7 @@ export default function History() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Find a food or meal"
+            aria-label="Find a food or meal you logged"
             className="h-12 w-full rounded-full bg-surface pl-12 pr-4 font-semibold outline-none placeholder:font-medium placeholder:text-dim focus:ring-2 focus:ring-ink/80"
             style={{ boxShadow: 'var(--shadow)' }}
             data-testid="days-search"

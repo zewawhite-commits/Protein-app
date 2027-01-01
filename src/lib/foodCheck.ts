@@ -54,9 +54,12 @@ const MOST: [keyof Food['per100'], number, string][] = [['sodium', 40_000, 'sodi
 function partsFit<T extends Pick<Food, 'per100' | 'checkNote'>>(f: T): T {
   const p = { ...f.per100 }, why: string[] = [];
   const drop = (k: keyof Food['per100'], reason: string) => { (p as Record<string, number | null | undefined>)[k] = null; why.push(reason); };
-  for (const [a, b, an, bn] of PARTS) { const x = p[a], y = p[b]; if (x != null && y != null && x > y * 1.1 + 1.5) drop(a, `more ${an} than ${bn}`); }
+  for (const [a, b, an, bn] of PARTS) { const x = p[a], y = p[b]; // Added sugar is often worked out apart from the label, so a little more than all the sugar means all of it is added.
+    if (a === 'addedSugar' && x != null && y != null && x > y && x <= y * 1.1 + 1.5) { p.addedSugar = y; continue; }
+    if (x != null && y != null && x > y * 1.1 + 1.5) drop(a, `more ${an} than ${bn}`); }
   for (const [k, most, n] of MOST) if ((p[k] ?? 0) > most) drop(k, `more ${n} than any food can have`);
-  return why.length ? { ...f, per100: p, checkNote: f.checkNote ?? `The record lists ${why.join(' and ')}, so we left that out. Please check the pack.` } : f;
+  if (!why.length) return p.addedSugar !== f.per100.addedSugar ? { ...f, per100: p } : f;
+  return { ...f, per100: p, checkNote: f.checkNote ?? `The record lists ${why.join(' and ')}, so we left that out. Please check the pack.` };
 }
 
 /** Possible, but the calories don't fit the protein, carbs and fat (often kJ typed as kcal). Worth checking the pack. */

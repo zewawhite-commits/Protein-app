@@ -201,13 +201,25 @@ export async function offSearch(query: string, page: number, pageSize: number, f
   return { foods: (d.products ?? []).map(offToFood).filter((x): x is ExtFood => !!x), total: d.count ?? 0 };
 }
 
+/**
+ * When the product database says "too many requests", asking again straight away only makes it refuse for longer.
+ * Everyone on this server then waits for the time it gives (half a minute to five minutes) and uses our own records.
+ */
+let offRestsUntil = 0;
+export const offResting = (now = Date.now()) => now < offRestsUntil;
+export const offRest = (retryAfter: string | null, now = Date.now()) => { const s = Number(retryAfter); offRestsUntil = now + 1000 * Math.min(300, Math.max(30, Number.isFinite(s) && s > 0 ? s : 60)); };
+export const offWake = () => { offRestsUntil = 0; };
+export class TooBusy extends Error {}
+
 /** A product by barcode. `known` names a product whose nutrition nobody has added yet. Throws when the source is down. */
 export async function offByBarcode(code: string, f: typeof fetch = fetch): Promise<{ food: ExtFood | null; known?: { name: string } }> {
+  if (offResting()) throw new TooBusy('Open Food Facts is resting after a 429');
   const forms = barcodeForms(code);
   // Their server pads codes itself; the short US code also needs its long form.
   for (const c of new Set([forms.find((x) => x.length === 13) ?? code, code])) {
     const res = await f(`${OFF}/api/v2/product/${encodeURIComponent(c)}.json?fields=${OFF_FIELDS}`, { headers: { 'user-agent': USER_AGENT } });
     if (res.status === 404) continue;
+    if (res.status === 429) { offRest(res.headers.get('retry-after')); throw new TooBusy('Open Food Facts 429'); }
     if (!res.ok) throw new Error(`Open Food Facts ${res.status}`);
     const p = ((await res.json()) as { product?: OffProduct }).product;
     if (!p) continue;

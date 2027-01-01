@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dedupe, interleave, offToFood, preparation, usdaToFood, type ExtFood } from '../_lib/foodSources';
+import { dedupe, interleave, offRest, offResting, offToFood, offWake, preparation, usdaToFood, type ExtFood } from '../_lib/foodSources';
 import { foodsHandler } from '../_lib/foodSearch';
 
 const usdaBranded = {
@@ -101,6 +101,17 @@ describe('GET /api/foods', () => {
     let n = 0;
     const { d } = await scan('028400090865', only((u) => (!u.includes('openfoodfacts') ? new Response('{}') : ++n === 1 ? new Response('busy', { status: 503 }) : new Response(JSON.stringify({ product: offProduct })))));
     expect(n).toBe(2); expect(d.food).toBeTruthy(); expect(d.unavailable).toBeUndefined();
+  });
+  it('never asks again straight after "too many requests", uses our other sources, and waits before the next scan', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    offWake(); let n = 0;
+    const f = only((u) => (u.includes('openfoodfacts') ? (n++, new Response('slow down', { status: 429, headers: { 'retry-after': '40' } })) : new Response(JSON.stringify({ foods: [usdaBranded] }))));
+    expect((await scan('818290012345', f)).d.food).toMatchObject({ source: 'usda-branded' }); expect(n).toBe(1);
+    const miss = await scan('028400090865', f); expect(n).toBe(1); // resting: not asked at all
+    expect(miss.d).toMatchObject({ food: null, unavailable: ['Open Food Facts'] }); expect(miss.cache).toBe('no-store'); // so the phone asks for itself
+    const t = Date.now(); offRest('40', t); expect([offResting(t + 39_000), offResting(t + 41_000)]).toEqual([true, false]);
+    offRest('99999', t); expect(offResting(t + 301_000)).toBe(false); // never longer than five minutes
+    offWake(); log.mockRestore();
   });
   it('keeps a label’s numbers when nobody wrote the product’s name', async () => {
     const { d } = await scan('028400090865', only(() => new Response(JSON.stringify({ product: { ...offProduct, product_name: '', generic_name: '' } }))));

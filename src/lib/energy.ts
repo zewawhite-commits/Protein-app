@@ -7,7 +7,7 @@
  *  - Fibre 14 g per 1,000 kcal (Dietary Guidelines for Americans 2020–2025)
  *  - Carbohydrate: the energy left after protein and fat
  */
-import type { ActivityLevel, FitnessGoal, Profile } from './types';
+import type { ActivityLevel, FitnessGoal, Profile } from './types.js';
 
 const ACTIVITY: Record<ActivityLevel, number> = { sedentary: 1.2, light: 1.375, active: 1.55, athlete: 1.725 };
 
@@ -49,12 +49,15 @@ export function maintenanceKcal(p: Profile): number | null {
   return restingKcal({ bodyWeightKg: p.bodyWeightKg, heightCm: p.heightCm, age: p.age, sex: p.sex }) * ACTIVITY[p.activity ?? 'light'];
 }
 
+/** The lowest daily calories the app works out or plans for anyone: 1,500 for men, 1,200 for everyone else. */
+export const minKcal = (sex?: string): number => (sex === 'male' ? 1500 : 1200);
+
 /** Estimated daily calories, or null when weight, height or age is missing. */
 export function estimateKcal(p: Profile): number | null {
   const tdee = maintenanceKcal(p);
   if (!tdee || !p.bodyWeightKg) return null;
   const goals = p.goals?.length ? p.goals : p.goal ? [p.goal] : [];
-  const floor = p.sex === 'male' ? 1500 : 1200;
+  const floor = minKcal(p.sex);
   let kcal = tdee * (p.pregnant ? 1 : calorieAdjust(goals, noDeficit(p)));
   // With a goal weight and pace, the daily change follows the chosen pace instead.
   if (p.goalWeightKg && p.paceKgPerWeek && !p.pregnant && !(noDeficit(p) && p.goalWeightKg < p.bodyWeightKg) && Math.abs(p.goalWeightKg - p.bodyWeightKg) >= 0.5) {
@@ -141,7 +144,7 @@ export function measuredBurn(
 
 /** Daily target from a measured burn, at the person's chosen pace, never below the safe floor. */
 export function targetFromBurn(p: Profile, burn: number): number {
-  const floor = p.sex === 'male' ? 1500 : 1200;
+  const floor = minKcal(p.sex);
   const goals = p.goals?.length ? p.goals : p.goal ? [p.goal] : [];
   let kcal = burn * (p.pregnant ? 1 : calorieAdjust(goals, noDeficit(p)));
   if (p.goalWeightKg && p.bodyWeightKg && p.paceKgPerWeek && !p.pregnant && !(noDeficit(p) && p.goalWeightKg < p.bodyWeightKg) && Math.abs(p.goalWeightKg - p.bodyWeightKg) >= 0.5) {
@@ -166,7 +169,7 @@ export function targetWarnings(p: Profile, proteinGoal: number, kcal?: number | 
     else if (perKg < 0.8 && !p.pregnant) out.push(`Your protein goal is ${Math.round(perKg * 10) / 10} g per kg — below the 0.8 g/kg adults generally need.`);
   }
   if (kcal) {
-    const floor = p.sex === 'male' ? 1500 : 1200;
+    const floor = minKcal(p.sex);
     if (kcal < floor) out.push(`${Math.round(kcal)} kcal a day is below ${floor} kcal, which makes it hard to get enough nutrients. Consider a slower pace, or check with a professional.`);
     const m = maintenanceKcal(p);
     if (m && kcal > m * 1.35) out.push(`${Math.round(kcal)} kcal is well above your estimated maintenance (~${Math.round(m / 50) * 50} kcal). Fine if you’re bulking on purpose or very active.`);

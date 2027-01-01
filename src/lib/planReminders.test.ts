@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { calendarFile, duePlans, planItems } from './planReminders';
+import { calendarFile, duePlans, dueTitle, planItems, routineItems } from './planReminders';
+import { alertsAhead } from './ahead';
 import { computeNudges } from './nudges';
 import type { LogEntry } from './types';
 import type { ScheduledWorkout } from './schedule';
@@ -25,6 +26,23 @@ describe('planner reminders', () => {
     const base = { date: D, now: at(14, 30), entries: [], totals: { kcal: 0, protein: 0, sodium: 0, fiber: 0 } as never, proteinGoal: 0, targets: null, streak: 0, plans };
     expect(computeNudges({ ...base, times: { enabled: true } }).map((n) => n.title)).toEqual(['Log your breakfast', 'Planned: Run', 'Planned: Lunch', 'Planned today: Stretching']);
     expect(computeNudges({ ...base, times: { planOn: false } }).some((n) => /Planned/.test(n.title))).toBe(false);
+  });
+  it('brings routines at their time, until they are done', () => {
+    const times = { a: { time: '07:30', title: 'Morning face' }, w: { time: '10:00', day: 1, title: 'Hair wash day' }, bad: { time: 'x', title: 'Broken' } };
+    // 4 May 2026 is a Monday.
+    expect(routineItems([D, '2026-05-05'], times, []).map((p) => [p.date, p.title])).toEqual([[D, 'Morning face'], [D, 'Hair wash day'], ['2026-05-05', 'Morning face']]);
+    expect(routineItems([D], times, [{ id: `a:${D}` }, { id: 'w:2026-04-30' }])).toEqual([]);
+    expect(routineItems([D], times, [{ id: 'a:2026-05-03' }, { id: 'w:2026-04-27' }])).toHaveLength(2);
+    expect(routineItems([D], undefined, undefined)).toEqual([]);
+    expect(dueTitle(routineItems([D], times, [])[0])).toBe('Time for: Morning face');
+  });
+  it('sends routines whatever the other switches say', () => {
+    const plans = routineItems([D], { a: { time: '07:30', title: 'Morning face' } }, []), rest = { entries: [], workedOut: false, weighed: false };
+    expect(alertsAhead(at(6), [D], undefined, { ...rest, plans }).map((a) => a.title)).toEqual(['Time for: Morning face']);
+    expect(alertsAhead(at(6), [D], { planOn: false }, { ...rest, plans })).toHaveLength(1);
+    expect(alertsAhead(at(6), [D], undefined, { ...rest, plans: [] })).toEqual([]);
+    const base = { date: D, now: at(8), entries: [], totals: { kcal: 0, protein: 0, sodium: 0, fiber: 0 } as never, proteinGoal: 0, targets: null, streak: 0, plans };
+    for (const planOn of [true, false]) expect(computeNudges({ ...base, times: { planOn } }).filter((n) => /Morning face/.test(n.title))).toHaveLength(1);
   });
   it('makes a calendar file with an alert, local times and safe text', () => {
     const items = planItems([D], rec({ plans: [plan({ time: '23:45', minutes: 30, name: 'Legs, core; abs', note: 'Bring\nwater ' + 'é'.repeat(60) }), plan({ id: 'd', name: 'Rest day', kind: 'recovery' })] }), (m) => m);

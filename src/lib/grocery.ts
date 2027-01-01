@@ -59,9 +59,15 @@ export interface GroceryItem {
   note?: string;
   /** The person changed this item's name or amount: an update from the Week Plan leaves it as they set it. */
   edited?: boolean;
+  /** The brand or kind the person buys, in their own words. */
+  brand?: string;
+  /** Packs the person is comparing, with the prices they typed. */
+  packs?: Pack[];
   /** What the person paid or expects to pay: the amount of money for `qty` of this item, in one currency. */
   price?: { amount: number; qty: number; cur: string; at: number };
 }
+/** One pack size and its price, as the person read it on the shelf. */
+export interface Pack { id: string; name: string; amount: number; qty: number; unit: GroceryUnit; cur: string }
 /** A meal chosen in "Help me plan my shopping", kept so it can go into the Meal Planner later. */
 export interface ListMeal { name: string; food: import('./types.js').Food; servingGrams: number; servings: number; /** Day and meal it was picked for (Help me plan). */ day?: string; meal?: string }
 export type GrocerySource = 'planner' | 'recipes' | 'plan' | 'manual' | 'coach' | 'help' | 'ai';
@@ -88,6 +94,10 @@ export interface GroceryList {
   goal?: string;
   /** Daily, weekly, monthly or custom: shown on the list with its dates (from/to). */
   period?: ListPeriod;
+  /** Comes back by itself: the next day a fresh copy is made. `dom` keeps a monthly list on its own day (the 31st). */
+  repeat?: { every: RepeatEvery; next: string; dom?: number };
+  /** The day this copy was made by a repeat. */
+  made?: string;
   /** When it was marked completed. */
   completedAt?: number;
   /** Week Plan lists: how ingredients are brought in (kept for every update from the plan). */
@@ -246,6 +256,57 @@ export function reuseList(l: GroceryList): GroceryList {
   return newList(l.name, l.source, l.items.map((x) => ({ ...x, id: uid(), bought: false })), { madeFrom: l.madeFrom, meals: l.meals, people: l.people, days: l.days, goal: l.goal, period: l.period });
 }
 
+export type RepeatEvery = 'week' | 'fortnight' | 'month';
+export const REPEAT_LABEL: Record<RepeatEvery, string> = { week: 'Every week', fortnight: 'Every 2 weeks', month: 'Every month' };
+/** The repeat after this one. A monthly list on the 31st comes on the last day of shorter months, then on the 31st again. */
+export function repeatAfter(r: NonNullable<GroceryList['repeat']>): string {
+  if (r.every !== 'month') return addDays(r.next, r.every === 'week' ? 7 : 14);
+  const d = fromKey(r.next), y = d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear(), m = (d.getMonth() + 1) % 12;
+  const day = Math.min(r.dom ?? d.getDate(), new Date(y, m + 1, 0).getDate());
+  return `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+/**
+ * Lists whose repeat day has come: a fresh copy of each, with nothing ticked, and the old one without its repeat.
+ * Days missed while the app was closed make one copy, not several. The copy's id comes from the list and the day, so
+ * two phones that both make it end up with one list.
+ */
+export function dueRepeats(lists: GroceryList[], today: string, pantry: PantryItem[]): { fresh: GroceryList[]; old: GroceryList[] } {
+  const fresh: GroceryList[] = [], old: GroceryList[] = [];
+  for (const l of lists) {
+    if (!l.repeat || l.repeat.next > today || l.status === 'archived') continue;
+    let on = l.repeat.next, next = repeatAfter(l.repeat);
+    while (next <= today) { on = next; next = repeatAfter({ ...l.repeat, next: on }); }
+    const id = `${l.id.split('~')[0]}~${on}`;
+    if (!lists.some((x) => x.id === id)) {
+      // What was at home last time may be used up: only the pantry says what's there now.
+      const items = applyPantry(l.items.map((x) => ({ ...x, id: uid(), bought: false, atHome: false, pantryQty: undefined })), pantry);
+      fresh.push({ ...reuseList(l), id, items, made: today, repeat: { ...l.repeat, next }, ...(l.period && l.period !== 'custom' && { ...periodRange(l.period, on) }) });
+    }
+    old.push({ ...l, repeat: undefined });
+  }
+  return { fresh, old };
+}
+
+/** What a pack costs for 100 g, 100 ml or one piece, so sizes can be compared. Null without a price or a size. */
+export function packCost(p: Pick<Pack, 'amount' | 'qty' | 'unit'>): { each: number; per: string; base: GroceryUnit } | null {
+  const [base, f] = unitBase(p.unit);
+  if (!(p.amount > 0) || !(p.qty > 0)) return null;
+  const big = base === 'g' || base === 'ml';
+  return { each: (p.amount / (p.qty * f)) * (big ? 100 : 1), per: big ? `100 ${base}` : `1 ${unitWord(base, 1)}`, base };
+}
+/** The cheapest pack for its size. Only packs measured the same way are compared; a tie has no winner. */
+export function bestPack(packs: Pack[]): { id: string; saves: number } | null {
+  const all = packs.map((p) => ({ p, c: packCost(p) })).filter((x): x is { p: Pack; c: NonNullable<ReturnType<typeof packCost>> } => !!x.c);
+  if (all.length < 2 || all.some((x) => x.c.base !== all[0].c.base || x.p.cur !== all[0].p.cur)) return null;
+  const [a, b] = all.sort((x, y) => x.c.each - y.c.each);
+  return b.c.each - a.c.each < 0.0005 ? null : { id: a.p.id, saves: Math.round((1 - a.c.each / b.c.each) * 100) };
+}
+/** The item's price taken from a pack, when the item is measured the same way. */
+export function priceFromPack(x: Pick<GroceryItem, 'unit'>, p: Pack): GroceryItem['price'] | null {
+  const [a, af] = unitBase(p.unit), [b, bf] = unitBase(x.unit);
+  return a === b && p.qty > 0 && p.amount > 0 ? { amount: p.amount, qty: (p.qty * af) / bf, cur: p.cur, at: Date.now() } : null;
+}
+
 /** Ingredients for some servings of a measured recipe (amounts scaled from the whole recipe). */
 export function recipeNeeds(name: string, ingredients: { name: string; grams: number }[], servingGrams: number, servings: number, yieldGrams?: number, label = name): GroceryItem[] {
   const whole = yieldGrams || ingredients.reduce((a, i) => a + i.grams, 0) || 1;
@@ -337,7 +398,7 @@ export function newList(name: string, source: GrocerySource, items: GroceryItem[
 
 /** Plain text for sharing (WhatsApp, Notes…). */
 export function listText(l: GroceryList): string {
-  return [`${l.name}`, ...grouped(l.items.filter((x) => !x.atHome)).map((g) => `\n${g.aisle}\n${g.items.map((x) => `${x.bought ? '☑' : '☐'} ${x.name} — ${fmtQty({ qty: toBuy(x), unit: x.unit })}${everyday(x) ? ` (${everyday(x)})` : ''}`).join('\n')}`)].join('\n');
+  return [`${l.name}`, ...grouped(l.items.filter((x) => !x.atHome)).map((g) => `\n${g.aisle}\n${g.items.map((x) => `${x.bought ? '☑' : '☐'} ${x.name}${x.brand ? ` (${x.brand})` : ''} — ${fmtQty({ qty: toBuy(x), unit: x.unit })}${everyday(x) ? ` (${everyday(x)})` : ''}`).join('\n')}`)].join('\n');
 }
 
 /** What the planned (not yet eaten, not skipped) meals need, ingredient by ingredient. */

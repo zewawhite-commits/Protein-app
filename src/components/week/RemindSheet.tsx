@@ -3,7 +3,7 @@ import { CalendarPlus } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { todayKey } from '@/lib/dates';
 import { mealLabel } from '@/lib/meals';
-import { calendarFile, planItems } from '@/lib/planReminders';
+import { calendarFile, planItems, routineItems } from '@/lib/planReminders';
 import { DEFAULT_REMINDERS } from '../Notifications';
 import { Sheet, cx } from '../ui';
 import { haptic, toast } from '../fx';
@@ -11,7 +11,8 @@ import { haptic, toast } from '../fx';
 /** Reminders for the week: while the app is open, or in the phone's own calendar, which works when it's closed too. */
 export function RemindSheet({ open, days, onClose }: { open: boolean; days: string[]; onClose: () => void }) {
   const s = useStore(), reminders = s.settings.reminders ?? DEFAULT_REMINDERS, on = !!reminders.planOn;
-  const items = open ? planItems(days.filter((d) => d >= todayKey()), { entries: s.entries, plans: s.scheduledWorkouts, exercises: s.exercises, workoutLogs: s.workoutLogs }, mealLabel, (m) => reminders[m as 'lunch']) : [];
+  const ahead = days.filter((d) => d >= todayKey());
+  const items = open ? [...planItems(ahead, { entries: s.entries, plans: s.scheduledWorkouts, exercises: s.exercises, workoutLogs: s.workoutLogs }, mealLabel, (m) => reminders[m as 'lunch']), ...routineItems(ahead, s.settings.routineTimes, s.routineDays)] : [];
   const timed = items.filter((i) => i.time), rest = items.length - timed.length;
   const toggle = async () => {
     haptic();

@@ -31,11 +31,11 @@
     "@zxing/browser": "^0.2.1",
     "@zxing/library": "^0.23.0",
     "idb-keyval": "^6.2.1",
-    "jspdf": "^2.5.2",
+    "jspdf": "^4.2.1",
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0",
+    "react-router-dom": "^7.18.8",
     "web-push": "^3.6.7",
     "zustand": "^5.0.1"
   },

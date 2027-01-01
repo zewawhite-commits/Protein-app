@@ -114,6 +114,10 @@ export function useCoachContext(): CoachContext {
       const parts = pri.map((k) => (ALL_KEYS as readonly string[]).includes(k) ? `${NUTRIENTS[k as ExtraKey].label} ${fmtAmount(day[k as ExtraKey], NUTRIENTS[k as ExtraKey].unit)}${day.incomplete[k as ExtraKey] ? ' (some foods have no value)' : ''}` : ['protein', 'carbs', 'fat', 'fiber', 'kcal'].includes(k) ? k : null).filter(Boolean);
       if (parts.length) progress.push(`Nutrients they track most (today so far): ${parts.join(', ')}.`);
     }
+    { // What's planned but not eaten yet, so advice builds on the plan instead of against it.
+      const soon = [0, 1, 2].map((i) => addDays(todayKey(), i)), plan = allEntries.filter((e) => e.planned && !e.skipped && soon.includes(e.date));
+      if (plan.length) progress.push(`Planned, not eaten yet: ${soon.map((d, i) => { const l = plan.filter((e) => e.date === d); return l.length ? `${['today', 'tomorrow', 'the day after'][i]}: ${l.slice(0, 8).map((e) => `${splitName(e.food.name).title} ${Math.round(e.grams)} g (${mealLabel(e.meal).toLowerCase()})`).join(', ')}` : ''; }).filter(Boolean).join('; ')}.`);
+    }
     progress.push(...cycleForCoach(st0().settings.cycle, todayKey()));
     const mean = (a: string, b: string) => { const v = weights.filter((w) => w.date > a && w.date <= b).map((w) => w.kg); return v.length ? v.reduce((s, n) => s + n, 0) / v.length : null; };
     const now = mean(from, todayKey()), prev = mean(addDays(todayKey(), -14), from);

@@ -41,6 +41,7 @@ Write one real, tasty recipe for what the person asks (or, if they ask for nothi
 - Lean towards their goals (e.g. more protein for muscle, lighter for fat loss) without making the dish joyless.
 - "ingredients": everything that goes in, each with "grams" = the weight as added for the WHOLE recipe (oil and spices too), "note" = prep like "diced" or "" , and "searchQueries" = 2–3 food-composition-style queries for the ingredient in the state it's weighed, most specific first (e.g. ["chicken thigh raw", "chicken thigh"]).
 - "steps": clear numbered-style steps without the numbers, 4–10 of them. "minutes": total time. "tip": one short tip.
+- Food safety: when there is raw meat, poultry, fish or egg, say in the steps how to tell it is cooked through (for example chicken 74°C / 165°F in the thickest part), and say how to store leftovers when the recipe makes more than one meal.
 Do NOT state any nutrient values — the app calculates them from its food database.`;
 
 export async function recipeWithClient(client: Anthropic, context: CoachContext, request: string, contextText: (c: CoachContext) => string): Promise<Recipe> {

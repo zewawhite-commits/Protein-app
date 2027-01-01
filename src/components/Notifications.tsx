@@ -15,7 +15,7 @@ import { SwipeAway } from './Swipe';
 import { haptic, toast } from './fx';
 import { useGoalStats } from '@/pages/Today';
 import { waterGoal } from './Water';
-import { duePlans, planItems } from '@/lib/planReminders';
+import { duePlans, planItems, dueTitle, routineItems } from '@/lib/planReminders';
 import { mealLabel } from '@/lib/meals';
 
 const READ_KEY = 'provora-read';
@@ -60,7 +60,8 @@ function useNudges(): Nudge[] {
   const paid = useStore((s) => !!s.premium && s.premium.exp > Date.now());
   const targets = useDayTargets(date, goal);
   const all = useStore((s) => s.entries), scheduled = useStore((s) => s.scheduledWorkouts), moves = useStore((s) => s.exercises), logs = useStore((s) => s.workoutLogs);
-  const plans = useMemo(() => planItems([date], { entries: all, plans: scheduled, exercises: moves, workoutLogs: logs }, mealLabel, (m) => reminders?.[m as 'lunch']), [date, all, scheduled, moves, logs, reminders]);
+  const routineTimes = useStore((s) => s.settings.routineTimes), routineDays = useStore((s) => s.routineDays), lists = useStore((s) => s.groceryLists);
+  const plans = useMemo(() => [...planItems([date], { entries: all, plans: scheduled, exercises: moves, workoutLogs: logs }, mealLabel, (m) => reminders?.[m as 'lunch']), ...routineItems([date], routineTimes, routineDays)], [date, all, scheduled, moves, logs, reminders, routineTimes, routineDays]);
   return useMemo(() => {
     const list = computeNudges({ date, now, entries, totals, proteinGoal: goal, targets, streak, times: reminders, workedOut, weighed, gentle, plans, water: { ml: waterMl, goal: waterGoal(weightKg, waterGoalMl), tracks: tracksWater } });
     // Free Plus time ending: say so a day ahead. Nothing is ever charged when it ends.
@@ -68,8 +69,9 @@ function useNudges(): Nudge[] {
     if (!paid && left > 0 && left < 36 * 3600e3) {
       list.unshift({ id: `trial-end-${new Date(perks!.until).toISOString().slice(0, 10)}`, kind: 'tip', title: 'Your free Plus time ends soon', body: `It ends ${new Date(perks!.until).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. Nothing will be charged; you’ll simply move to Free and keep all your data.` } as Nudge);
     }
+    for (const l of lists) if (l.made === date && l.status === 'active') list.push({ id: `${date}:list:${l.id}`, kind: 'tip', title: `“${l.name}” is ready again`, body: `${l.items.length} item${l.items.length === 1 ? '' : 's'}, nothing ticked yet.`, link: `/grocery?list=${encodeURIComponent(l.id)}` });
     return [...social, ...list];
-  }, [date, now, entries, totals, goal, targets, streak, reminders, workedOut, weighed, gentle, perks, paid, social, waterMl, waterGoalMl, weightKg, tracksWater, plans]);
+  }, [date, now, entries, totals, goal, targets, streak, reminders, workedOut, weighed, gentle, perks, paid, social, waterMl, waterGoalMl, weightKg, tracksWater, plans, lists]);
 }
 
 const ICON = { meal: Utensils, win: PartyPopper, tip: Lightbulb, warn: TriangleAlert } as const;
@@ -318,10 +320,11 @@ export function ReminderSettings() {
 
 /** Runs in the app shell: sends a meal reminder when one is due (once per meal per day). */
 export function useMealReminders() {
-  const reminders = useStore((s) => s.settings.reminders);
+  const reminders = useStore((s) => s.settings.reminders), routines = useStore((s) => s.settings.routineTimes);
   useEffect(() => {
     if (NATIVE) return; // the phone sends them itself, even with the app closed (src/native/after.ts)
-    if (!(reminders?.enabled || reminders?.workoutOn || reminders?.weighOn || reminders?.planOn) || !('Notification' in window)) return;
+    if (!(reminders?.enabled || reminders?.workoutOn || reminders?.weighOn || reminders?.planOn || Object.keys(routines ?? {}).length) || !('Notification' in window)) return;
+    const r = reminders ?? { ...DEFAULT_REMINDERS, enabled: false };
     const check = async () => {
       if (Notification.permission !== 'granted') return;
       const date = todayKey();
@@ -336,16 +339,16 @@ export function useMealReminders() {
         if (reg) await reg.showNotification(title, options);
         else new Notification(title, options);
       };
-      const plans = reminders.planOn ? planItems([date], { entries: st.entries, plans: st.scheduledWorkouts, exercises: st.exercises, workoutLogs: st.workoutLogs }, mealLabel, (m) => reminders[m as 'lunch']) : [];
+      const plans = [...routineItems([date], routines, st.routineDays), ...(r.planOn ? planItems([date], { entries: st.entries, plans: st.scheduledWorkouts, exercises: st.exercises, workoutLogs: st.workoutLogs }, mealLabel, (m) => r[m as 'lunch']) : [])];
       const now = duePlans(plans, date, new Date(), sent);
       if (now.length) {
         // Marked first, so a slow notification is never sent twice. A planned meal counts as that meal's reminder.
         sent = [...sent, ...now.map((p) => p.id), ...now.flatMap((p) => (p.meal ? [p.meal] : []))];
         try { localStorage.setItem(key, JSON.stringify(sent)); } catch { /* ignore */ }
-        await say(now[0].id, now.length === 1 ? `Planned: ${now[0].title}` : `${now.length} things planned now`, now.length === 1 ? now[0].detail || 'Open Nutivili to mark it done.' : now.map((p) => p.title).join(', '), now[0].link);
+        await say(now[0].id, now.length === 1 ? dueTitle(now[0]) : `${now.length} things planned now`, now.length === 1 ? now[0].detail || 'Open Nutivili to mark it done.' : now.map((p) => p.title).join(', '), now[0].link);
       }
-      const meal = reminders.enabled ? dueReminder(new Date(), entries, reminders, sent) : null;
-      const extra = meal ? null : dueExtra(new Date(), reminders, { workedOut: st.exercises.some((e) => e.date === date), weighed: st.weights.some((w) => w.date === date) }, sent);
+      const meal = r.enabled ? dueReminder(new Date(), entries, r, sent) : null;
+      const extra = meal ? null : dueExtra(new Date(), r, { workedOut: st.exercises.some((e) => e.date === date), weighed: st.weights.some((w) => w.date === date) }, sent);
       const what = meal ?? extra;
       if (!what) return;
       try { localStorage.setItem(key, JSON.stringify([...sent, what])); } catch { /* ignore */ }
@@ -356,5 +359,5 @@ export function useMealReminders() {
     void check();
     const t = setInterval(check, 60_000);
     return () => clearInterval(t);
-  }, [reminders]);
+  }, [reminders, routines]);
 }

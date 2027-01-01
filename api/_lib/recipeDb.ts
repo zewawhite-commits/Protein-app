@@ -8,7 +8,7 @@
 import { foodDb, searchKey, type Query } from './foodDb.js';
 import { allergenPattern } from '../../src/lib/allergens.js';
 import { DIET_WORDS } from '../../src/lib/goals.js';
-import { KCAL, LIMITS, NO_FILTERS, SORTS, TIME, type RecipeFilters } from '../../src/lib/recipeFilters.js';
+import { KCAL, LIMITS, NO_FILTERS, SORTS, LEVELS, TIME, type RecipeFilters } from '../../src/lib/recipeFilters.js';
 
 export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack', 'starter', 'dessert', 'drink'] as const;
 /** One serving's value of a per-100 g column. */
@@ -19,6 +19,8 @@ const NUTRITION_SQL: Record<string, string> = {
   high_protein: `${serving('f.protein_100g')} >= ${LIMITS.protein}`, low_carb: `${serving('f.carbs_100g')} <= ${LIMITS.carbs}`, low_fat: `${serving('f.fat_100g')} <= ${LIMITS.fat}`,
   high_iron: `${serving("(d.nutrients->>'iron')::numeric")} >= ${LIMITS.iron}`, high_fibre: `${FIBRE} >= ${LIMITS.fibre}`,
 };
+/** Our own recipes are marked 1 to 3; the collected ones 1 to 5, where 1 and 2 are both easy. One with no mark is in no group. */
+const LEVEL_SQL = "(CASE WHEN d.difficulty IS NULL THEN NULL WHEN f.source = 'recipe:wikibooks' THEN (CASE WHEN d.difficulty <= 2 THEN 'easy' WHEN d.difficulty = 3 THEN 'medium' ELSE 'hard' END) WHEN d.difficulty <= 1 THEN 'easy' WHEN d.difficulty = 2 THEN 'medium' ELSE 'hard' END)";
 /** Some collected recipes don't say how many they serve, so a whole cake is down as one serving. Those never count as "high protein" and sort last. */
 export const WHOLE_G = 700;
 const BELIEVABLE = `(f.serving_size_g <= CASE WHEN COALESCE(d.servings, 1) = 1 THEN ${WHOLE_G} ELSE 1000 END AND ${serving('f.kcal_100g')} <= 1500)`;
@@ -32,7 +34,7 @@ const pg = (source: string) => source.replace(/\\b/g, '\\y');
 export function readFilters(p: URLSearchParams): RecipeFilters {
   const list = (k: string) => (p.get(k) ?? '').split(',').map((x) => x.trim()).filter(Boolean), known = (o: [string, string][], v: string | null) => (v && o.some(([k]) => k === v) ? v : '');
   const f: RecipeFilters = {
-    meal: p.get('meal') ?? '', nutrition: list('nutrition').filter((n) => n in NUTRITION_SQL), kcal: known(KCAL, p.get('kcal')), time: known(TIME, p.get('time')),
+    meal: p.get('meal') ?? '', nutrition: list('nutrition').filter((n) => n in NUTRITION_SQL), kcal: known(KCAL, p.get('kcal')), time: known(TIME, p.get('time')), level: known(LEVELS, p.get('level')),
     diet: ['vegetarian', 'vegan', 'pescatarian', 'lacto-vegetarian', 'ovo-vegetarian'].includes(p.get('diet') ?? '') ? p.get('diet')! : '',
     without: [...new Set(list('without'))].filter((w) => w.length > 1 && w.length <= 30 && /^[\p{L}\p{N} '’-]+$/u.test(w)).slice(0, 20), sort: known(SORTS, p.get('sort')),
   };
@@ -50,6 +52,7 @@ function filterSql(f: RecipeFilters, params: unknown[]): { quick: string[]; deep
   if (f.nutrition.length) quick.push(BELIEVABLE);
   if (f.kcal) quick.push(`${serving('f.kcal_100g')} < ${Number(f.kcal)}`);
   if (f.time) quick.push(`d.prep_minutes <= ${Number(f.time)}`);
+  if (f.level) quick.push(`${LEVEL_SQL} = ${add(f.level)}`);
   if (f.diet) {
     // As in fitsDiet: "Vegan tigelle" is judged by what's in it, not by the dish it's named after.
     // Meat and fish are also looked for in the matched food ("flank" is "Beef, flank, steak").
@@ -73,7 +76,7 @@ export interface RecipeCard {
   id: string; name: string; meal: string; minutes: number | null; servings: number | null;
   kcal: number | null; protein: number | null; carbs?: number | null; fiber?: number | null; /** The fibre is at least this much: an ingredient has no value for it. */ fiberMin?: boolean;
   /** The recipe doesn't say how many it serves, so the numbers are for all of it. */ whole?: boolean;
-  image: string | null; plus: boolean; source: string;
+  /** easy, medium or hard; missing when nobody rated it. */ level?: string | null; image: string | null; plus: boolean; source: string;
 }
 /** One ingredient: its weight and, when it was matched to a USDA food, that food's values per 100 g. */
 export interface Ingredient { text: string; grams: number | null; food?: string; per100?: Macros & Partial<Record<(typeof EXTRA)[number], number | null>> }
@@ -96,7 +99,7 @@ const num = (v: string | null | undefined) => (v == null || v === '' || !Number.
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
 const CARD = `f.name, f.meal_type::text AS meal, f.source, f.source_id, f.kcal_100g, f.protein_100g, f.serving_size_g, f.image_url, f.is_plus,
-  d.prep_minutes, d.servings, f.carbs_100g, f.fiber_100g`;
+  d.prep_minutes, d.servings, f.carbs_100g, f.fiber_100g, ${LEVEL_SQL} AS level`;
 
 export function toCard(r: Record<string, string | null>): RecipeCard | null {
   const src = (r.source ?? '').replace(/^recipe:/, '');
@@ -110,7 +113,7 @@ export function toCard(r: Record<string, string | null>): RecipeCard | null {
   return {
     ...(whole && { whole: true }), id: `${src}:${r.source_id}`, name: r.name, meal: r.meal ?? 'any', minutes: num(r.prep_minutes), servings: whole ? null : servings,
     kcal: kcal == null ? null : Math.round(kcal), protein: protein == null ? null : r1(protein), carbs: one(per(r.carbs_100g ?? null)), fiber: one(per(r.fiber_100g ?? null) ?? num(r.fibre_min)),
-    ...(r.fiber_100g == null && num(r.fibre_min) != null && { fiberMin: true }), image: r.image_url || null,
+    ...(r.level && { level: r.level }), ...(r.fiber_100g == null && num(r.fibre_min) != null && { fiberMin: true }), image: r.image_url || null,
     plus: r.is_plus === 't' || r.is_plus === 'true', source: src,
   };
 }

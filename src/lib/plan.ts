@@ -8,10 +8,11 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { CHAT_MODEL } from './coach.js';
 import { AI_TASTE } from './tastes.js';
 import type { CoachContext } from './coach.js';
+import { minKcal } from './energy.js';
 
 export interface PlanItem { name: string; localName: string; searchQueries: string[]; grams: number }
 export interface PlanMeal { meal: 'breakfast' | 'lunch' | 'dinner' | 'snack'; title: string; items: PlanItem[] }
-export interface DayPlan { title: string; meals: PlanMeal[]; tips: string[] }
+export interface DayPlan { title: string; meals: PlanMeal[]; tips: string[]; /** Portions were made bigger so the day reaches this many calories. */ raised?: number }
 
 const ITEM = {
   type: 'object',
@@ -54,11 +55,37 @@ Make a realistic, enjoyable day (breakfast, lunch, dinner and 1–2 snacks) for 
 - Aim for their calorie and protein targets and their goals; spread protein across meals.
 - Mix cuisines: foods available in their country plus the cuisines they enjoy. Vary it; don't default to one region unless asked.
 - Respect their diet strictly and never include anything they avoid or are allergic to (check ingredients of dishes).
-- Use everyday, affordable foods and simple dishes; nothing extreme. Never plan below about 1,200 kcal. Pregnancy: avoid raw/undercooked fish, meat or eggs, unpasteurised dairy and high-mercury fish.
+- Use everyday, affordable foods and simple dishes; nothing extreme. Never plan below this person's calorie minimum (given below), even when they ask for less: plan to the minimum and say so kindly in a tip. Pregnancy: avoid raw/undercooked fish, meat or eggs, unpasteurised dairy and high-mercury fish.
 
 For each item: "name" (English), "localName" (or ""), "searchQueries" (2–3 food-composition-style queries naming the main ingredient and its form, most specific first, e.g. ["spaghetti bolognese", "spaghetti with meat sauce", "pasta cooked"]), and "grams" = the edible weight as eaten for a sensible portion.
 Do NOT state any nutrient values — the app calculates them from its database.
 "title": a short, friendly name for the day. "tips": 2–3 short practical tips (no numbers about nutrients).`;
+
+/**
+ * The fewest calories a planned day may have for this person. In pregnancy and under 18 no deficit is planned,
+ * so their own daily target is the minimum.
+ */
+export function planFloor(c: { sex?: string; pregnant?: boolean; age?: number; targets?: { kcal?: number } }): number {
+  const base = minKcal(c.sex), whole = c.pregnant || (!!c.age && c.age < 18);
+  return whole && c.targets?.kcal ? Math.max(base, Math.round(c.targets.kcal * 0.95)) : base;
+}
+
+/** The most a plan's portions are made bigger. Further off than this, something else is wrong with the plan. */
+const MOST = 1.6;
+/**
+ * The AI gives foods and weights, never calories, so the finished day is added up from our own food records
+ * (`kcalOf`, per 100 g). A day below the minimum gets bigger portions. Foods we couldn't match make the sum
+ * unsure, so such a day is left alone and the screen says so.
+ */
+export function raisePlan(plan: DayPlan, floor: number, kcalOf: (item: PlanItem) => number | null | undefined): DayPlan {
+  if (plan.raised) return plan;
+  let total = 0;
+  for (const m of plan.meals) for (const i of m.items) { const k = kcalOf(i); if (k == null) return plan; total += (k * i.grams) / 100; }
+  if (total <= 0 || total >= floor) return plan;
+  const by = floor / total;
+  if (by > MOST) return plan;
+  return { ...plan, raised: floor, meals: plan.meals.map((m) => ({ ...m, items: m.items.map((i) => ({ ...i, grams: Math.ceil(i.grams * by) })) })) };
+}
 
 export async function planWithClient(client: Anthropic, context: CoachContext, request: string, contextText: (c: CoachContext) => string): Promise<DayPlan> {
   const response = await client.beta.messages.create({
@@ -69,7 +96,7 @@ export async function planWithClient(client: Anthropic, context: CoachContext, r
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA as unknown as Record<string, unknown> } },
     system: [
       { type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } },
-      { type: 'text', text: contextText(context) },
+      { type: 'text', text: `${contextText(context)}\nCalorie minimum for a planned day: ${planFloor(context)} kcal.` },
     ],
     messages: [{ role: 'user', content: request || 'Plan my day.' }],
   });

@@ -11,6 +11,7 @@ import { getAuthDraft, pendingEmail } from './lib/gate';
 import { Confetti, Toaster } from './components/fx';
 import { UpdateBanner } from './components/UpdateBanner';
 import { useMealReminders } from './components/Notifications';
+import { useRepeatLists } from './lib/repeatLists';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useStore } from './store/useStore';
 import { useThemeSync } from './lib/hooks';
@@ -86,6 +87,7 @@ export default function App() {
   const session = useCloudSync();
   usePerksSync();
   useMealReminders();
+  useRepeatLists();
   useActivitySync();
   useAdaptiveTarget();
   const profile = useStore((s) => s.profile);

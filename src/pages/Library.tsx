@@ -1,3 +1,4 @@
+import { NATIVE } from '@/lib/web';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Bookmark, CalendarCheck, Check, ChevronRight, ExternalLink, History, LayoutGrid, Loader2, PencilLine, Search, Share2, ShieldAlert, SlidersHorizontal, Stethoscope, X, type LucideIcon } from 'lucide-react';
@@ -279,7 +280,36 @@ function Steps({ g, steps }: { g: GuideInfo; steps: [string, string][] }) {
       </ol>
       <button onClick={all} aria-pressed={whole} className={cx('mt-3 w-full', whole ? 'btn-ghost' : 'btn-primary')} data-testid="routine-done">{whole ? (g.when === 'weekly' ? 'Done this week. Undo' : 'Done today. Undo') : 'Mark as done'}</button>
       <div className="mt-3.5 flex items-center justify-between text-[14px] text-silver"><span>Last 7 days</span><Week id={g.id} /></div>
+      <RemindMe g={g} />
     </section>
+  );
+}
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const USUAL = { morning: '07:30', evening: '21:00', weekly: '10:00', any: '12:00' } as const;
+/** A reminder for this routine, at the person's own time. A weekly one has a day too. */
+function RemindMe({ g }: { g: GuideInfo }) {
+  const times = useStore((s) => s.settings.routineTimes), update = useStore((s) => s.updateSettings), mine = times?.[g.id];
+  const put = (v?: { time: string; day?: number }) => { const next = { ...times }; if (v) next[g.id] = { ...v, title: g.title }; else delete next[g.id]; update({ routineTimes: next }); };
+  const flip = async () => {
+    haptic();
+    if (mine) return put();
+    put({ time: USUAL[g.when ?? 'any'], ...(g.when === 'weekly' && { day: 0 }) });
+    const st = useStore.getState(); if (!(st.savedGuides ?? []).some((x) => x.id === g.id)) st.toggleSavedGuide(g.id);
+    const ok = 'Notification' in window && (Notification.permission === 'granted' || (await Notification.requestPermission().catch(() => 'denied')) === 'granted');
+    toast(ok || NATIVE ? 'Reminder on' : 'You’ll see it in the bell. This phone isn’t allowing notifications.');
+  };
+  return (
+    <div className="mt-5 border-t border-line pt-4" data-testid="routine-remind">
+      <div className="flex items-center gap-3">
+        <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">Remind me</span><span className="block text-[14px] text-silver">{NATIVE ? 'Even when the app is closed.' : 'In the bell, and on your phone while Nutivili is open.'}</span></span>
+        <button onClick={() => void flip()} role="switch" aria-checked={!!mine} aria-label={`Remind me about ${g.title}`} className={cx('relative h-8 w-14 shrink-0 rounded-full transition', mine ? 'bg-accent' : 'bg-line')}><span className={cx('absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all', mine ? 'left-7' : 'left-1')} /></button>
+      </div>
+      {mine && <div className="mt-3 flex gap-2">
+        {mine.day != null && <select value={mine.day} onChange={(e) => put({ ...mine, day: Number(e.target.value) })} className="field !h-11 min-w-0 flex-1 !py-0" aria-label="Day" data-testid="routine-day">{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select>}
+        <input type="time" value={mine.time} onChange={(e) => e.target.value && put({ ...mine, time: e.target.value })} className="field !h-11 min-w-0 flex-1 !py-0" aria-label="Time" data-testid="routine-time" />
+      </div>}
+    </div>
   );
 }
 

@@ -349,7 +349,7 @@ export default function Onboarding() {
           </Question>
         )}
         {at === 'country' && (
-          <Question title="Where do you live?" sub="For foods and shop brands near you.">
+          <Question title="Where do you live?" sub="For foods and portions you’ll know.">
             <select id="ob-country" aria-label="Where do you live?" className="field !h-[60px] !rounded-full !px-6 text-[17px]" value={country} onChange={(e) => setCountry(e.target.value)}>
               <option value="">Choose a country</option>
               {COUNTRIES.map((c) => <option key={c}>{c}</option>)}

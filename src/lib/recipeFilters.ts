@@ -6,14 +6,16 @@ export const LIMITS = { protein: 25, fibre: 8, carbs: 20, fat: 10, iron: 4.5 } a
 export const NUTRITION: [string, string][] = [['high_protein', 'High protein'], ['high_fibre', 'High fibre'], ['low_carb', 'Low carb'], ['low_fat', 'Low fat'], ['high_iron', 'High iron']];
 export const KCAL: [string, string][] = [['300', 'Under 300 kcal'], ['400', 'Under 400 kcal'], ['600', 'Under 600 kcal']];
 export const TIME: [string, string][] = [['15', '15 min or less'], ['30', '30 min or less'], ['45', '45 min or less']];
+/** How hard a recipe is: simple steps, a few things at once, or real technique. */
+export const LEVELS: [string, string][] = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
 export const DIETS: [string, string][] = [['vegetarian', 'Vegetarian'], ['vegan', 'Vegan'], ['pescatarian', 'Pescatarian']];
 /** Shown as "No dairy": judged from the ingredients listed, never a promise that something is allergy-safe. */
 export const WITHOUT: [string, string][] = [['Dairy', 'No dairy'], ['Gluten', 'No gluten'], ['Tree nuts', 'No tree nuts'], ['Peanuts', 'No peanuts'], ['Eggs', 'No eggs'], ['Soy', 'No soy'], ['Pork', 'No pork']];
 export const SORTS: [string, string][] = [['', 'Recommended'], ['protein', 'Most protein'], ['kcal', 'Fewest calories'], ['time', 'Quickest']];
 export const LIMITS_NOTE = `For one serving: high protein is ${LIMITS.protein} g or more, high fibre ${LIMITS.fibre} g or more, low carb ${LIMITS.carbs} g or less, low fat ${LIMITS.fat} g or less, high iron ${LIMITS.iron} mg or more.`;
 
-export interface RecipeFilters { meal: string; nutrition: string[]; kcal: string; time: string; diet: string; without: string[]; sort: string }
-export const NO_FILTERS: RecipeFilters = { meal: '', nutrition: [], kcal: '', time: '', diet: '', without: [], sort: '' };
+export interface RecipeFilters { meal: string; nutrition: string[]; kcal: string; time: string; level: string; diet: string; without: string[]; sort: string }
+export const NO_FILTERS: RecipeFilters = { meal: '', nutrition: [], kcal: '', time: '', level: '', diet: '', without: [], sort: '' };
 
 export interface Serving { kcal?: number | null; protein?: number | null; carbs?: number | null; fat?: number | null; fiber?: number | null; iron?: number | null }
 /** Whether one serving fits. A number we don't have never counts as low or high. */
@@ -32,6 +34,6 @@ export const dietFilter = (diet?: string): string => (!diet || diet === 'all' ||
 /** Filters as a web address query, leaving out what isn't set. `avoid` is the person's own avoid list. */
 export function filterQuery(f: RecipeFilters, avoid: string[] = []): URLSearchParams {
   const p = new URLSearchParams(), without = [...new Set([...f.without, ...avoid])].sort();
-  for (const [k, v] of Object.entries({ meal: f.meal, nutrition: [...f.nutrition].sort().join(','), kcal: f.kcal, time: f.time, diet: f.diet, without: without.join(','), sort: f.sort })) if (v) p.set(k, v);
+  for (const [k, v] of Object.entries({ meal: f.meal, nutrition: [...f.nutrition].sort().join(','), kcal: f.kcal, time: f.time, level: f.level, diet: f.diet, without: without.join(','), sort: f.sort })) if (v) p.set(k, v);
   return p;
 }

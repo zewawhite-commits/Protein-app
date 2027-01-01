@@ -48,3 +48,7 @@ it('asks to check a label whose calories are for the cooked food', () => {
   expect(doubtful(f(357, 12.84, 67.14, 4.28))).toBe(false);
   expect(doubtful(f(486, 16.5, 7.7, 30.7, 34.4))).toBe(false); // chia: fibre listed apart
 });
+it('reads added sugar a little above all the sugar as all of it', () => {
+  const f = (addedSugar: number) => mended({ per100: { kcal: 42, protein: 0, carbs: 10.6, fat: 0, sugar: 10.6, addedSugar } as Food['per100'] }).per100.addedSugar;
+  expect(f(10.9)).toBe(10.6); expect(f(9)).toBe(9); expect(f(80)).toBeNull();
+});
