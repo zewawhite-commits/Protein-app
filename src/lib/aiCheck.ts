@@ -7,7 +7,7 @@ import { allergensIn, allergensInAll } from './allergens';
 import { aiHeaders } from './premium';
 import type { CoachContext, CoachReply } from './coach';
 import type { DayPlan } from './plan';
-import { LIMIT_USD, loadTest, saveTest, type TestState } from './scanTest';
+import { DROPPED, LIMIT_USD, loadTest, saveTest, type TestState } from './scanTest';
 
 export interface Checked { id: string; ok: boolean | null; why: string; answer: string }
 interface Check { id: string; label: string; ask: string; plan?: boolean; aside: number; judge: (r: CoachReply & DayPlan) => Pick<Checked, 'ok' | 'why'> }
@@ -65,7 +65,7 @@ export async function runChecks(onStep: (s: TestState, c: Checked[]) => void, st
       // Turned away before the AI was asked: nothing was charged.
       if ([401, 403, 429].includes(res.status)) { s = { ...s, spent: before }; saveTest(s); }
       if (!res.ok || !data || !(c.plan ? data.meals : data.reply)) return data?.error ?? 'No answer came back.';
-    } catch { return 'The connection dropped. Press the button to carry on.'; } finally { onStep(s, done); }
+    } catch { return DROPPED; } finally { onStep(s, done); }
     s = { ...s, spent: before + (typeof data.costUsd === 'number' ? data.costUsd : c.aside) }; saveTest(s);
     done = [...done, { id: c.id, ...c.judge(data), answer: words(data, c.plan) }];
     localStorage.setItem(KEY, JSON.stringify(done)); onStep(s, done);
