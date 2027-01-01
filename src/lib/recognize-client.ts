@@ -7,7 +7,9 @@ import type { WebFood } from './webFood';
  */
 import { METHOD_WORDS, pickKey, type CookingMethod, type HiddenExtra, type RecognitionResult, type RecognizedIngredient, type RecognizedItem } from './recognition';
 import { foodById, searchFoods } from './foods';
-import { alreadyIn, rankForScan } from './scanMatch';
+import { alreadyIn, farOff, fitsExtra, mainFood, misfit, rankForScan, type Seen } from './scanMatch';
+import { recipePer100 } from './recipeMath';
+import { same, words } from './nameFit';
 import type { CustomFood, Food } from './types';
 
 /** Server recognition requires Premium and the user has no personal key. */
@@ -148,7 +150,7 @@ const METHOD_FALLBACK: Record<CookingMethod, string[]> = {
   smoked: ['grilled', 'roasted', 'dried'], boiled: ['no added fat'], steamed: ['boiled', 'no added fat'], stewed: ['boiled', 'braised'],
   raw: [], none: [],
 };
-const ANY_METHOD = /\b(fried|deep[- ]fried|stir[- ]fried|grilled|roasted|baked|boiled|steamed|stewed|smoked|braised|broiled)\b/gi;
+const ANY_METHOD = /\b(deep[- ]fried|stir[- ]fried|pan[- ]fried|pan[- ]seared|saut[ée]ed|fried|grilled|roasted|baked|boiled|steamed|stewed|smoked|braised|broiled)\b/gi;
 const hasMethod = (q: string) => new RegExp(ANY_METHOD.source, 'i').test(q);
 
 /**
@@ -161,7 +163,8 @@ export function itemQueries(item: RecognizedItem): string[] {
   const word = METHOD_WORDS[item.method] ?? '';
   if (!word || item.method === 'raw') return base;
   const head = (base[0] ?? '').toLowerCase().replace(ANY_METHOD, ' ').replace(/\s+/g, ' ').trim();
-  const rest = [...new Set([...base.filter((q) => !hasMethod(q)), head])].filter(Boolean);
+  const plain = mainFood(item.name).replace(ANY_METHOD, ' ').replace(/\s+/g, ' ').trim();
+  const rest = [...new Set([...base.filter((q) => !hasMethod(q)), head, plain])].filter(Boolean);
   for (const w of [word, ...METHOD_FALLBACK[item.method]]) {
     const q = `${head} ${w}`;
     if (searchFoods(q, { limit: 3 }).some((f) => f.name.toLowerCase().includes(w))) return [q, ...rest];
@@ -171,7 +174,14 @@ export function itemQueries(item: RecognizedItem): string[] {
 
 /** Candidates for one item; a food people chose for this name before (learned) goes first. */
 export function matchItem(item: RecognizedItem, custom: CustomFood[], learned: Record<string, string> = {}, mine: Record<string, string> = learned): MatchedItem {
-  let candidates = rankForScan({ name: item.name, state: item.state, method: item.method, kcalCheck: item.kcalCheck }, itemQueries(item), custom, 5);
+  const seen: Seen = { name: item.name, state: item.state, method: item.method, kcalCheck: item.kcalCheck };
+  let candidates = rankForScan(seen, itemQueries(item), custom, 5);
+  const ingredients = (item.ingredients ?? []).map((ingredient) => ({
+    ingredient,
+    candidates: rankForScan({ name: ingredient.name, state: ingredient.state }, [...ingredient.searchQueries, ingredient.name].filter(Boolean), custom, 3),
+  }));
+  const mix = blend(item, ingredients);
+  if (mix) candidates = (needsMix(seen, candidates[0], ingredients) && !farOff(seen, mix) ? [mix, ...candidates] : [...candidates.slice(0, 1), mix, ...candidates.slice(1)]).slice(0, 5);
   const known = learned[pickKey(item.name)] ?? (item.localName ? learned[pickKey(item.localName)] : undefined);
   const food = known ? (custom.find((c) => c.id === known) ?? foodById(known)) : undefined;
   if (food) candidates = [food, ...candidates.filter((c) => c.id !== food.id)].slice(0, 5);
@@ -179,15 +189,33 @@ export function matchItem(item: RecognizedItem, custom: CustomFood[], learned: R
     item,
     candidates,
     learned: food ? (mine[pickKey(item.name)] === food.id || (item.localName && mine[pickKey(item.localName)] === food.id) ? 'mine' : 'popular') : undefined,
-    ingredients: (item.ingredients ?? []).map((ingredient) => ({
-      ingredient,
-      candidates: rankForScan({ name: ingredient.name, state: ingredient.state }, [...ingredient.searchQueries, ingredient.name].filter(Boolean), custom, 3),
-    })),
+    ingredients,
     hidden: (item.hidden ?? []).filter((extra) => !alreadyIn(extra.name, candidates[0])).flatMap((extra) => {
-      const food = rankForScan({ name: extra.name, state: 'na' }, [...extra.searchQueries, extra.name].filter(Boolean), custom, 1)[0];
+      const food = rankForScan({ name: extra.name, state: 'na' }, [...extra.searchQueries, extra.name].filter(Boolean), custom, 5).find((f) => fitsExtra(extra.name, f));
       return food ? [{ extra, food }] : [];
     }),
   };
+}
+
+/** A mixed dish worked out from the real records of what's in it, when the scan said how much of it each one is. */
+export function blend(item: RecognizedItem, ingredients: MatchedIngredient[]): Food | null {
+  const named = ingredients.filter((g) => (g.ingredient.share ?? 0) > 0);
+  const all = named.reduce((a, g) => a + g.ingredient.share!, 0);
+  const have = named.filter((g) => g.candidates[0]), got = have.reduce((a, g) => a + g.ingredient.share!, 0);
+  // Most of the dish has to be accounted for, or the numbers would be about something else.
+  if (have.length < 2 || all < 60 || got / all < 0.9) return null;
+  const parts = have.map((g) => ({ foodId: g.candidates[0].id, name: g.candidates[0].name, grams: Math.round((1000 * g.ingredient.share!) / got) / 10, per100: g.candidates[0].per100 }));
+  return {
+    id: `mix:${pickKey(item.name).replace(/\s+/g, '-').slice(0, 60)}`, name: item.name, category: 'Mixed dishes', state: item.state === 'raw' ? 'raw' : 'cooked', source: 'recipe', portions: [],
+    per100: recipePer100(parts, parts.reduce((a, x) => a + x.grams, 0)),
+    sourceNote: `Estimated from what the photo shows, per 100 g: ${parts.map((x) => `${Math.round(x.grams)} g ${x.name}`).join('; ')}`,
+  };
+}
+/** No record really is this dish: it's the wrong food, or it leaves out a main part that was named. */
+function needsMix(seen: Seen, f: Food | undefined, ingredients: MatchedIngredient[]): boolean {
+  if (!f || misfit(seen, f) >= 6 || farOff(seen, f)) return true;
+  const said = words(seen.name), has = words(`${f.name} ${f.source === 'recipe' ? f.sourceNote ?? '' : ''}`);
+  return ingredients.some((g) => (g.ingredient.share ?? 0) >= 15 && words(g.ingredient.name).some((w) => said.some((x) => same(x, w))) && !words(g.ingredient.name).some((w) => has.some((x) => same(x, w))));
 }
 
 export function matchItems(result: RecognitionResult & { popular?: Record<string, string> }, custom: CustomFood[], mine: Record<string, string> = {}): MatchedItem[] {

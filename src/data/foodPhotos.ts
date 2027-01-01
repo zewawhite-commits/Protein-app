@@ -91,6 +91,8 @@ const DISH_RULES: [RegExp, string][] = [
   // Common foods that need their own photo (a whole roast chicken is wrong for "chicken breast").
   [/\bchicken\b.*\bbreast|\bbreast\b.*\bchicken/, 'chicken_breast'], [/\bchicken\b.*\bwings?\b|\bwings?\b.*\bchicken|^wings?\b/, 'chicken_wings'],
   [/\bchicken\b.*\bthighs?\b/, 'chicken_thigh_raw'], [/\bchicken\b.*\bdrumsticks?\b/, 'chicken_drumstick'], [/peanut butter|groundnut (paste|butter)/, 'peanut_butter'], [/cottage cheese/, 'cottage_cheese'],
+  [/\bgranny smith\b|^apples?\b.*\bgreen\b/, 'green_apple'], [/^sweet ?potato(es)?\b.*\braw\b/, 'sweet_potato_raw'], [/^(french )?vanilla ice ?cream|^ice ?creams?\b.*\bvanilla/, 'ice_cream_vanilla'],
+  [/^(southern |crispy )?fried chicken$/, 'fried_chicken'], [/^garlic bread/, 'garlic_bread'], [/^garlic( butter)? naan|^naan, garlic/, 'garlic_naan'],
   [/\balmonds?\b(?! (butter|oil|paste|milk|flour|meal|extract))/, 'almonds'], [/\bsalmon\b/, 'salmon'], [/\btuna\b/, 'tuna'], [/scrambled egg/, 'scrambled_eggs'], [/\begg\b.*\bfried|fried egg/, 'fried_egg'],
   [/\bjollof(?! (spaghetti|macaroni|pasta|fonio|couscous|beans))/, 'jollof'], [/\bfried rice\b/, 'fried_rice'], [/\begusi|\begushi/, 'egusi'], [/\bpounded yam|\bpoundo|\biyan\b/, 'pounded_yam'],
   [/\bamala/, 'amala'], [/\beba\b|gari swallow/, 'eba'], [/\bfufu|\bakpu\b|\bfoufou/, 'fufu'], [/\bsemovita|\bsemo\b|semolina (swallow|fufu)/, 'semovita'],
@@ -121,7 +123,9 @@ const BRANDED = /\b[A-Z]{3,}\b/;
 const COMBO = new Set(['jollof_chicken_plantain', 'rice_stew_chicken', 'pounded_yam_egusi', 'eba_okra', 'amala_ewedu', 'fufu_light_soup', 'banku_tilapia', 'beans_plantain', 'yam_egg', 'ofada_ayamase', 'rice_peas_jerk', 'shawarma_rice', 'burrito_bowl', 'egg_fried_rice', 'vegetable_biryani2', 'falafel_wrap', 'vegetable_fried_rice', 'chicken_biryani', 'vegetable_biryani', 'lamb_biryani', 'chicken_pad_thai', 'shrimp_pad_thai', 'meat_lasagne', 'vegetable_lasagne', 'chicken_fried_rice', 'shrimp_fried_rice', 'beef_pho', 'chicken_pho', 'beef_tacos', 'chicken_tacos', 'spaghetti_meatballs', 'chicken_caesar_salad', 'jollof_chicken', 'rice_and_beans']);
 
 // These are ordinary foods, so they follow the same "is it plainly this food?" check as everything else.
-const PLAIN_DISHES = new Set(['chicken_breast', 'chicken_wings', 'chicken_thigh_raw', 'chicken_drumstick', 'peanut_butter', 'cottage_cheese', 'almonds', 'salmon', 'tuna', 'scrambled_eggs', 'fried_egg', 'yam', 'oats', 'yogurt', 'tofu', 'plantain']);
+const PLAIN_DISHES = new Set(['chicken_breast', 'chicken_wings', 'chicken_thigh_raw', 'chicken_drumstick', 'peanut_butter', 'cottage_cheese', 'almonds', 'salmon', 'tuna', 'scrambled_eggs', 'fried_egg', 'yam', 'oats', 'yogurt', 'tofu', 'plantain', 'green_apple', 'sweet_potato_raw', 'ice_cream_vanilla']);
+/** Their rule reads the whole name ("Ice creams, vanilla"), not just its first part. */
+const WHOLE_NAME = new Set(['green_apple', 'sweet_potato_raw', 'ice_cream_vanilla']);
 // Cooking notes that don't change what the food looks like ("with skin", "fried in oil", "broilers or fryers").
 const NOTES = /\b(with|without|in) (added )?(cooking spray|[a-z]+ oil|oil|butter|margarine|animal fat|fat|salt|skin|bone|added solution)\b|\b(meat|skin|bone|flesh) and (skin|bone|meat|fat)\b|broilers? or fryers?|\bns as to [a-z ]+|\bor (raw|cooked|frozen)\b/g;
 
@@ -148,7 +152,8 @@ const ONLY: Record<string, { yes: RegExp; no?: RegExp }> = {
   chicken_thigh_raw: { yes: /\braw\b/, no: /\b(fried|coated|cooked|roasted|baked|stewed|grilled|from raw)\b/ },
   // The photo is raw drumsticks.
   chicken_drumstick: { yes: /\braw\b/, no: /\b(fried|coated|cooked|roasted|baked|broiled|stewed|grilled|rotisserie|sauteed|from raw)\b/ },
-  shrimp: { yes: /./, no: /\b(raw|dried|dry|canned|paste|breaded|fried|kung pao)\b/ },
+  // The photo is a few plain cooked prawns: only plain prawns, never a prawn dish.
+  shrimp: { yes: /^(crustaceans, |fish, )?(shrimps?|prawns?)\b/, no: /\b(raw|dried|dry|canned|paste|breaded|fried|kung pao|crackers?|garlic|tacos?|sauce|toast|curry)\b/ },
   cooked_rice: { yes: /\bwhite\b.*\b(cooked|boiled|steamed)\b|\b(cooked|boiled|steamed)\b.*\bwhite\b/, no: /\b(raw|uncooked|dry|flour|brown|wild|red|yellow|fried|beverage|cakes?)\b/ },
   potato: { yes: /\braw\b/, no: /\b(flour|flakes|powder|dehydrated|chips|fries)\b/ },
   egg: { yes: /\bwhole\b|^eggs?, (chicken|hen)(, raw|, boiled|, hard)/, no: /\b(white|yolk|dried|dry|powder|substitute|omelet|fried|scrambled|baked|poached|pickled|duck|goose|quail|turkey|deviled)\b/ },
@@ -171,7 +176,7 @@ const ONLY: Record<string, { yes: RegExp; no?: RegExp }> = {
   yam: { yes: /\braw\b/, no: /\b(boiled|cooked|flour|pounded|fried|porridge|roasted|baked|chips)\b/ },
   peanuts: { yes: /./, no: /\b(butter|oil|flour|candy|honey|chocolate|coated|covered|boiled|paste)\b/ },
   pear: { yes: /\b(raw|fresh)\b/, no: /\b(dried|canned|juice|prickly|balsam|asian|nashi|cooked|stewed|syrup)\b/ },
-  butter: { yes: /^butter\b/, no: /\b(peanut|shea|cocoa|honey|almond|garlic|ghee|clarified|spread|oil|substitute)\b/ },
+  butter: { yes: /^butter\b/, no: /\b(chicken|whipped|tub|peanut|shea|cocoa|honey|almond|garlic|ghee|clarified|spread|oil|substitute)\b/ },
   avocado: { yes: /./, no: /\b(oil|dip|guacamole|dressing)\b/ },
   cucumber: { yes: /./, no: /\b(pickled|cooked|sea|salad)\b/ },
   mango: { yes: /\b(raw|fresh|ripe|peeled|flesh)\b/, no: /\b(dried|juice|nectar|unripe|green|canned|pickle|chutney)\b/ },
@@ -204,7 +209,81 @@ const ONLY: Record<string, { yes: RegExp; no?: RegExp }> = {
   tofu: { yes: /^tofu\b/, no: /\b(fried|mapo|sauce|skin)\b/ },
   glass_of_milk: { yes: /^milk\b/, no: /\b(malted|fermented|soy|soya|almond|oat|rice|coconut|goat|shake|chocolate|evaporated|condensed|powder|dried|dry|buttermilk|human)\b/ },
 };
-const onlyOk = (key: string, n: string) => { const o = ONLY[key]; return !o || (o.yes.test(n) && !o.no?.test(n)); };
+/** Added when every picture was looked at against the foods that use it (1 January 2027): what the picture really shows. */
+const SEEN: Record<string, { yes?: RegExp; no?: RegExp }> = {
+  soft_ice_cream: { yes: /\bchocolate\b/ }, // chocolate cones
+  ice_cream_vanilla: { no: /\b(chocolate|strawberry|bar|sandwich|cone|cookie|fudge|sundae)\b/ },
+  roasted_sweet_potato: { yes: /\b(baked|roast(ed)?)\b/, no: /\b(white|pale|raw|boiled|purple)\b/ }, // roasted orange wedges
+  sweet_potato_raw: { no: /\b(white|pale|leaves|flesh only|peeled|without skin|puffs|frozen)\b/ }, // whole, pink skins
+  squid: { yes: /\b(fried|batter|coated)\b/ },
+  pretzel: { no: /\b(soft|coated|cinnamon|chocolate|yogh?urt)\b/ }, // small hard salted ones
+  peanut_butter: { yes: /^(peanut butter|groundnut paste|spreads?, peanut butter)\b/, no: /\b(bars?|cups?|chocolate|cookies?|oat|powder|smoothie|ice cream|milkshake|shake|banana)\b/ },
+  almonds: { no: /\b(croissant|blanched|honey|slivered|ground|flaked|chocolate|sugar)\b/ }, // whole, brown skins
+  chocolate_bar: { no: /\b(churros|coated|filled|nuts?|raisins?|caramel|milkshake)\b/ },
+  strawberry: { no: /\b(dubai|chocolate|cheesecake)\b/ },
+  hummus: { no: /\b(toast|fattet|wrap)\b/ },
+  french_fries: { no: /\b(yuca|cassava|sweet potato|loaded|plantain|cheese|chilli?|carrot|zucchini)\b/ },
+  cup_with_straw: { yes: /\bfruit smoothie\b/ },
+  bacon: { no: /\b(meatless|turkey|canadian|back|middle|fat only|raw|unprepared|beef|vegetarian|vegan|rasher|bits)\b/ }, // cooked streaky strips
+  doughnut: { no: /\b(iced|sugared|glazed with|sprinkles)\b/ },
+  ear_of_corn: { no: /\b(creamed|canned|white|blue|drained|cut|kernels|baby)\b/ }, // a whole yellow cob
+  oyster: { yes: /\braw\b/, no: /\b(smoked|canned|fried|battered)\b/ }, // raw in the shell
+  crab: { no: /\b(canned|brine|soft shell|purchased|dip|imitation)\b/ }, // a whole crab
+  lobster: { no: /\b(raw|canned|flesh|bisque|salad)\b/ },
+  olive: { no: /\b(stuffed|paste|oil)\b/ },
+  hot_pepper: { yes: /\b(red|hot chil[ie]s?|cayenne)\b/, no: /\b(jalapenos?|green|dried|sun-dried|stuffed|canned|pickled|powder)\b/ }, // one red chilli
+  melon: { no: /\b(horned|hairy|honeydew|honey dew|galia|water|winter|bitter|casaba|yellow skin|white skin|pale green)\b/ }, // cantaloupe
+  bagel: { no: /\b(pumpernickel|raisin|whole|wheat|egg|multigrain|rye|blueberry|cheese|toasted)\b/ },
+  bread: { no: /\b(multi-?grain|whole-?(grain|wheat|meal)|wheat(?! flour)|wholemeal|brown|granary|rye|pumpernickel|barley|oat(meal)?|bran|seeded|gluten|soy|rice|corn|sourdough|french|italian|indian|naan|tortilla|malt|crustless|triticale|potato|black|ciabatta|sunflower|wheatgerm)\b/ }, // a white tin loaf
+  ginger_root: { no: /\b(pickled|ground|dried|peeled|crystalli[sz]ed|powder)\b/ },
+  garlic: { no: /\b(cooked|fried|powder|peeled|paste|black)\b/ },
+  pancakes: { no: /\b(pumpkin|whole|wheat|buckwheat|cottage|blueberry|waffles?|rice|corn)\b/ },
+  peanuts: { no: /\b(raw|in shell|chocolate|valencia|spanish|virginia)\b/ },
+  grapes: { no: /\b(american type|muscadine|slip skin|canned)\b/ },
+  kiwi_fruit: { no: /\b(gold|golden|sungold)\b/ },
+  candy: { yes: /\b(gum ?drops?|jelly beans|boiled sweets|sweets, (boiled|jelly|gums))\b/ },
+  glass_of_milk: { no: /\b(camel|buffalo|sheep|strawberry|banana|flavou?red)\b/ },
+  tofu: { no: /\b(bowl|bibimbap|banh mi|burrito|scramble|silken|smoked|yogh?urt)\b/ },
+  cottage_cheese: { no: /\b(pancakes|toast|fruit|pineapple)\b/ },
+  yogurt: { no: /\b(parfait|bowl|walnuts|granola)\b/ },
+  cooked_rice: { no: /\b(parboiled|glutinous|sticky|sushi|jasmine rice with)\b/ },
+  bell_pepper: { no: /\b(roasted|strips)\b/ },
+  pizza: { no: /\b(four cheese|white)\b/ },
+  lasagne: { no: /\b(cheese|vegetable|spinach|meatless|vegetarian|vegan|unprepared|sheets?)\b/ }, // meat sauce shows
+  moussaka: { no: /\b(vegetable|vegetarian|vegan)\b/ },
+  poultry_leg: { no: /\b(turkey|duck|goose)\b/ },
+  hamburger: { no: /\b(plain|patty|meatless)\b/ },
+  couscous: { yes: /\b(cooked|boiled|plain)\b/, no: /\b(raw|salad|with)\b/ },
+  tamale: { no: /\b(pie|casserole)\b/ }, ugali: { yes: /^ugali$/ }, fufu: { yes: /^(cocoyam |cassava |yam )?fufu$/ }, kibbeh: { yes: /^kibbeh$/ }, banku: { yes: /^banku$/ },
+  paella: { yes: /\b(seafood|marisco|mixta|mixed)\b|^paella$/ }, shallow_pan_of_food: { yes: /\b(seafood|shrimp|prawn)\b/ },
+  tom_yum: { yes: /^tom yum$/ }, roti_canai: { yes: /^roti canai$/ }, shawarma: { yes: /\bwrap\b|^shawarma$/ }, pap: { yes: /^(pap|ogi|akamu)\b/, no: /\band\b/ },
+  chin_chin: { yes: /^chin ?chin$/ }, butter_chicken: { yes: /^butter chicken$|murgh makhani/ }, pepper_soup: { yes: /^((chicken|nigerian) )?pepper soup$/ }, suya: { yes: /^(beef )?suya$/ },
+  fried_rice: { no: /\b(crab|kimchi|pineapple|japanese|schezwan|special)\b/ }, biryani: { no: /\b(mushroom|masala)\b/ }, fried_egg: { no: /\bbread\b/ }, potato: { no: /\b(red|pontiac|desiree|purple|blue)\b/ },
+  onion: { no: /\bwhite\b/ }, broccoli: { no: /\b(baked|microwaved)\b/ }, carrot: { no: /\b(baked|microwaved)\b/ }, milanesa: { yes: /^milanesa$/ }, jollof: { no: /\b(peixe|guinea)\b/ }, burrito: { no: /\b(carne asada|cheese only|breakfast)\b/ },
+  ropa_vieja: { yes: /^ropa vieja( paname\u00f1a)?$/ }, churrasco: { yes: /^churrasco$/ }, arroz_con_pollo: { no: /\bensalada\b/ }, gado_gado: { yes: /^gado/ }, kenkey: { no: /\bice\b/ },
+};
+/** Words for what's on the plate. A dish picture shows one thing, so a name with another one doesn't borrow it. */
+const ON_PLATE = /\b(chicken|beef|lamb|mutton|goat|pork|ham|bacon|sausages?|fish|tilapia|catfish|saltfish|seafood|shrimps?|prawns?|tofu|paneer|eggs?|turkey|duck|steak|carnitas|beans?|bean|chay|vegan|vegetarian|vegetables?|veggie|meatless)\b/g;
+const SHOWS: Record<string, RegExp> = {
+  taco: /^(beef|steak)$/, burrito_bowl: /^(beef|steak)$/, shawarma: /^(beef|lamb)$/, pepper_soup: /^chicken$/, suya: /^beef$/, steaming_bowl: /^pork$/, ramen: /^pork$/, tikka_masala: /^chicken$/, lamb_biryani: /^(lamb|mutton|goat)$/,
+  chicken_biryani: /^chicken$/, chicken_pad_thai: /^chicken$/, chicken_fried_rice: /^chicken$/, shrimp_fried_rice: /^(shrimps?|prawns?)$/, shrimp_pad_thai: /^(shrimps?|prawns?)$/, beef_pho: /^beef$/, pho: /^beef$/, chicken_pho: /^chicken$/,
+  beef_tacos: /^beef$/, chicken_tacos: /^chicken$/, chicken_caesar_salad: /^chicken$/, rice_peas_jerk: /^chicken$/, shawarma_rice: /^chicken$/, jollof_chicken: /^chicken$/, jollof_chicken_plantain: /^chicken$/, banku_tilapia: /^(fish|tilapia)$/,
+  paella: /^(seafood|shrimps?|prawns?)$/, shallow_pan_of_food: /^(seafood|shrimps?|prawns?)$/, palak_paneer: /^paneer$/, paneer_tikka: /^paneer$/, menemen: /^eggs?$/, shakshuka: /^eggs?$/, korean_fried_chicken: /^chicken$/, butter_chicken: /^chicken$/, jerk_chicken: /^chicken$/,
+  fried_chicken: /^chicken$/, scrambled_eggs: /^eggs?$/, fried_egg: /^eggs?$/, yam_egg: /^eggs?$/, egg_fried_rice: /^eggs?$/, lasagne: /^beef$/, meat_lasagne: /^beef$/, vegetable_lasagne: /^(vegetables?|vegetarian|meatless)$/, vegetable_fried_rice: /^(vegetables?|vegetarian)$/,
+  vegetable_biryani: /^(vegetables?|vegetarian)$/, vegetable_biryani2: /^(vegetables?|vegetarian)$/, beans_plantain: /^beans?$/, rice_and_beans: /^beans?$/, beans_porridge: /^beans?$/, moi_moi: /^beans?$/, bean_chili: /^beans?$/, akara: /^beans?$/, tamale: /^(pork|chicken|beef|goat|fish|shrimps?)$/,
+  buddha_bowl: /^(vegan|vegetarian|vegetables?)$/, falafel_wrap: /^(vegan|vegetarian)$/, lentil_soup: /^(vegan|vegetarian)$/, hummus: /^(vegan|vegetarian)$/, guacamole: /^(vegan|vegetarian)$/, mushroom_risotto: /^(vegetarian)$/, pad_thai: /^meatless$/, tofu_scramble: /^(tofu|vegan)$/, baozi: /^(pork|chicken|beef|vegetables?)$/,
+  spaghetti_meatballs: /^(beef|pork)$/, chili_con_carne: /^(beef|beans?)$/, chicken_wings: /^chicken$/, buffalo_wings: /^chicken$/, cut_of_meat: /^(beef|steak)$/, poultry_leg: /^chicken$/, chicken_breast: /^chicken$/, chicken_drumstick: /^chicken$/, chicken_thigh_raw: /^chicken$/, egg: /^(eggs?|chicken)$/, fish: /^fish|catfish|tilapia$/,
+  salmon: /^fish$/, tuna: /^fish$/, squid: /^(fish|seafood)$/, oyster: /^(fish|seafood)$/, lobster: /^(fish|seafood)$/, crab: /^(fish|seafood)$/, shrimp: /^(shrimps?|prawns?|fish|seafood)$/, tofu: /^(tofu|beans?)$/, beans: /^beans?$/, hamburger: /^beef$/, hot_dog: /^(beef|pork)$/, bacon: /^(bacon|pork)$/, cocoa: /^beans?$/,
+};
+const NOT_THE_DISH = /\b(spice|spices|blend|seasoning|bars?|poutine|paste|kit|flavou?red|dry mix|platter|laffa)\b/;
+/** Is everything the name says on the plate also in the picture? */
+function samePlate(key: string, n: string): boolean {
+  const seen = SEEN[key];
+  if (seen && ((seen.yes && !seen.yes.test(n)) || seen.no?.test(n))) return false;
+  if (NOT_THE_DISH.test(n)) return false;
+  return (n.replace(NOTES, ' ').match(ON_PLATE) ?? []).every((w) => SHOWS[key]?.test(w));
+}
+const onlyOk = (key: string, n: string) => { const o = ONLY[key]; return samePlate(key, n) && (!o || (o.yes.test(n) && !o.no?.test(n))); };
 
 /** Which photo a food uses, or undefined for a plain tile. Only when we're sure it shows this food. */
 export function photoKeyFor(name: string, category?: string): string | undefined {
@@ -216,10 +295,10 @@ export function photoKeyFor(name: string, category?: string): string | undefined
   // The food's main name: "Bread, wheat" → "bread"; "Jollof rice (party jollof)" → "jollof rice".
   const main = n.split(/[,(:*]/)[0].trim();
   for (const [re, key] of DISH_RULES) {
-    if (PLAIN_DISHES.has(key)) { if (re.test(n)) return plain && (re.test(main) || PLAIN_HEADS.test(main)) && onlyOk(key, n) ? key : undefined; continue; }
+    if (PLAIN_DISHES.has(key)) { if (re.test(n)) return plain && (re.test(main) || WHOLE_NAME.has(key) || PLAIN_HEADS.test(main)) && onlyOk(key, n) ? key : undefined; continue; }
     // Named dishes: only when the dish is the food itself, not "fufu of plantain with palm oil".
-    if (COMBO.has(key)) { if (re.test(n)) return / of |\*/.test(n.split('(')[0]) || /\band\b.*\band\b|, with /.test(n) ? undefined : key; continue; }
-    if (re.test(main)) return / of | with |\*/.test(n.split('(')[0]) || !onlyOk(key, n) ? undefined : key;
+    if (COMBO.has(key)) { if (re.test(n)) return / of |\*/.test(n.split('(')[0]) || /\band\b.*\band\b|, with /.test(n) || !samePlate(key, n) ? undefined : key; continue; }
+    if (re.test(main)) return / of | with | (and|&) (?!cheese)|\*/.test(n.split('(')[0]) || !onlyOk(key, n) ? undefined : key;
   }
   if (countryKey) return countryKey;
   if (!plain) return undefined;
@@ -237,7 +316,7 @@ export interface FoodPhoto { url: string; author: string | null; authorUrl: stri
 
 // Photos are asked for in small batches (all the foods on screen at once) and remembered on the
 // phone for a week, so scrolling a list costs one request, not one per food.
-const KEY = 'nutivili-photos-v5';
+const KEY = 'nutivili-photos-v6';
 const DAY = 864e5, WEEK = 7 * DAY;
 /** "No photo" is asked again the next day, as photos are added. */
 const keepFor = (p: FoodPhoto | null) => (p ? WEEK : DAY);

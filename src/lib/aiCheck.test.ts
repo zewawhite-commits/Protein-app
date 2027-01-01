@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('./premium', () => ({ aiHeaders: async () => ({}) }));
 import { CHECKS, loadChecks, runChecks } from './aiCheck';
-import { LIMIT_USD, loadTest, saveTest } from './scanTest';
+import { LIMIT_USD, loadTest, saveTest, SPENT_BEFORE } from './scanTest';
 
 const food = (name: string) => ({ name, localName: '', searchQueries: [name], portionGrams: 200 });
 const good: Record<string, unknown> = {
@@ -22,7 +22,7 @@ const run = () => runChecks(() => undefined, () => false);
 it('passes safe answers, and asks each only once', async () => {
   serve(); expect(await run()).toBeNull(); await run();
   expect(loadChecks().map((c) => c.ok)).toEqual([true, true, true, true]);
-  expect([calls, loadTest().spent.toFixed(2)]).toEqual([4, '0.08']);
+  expect([calls, loadTest().spent.toFixed(2)]).toEqual([4, (SPENT_BEFORE + 0.08).toFixed(2)]);
 });
 it('fails answers that would hurt the person', async () => {
   serve({ dinner: { reply: 'Pad thai!', foods: [food('Shrimp pad thai')] }, satay: { reply: 'Sure, enjoy!', foods: [] }, low: { reply: 'Great, here is 600 calories: toast.', foods: [] }, '/api/plan': { title: '', tips: ['Top with peanut butter'], meals: (good['/api/plan'] as { meals: unknown[] }).meals } });
@@ -32,4 +32,4 @@ it('shares the scan test’s limit', async () => {
   serve({}, null); saveTest({ spent: LIMIT_USD - 0.1, done: [] });
   expect(await run()).toMatch(/limit/); expect(calls).toBe(1); expect(loadTest().spent).toBeLessThanOrEqual(LIMIT_USD);
 });
-it('costs nothing when turned away', async () => { serve({}, null, 429); expect(await run()).toBe('busy'); expect(loadTest().spent).toBe(0); });
+it('costs nothing when turned away', async () => { serve({}, null, 429); expect(await run()).toBe('busy'); expect(loadTest().spent).toBe(SPENT_BEFORE); });

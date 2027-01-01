@@ -275,7 +275,12 @@ export const PHOTO_QUERIES: Record<string, string> = {
  "kenkey": "kenkey",
  "pap": "ogi pap nigerian",
  "agege_bread": "agege bread loaf",
- "bole_fish": "grilled fish african"
+ "bole_fish": "grilled fish african",
+ "sweet_potato_raw": "raw sweet potatoes",
+ "ice_cream_vanilla": "vanilla ice cream",
+ "fried_chicken": "fried chicken",
+ "garlic_bread": "garlic bread",
+ "garlic_naan": "garlic naan"
 };
 
 /**

@@ -52,6 +52,8 @@ export interface RecognizedIngredient {
   state: 'raw' | 'cooked' | 'dry' | 'na';
   /** false for things you usually can't see in the photo (cooking oil, stock, ground seeds). */
   visible: boolean;
+  /** Percent of the dish's weight. 0 when unknown, or when it's offered as a hidden extra instead. */
+  share?: number;
 }
 
 export const COOKING_METHODS = ['fried', 'deep-fried', 'grilled', 'roasted', 'baked', 'boiled', 'steamed', 'stewed', 'stir-fried', 'smoked', 'raw', 'none'] as const;
@@ -120,8 +122,9 @@ const SCHEMA = {
                 searchQueries: { type: 'array', items: { type: 'string' } },
                 state: { type: 'string', enum: ['raw', 'cooked', 'dry', 'na'] },
                 visible: { type: 'boolean' },
+                share: { type: 'number' },
               },
-              required: ['name', 'searchQueries', 'state', 'visible'],
+              required: ['name', 'searchQueries', 'state', 'visible', 'share'],
               additionalProperties: false,
             },
           },
@@ -137,6 +140,9 @@ const SCHEMA = {
   additionalProperties: false,
 } as const;
 
+/** Goes up whenever the instructions change, so a saved answer from the old ones isn't shown again. */
+export const SCAN_VERSION = 2;
+
 const SYSTEM = `You identify foods in photos for a nutrition-tracking app used worldwide.
 - Alcoholic drinks aren't logged in this app: leave them out of the list.
 
@@ -150,14 +156,15 @@ Recognise dishes from any cuisine in the world — African, Asian, European, the
 "method": how it was cooked — fried (shallow/pan), deep-fried, grilled, roasted, baked, boiled, steamed, stewed (in sauce/soup), stir-fried, smoked, raw — or none when it doesn't apply (bread, fruit, drinks, packaged foods). Look for the visual cues: browning and oil sheen (fried), char lines (grilled), a dry browned surface (roasted/baked), a pale moist surface (boiled/steamed), sitting in sauce (stewed). Fried and grilled versions of the same food differ a lot in calories, so put the method in the most specific searchQuery too (e.g. "plantain fried", "chicken thigh grilled").
 
 Portions — estimate carefully, step by step, before giving numbers:
-1. Find a scale reference: a standard dinner plate is about 26 cm across, a side plate 20 cm, a cereal bowl 15–16 cm; also cutlery, hands, cups, cans and packaging.
-2. Judge how much of the plate or bowl each food covers, and its height or depth. A top-down photo hides depth: assume typical heaping for that food and widen the range.
-3. Convert the volume to weight using the food's typical density (cooked rice ~0.8–0.9 g/ml, stews and soups ~1 g/ml, leafy salad much lighter).
+1. Find the scale. Plates differ a lot: many dinner plates are 21–24 cm, large ones 26–28 cm, side plates 15–19 cm, cereal bowls 15–16 cm. Never assume a plate is 26 cm. Work its size out from foods and objects of known size in the same photo: blueberry 1–1.5 cm, raspberry 2 cm, grape or cherry tomato 2.5 cm, broccoli floret 3–5 cm, egg 5.5 cm, baby spinach leaf 4–6 cm, slice of sandwich bread 10–12 cm, fork 19 cm, hand 18 cm, drinks can 6.6 cm wide. Only when there is nothing to compare with, assume 23 cm.
+2. When pieces can be counted, count them and multiply by the weight of one piece at that size: bite-size melon cube 6–10 g, pineapple chunk 8–12 g, cherry or grape tomato 8–12 g, raspberry 4 g, blueberry 1.5 g, strawberry 12 g, broccoli or cauliflower floret 10–15 g, roasted potato or sweet potato cube 7–12 g, baby potato half 15–20 g, cooked bacon rasher 7–9 g, diced chicken cube 7–12 g, olive 4 g.
+3. Otherwise judge the area it covers and its height, then use its density: cooked rice ~0.8–0.9 g/ml, stews and soups ~1 g/ml. Leaves are very light: a loose handful is 15–20 g, and half a plate of loose leaves is often only 30–50 g.
+4. Look again at the whole plate. Food spread in one layer with gaps weighs less than it looks; food piled over the whole plate or in a deep bowl weighs more than it looks. Correct both ways.
 "estimatedGrams": your best estimate of the edible weight shown (0 if you cannot judge) — without bones, shells or skin you can see is not eaten; for bone-in chicken or fish estimate the meat only. "gramsLow"/"gramsHigh": a realistic range around it — narrow when there's a clear scale reference, wider when there isn't. Blended drinks (smoothies, shakes): list the visible or likely ingredients as separate items with "confidence": "low", never one generic "smoothie". Chicken and fish: name the part or the fish and the cooking method in "name" (e.g. "fried chicken drumstick", "grilled tilapia"). "size": small, medium or large compared with a typical adult serving of that food. The user can weigh the food; this is a starting point.
 "hidden": for every item, 0–3 extras that change calories a lot but a photo can't show reliably and that are NOT already counted in the item itself: cooking oil or palm oil (for fried, stewed, stir-fried or sautéed food), butter or ghee, sugar or syrup in drinks, coffee and tea, dressing on salads, mayonnaise or sauce in sandwiches and wraps. Give grams for a little / usual / a lot for this portion (e.g. oil for a plate of fried rice: 5 / 15 / 30). Use [] when nothing hidden is likely (plain fruit, water, grilled meat with no sauce, packaged products whose label covers it). Don't repeat something already listed as its own item.
 "photoQuality": good when the food is clear and a scale reference is visible; fair when estimates are rough (no reference, partial view); poor when it's too dark, blurred, cropped, or the angle hides the food — then say in "note" how to retake it (e.g. "Take it from a 45° angle with the whole plate in view").
 
-For a combined dish (soup, stew, curry, rice dish, salad, sandwich…), also list its likely main ingredients in "ingredients" (3–8 items), each with database-style "searchQueries" and its state as it is in the dish. Include ingredients that are usually present but hard to see, such as cooking oil, palm oil, stock fish, crayfish or ground melon seeds, and mark those "visible": false. For single foods, return "ingredients": [].
+For a combined dish (soup, stew, curry, rice dish, salad, sandwich…), also list its likely main ingredients in "ingredients" (3–8 items), each with database-style "searchQueries" and its state as it is in the dish. Include ingredients that are usually present but hard to see, such as cooking oil, palm oil, stock fish, crayfish or ground melon seeds, and mark those "visible": false. "share": the percent of the dish's weight that ingredient makes up; the shares of one dish add up to 100. Give 0 to anything you listed in "hidden", because it isn't counted yet. For single foods, return "ingredients": [].
 
 "kcalCheck": the energy this food usually has per 100 g as served (kcal), e.g. cooked rice 130, grilled chicken breast 165, dry granola 470. The app uses it only to notice a database record that can't be this food; people never see it. 0 if you don't know. Don't give any other nutrient values. If the photo contains no food (or only a menu, a person, etc.), set isFood to false and items to [] and explain briefly in "note".`;
 
@@ -214,7 +221,7 @@ type RawResult = Omit<RecognitionResult, 'photoQuality' | 'items'> & { photoQual
 export function sanitize(raw: RawResult): RecognitionResult {
   const items = (raw.items ?? []).slice(0, 14).map((i) => ({
     ...i,
-    name: String(i.name ?? '').slice(0, 80),
+    name: shortName(String(i.name ?? '')),
     localName: String(i.localName ?? '').slice(0, 80),
     cuisine: String(i.cuisine ?? '').slice(0, 40),
     searchQueries: (i.searchQueries ?? []).map((q) => String(q).slice(0, 60)).filter(Boolean).slice(0, 4),
@@ -233,11 +240,15 @@ export function sanitize(raw: RawResult): RecognitionResult {
       searchQueries: (g.searchQueries ?? []).map((q) => String(q).slice(0, 60)).filter(Boolean).slice(0, 3),
       state: (['raw', 'cooked', 'dry', 'na'] as const).includes(g.state) ? g.state : 'na',
       visible: g.visible !== false,
+      share: Number.isFinite(g.share) ? Math.max(0, Math.min(100, Math.round(g.share!))) : 0,
     })).filter((g) => g.name),
   }));
   const photoQuality: RecognitionResult['photoQuality'] = raw.photoQuality === 'good' || raw.photoQuality === 'poor' ? raw.photoQuality : 'fair';
   return { isFood: !!raw.isFood, photoQuality, items, note: String(raw.note ?? '').slice(0, 200) };
 }
+
+/** Never cut in the middle of a word. */
+const shortName = (n: string) => (n.length <= 80 ? n : n.slice(0, 81).replace(/[\s,]+\S*$/, ''));
 
 /** A sane weight range around the estimate (low ≤ estimate ≤ high). */
 function range(i: Partial<RawItem>): { gramsLow: number; gramsHigh: number } {

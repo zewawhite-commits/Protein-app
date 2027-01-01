@@ -40,7 +40,17 @@ final class AppUITests: XCTestCase {
         }
         XCTAssertTrue(came, "the reminder arrives with the app closed")
         picture("3-reminder")
-        if alert.exists { alert.tap() }
+        // The banner leaves by itself after a few seconds, and tapping one that has just gone fails the test, not the app:
+        // tap where it is shown, and if that didn't open the app, open it from Notification Centre.
+        phone.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.09)).tap()
+        if !app.wait(for: .runningForeground, timeout: 12) {
+            note("banner had gone: opening it from Notification Centre")
+            XCUIDevice.shared.press(.home); sleep(2)
+            phone.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0)).press(forDuration: 0.1, thenDragTo: phone.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)))
+            sleep(3); picture("3b-notification-centre")
+            let kept = has(phone, "Time to log your lunch")
+            if kept.waitForExistence(timeout: 15) { kept.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        }
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "tapping it opens the app")
         sleep(8); picture("4-from-reminder")
         note("screen: \(app.staticTexts.allElementsBoundByIndex.prefix(20).map { $0.label }.joined(separator: " | "))")

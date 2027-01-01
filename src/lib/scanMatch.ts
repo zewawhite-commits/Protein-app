@@ -19,6 +19,9 @@ const ALSO: Record<string, string> = {
   'white bean': 'Beans, white, mature seeds, cooked, boiled, without salt', 'green bean': 'Beans, snap, green, cooked, boiled, drained, without salt', mayonnaise: 'Mayonnaise, regular', bulgur: 'Bulgur, no added fat',
   fish: 'Fish, white, mixed species, NFS', 'mixed fish': 'Fish, white, mixed species, NFS', 'beef stew': 'Stew, beef', oatmeal: 'Oatmeal, NFS', falafel: 'Falafel, home-prepared', 'corn on the cob': 'Corn, fresh, cooked, no added fat', 'caesar salad': 'Caesar salad, with romaine, no dressing',
   bacon: 'Pork, cured, bacon, pre-sliced, cooked, pan-fried', 'cooking oil': 'Vegetable oil, NFS',
+  vinaigrette: 'Salad dressing, home recipe, vinegar and oil', 'vinaigrette dressing': 'Salad dressing, home recipe, vinegar and oil', 'salad dressing vinaigrette': 'Salad dressing, home recipe, vinegar and oil',
+  'salad dressing': 'Salad dressing, NFS, for salads', dressing: 'Salad dressing, NFS, for salads', 'caesar dressing': 'Salad dressing, caesar dressing, regular', 'mixed green salad': 'Mixed salad greens, raw', 'mixed salad green': 'Mixed salad greens, raw', 'mixed green': 'Mixed salad greens, raw',
+  'roasted potatoes': 'Potato, roasted, NFS', 'roasted baby potatoes': 'Potato, roasted, NFS', 'roasted potato': 'Potato, roasted, NFS', 'mixed vegetable': 'Vegetables, stew type, cooked, no added fat', 
   'hash brown': 'Potatoes, hash brown, refrigerated, prepared, pan-fried in canola oil',
 };
 const key = (s: string) => words(s.replace(/\([^)]*\)/g, ' ')).join(' ');
@@ -37,14 +40,27 @@ function everyday(name: string): Food | undefined {
   return found.get(k);
 }
 
-const VERSION = /\b(light|lite|diet|low[- ]?fat|reduced[- ]?fat|fat[- ]free|nonfat|low[- ]calorie|sugar[- ]free|imitation|substitute|meatless|lard|dripping|school|babyfood|infant|dehydrated|powder|flour|concentrate|as ingredient|for use on|creamed|stuffed|breaded|battered|candied|canned in syrup|in syrup)\b/g;
+const VERSION = /\b(light|lite|diet|low[- ]?fat|reduced[- ]?fat|fat[- ]free|nonfat|low[- ]calorie|sugar[- ]free|imitation|substitute|meatless|lard|dripping|school|babyfood|infant|dehydrated|powder|flour|concentrate|as ingredient|for use on|creamed|stuffed|breaded|battered|candied|canned in syrup|in syrup|unprepared|gluten[- ]free|whole wheat|from pre-cooked|takeaway|duchesse)\b/g;
 /** Something made from the food rather than the food: only when it was named. */
 const MADE = /\b(dressing|sauce|soup|juice|gravy|dip|spread|sandwich|burger|pie|cake|pudding|bread|chips|crisps|crackers?|snacks?|cereal|bars?|candy|candies|ice cream|syrup|jam|oil|paste|roll|wrap|salad|casserole|balls?|eel|roe|skin only|separable fat|no cheese|gelatin|baby food|separable lean|instant|flavou?red)\b/g;
 const DRY = /\b(raw|dry|uncooked)\b/i;
-const HOW = /\b(deep[- ]fried|stir[- ]fried|pan[- ]fried|fried|grilled|broiled|roasted|baked|boiled|steamed|stewed|smoked|braised)\b/gi;
+const HOW = /\b(pan[- ]seared|deep[- ]fried|stir[- ]fried|pan[- ]fried|fried|grilled|broiled|roasted|baked|boiled|steamed|stewed|smoked|braised)\b/gi;
 const LIKE: Record<CookingMethod, string[]> = {
   fried: ['fried', 'pan-fried'], 'deep-fried': ['fried', 'deep-fried'], 'stir-fried': ['stir-fried', 'fried'], grilled: ['grilled', 'broiled', 'roasted'], roasted: ['roasted', 'baked', 'broiled'], baked: ['baked', 'roasted'],
   boiled: ['boiled', 'steamed'], steamed: ['steamed', 'boiled'], stewed: ['stewed', 'braised', 'boiled'], smoked: ['smoked'], raw: [], none: [],
+};
+
+/** Words for how a food was cut, not which food it is. */
+const CUT = /\b(pieces?|cubes?|chunks?|slices?|sliced|diced|chopped|florets?|strips?|shredded|fillets?|halves|bites?|portions?|assorted|fresh|style)\b/gi;
+/** The food itself: the words before "with", a comma or a bracket, without how it was cut. */
+export const mainFood = (said: string): string => {
+  const m = said.replace(/-style\b/gi, '').split(/\s+(?:with|topped with|served with|in|on)\s+|[(,]/i)[0];
+  return m.replace(CUT, ' ').replace(/\s+/g, ' ').trim() || said;
+};
+/** Sauces and dressings are only ever matched to a sauce or dressing, never to a dish that comes with one. */
+export const fitsExtra = (extra: string, f: Food): boolean => {
+  const first = f.name.toLowerCase().split(/\bwith\b/)[0];
+  return !/\b(dressing|vinaigrette|mayo|mayonnaise|sauce|gravy|dip)\b/i.test(extra) || /\b(dressing|vinaigrette|mayonnaise|sauce|gravy|dip|oil|ketchup|salsa|aioli|pesto|hummus)\b/.test(first);
 };
 
 export interface Seen { name: string; state: 'raw' | 'cooked' | 'dry' | 'na'; method?: CookingMethod; /** What this food usually has per 100 g: only used to notice a record that can't be it, never shown. */ kcalCheck?: number }
@@ -54,7 +70,8 @@ export function misfit(seen: Seen, f: Food): number {
   const said = seen.name.toLowerCase(), name = f.name.toLowerCase();
   let n = addsMore(said, f);
   // The food itself has to be named, not just a word next to it ("Salad dressing, for sandwiches" isn't a sandwich).
-  const asked = words(said), head = asked[asked.length - 1];
+  // "Mixed salad with croutons" is a salad, "chicken breast pieces" is chicken breast.
+  const head = words(mainFood(said)).pop();
   if (head && f.source !== 'custom' && !words(name.split(',').slice(0, 3).join(' ')).some((w) => same(w, head))) n += 4;
   for (const w of name.match(VERSION) ?? []) if (!said.includes(w)) n += 4;
   for (const w of name.match(MADE) ?? []) if (!said.includes(w.replace(/s$/, ''))) n += 5;
@@ -66,6 +83,10 @@ export function misfit(seen: Seen, f: Food): number {
   }
   const how = (name.match(HOW) ?? []).map((w) => w.toLowerCase());
   if (seen.method && LIKE[seen.method].length) { if (how.some((w) => LIKE[seen.method!].includes(w))) n -= 2; else if (how.length) n += 4; }
+  // A table can list "fried" among other ways and still mean no fat was used.
+  if (seen.method && /fried/.test(seen.method) && /\bno added fat\b/.test(name)) n += 3;
+  // Wings and drumsticks are eaten with the skin and coating unless someone says otherwise.
+  if (/\b(wings?|drumsticks?)\b/.test(said) && !/skinless|no skin|without skin/.test(said) && /meat only|not eaten/.test(name)) n += 3;
   const k = f.per100.kcal;
   if (k == null) n += 6;
   else if (seen.kcalCheck && seen.kcalCheck > 0) n += 14 * Math.max(0, Math.abs(Math.log((k + 8) / (seen.kcalCheck + 8))) - 0.12);
@@ -79,7 +100,7 @@ export const farOff = (seen: Seen, f: Food | undefined): boolean => !!f && f.sou
 export const alreadyIn = (extra: string, f: Food | undefined): boolean => {
   if (!f) return false;
   const name = f.name.toLowerCase();
-  if (/\b(oil|butter|ghee|fat|lard|margarine)\b/i.test(extra)) return f.source === 'recipe' || (/\b(fried|with (?:[a-z ]+ )?(?:oil|butter|margarine|fat)|fat added|hash brown|french fries|chips)\b/.test(name) && !/\bno added fat\b|\bwithout (?:added )?(?:fat|oil)\b/.test(name));
+  if (/\b(oil|butter|ghee|fat|lard|margarine)\b/i.test(extra)) return (f.source === 'recipe' && !f.id.startsWith('mix:')) || (/\b(fried|with (?:[a-z ]+ )?(?:oil|butter|margarine|fat)|fat added|hash brown|french fries|chips)\b/.test(name) && !/\bno added fat\b|\bwithout (?:added )?(?:fat|oil)\b/.test(name));
   if (/\b(dressing|mayonnaise|mayo)\b/i.test(extra)) return /\b(with|and) [a-z ]*(dressing|mayonnaise)|coleslaw|potato salad/.test(name) && !/no dressing/.test(name);
   return /\bsugar|syrup\b/i.test(extra) && /\b(sweetened|with sugar|soft drink|cola|lemonade)\b/.test(name) && !/unsweetened|without sugar/.test(name);
 };
@@ -89,7 +110,7 @@ export function rankForScan(seen: Seen, queries: string[], custom: CustomFood[],
   const at = new Map<string, { f: Food; s: number }>();
   const add = (f: Food, s: number) => { const x = at.get(f.id); if (!x || s < x.s) at.set(f.id, { f, s }); };
   // Everyday names already mapped by hand to the right record ("bacon", "french fries") are used here too.
-  const usual = everyday(seen.name) ?? (isCurated(seen.name) ? searchFoods(seen.name, { limit: 1 })[0] : undefined);
+  const usual = everyday(seen.name) ?? everyday(mainFood(seen.name)) ?? everyday(mainFood(seen.name).replace(/\bsaut[ée]ed\b/gi, ' ').trim()) ?? (isCurated(seen.name) ? searchFoods(seen.name, { limit: 1 })[0] : undefined);
   if (usual) add(usual, misfit(seen, usual) - addsMore(seen.name, usual) - 3);
   // Each search takes a moment on a phone: stop once there's a record that really is this food, with others to choose from.
   for (const [qi, q] of [...new Set(queries)].entries()) {
