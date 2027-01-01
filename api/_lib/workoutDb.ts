@@ -23,7 +23,7 @@ export const PREVIEW = 2;
 
 const EX = `e.id, e.slug, e.name, e.variation, e.category, e.equipment, e.mechanic, e.force, e.level::text AS level, e.primary_muscles,
   e.secondary_muscles, e.tempo, e.tracking::text AS tracking, e.met::float AS met, e.default_sets, e.default_reps, e.default_seconds,
-  e.default_rest_seconds, e.visual_tag, e.photo_urls, e.image_url, e.image_license, e.is_plus`;
+  e.default_rest_seconds, e.visual_tag, e.is_plus`;
 const WK = `w.id, w.slug, w.name, w.description, w.goal::text AS goal, w.level::text AS level, w.place::text AS place, w.focus,
   w.duration_minutes, w.exact_seconds, w.active_seconds, w.equipment, w.tags, w.kcal_per_kg::float AS kcal_per_kg, w.is_plus`;
 
@@ -31,7 +31,7 @@ export interface ExerciseCard {
   id: number; slug: string; name: string; variation: string | null; category: string; equipment: string | null; mechanic: string | null;
   force: string | null; level: string; primary_muscles: string[]; secondary_muscles: string[]; tempo: string | null; tracking: string;
   met: number; default_sets: number; default_reps: number | null; default_seconds: number | null; default_rest_seconds: number;
-  visual_tag: string; photo_urls: string[]; image_url: string | null; image_license: string | null; is_plus: boolean;
+  visual_tag: string; is_plus: boolean;
 }
 export interface WorkoutCard {
   id: number; slug: string; name: string; description: string; goal: string; level: string; place: string; focus: string;

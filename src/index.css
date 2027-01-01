@@ -75,7 +75,7 @@
 
 @layer base {
   html { -webkit-tap-highlight-color: transparent; scroll-padding-bottom: 128px; }
-  body {
+  body { overflow-wrap: break-word; /* a very long word wraps instead of pushing the screen sideways */
     @apply bg-bg text-ink font-sans font-normal antialiased;
     overscroll-behavior-y: none;
     letter-spacing: -0.01em;

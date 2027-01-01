@@ -9,7 +9,7 @@ import { moveKit, moveLevel, moveSlug } from './moveLevels';
 
 export interface Exercise {
   id: string; name: string; category: Category; kind: ExerciseKind; level: 1 | 2 | 3;
-  equipment: string[]; primary: string[]; secondary: string[]; steps: string[]; images: string[];
+  equipment: string[]; primary: string[]; secondary: string[]; steps: string[];
   guide?: LibExercise;
 }
 
@@ -66,18 +66,18 @@ const KIT: Record<string, string> = { 'pull-up bar': 'bar', dumbbell: 'dumbbells
 const RANK = { beginner: 1, intermediate: 2, expert: 3 } as const;
 let cache: Promise<Exercise[]> | null = null;
 export function loadExercises(): Promise<Exercise[]> {
-  cache ??= fetch(`${import.meta.env.BASE_URL}data/exercises.json`).then((r) => r.json()).then((d: { imageBase: string; exercises: [string, string, Category, ExerciseKind, 1 | 2 | 3, string, string[], string[], string[], string[], string][] }) => {
+  cache ??= fetch(`${import.meta.env.BASE_URL}data/exercises.json`).then((r) => r.json()).then((d: { exercises: [string, string, Category, ExerciseKind, 1 | 2 | 3, string, string[], string[], string[], string][] }) => {
     const byName = new Map<string, Exercise>();
-    for (const [id, name, category, kind, level, eq, primary, secondary, steps, images] of d.exercises) {
+    for (const [id, name, category, kind, level, eq, primary, secondary, steps] of d.exercises) {
       const slug = moveSlug(name);
-      byName.set(name, { id, name, category, kind, level: RANK[moveLevel(slug, NAMES[level - 1])], equipment: [KIT[moveKit(slug, eq === 'none' ? null : eq) ?? 'none'] ?? moveKit(slug, eq === 'none' ? null : eq) ?? 'none'], primary, secondary, steps, images: images.map((i) => d.imageBase + i) });
+      byName.set(name, { id, name, category, kind, level: RANK[moveLevel(slug, NAMES[level - 1])], equipment: [KIT[moveKit(slug, eq === 'none' ? null : eq) ?? 'none'] ?? moveKit(slug, eq === 'none' ? null : eq) ?? 'none'], primary, secondary, steps });
     }
     const out: Exercise[] = [];
     const used = new Set<string>();
     for (const g of LIBRARY) {
       const match = SAME[g.id] ? byName.get(SAME[g.id]) : undefined;
       if (match) used.add(match.name);
-      out.push({ id: g.id, name: g.name, category: g.category, kind: g.kind, level: g.level, equipment: g.equipment.map(String), primary: g.primary, secondary: g.secondary, steps: [g.start, ...g.steps], images: match?.images ?? [], guide: g });
+      out.push({ id: g.id, name: g.name, category: g.category, kind: g.kind, level: g.level, equipment: g.equipment.map(String), primary: g.primary, secondary: g.secondary, steps: [g.start, ...g.steps], guide: g });
     }
     for (const [name, e] of byName) if (!used.has(name)) out.push(e);
     return out.sort((a, b) => a.name.localeCompare(b.name));

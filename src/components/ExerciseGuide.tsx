@@ -1,10 +1,8 @@
-import { loadExercises } from '@/lib/exerciseDb';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { ChevronRight, Dumbbell, Search } from 'lucide-react';
+import { useMemo, useState} from 'react';
+import { ChevronRight, Search } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { MoveDemo } from './MoveDemo';
-import { photoFor, sizedPhoto, subscribePhoto } from '@/data/foodPhotos';
-import { CATEGORY_NAMES, EQUIP_NAMES, LEVEL_NAMES, LIBRARY, alternativesFor, exercisePhotoKey, findExercise, type Category, type Equip, type LibExercise, type Level, type Place } from '@/data/exerciseLibrary';
+import { ExercisePhoto } from './ExercisePhotos';
+import { CATEGORY_NAMES, EQUIP_NAMES, LEVEL_NAMES, LIBRARY, alternativesFor, findExercise, type Category, type Equip, type LibExercise, type Level, type Place } from '@/data/exerciseLibrary';
 import { Segmented, Sheet, cx } from './ui';
 import { HowToPanel, useExerciseByName } from './HowTo';
 import { howTo } from '@/lib/exerciseHowTo';
@@ -15,45 +13,6 @@ function DbHowTo({ name, custom }: { name: string; custom: boolean }) {
   return <p>{custom ? 'Record it the way you do it.' : 'This exercise isn’t in our library, so there’s no written guide for it.'} If you’re not sure how to do it safely, pick a similar exercise from the library instead.</p>;
 }
 
-/**
- * The exercise's picture: a real photo only once someone has checked it shows exactly this
- * exercise; otherwise a clean tile that says the written guide is below. Never a video player.
- */
-/** Start and end photos from the exercise database, when it has this exact movement. */
-function useDbImages(id: string): string[] {
-  const [imgs, setImgs] = useState<string[]>([]);
-  useEffect(() => { let live = true; loadExercises().then((all) => { if (live) setImgs(all.find((e) => e.id === id)?.images ?? []); }).catch(() => undefined); return () => { live = false; }; }, [id]);
-  return imgs;
-}
-
-export function ExerciseVisual({ ex, size = 'card' }: { ex: LibExercise; size?: 'card' | 'thumb' }) {
-  const key = exercisePhotoKey(ex);
-  const checked = useSyncExternalStore((f) => subscribePhoto(key, f), () => photoFor(key));
-  const db = useDbImages(ex.id);
-  if (!checked && db.length) {
-    if (size === 'thumb') return <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-raised"><img src={db[0]} alt="" className="h-full w-full object-cover" /></span>;
-    return <MoveDemo key={ex.id} name={ex.name} photos={db} />;
-  }
-  const photo = checked;
-  if (size === 'thumb') {
-    return (
-      <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-raised">
-        {photo ? <img src={sizedPhoto(photo.url, 96)} alt="" className="h-full w-full object-cover" /> : <Dumbbell size={18} className="text-dim" />}
-      </span>
-    );
-  }
-  return photo ? (
-    <figure className="overflow-hidden rounded-3xl bg-raised">
-      <img src={sizedPhoto(photo.url, 720)} alt={`${ex.name}`} className="aspect-[4/3] w-full object-cover" loading="lazy" />
-      <figcaption className="px-3 py-1.5 text-[12px] text-dim">Photo{photo.author ? ` by ${photo.author}` : ''}. A photo can’t fully teach technique — follow the steps below.</figcaption>
-    </figure>
-  ) : (
-    <div className="flex items-center gap-3 rounded-3xl bg-raised px-4 py-3.5">
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><Dumbbell size={20} /></span>
-      <p className="text-[13px] leading-snug text-silver">No checked photo for this exercise yet — the step-by-step guide below explains exactly how to do it.</p>
-    </div>
-  );
-}
 
 /** Everything about one exercise. `onUse` (in a workout) swaps it for an alternative. */
 export function GuideSheet({ name, onClose, onUse }: { name: string | null; onClose: () => void; onUse?: (alt: LibExercise) => void }) {
@@ -81,7 +40,7 @@ function GuideBody({ ex, alts, onAlt, onUse, isAlt, onBack }: { ex: LibExercise;
   return (
     <div className="space-y-4 pb-2 text-[15px] leading-relaxed">
       {isAlt && <button onClick={onBack} className="text-sm font-semibold text-accent">← Back</button>}
-      <ExerciseVisual ex={ex} />
+      <ExercisePhoto name={ex.name} />
       <p className="text-silver">{ex.description}</p>
       <div className="grid grid-cols-2 gap-2 text-[13px]">
         <Fact label="Targets" value={ex.primary.join(', ')} sub={ex.secondary.length ? `Also: ${ex.secondary.join(', ')}` : undefined} />
@@ -157,7 +116,6 @@ export function GuideBrowser({ open, onClose, onPick }: { open: boolean; onClose
           {list.map((x) => (
             <div key={x.id} className="flex items-center gap-3 px-1 py-2.5">
               <button onClick={() => setName(x.name)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                <ExerciseVisual ex={x} size="thumb" />
                 <span className="min-w-0"><span className="block truncate font-semibold">{x.name}</span><span className="block truncate text-xs text-silver">{x.primary.join(', ')} · {LEVEL_NAMES[x.level]} · {x.equipment.map((e) => EQUIP_NAMES[e]).join(', ')}</span></span>
               </button>
               {onPick ? <button onClick={() => onPick(x)} className="chip !h-8 shrink-0 !px-3 text-[13px]">Add</button> : <ChevronRight size={16} className="shrink-0 text-dim" />}

@@ -231,7 +231,8 @@ export function Credits() {
     <Page title="Photo credits">
       <p>Food photos are from <a className="text-accent underline" href="https://unsplash.com/?utm_source=nutivili_ai&utm_medium=referral" target="_blank" rel="noreferrer">Unsplash</a>, Pexels, Pixabay, Wikimedia Commons and Flickr under free licences (shown next to each photo). Thank you to the photographers below.</p>
       <p>Photos of packaged products: <a className="text-accent underline" href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">Open Food Facts</a> contributors, <a className="text-accent underline" href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">CC BY-SA 3.0</a>.</p>
-      <p>Exercise photos and many exercise instructions: <a className="text-accent underline" href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noreferrer">Free Exercise DB</a> (public domain, Unlicense).</p>
+      <p>Many exercise instructions: <a className="text-accent underline" href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noreferrer">Free Exercise DB</a> (Unlicense). Workout photos name their photographer and licence under each photo.</p>
+      <p>Wellness Library photos: <a className="text-accent underline" href="https://www.pexels.com/license/" target="_blank" rel="noreferrer">Pexels</a>.</p>
       {list === null ? <p className="text-sm text-silver">Loading…</p> : (
         <ul className="space-y-2">
           {list.map(([key, c]) => (

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { MoveDemo } from './MoveDemo';
+import { ExercisePhoto } from './ExercisePhotos';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Bookmark, CalendarDays, ChevronRight, Clock, Dumbbell, Flame, Lock, Play, RefreshCw, Timer } from 'lucide-react';
 import { SearchAndFilter, type FilterGroup } from '@/components/FilterMenu';
@@ -39,12 +39,6 @@ async function who(): Promise<Record<string, string>> {
   try { const { aiHeaders } = await import('@/lib/premium'); return await aiHeaders(); } catch { return {}; }
 }
 export const getJson = <T,>(url: string, auth = false) => readJson<T>(url, auth ? who : undefined);
-
-/** A photo that disappears (instead of showing a broken box) when it can't load. */
-function Img({ src, className, alt = '' }: { src: string; className: string; alt?: string }) {
-  const [bad, setBad] = useState(false);
-  return bad ? null : <img src={src} alt={alt} loading="lazy" onError={() => setBad(true)} className={className} />;
-}
 
 /** Options without the "any" choice (no pick means any), and a single value as a list, for the filter panel. */
 const some = (o: [string, string][]) => o.filter(([v]) => v);
@@ -257,7 +251,6 @@ export function LibraryWorkoutSheet({ id, onClose }: { id: number | null; onClos
                       <li key={r.position}>
                         <button onClick={() => setInfo(r.exercise_id)} className="flex w-full items-center gap-3 py-2.5 text-left">
                           <span className={cx('grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-bold', letters.has(r.group_no) ? 'bg-accent text-white' : 'bg-raised text-silver')}>{letters.get(r.group_no) ?? r.position}</span>
-                          {(r.image_url || r.photo_urls?.[0]) ? <Img src={(r.image_url || r.photo_urls![0])!} className="h-12 w-12 shrink-0 rounded-xl object-cover" /> : null}
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-semibold">{r.name}{swapped[r.position] ? <span className="ml-1.5 text-xs font-normal text-accent">swapped</span> : null}</span>
                             <span className="block text-[13px] text-silver">
@@ -294,7 +287,7 @@ export function LibraryWorkoutSheet({ id, onClose }: { id: number | null; onClos
   );
 }
 
-interface ExInfo { id: number; name: string; variation: string | null; category: string; equipment: string | null; level: string; primary_muscles: string[]; secondary_muscles: string[]; tempo: string | null; instructions: string[]; photo_urls: string[]; image_url: string | null; met: number; met_source?: string; locked: boolean; message?: string; versions: { id: number; name: string; variation: string | null; is_plus: boolean }[]; mechanic: string | null; force: string | null }
+interface ExInfo { id: number; name: string; variation: string | null; category: string; equipment: string | null; level: string; primary_muscles: string[]; secondary_muscles: string[]; tempo: string | null; instructions: string[]; met: number; met_source?: string; locked: boolean; message?: string; versions: { id: number; name: string; variation: string | null; is_plus: boolean }[]; mechanic: string | null; force: string | null }
 
 /** One exercise from the 5,000: photos, muscles, steps, its other versions (tempo, grip, intervals…). */
 export function ExerciseInfoSheet({ id, onClose }: { id: number | null; onClose: () => void }) {
@@ -308,16 +301,15 @@ export function ExerciseInfoSheet({ id, onClose }: { id: number | null; onClose:
     setE(null); setErr(false);
     if (cur == null) return;
     let live = true;
-    getJson<ExInfo>(`/api/workouts?exercise=${cur}`, true).then((x) => { if (!x?.name || !Array.isArray(x.primary_muscles)) throw new Error('Not an exercise'); if (live) setE({ ...x, photo_urls: x.photo_urls ?? [], secondary_muscles: x.secondary_muscles ?? [] }); }).catch(() => live && setErr(true));
+    getJson<ExInfo>(`/api/workouts?exercise=${cur}`, true).then((x) => { if (!x?.name || !Array.isArray(x.primary_muscles)) throw new Error('Not an exercise'); if (live) setE({ ...x, secondary_muscles: x.secondary_muscles ?? [] }); }).catch(() => live && setErr(true));
     return () => { live = false; };
   }, [cur, turn]);
   if (id == null) return null;
-  const photos = e ? [e.image_url, ...e.photo_urls].filter(Boolean) as string[] : [];
   return (
     <Sheet open onClose={onClose} title={e?.name ?? 'Exercise'}>
       {err ? <LoadError what="this exercise" onRetry={() => setTurn((t) => t + 1)} /> : !e ? <p className="text-sm text-silver">Loading…</p> : (
         <div className="space-y-3 text-[15px]" data-testid="exercise-info">
-          {photos.length === 2 ? <MoveDemo key={e.id} name={e.name} photos={photos} /> : photos.length > 0 && <div className="-mx-5 flex gap-2 overflow-x-auto px-5 no-scrollbar">{photos.slice(0, 3).map((u) => <Img key={u} src={u} alt={e.name} className="h-40 w-40 shrink-0 rounded-2xl object-cover" />)}</div>}
+          <ExercisePhoto name={e.name} />
           <p className="text-silver">{[cap(e.level === 'expert' ? 'advanced' : e.level), e.equipment ? cap(e.equipment) : 'No equipment', e.mechanic && cap(e.mechanic), movementPattern(e)].filter(Boolean).join(' · ')}</p>
           <p><b>Main muscles:</b> {e.primary_muscles.map(cap).join(', ') || '—'}{e.secondary_muscles.length ? <><br /><b>Also works:</b> {e.secondary_muscles.map(cap).join(', ')}</> : null}</p>
           {e.variation && <p className="rounded-2xl bg-raised p-3 text-[14px]"><b>This version:</b> {e.variation}{e.tempo ? ` — tempo ${e.tempo} (seconds down, pause, up, pause)` : ''}</p>}
@@ -328,7 +320,7 @@ export function ExerciseInfoSheet({ id, onClose }: { id: number | null; onClose:
               <div className="mt-1.5 flex flex-wrap gap-1.5">{e.versions.map((v) => <button key={v.id} onClick={() => setCur(v.id)} className="chip !h-8 text-[13px]">{v.variation ?? 'Original'}{v.is_plus ? ' · Plus' : ''}</button>)}</div>
             </div>
           )}
-          <p className="text-xs text-dim">Steps and photos: free-exercise-db (public domain). Calories use MET {e.met}{e.met_source ? ` (${e.met_source})` : ''}.</p>
+          <p className="text-xs text-dim">Steps: Free Exercise DB. Calories use MET {e.met}{e.met_source ? ` (${e.met_source})` : ''}.</p>
         </div>
       )}
     </Sheet>
@@ -350,7 +342,7 @@ export function movementPattern(e: { name: string; force: string | null; categor
   return null;
 }
 
-interface ExCard { id: number; name: string; variation: string | null; category: string; equipment: string | null; level: string; primary_muscles: string[]; photo_urls: string[]; image_url: string | null; is_plus: boolean }
+interface ExCard { id: number; name: string; variation: string | null; category: string; equipment: string | null; level: string; primary_muscles: string[]; is_plus: boolean }
 const EX_CATS: [string, string][] = [['', 'Any type'], ['strength', 'Strength'], ['cardio', 'Cardio'], ['stretching', 'Stretching'], ['plyometrics', 'Jumps'], ['powerlifting', 'Powerlifting'], ['olympic weightlifting', 'Olympic lifts'], ['strongman', 'Strongman']];
 const MUSCLES = ['', 'chest', 'shoulders', 'triceps', 'biceps', 'forearms', 'lats', 'middle back', 'lower back', 'traps', 'abdominals', 'quadriceps', 'hamstrings', 'glutes', 'calves', 'adductors', 'abductors', 'neck'];
 
@@ -393,7 +385,6 @@ export function ExerciseSearchAll({ extra = [] }: { extra?: FilterGroup[] }) {
         {(list ?? []).map((e) => (
           <li key={e.id}>
             <button onClick={() => { haptic(); setOpen(e.id); }} className="flex w-full items-center gap-3 py-2.5 text-left">
-              <span className="grid h-[60px] w-[60px] shrink-0 place-items-center overflow-hidden rounded-2xl bg-raised">{e.image_url || e.photo_urls[0] ? <Img src={(e.image_url || e.photo_urls[0])!} className="h-full w-full object-cover" /> : <Dumbbell size={20} className="text-dim" />}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5"><span className="min-w-0 truncate font-semibold">{e.name}</span>{e.is_plus && <span className="shrink-0 rounded-full bg-accent/10 px-1.5 text-[12px] font-bold text-accent">PLUS</span>}</span>
                 <span className="block truncate text-[13px] text-silver">{e.variation ?? (e.primary_muscles.map(cap).join(', ') || cap(e.category))} · {e.equipment ? cap(e.equipment) : 'No equipment'} · {LEVEL_NAME[e.level]}</span>

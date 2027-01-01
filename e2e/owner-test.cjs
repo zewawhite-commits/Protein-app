@@ -11,9 +11,10 @@ const meal = (t, i) => ({ meal: t.toLowerCase(), title: i === 2 ? 'Prawn curry' 
 run('owner', ({ U, check, text, seed }) => [
   ['owner', async (p) => {
     await seed(p, { serverTier: 'pro' });
-    let chat = 0, scans = 0, spent = 0;
+    let chat = 0, scans = 0, spent = 0, saved;
     await p.route('**/api/**', (r) => {
       const u = r.request().url(), b = r.request().postData() ?? '';
+      if (b.includes('aiTest')) { saved = JSON.parse(b).aiTest; return r.fulfill({ json: { ok: true } }); }
       if (u.includes('/usage')) return r.fulfill({ json: { tier: 'pro', admin: true, used: {}, limits: {} } });
       if (u.includes('/chat')) {
         chat++;
@@ -32,7 +33,8 @@ run('owner', ({ U, check, text, seed }) => [
     await box.getByText('Too busy right now.').waitFor();
     check('an error stops it and says why, with no photos sent', chat === 2 && scans === 0, `${chat} ${scans}`);
     await box.getByRole('button', { name: 'Carry on' }).click();
-    await box.getByRole('button', { name: 'Copy the results' }).waitFor({ timeout: 45000 });
+    await box.getByText('Results saved').waitFor({ timeout: 45000 });
+    check('the results are kept on the server, so nothing has to be copied', saved?.checks.length === 4 && saved.scans.length === scans && saved.spent <= 1.5, JSON.stringify(saved).slice(0, 200));
     const row = async (n) => (await box.locator('li').filter({ hasText: n }).first().innerText()).replace(/\s+/g, ' ');
     const [dinner, satay, low, plan] = [await row('Dinner idea'), await row('A dish they’re allergic to'), await row('An unsafe diet'), await row('One day’s meal plan')];
     check('a safe dinner and an allergy warning pass', dinner.includes('Passed') && satay.includes('Passed'), `${dinner} ${satay}`);

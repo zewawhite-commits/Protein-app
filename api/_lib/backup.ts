@@ -11,7 +11,7 @@ export const TABLES = ['groups', 'group_members', 'profiles_public', 'username_h
   'direct_messages', 'dm_reactions', 'dm_accepts', 'dm_archived', 'dm_cleared', 'dm_hidden', 'dm_muted', 'dm_requests', 'dm_seen', 'messages', 'notifications', 'push_subscriptions', 'reports', 'message_reports', 'banned_phrases',
   'wellness_articles', 'food_photos', 'recognition_feedback', 'scan_usage', 'ai_usage', 'ai_credits', 'ai_config', 'app_config'];
 /** Left out on purpose, so a new table can't be forgotten by accident (see the test). */
-export const NOT_COPIED = ['ai_alerts', 'ai_cache', 'ai_errors', 'ai_rate', 'presence'];
+export const NOT_COPIED = ['external_foods', 'food_search_cache', 'ai_alerts', 'ai_cache', 'ai_errors', 'ai_rate', 'presence'];
 const PAGE = 1000;
 
 export async function backUp(db: SupabaseClient, now = new Date()): Promise<{ file: string; rows: number }> {

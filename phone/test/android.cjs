@@ -56,7 +56,9 @@ const notices = () => sh('dumpsys notification --noredact');
   // The reminder, with the app closed.
   const queued = await until(() => /nutivili/.test(sh('dumpsys alarm')) && sh('dumpsys alarm').split('\n').filter((l) => l.includes(APP)).length, 10000);
   check('the phone itself holds the reminders', queued, queued);
-  sh('input keyevent 3'); await wait(2000); sh(`am kill ${APP}`); await wait(3000);
+  sh('input keyevent 3'); await wait(5000); sh(`am kill ${APP}`); await wait(2000);
+  // What the phone does when it needs the memory. (Force stop is different: that is the person switching the app off.)
+  { const id = sh(`pidof ${APP}`).trim(); if (id) { sh(`su 0 kill -9 ${id}`); await wait(3000); } }
   check('the app is fully closed', !sh(`pidof ${APP}`).trim(), sh(`pidof ${APP}`));
   console.log(`due ${due}, phone says ${sh('date +%H:%M:%S').trim()}`);
   const came = await until(() => /Time to log your lunch/.test(notices()), 14 * 60000, 5000);

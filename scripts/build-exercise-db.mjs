@@ -1,5 +1,5 @@
 // Builds public/data/exercises.json from Free Exercise DB (public domain, Unlicense,
-// github.com/yuhonas/free-exercise-db): 870+ exercises with start/end photos and written steps.
+// github.com/yuhonas/free-exercise-db): 870+ exercises with written steps. Its photos are left out on purpose: the project says not to assume they are free to use.
 // Run: node scripts/build-exercise-db.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -27,12 +27,11 @@ for (const x of src) {
   const key = x.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   if (seen.has(key) || !x.images?.length || !x.instructions?.length) continue;
   seen.add(key);
-  out.push([x.id, x.name, CAT(x), KIND(x), LEVEL[x.level] ?? 1, EQ[x.equipment] ?? 'none', x.primaryMuscles.map(cap), x.secondaryMuscles.map(cap), x.instructions.map((s) => s.trim()).filter(Boolean), x.images.slice(0, 2), x.category]);
+  out.push([x.id, x.name, CAT(x), KIND(x), LEVEL[x.level] ?? 1, EQ[x.equipment] ?? 'none', x.primaryMuscles.map(cap), x.secondaryMuscles.map(cap), x.instructions.map((s) => s.trim()).filter(Boolean), x.category]);
 }
 writeFileSync(new URL('../public/data/exercises.json', import.meta.url), JSON.stringify({
-  about: 'Exercises and photos: Free Exercise DB (public domain, Unlicense), github.com/yuhonas/free-exercise-db. Photos load from jsDelivr.',
-  imageBase: 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/',
-  fields: ['id', 'name', 'category', 'kind', 'level', 'equipment', 'primary', 'secondary', 'steps', 'images', 'type'],
+  about: 'Exercise names, muscles and steps: Free Exercise DB (released under the Unlicense), github.com/yuhonas/free-exercise-db. Its photos are not used: who owns them is not confirmed.',
+  fields: ['id', 'name', 'category', 'kind', 'level', 'equipment', 'primary', 'secondary', 'steps', 'type'],
   exercises: out,
 }));
 console.log(`exercises.json: ${out.length} exercises`);

@@ -8,7 +8,7 @@ import type { ActiveWorkout, ExerciseKind, GuideStep, LiveExercise } from './liv
 
 export interface PlanRow extends TimelineRow {
   block: string; name: string; tracking: string; category: string; met: number; equipment: string | null;
-  primary_muscles: string[]; row_tempo?: string | null; photo_urls?: string[]; image_url?: string | null;
+  primary_muscles: string[]; row_tempo?: string | null;
 }
 
 const clone = (rows: PlanRow[]) => rows.map((r) => ({ ...r }));
@@ -89,7 +89,6 @@ export function toActive(name: string, workoutId: number, rows: PlanRow[], restD
       ...(kind === 'cardio' ? { minutes: Math.round((r.work_seconds * r.sets) / 60) } : {}),
       rest: restAfter, block: r.block as LiveExercise['block'], ...(letters.has(r.group_no) ? { group: letters.get(r.group_no) } : {}),
       exerciseId: r.exercise_id, met: r.met, ...(r.row_tempo ? { tempo: r.row_tempo } : {}), ...(r.equipment ? { equipment: r.equipment } : {}),
-      ...(r.image_url || r.photo_urls?.[0] ? { photo: r.image_url || r.photo_urls![0] } : {}),
     };
   });
   const steps: GuideStep[] = timeline(sorted).map((s) => ({ type: s.type, seconds: s.seconds, ...(s.type === 'work' ? { key: keyOf.get(s.position), set: s.set_no, reps: s.reps ?? null } : {}) }));

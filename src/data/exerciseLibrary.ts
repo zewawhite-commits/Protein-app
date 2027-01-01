@@ -216,4 +216,3 @@ export function alternativesFor(ex: LibExercise, opts: { equipment?: Equip[]; ma
 }
 
 /** Photo key for an exercise (shown only once a person has checked the photo). */
-export const exercisePhotoKey = (ex: LibExercise) => `ex_${ex.id}`;

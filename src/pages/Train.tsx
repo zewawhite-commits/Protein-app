@@ -1,3 +1,4 @@
+import { ExercisePhoto } from '@/components/ExercisePhotos';
 import { WorkoutView } from '@/components/WorkoutView';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -75,15 +76,6 @@ const group = <T extends string | number>(title: string, options: [T, string][],
   onChange: (v) => onChange(v.length ? options.find(([x]) => String(x) === v[0])![0] : any),
 });
 
-function Thumb({ ex, size = 64 }: { ex?: Exercise; size?: number }) {
-  const [bad, setBad] = useState(false);
-  return (
-    <div className="grid shrink-0 place-items-center overflow-hidden rounded-2xl bg-raised" style={{ width: size, height: size }}>
-      {ex?.images[0] && !bad ? <img src={ex.images[0]} alt="" loading="lazy" onError={() => setBad(true)} className="h-full w-full object-cover" /> : <Dumbbell size={size * 0.34} className="text-dim" />}
-    </div>
-  );
-}
-
 const favOf = (w: Workout) => ({ id: `quick-${w.id}`, name: w.name, detail: `${w.minutes} min · ${levelName(w.level)} · ${KIT_NAMES[w.kit]}` });
 
 function WorkoutsTab({ all, extra }: { all: Exercise[] | null; extra: FilterGroup[] }) {
@@ -108,7 +100,6 @@ function WorkoutsTab({ all, extra }: { all: Exercise[] | null; extra: FilterGrou
         {list.map((w) => (
           <li key={w.id} className="card flex items-center pr-1.5">
             <button onClick={() => { haptic(); setOpen(w); }} className="flex min-w-0 flex-1 items-center gap-3 p-3 pr-1 text-left transition active:scale-[.99]">
-              <Thumb ex={w.moves.map(([n]) => findIn(all, n)).find((e) => e?.images.length)} size={72} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[17px] font-bold">{w.name}</span>
                 <span className="block text-[13px] text-silver">{w.minutes} min · {levelName(w.level)} · {KIT_NAMES[w.kit]}</span>
@@ -160,7 +151,6 @@ function WorkoutSheet({ w, all, onClose }: { w: Workout | null; all: Exercise[] 
               <li key={i}>
                 <button onClick={() => e && setEx(e)} className="flex w-full items-center gap-3 py-2.5 text-left">
                   <span className="num w-5 text-center text-[13px] font-bold text-silver">{i + 1}</span>
-                  <Thumb ex={e} size={52} />
                   <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{n}</span><span className="block text-[13px] text-silver">{sets > 1 ? `${sets} × ` : ''}{amount}{e ? ` · ${CATEGORY_NAMES[e.category]}` : ''}</span></span>
                   <ChevronRight size={16} className="shrink-0 text-dim" />
                 </button>
@@ -221,7 +211,6 @@ function DeviceExercises({ all, extra }: { all: Exercise[] | null; extra: Filter
         {list.slice(0, shown).map((e) => (
           <li key={e.id}>
             <button onClick={() => { haptic(); setOpen(e); }} className="flex w-full items-center gap-3 py-2.5 text-left">
-              <Thumb ex={e} size={60} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{e.name}</span>
                 <span className="block truncate text-[13px] text-silver">{e.primary.join(', ') || CATEGORY_NAMES[e.category]} · {e.equipment.map(eqName).join(', ')} · {levelName(e.level)}</span>
@@ -232,7 +221,7 @@ function DeviceExercises({ all, extra }: { all: Exercise[] | null; extra: Filter
         ))}
       </ul>
       {list.length > shown && <button onClick={() => setShown((n) => n + 60)} className="btn-ghost w-full">Show more ({list.length - shown} more)</button>}
-      <p className="text-xs text-dim">Exercise photos and steps: Free Exercise DB (public domain), plus Nutivili’s own guides.</p>
+      <p className="text-xs text-dim">Steps from Free Exercise DB, plus Nutivili’s own guides.</p>
       <ExerciseSheet ex={open} onClose={() => setOpen(null)} />
     </section>
   );
@@ -243,10 +232,8 @@ export function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: (
   const nav = useNavigate();
   const active = useStore((s) => s.activeWorkout);
   const setActive = useStore((s) => s.setActiveWorkout);
-  const [img, setImg] = useState(0);
   const savedIds = useStore((s) => s.savedExerciseIds);
   const toggleSaved = useStore((s) => s.toggleSavedExercise);
-  useEffect(() => setImg(0), [ex]);
   if (!ex) return null;
   const isSaved = savedIds.includes(ex.id);
   const g = ex.guide;
@@ -259,19 +246,7 @@ export function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: (
   };
   return (
     <Sheet open onClose={onClose} title={ex.name}>
-      {ex.images.length > 0 ? (
-        <div>
-          <div className="relative overflow-hidden rounded-3xl bg-raised" style={{ aspectRatio: '3 / 2' }}>
-            <img src={ex.images[img]} alt={`${ex.name}: ${img === 0 ? 'start' : 'end'} position`} className="h-full w-full object-cover" />
-            <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-semibold text-white">{img === 0 ? 'Start' : 'End'} position</span>
-          </div>
-          {ex.images.length > 1 && (
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {ex.images.map((src, i) => <button key={src} onClick={() => setImg(i)} aria-label={`Picture ${i + 1}`} aria-pressed={img === i} className={cx('overflow-hidden rounded-xl border-2', img === i ? 'border-accent' : 'border-transparent')}><img src={src} alt="" className="h-20 w-full object-cover" /></button>)}
-            </div>
-          )}
-        </div>
-      ) : <p className="rounded-2xl bg-raised p-4 text-sm text-silver">No photo for this one yet. Follow the written steps below.</p>}
+      <ExercisePhoto name={ex.name} />
       <div className="mt-3 flex flex-wrap gap-1.5 text-[13px]">
         <span className="rounded-full bg-raised px-2.5 py-1 font-semibold">{levelName(ex.level)}</span>
         <span className="rounded-full bg-raised px-2.5 py-1 font-semibold">{CATEGORY_NAMES[ex.category]}</span>
@@ -351,7 +326,6 @@ function SavedTab({ all }: { all: Exercise[] | null }) {
         {saved.map((e) => (
           <li key={e.id} className="flex items-center gap-3 py-2.5">
             <button onClick={() => setOpen(e)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-              <Thumb ex={e} size={52} />
               <span className="min-w-0"><span className="block truncate font-semibold">{e.name}</span><span className="block truncate text-[13px] text-silver">{e.primary.join(', ') || CATEGORY_NAMES[e.category]} · {levelName(e.level)}</span></span>
             </button>
             <button onClick={() => { toggleSaved(e.id); toast('Removed'); }} className="grid h-9 w-9 place-items-center rounded-full text-accent" aria-label={`Unsave ${e.name}`}><BookmarkCheck size={18} /></button>
