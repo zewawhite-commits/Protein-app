@@ -12,3 +12,16 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Built screens copied into the phone apps
+dist-app
+
+# Never: signing details, keys, built apps
+signing.properties
+*.jks
+*.keystore
+*.p8
+*.p12
+*.apk
+*.aab
+phone/**/build/

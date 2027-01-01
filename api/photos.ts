@@ -106,6 +106,7 @@ export const describes = (text: string | null | undefined, words: string[]) => !
 
 /** One dish photo from Pexels (then Unsplash), accepted only when the photo's own description names the dish.
  * `asked.answered` says whether a library really answered: when it was busy or over its hourly limit, "no photo" isn't an answer. */
+export { OPTIONS } from './_lib/phoneApp.js';
 export async function findDishPhoto(name: string, get: typeof fetch = fetch, asked: { answered?: boolean } = {}): Promise<Omit<Row, 'key' | 'tried_at'> | null> {
   const words = dishWords(name);
   if (!words.length) return null;

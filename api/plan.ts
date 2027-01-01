@@ -17,6 +17,7 @@ import { gate } from './_lib/quota.js';
 import { cleanContext } from './_lib/context.js';
 import { AI_GOALS, groceryWithClient, type AiGoal, type GroceryAiAsk } from '../src/lib/groceryAi.js';
 
+export { OPTIONS } from './_lib/phoneApp.js';
 export async function POST(request: Request): Promise<Response> {
   if (!process.env.ANTHROPIC_API_KEY) return json({ error: 'Plans aren’t switched on yet.' }, 501);
   const body = (await request.json().catch(() => null)) as { context?: unknown; request?: unknown; current?: unknown; only?: unknown; grocery?: Record<string, unknown> } | null;

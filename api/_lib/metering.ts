@@ -31,7 +31,7 @@ export function costOf(model: string, u: Usage): number {
   return n(u.server_tool_use?.web_search_requests) * 0.01 + (n(u.input_tokens) * p.in + n(u.output_tokens) * p.out + n(u.cache_read_input_tokens) * p.cacheRead + n(u.cache_creation_input_tokens) * p.in * 1.25) / 1e6;
 }
 
-export type AiFeature = 'scan' | 'menu' | 'label' | 'coach' | 'import' | 'recipe' | 'plan' | 'workout' | 'ideas' | 'followup' | 'web';
+export type AiFeature = 'scan' | 'menu' | 'label' | 'coach' | 'import' | 'recipe' | 'plan' | 'workout' | 'ideas' | 'followup' | 'web' | 'safety';
 export interface Caller { userId: string; tier: string; device?: string | null; /** US$ this request has cost so far (shown to the owner only). */ spent?: number }
 
 export const BURST_PER_MIN = 12;

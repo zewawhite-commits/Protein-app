@@ -65,6 +65,7 @@ export function Privacy() {
         <li><b>Phone alerts:</b> only if you switch them on, the address your phone or browser gives us to reach it. It’s deleted when you switch them off or sign out. Alerts say who and what kind (“Ama sent you a message”), never what the message says.</li>
         <li><b>Apple Health and Health Connect:</b> only in the phone app and only if you switch it on, we read your daily steps, walking distance and active calories to fill in your activity. They’re saved with your diary like steps you type in. We never write to your health app, and never use this for advertising or give it to anyone else. Switch it off under Steps & movement, or in your phone’s settings.</li>
         <li><b>Camera and microphone:</b> only while you’re taking a food photo, scanning a barcode or speaking. Speech is turned into words by your phone’s or browser’s own speech service; we don’t record it.</li>
+        <li><b>Checks on posts:</b> when you post, the photos, video stills and words are looked at automatically by our AI provider, Anthropic, for things like nudity, violence, hate or scams. Nothing is removed by the check alone: a person decides. Private messages are not checked.</li>
         <li><b>Safety:</b> people you block or restrict, and reports you make or that are made about content you posted, so we can review them and keep the community safe. The person you report is not told who reported them.</li>
         <li><b>Payments:</b> handled by Paystack. We receive your plan, payment status, and the card brand and last four digits — never your full card number.</li>
         <li><b>Usage counts:</b> how many AI features you used this month, to apply plan limits.</li>
@@ -94,7 +95,7 @@ export function Privacy() {
 
       <H>How long we keep it</H>
       <p>Photos you scan or attach to the coach are sent to our AI provider to get the answer and are not stored on our servers. Photos you post or send in a message are deleted when you delete that post or message, and all of them are deleted with your account. Storage for posts and messages is private: a photo can only be opened by people allowed to see it, through short-lived links.</p>
-      <p>We keep your data while your account is active. When you delete it, it’s removed from our systems within 30 days, except records we must keep by law, such as payment records. Scan corrections are kept without anything that identifies you. Crash reports are kept in our hosting logs for a short period and then deleted automatically.</p>
+      <p>We keep your data while your account is active. We also keep a daily copy of the database for 14 days, in case something is lost by mistake. When you delete your account, it’s removed from our systems, copies included, within 30 days, except records we must keep by law, such as payment records. Scan corrections are kept without anything that identifies you. Crash reports are kept in our hosting logs for a short period and then deleted automatically.</p>
 
       <H>Children</H>
       <p>{APP_NAME} is not for children under 13. Under 18s should use it with a parent or guardian.</p>

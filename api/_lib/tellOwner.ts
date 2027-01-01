@@ -10,6 +10,8 @@ const SAY = {
   ai: 'Coach, scans or plans aren’t answering',
   foods: 'Food search can’t reach the food database',
   accounts: 'Accounts aren’t answering properly',
+  posts: 'A post needs your eye. It’s on your Owner page',
+  backup: 'Today’s copy of the database didn’t save',
   aiAccount: 'The AI account refused a request. Check its credit and key',
 } as const;
 export type Trouble = keyof typeof SAY;
@@ -23,7 +25,7 @@ export function aiTrouble(e: unknown): Trouble | null {
 }
 
 let owners: { ids: string[]; at: number } | null = null;
-async function ownerIds(): Promise<string[]> {
+export async function ownerIds(): Promise<string[]> {
   const mails = (process.env.ADMIN_EMAILS ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean), db = admin();
   if (!mails.length || !db) return [];
   if (owners && Date.now() - owners.at < 3600e3) return owners.ids;

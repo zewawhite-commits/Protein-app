@@ -43,3 +43,5 @@ export async function alertsOff(): Promise<void> {
 
 /** After sending something to someone: ask the server to alert them. Never holds up or fails the sending. */
 export function tellThem(): void { void post({ sent: true }).catch(() => undefined); }
+/** Something was just posted: have its photos and words looked at. Never holds up the posting; the daily run catches what this misses. */
+export function haveChecked(id: string): void { void post({ post: id }).catch(() => undefined); }

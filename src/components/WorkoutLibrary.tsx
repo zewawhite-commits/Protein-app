@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { MoveDemo } from './MoveDemo';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Bookmark, CalendarDays, ChevronRight, Clock, Dumbbell, Flame, Lock, Play, RefreshCw, Timer } from 'lucide-react';
 import { SearchAndFilter, type FilterGroup } from '@/components/FilterMenu';
@@ -316,7 +317,7 @@ export function ExerciseInfoSheet({ id, onClose }: { id: number | null; onClose:
     <Sheet open onClose={onClose} title={e?.name ?? 'Exercise'}>
       {err ? <LoadError what="this exercise" onRetry={() => setTurn((t) => t + 1)} /> : !e ? <p className="text-sm text-silver">Loading…</p> : (
         <div className="space-y-3 text-[15px]" data-testid="exercise-info">
-          {photos.length > 0 && <div className="-mx-5 flex gap-2 overflow-x-auto px-5 no-scrollbar">{photos.slice(0, 3).map((u) => <Img key={u} src={u} alt={e.name} className="h-40 w-40 shrink-0 rounded-2xl object-cover" />)}</div>}
+          {photos.length === 2 ? <MoveDemo key={e.id} name={e.name} photos={photos} /> : photos.length > 0 && <div className="-mx-5 flex gap-2 overflow-x-auto px-5 no-scrollbar">{photos.slice(0, 3).map((u) => <Img key={u} src={u} alt={e.name} className="h-40 w-40 shrink-0 rounded-2xl object-cover" />)}</div>}
           <p className="text-silver">{[cap(e.level === 'expert' ? 'advanced' : e.level), e.equipment ? cap(e.equipment) : 'No equipment', e.mechanic && cap(e.mechanic), movementPattern(e)].filter(Boolean).join(' · ')}</p>
           <p><b>Main muscles:</b> {e.primary_muscles.map(cap).join(', ') || '—'}{e.secondary_muscles.length ? <><br /><b>Also works:</b> {e.secondary_muscles.map(cap).join(', ')}</> : null}</p>
           {e.variation && <p className="rounded-2xl bg-raised p-3 text-[14px]"><b>This version:</b> {e.variation}{e.tempo ? ` — tempo ${e.tempo} (seconds down, pause, up, pause)` : ''}</p>}

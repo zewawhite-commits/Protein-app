@@ -6,6 +6,7 @@ import { admin, userFromToken } from './_lib/accounts.js';
 import { isAdmin } from './_lib/quota.js';
 import { summarize, type Row } from './_lib/stats.js';
 
+export { OPTIONS } from './_lib/phoneApp.js';
 export async function GET(request: Request): Promise<Response> {
   const db = admin();
   if (!db) return json({ error: 'Accounts aren’t set up on the server yet.' }, 503);
@@ -27,6 +28,10 @@ export async function GET(request: Request): Promise<Response> {
   if (new URL(request.url).searchParams.get('ai') === '1') {
     const { creditConfig } = await import('./_lib/credits.js');
     return json({ ...(await aiDashboard(db)), credits: await creditConfig() });
+  }
+  if (new URL(request.url).searchParams.get('reports') === '1') {
+    const { openReports } = await import('./_lib/reports.js');
+    return json({ reports: await openReports(db) });
   }
   const rows: Row[] = [];
   for (let from = 0; from < 20000; from += 1000) {
@@ -132,7 +137,22 @@ export async function POST(request: Request): Promise<Response> {
   const user = await userFromToken(request.headers.get('x-user-token'));
   if (!user) return json({ error: 'Sign in first.' }, 401);
   if (!isAdmin(user.email)) return json({ error: 'Not available.' }, 403);
-  const body = (await request.json().catch(() => null)) as { credits?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { credits?: unknown; report?: { id?: unknown; action?: unknown }; aiTest?: unknown } | null;
+  const db = admin();
+  if (body?.report && db) {
+    const { id, action } = body.report;
+    if (!Number.isInteger(id) || (action !== 'keep' && action !== 'remove' && action !== 'suspend')) return json({ error: 'Nothing to do.' }, 400);
+    const { settle } = await import('./_lib/reports.js');
+    const wrong = await settle(db, id as number, action, user.id);
+    return wrong ? json({ error: wrong }, 400) : json({ ok: true });
+  }
+  // The results of the owner's own AI test, kept so they don't have to be copied anywhere.
+  if (body?.aiTest && db) {
+    const value = JSON.stringify(body.aiTest);
+    if (value.length > 200_000) return json({ error: 'Too long.' }, 413);
+    const { error } = await db.from('app_config').upsert({ key: 'ai_test_results', value });
+    return error ? json({ error: 'Couldn’t save the results.' }, 500) : json({ ok: true });
+  }
   if (!body?.credits) return json({ error: 'Nothing to save.' }, 400);
   try {
     const { saveCreditConfig } = await import('./_lib/credits.js');

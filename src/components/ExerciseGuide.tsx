@@ -2,6 +2,7 @@ import { loadExercises } from '@/lib/exerciseDb';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ChevronRight, Dumbbell, Search } from 'lucide-react';
 import { useStore } from '@/store/useStore';
+import { MoveDemo } from './MoveDemo';
 import { photoFor, sizedPhoto, subscribePhoto } from '@/data/foodPhotos';
 import { CATEGORY_NAMES, EQUIP_NAMES, LEVEL_NAMES, LIBRARY, alternativesFor, exercisePhotoKey, findExercise, type Category, type Equip, type LibExercise, type Level, type Place } from '@/data/exerciseLibrary';
 import { Segmented, Sheet, cx } from './ui';
@@ -29,18 +30,9 @@ export function ExerciseVisual({ ex, size = 'card' }: { ex: LibExercise; size?: 
   const key = exercisePhotoKey(ex);
   const checked = useSyncExternalStore((f) => subscribePhoto(key, f), () => photoFor(key));
   const db = useDbImages(ex.id);
-  const [pos, setPos] = useState(0);
   if (!checked && db.length) {
     if (size === 'thumb') return <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-raised"><img src={db[0]} alt="" className="h-full w-full object-cover" /></span>;
-    return (
-      <figure className="overflow-hidden rounded-3xl bg-raised">
-        <img src={db[pos]} alt={`${ex.name}: ${pos === 0 ? 'start' : 'end'} position`} className="aspect-[3/2] w-full object-cover" loading="lazy" />
-        <figcaption className="flex items-center justify-between gap-2 px-3 py-1.5 text-[13px] text-dim">
-          <span>{pos === 0 ? 'Start' : 'End'} position · Free Exercise DB</span>
-          {db.length > 1 && <span className="flex gap-1">{db.map((_, i) => <button key={i} onClick={() => setPos(i)} aria-pressed={pos === i} className={cx('rounded-full px-2 py-0.5 font-semibold', pos === i ? 'bg-ink text-bg' : 'bg-surface text-ink')}>{i === 0 ? 'Start' : 'End'}</button>)}</span>}
-        </figcaption>
-      </figure>
-    );
+    return <MoveDemo key={ex.id} name={ex.name} photos={db} />;
   }
   const photo = checked;
   if (size === 'thumb') {

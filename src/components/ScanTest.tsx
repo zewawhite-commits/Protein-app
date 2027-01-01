@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { loadAllFoods, loadFoodDb } from '@/lib/foods';
 import { canScan, LIMIT_USD, loadTest, PLATES, runTest, score } from '@/lib/scanTest';
 import { CHECKS, loadChecks, runChecks } from '@/lib/aiCheck';
+import { aiHeaders } from '@/lib/premium';
 import { toast } from './fx';
 import { fmt } from './ui';
 
@@ -11,12 +12,16 @@ export function ScanTest() {
   const [checks, setChecks] = useState(loadChecks);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [saved, setSaved] = useState<boolean | null>(null);
   const stop = useRef(false);
   useEffect(() => { void loadFoodDb().then(loadAllFoods).catch(() => undefined); return () => { stop.current = true; }; }, []);
   const go = async () => {
     stop.current = false; setBusy(true); setMsg('');
     try { await loadFoodDb(); await loadAllFoods(); const halt = await runChecks((x, c) => { setS(x); setChecks(c); }, () => stop.current); setMsg(halt ?? (await runTest(setS, () => stop.current)) ?? ''); } catch (e) { setMsg((e as Error).message); }
     setBusy(false);
+    // Kept on the server too, so nothing has to be copied or sent by hand.
+    const results = { at: new Date().toISOString(), spent: loadTest().spent, checks: loadChecks(), scans: loadTest().done };
+    if (results.checks.length || results.scans.length) { const ok = await aiHeaders().then((headers) => fetch('/api/stats', { method: 'POST', headers, body: JSON.stringify({ aiTest: results }) })).then((x) => x.ok, () => false); setSaved(ok); }
   };
   const r = score(s.done), left = PLATES.length - s.done.length + CHECKS.length - checks.length;
   const copy = () => {
@@ -39,7 +44,8 @@ export function ScanTest() {
         ? <button onClick={() => { stop.current = true; }} className="btn-ghost mt-4 w-full">Stop after this one</button>
         : <button onClick={() => void go()} disabled={!canScan(s) && checks.length === CHECKS.length} className="btn-primary mt-4 w-full disabled:opacity-50">{s.done.length || checks.length ? 'Carry on' : 'Start the test'}</button>)}
       {msg && <p role="status" className="mt-3 text-sm text-silver">{msg}</p>}
-      {(checks.length > 0 || s.done.length > 0) && !busy && <button onClick={copy} className="btn-ghost mt-3 w-full">Copy the results</button>}
+      {saved && !busy && <p role="status" className="mt-3 text-sm text-silver">Results saved. Tell Claude the test is done.</p>}
+      {(checks.length > 0 || s.done.length > 0) && !busy && !saved && <button onClick={copy} className="btn-ghost mt-3 w-full">Copy the results</button>}
       {checks.length > 0 && (
         <ul className="mt-4 divide-y divide-ink/5" data-testid="ai-checks">
           {checks.map((c) => (

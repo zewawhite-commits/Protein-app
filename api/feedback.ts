@@ -28,6 +28,7 @@ function limited(request: Request): boolean {
   return h.n > 30;
 }
 
+export { OPTIONS } from './_lib/phoneApp.js';
 export async function POST(request: Request): Promise<Response> {
   if (limited(request)) return json({ error: 'Too many requests.' }, 429);
   const body = (await request.json().catch(() => null)) as { items?: Item[]; type?: string; message?: unknown; stack?: unknown; path?: unknown; topic?: unknown; text?: unknown } | null;

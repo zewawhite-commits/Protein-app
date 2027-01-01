@@ -22,6 +22,7 @@ import { webFoodWithClient, type WebFood } from '../src/lib/webFood.js';
 const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
+export { OPTIONS } from './_lib/phoneApp.js';
 export async function POST(request: Request): Promise<Response> {
   let scansLeft: number | undefined;
   if (!process.env.ANTHROPIC_API_KEY) return json({ error: 'Recognition is not configured on this server.' }, 501);

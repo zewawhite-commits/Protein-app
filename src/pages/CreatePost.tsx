@@ -23,6 +23,7 @@ import { VoiceNote } from '@/components/social/PostMedia';
 import { Recorder } from '@/components/social/Recorder';
 import { Sheet, cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
+import { haveChecked } from '@/lib/phoneAlerts';
 
 const KIND_ICON: Record<PostKind, typeof Mic> = { journey: TrendingUp, meal: Utensils, workout: Dumbbell, tip: Lightbulb, question: CircleHelp, general: PenLine };
 /** Something attached, with a link to show it on this phone. */
@@ -118,6 +119,7 @@ function Composer({ old, rich, groupId, from }: { old?: Post; rich: boolean; gro
         ...(eaten.length ? { meal: feedMeal(meal!), kcal: total.kcal, protein: total.protein, carbs: total.carbs, fat: total.fat } : {}),
         ...(rec ? { recipe: toShared(rec) ?? undefined } : {}),
       }, old);
+      haveChecked(id);
       haptic([10, 30, 10]); toast(old ? 'Post updated' : 'Posted');
       nav(old ? `/post/${id}` : '/feed', { replace: true });
     } catch (e) { toast((e as Error).message || 'That didn’t post. Your words are still here, so try again.'); setBusy(false); }

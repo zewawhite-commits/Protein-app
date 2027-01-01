@@ -1,0 +1,99 @@
+# Builds the iPhone and Android apps, opens both on pretend phones and checks that reminders arrive with the app closed.
+name: Phone apps
+
+on:
+  push:
+    paths: ['phone/**', 'src/native/**', 'capacitor.config.ts', '.github/workflows/phone-apps.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-apps-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The website's own public settings (anyone can read them in the live app); never a secret key.
+  SITE: https://nutiviliai.vercel.app
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Read the live app's public settings
+        run: |
+          curl -sf "$SITE/$(curl -sf $SITE/ | grep -oE 'assets/index-[^"]*\.js' | head -1)" -o /tmp/live.js
+          echo "VITE_SUPABASE_URL=$(grep -oE 'https://[a-z]{20}\.supabase\.co' /tmp/live.js | head -1)" >> "$GITHUB_ENV"
+          echo "VITE_SUPABASE_ANON_KEY=$(grep -oE 'sb_publishable_[A-Za-z0-9_-]+|eyJhbGci[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' /tmp/live.js | head -1)" >> "$GITHUB_ENV"
+      - run: npx vite build
+        env: { NATIVE: '1' }
+      - uses: actions/upload-artifact@v4
+        with: { name: screens, path: dist-app, retention-days: 3 }
+
+  android:
+    needs: screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: screens, path: dist-app }
+      - run: npx cap sync android
+      - run: ./gradlew assembleDebug bundleRelease --console=plain
+        working-directory: phone/android
+      - name: Let the pretend phone use the machine's hardware
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: npm i --no-save playwright@1
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          script: node phone/test/android.cjs phone/android/app/build/outputs/apk/debug/app-debug.apk shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android, path: shots, retention-days: 7 }
+
+  iphone:
+    needs: screens
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: screens, path: dist-app }
+      - run: npx cap sync ios
+      - name: Test copy only, a person with a plan and a reminder due soon
+        run: |
+          cp phone/test/ios-seed.js phone/ios/App/App/public/seed.js
+          sed -i '' 's#<head>#<head><script src="/seed.js"></script>#' phone/ios/App/App/public/index.html
+          gem install xcodeproj --no-document
+          ruby phone/test/add-ui-test.rb
+      - name: Build, open, close, wait for the reminder
+        run: |
+          xcodebuild -version
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          xcodebuild test -project phone/ios/App/App.xcodeproj -scheme AppWithTests -destination "id=$ID" -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: Skipping|Test Case|XCTAssert|BUILD|TEST|failed" || true
+          grep -q "TEST SUCCEEDED" build.log
+      - name: Pictures
+        if: always()
+        run: mkdir -p shots && xcrun xcresulttool export attachments --path result.xcresult --output-path shots || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone, path: shots, retention-days: 7 }

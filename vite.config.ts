@@ -21,9 +21,14 @@ const supabaseUrl = env.VITE_SUPABASE_URL || bySuffix('SUPABASE_URL');
 // Only public keys — never the service-role/secret key.
 const supabaseAnon = env.VITE_SUPABASE_ANON_KEY || bySuffix('SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEY');
 
+// NATIVE=1 builds the screens that go inside the iPhone and Android apps (npm run build:app).
+const native = env.NATIVE === '1';
+
 export default defineConfig({
   base,
+  ...(native && { build: { outDir: 'dist-app', emptyOutDir: true } }),
   define: {
+    __NATIVE__: JSON.stringify(native),
     'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl),
     'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(supabaseAnon),
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '1.0.0'),
@@ -33,7 +38,9 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   plugins: [
     react(),
+    native && { name: 'phone-app-start', transformIndexHtml: { order: 'pre' as const, handler: (html: string) => html.replace('/src/main.tsx', '/src/native/main.ts').replace(/\s*<link rel="manifest"[^>]*>/, '') } },
     VitePWA({
+      disable: native, // the phone app's files are already on the phone
       registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
@@ -67,6 +74,7 @@ export default defineConfig({
         globIgnores: ['notify.js'],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         navigateFallback: `${base}index.html`,
+        navigateFallbackDenylist: [/^\/app-signin/], // must reach the real page, with its one-time code
         importScripts: ['notify.js'],
         // The library's photographs: kept once seen, so a guide you've opened still has its picture offline.
         runtimeCaching: [{ urlPattern: /\/wellness\/[\w-]+\.webp$/, handler: 'CacheFirst', options: { cacheName: 'wellness-photos', expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [200] } } }],

@@ -12,6 +12,7 @@ import { json } from './_lib/premium.js';
 import { gate } from './_lib/quota.js';
 import { cleanContext } from './_lib/context.js';
 
+export { OPTIONS } from './_lib/phoneApp.js';
 export async function POST(request: Request): Promise<Response> {
   if (!process.env.ANTHROPIC_API_KEY) return json({ error: 'Workout guides aren’t switched on yet.' }, 501);
   const g = await gate(request, 'workout');

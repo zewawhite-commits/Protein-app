@@ -14,6 +14,7 @@ import { allergensInAll, avoidSet } from '../src/lib/allergens.js';
 import { gate, whoIs } from './_lib/quota.js';
 import { cleanContext } from './_lib/context.js';
 
+export { OPTIONS } from './_lib/phoneApp.js';
 export async function POST(request: Request): Promise<Response> {
   if (!process.env.ANTHROPIC_API_KEY) return json({ error: 'Recipes aren’t switched on yet.' }, 501);
   const body = (await request.json().catch(() => null)) as { context?: unknown; request?: unknown; import?: { text?: unknown; url?: unknown; image?: { data?: unknown; mediaType?: unknown }; pdf?: { data?: unknown }; pick?: unknown } } | null;

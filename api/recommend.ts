@@ -10,6 +10,7 @@ import { json } from './_lib/premium.js';
 import { gate } from './_lib/quota.js';
 import { allergensIn, avoidSet } from '../src/lib/allergens.js';
 
+export { OPTIONS } from './_lib/phoneApp.js';
 export async function POST(request: Request): Promise<Response> {
   if (!process.env.ANTHROPIC_API_KEY) return json({ error: 'Suggestions are not configured on this server.' }, 501);
   const g = await gate(request, 'ideas');

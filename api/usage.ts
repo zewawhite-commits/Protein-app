@@ -14,6 +14,7 @@ import { change, changes, manageList, manageOne, open } from './_lib/wellness/se
 const closed = () => json({ error: 'The Wellness Library isn’t available right now.' }, 503);
 const gone = () => json({ error: 'That guide isn’t here any more.' }, 404);
 
+export { OPTIONS } from './_lib/phoneApp.js';
 export async function GET(request: Request): Promise<Response> {
   const q = new URL(request.url).searchParams, id = q.get('guide'), manage = q.get('manage');
   if (id != null) return wellness(request, id);
