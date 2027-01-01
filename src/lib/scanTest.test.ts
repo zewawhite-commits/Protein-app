@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('./premium', () => ({ aiHeaders: async () => ({}) }));
-import { canScan, LIMIT_USD, loadTest, PLATES, runTest, score } from './scanTest';
+import { canScan, LIMIT_USD, loadTest, PLATES, runTest, score, SPENT_BEFORE } from './scanTest';
 
 const answer = (costUsd: number | null | undefined, ok = true, status = ok ? 200 : 502) => ({ ok, status, json: async () => (ok ? { isFood: true, photoQuality: 'good', items: [], note: '', costUsd } : { error: 'busy' }) });
 let calls = 0;
@@ -8,9 +8,9 @@ const serve = (reply: () => unknown) => vi.stubGlobal('fetch', async (u: string)
 beforeEach(() => { calls = 0; const m = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => m.set(k, v) }); });
 
 it('scans every plate once when scans are cheap', async () => {
-  serve(() => answer(0.05));
+  serve(() => answer(0.03));
   expect(await runTest(() => undefined, () => false, 0)).toBeNull();
-  expect([calls, loadTest().done.length, loadTest().spent.toFixed(2)]).toEqual([PLATES.length, PLATES.length, '1.00']);
+  expect([calls, loadTest().done.length, loadTest().spent.toFixed(2)]).toEqual([PLATES.length, PLATES.length, '1.20']);
   await runTest(() => undefined, () => false, 0);
   expect(calls).toBe(PLATES.length);
 });
@@ -18,7 +18,7 @@ it.each([[0.29], [0.12], [null], [undefined]])('never goes past the limit, howev
   serve(() => answer(cost));
   for (let i = 0; i < 5; i++) await runTest(() => undefined, () => false, 0);
   expect(loadTest().spent).toBeLessThanOrEqual(LIMIT_USD + 1e-9);
-  expect(calls * (cost ?? 0.3)).toBeLessThanOrEqual(LIMIT_USD + 1e-9);
+  expect(SPENT_BEFORE + calls * (cost ?? 0.3)).toBeLessThanOrEqual(LIMIT_USD + 1e-9);
   expect(canScan(loadTest())).toBe(false);
 });
 it('a failed scan still counts, in case it was charged', async () => {
@@ -35,5 +35,5 @@ it('scores against the weighed meal', () => {
 it('a scan turned away before it starts costs nothing', async () => {
   serve(() => answer(null, false, 429));
   expect(await runTest(() => undefined, () => false, 0)).toBe('busy');
-  expect(loadTest().spent).toBe(0);
+  expect(loadTest().spent).toBe(SPENT_BEFORE);
 });

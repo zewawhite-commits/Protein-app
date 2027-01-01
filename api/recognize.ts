@@ -11,7 +11,7 @@ export const maxDuration = 60;
 import { busyMessage, logAiError } from './_lib/aiErrors.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { aiClient, cacheGet, cacheKey, cacheSet, isDuplicate, refundOnError } from './_lib/metering.js';
-import { recognizeWithClient } from '../src/lib/recognition.js';
+import { recognizeWithClient, SCAN_VERSION } from '../src/lib/recognition.js';
 import { gate, whoIs } from './_lib/quota.js';
 import { pageText, safeRecipeUrl } from '../src/lib/recipeImport.js';
 import { popularPicks } from './_lib/popular.js';
@@ -38,7 +38,7 @@ export async function POST(request: Request): Promise<Response> {
   // The exact same photo or text from this account recently: the saved answer, free (no AI call, not counted).
   const sameAs = `${body.mediaType ?? ''}|${body.image ?? ''}|${body.text ?? ''}|${body.menuUrl ?? ''}|${body.label ? 1 : 0}|${body.menu ? 1 : 0}|${JSON.stringify(body.leftovers ?? null)}`;
   const me = (await whoIs(request)).user;
-  const ck = me ? cacheKey(me.id, 'scan', sameAs) : null;
+  const ck = me ? cacheKey(me.id, 'scan', `v${SCAN_VERSION}|${sameAs}`) : null;
   if (ck) { const saved = await cacheGet<Record<string, unknown>>(ck); if (saved) return json({ ...saved, cached: true }, 200); }
   // Restaurant menus are a Plus feature with their own allowance; plate and label photos are AI scans.
   const g = await gate(request, followup ? 'followup' : (body.menu === true && !body.text) || typeof body.menuUrl === 'string' ? 'menu' : 'scan');

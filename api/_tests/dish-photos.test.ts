@@ -1,45 +1,36 @@
 import { describe, expect, it, vi } from 'vitest';
+import { RECIPE_PHOTOS } from '../_lib/recipePhotos';
+import { FREE_PHOTOS } from '../_lib/freePhotos';
+import { BETTER, WRONG, rightPhoto } from '../_lib/photoFixes';
 
-vi.mock('../_lib/accounts.js', () => ({ admin: () => null, userFromToken: async () => null }));
+let rows: { key: string; url: string; author: string; author_url: null; photo_page: null; blur_color: null }[] = [];
+const db = { from: () => ({ select: () => ({ in: (_: string, keys: string[]) => ({ eq: async () => ({ data: rows.filter((r) => keys.includes(r.key)) }) }) }) }) };
+vi.mock('../_lib/accounts.js', () => ({ admin: () => db, userFromToken: async () => null }));
+const ask = async (keys: string) => {
+  const { GET } = await import('../photos');
+  return ((await (await GET(new Request(`https://x/api/photos?keys=${encodeURIComponent(keys)}`))).json()) as { photos: Record<string, { url: string } | null> }).photos;
+};
 
-const DISHES = ['Jollof rice', 'Egusi soup', 'Moi moi', 'Suya', 'Pounded yam', 'Efo riro', 'Injera', 'Bobotie', 'Thieboudienne', 'Chicken fried rice',
-  'Pad thai', 'Sushi', 'Ramen', 'Chicken tikka masala', 'Paella', 'Lasagne', 'Tacos al pastor', 'Shakshuka', 'Beef pho', 'Greek salad'];
-
-describe('recipe photos are matched to the actual dish', () => {
-  it('accepts only photos whose description names the dish, for 20 dishes', async () => {
-    process.env.PEXELS_API_KEY = 'test';
-    delete process.env.UNSPLASH_ACCESS_KEY;
-    const { findDishPhoto, dishWords } = await import('../photos');
-    for (const dish of DISHES) {
-      const words = dishWords(dish);
-      // The library answers with an unrelated photo first, then the right one.
-      const fake = (async () => new Response(JSON.stringify({ photos: [
-        { id: 1, url: 'https://www.pexels.com/photo/1', photographer: 'A', photographer_url: 'https://pexels.com/@a', alt: 'A green salad bowl with tomatoes', src: { medium: '', large2x: 'https://images.pexels.com/photos/1/wrong.jpeg' } },
-        { id: 2, url: 'https://www.pexels.com/photo/2', photographer: 'B', photographer_url: 'https://pexels.com/@b', alt: `Delicious ${dish.toLowerCase()} served on a plate`, src: { medium: '', large2x: 'https://images.pexels.com/photos/2/right.jpeg' } },
-      ] }), { headers: { 'content-type': 'application/json' } })) as unknown as typeof fetch;
-      const p = await findDishPhoto(dish, fake);
-      expect(words.length, dish).toBeGreaterThan(0);
-      expect(p?.url, dish).toBe('https://images.pexels.com/photos/2/right.jpeg');
-      expect(p?.licence).toBe('Pexels License');
-      expect(p?.author).toBe('B');
-    }
+describe('a picture is only shown for the food it shows', () => {
+  it('never searches a photo library for a dish: no checked picture means none', async () => {
+    const get = vi.fn(); vi.stubGlobal('fetch', get);
+    process.env.UNSPLASH_ACCESS_KEY = 'test';
+    expect(await ask('dish:Chicken fried rice,dish:Slow cooker mystery stew')).toEqual({ 'dish:Chicken fried rice': null, 'dish:Slow cooker mystery stew': null });
+    expect(get).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
-  it('returns nothing (placeholder) when no photo names the dish', async () => {
-    const { findDishPhoto } = await import('../photos');
-    const fake = (async () => new Response(JSON.stringify({ photos: [{ id: 1, url: '', photographer: 'A', photographer_url: '', alt: 'Bowl of salad', src: { medium: '', large2x: 'x' } }] }))) as unknown as typeof fetch;
-    expect(await findDishPhoto('Chicken fried rice', fake)).toBeNull();
+  it('a recipe named exactly like a checked dish gets that picture', async () => {
+    expect((await ask('dish:Aloo paratha'))['dish:Aloo paratha']?.url).toBe(FREE_PHOTOS.dish_aloo_paratha.url);
   });
-  it('fried rice must mention every key word: "fried rice" photo is not used for "chicken fried rice" unless it shows chicken', async () => {
-    const { describes, dishWords } = await import('../photos');
-    expect(describes('plate of fried rice', dishWords('Chicken fried rice'))).toBe(false);
-    expect(describes('chicken fried rice with egg', dishWords('Chicken fried rice'))).toBe(true);
+  it('a picture found to be wrong is dropped wherever it was saved, and a newly chosen one is shown', async () => {
+    rows = [{ key: 'dish_ayam_bakar', url: `https://x/${WRONG.dish_ayam_bakar}`, author: 'a', author_url: null, photo_page: null, blur_color: null }];
+    expect((await ask('dish_ayam_bakar')).dish_ayam_bakar).toBeNull();
+    rows = [{ ...rows[0], url: 'https://x/real-ayam-bakar.jpg' }];
+    expect((await ask('dish_ayam_bakar')).dish_ayam_bakar?.url).toBe('https://x/real-ayam-bakar.jpg');
+    rows = [];
   });
-  it('a busy library is not the same as "no photo of this dish"', async () => {
-    const { findDishPhoto } = await import('../photos');
-    const asked: { answered?: boolean } = {};
-    expect(await findDishPhoto('Greek salad', (async () => new Response('Rate Limit Exceeded', { status: 403 })) as unknown as typeof fetch, asked)).toBeNull();
-    expect(asked.answered).toBeFalsy();
-    expect(await findDishPhoto('Greek salad', (async () => new Response(JSON.stringify({ photos: [] }))) as unknown as typeof fetch, asked)).toBeNull();
-    expect(asked.answered).toBe(true);
+  it('a checked replacement is used when there is one, and never is itself a wrong one', () => {
+    for (const [k, p] of Object.entries(BETTER)) { expect(rightPhoto(k, null)).toBe(p); expect(WRONG[k] && p.url.includes(WRONG[k]), k).toBeFalsy(); expect(p.licence, k).toBeTruthy(); }
+    for (const [k, p] of Object.entries(RECIPE_PHOTOS)) expect(p?.url, k).toBeTruthy();
   });
 });

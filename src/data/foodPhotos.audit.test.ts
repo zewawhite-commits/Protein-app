@@ -18,4 +18,12 @@ describe('photos only show on foods that look like them', () => {
     ['Cheese, Cheddar', 'cheese_wedge'], ['Bread, white', 'bread'], ['Fish, tilapia, fried', 'fish'], ['Beef, sirloin steak, grilled rare, lean', 'cut_of_meat'],
     ['Milk, whole', 'glass_of_milk'], ['Chocolate, dark, 70-85% cacao solids', 'chocolate_bar'], ['Cherries, sweet, raw', 'cherries'],
   ])('%s keeps the %s photo', (name, key) => expect(photoKeyFor(name)).toBe(key));
+  // Every picture was looked at against the foods that use it (1 January 2027).
+  it.each([
+    'Almond croissant', 'Peanut butter ice cream', 'Vegan dubai chocolate strawberries', 'Chinchinga', 'Suya spice', 'Shawarma spice blend', 'Butter chicken poutine', 'Yuca fries', 'Hummus toast', 'Crab fried rice',
+    'Hainanese shrimp, Cantonese white cut', 'Garlic prawn', 'Paneer biryani', 'Hyderabadi shrimp biryani', 'Beef paella', 'Vegan vegetable ramen', 'Prawn tikka masala', 'Lasagna, cheese, frozen, prepared', 'Squid, raw',
+    'Sweet potato, white flesh, peeled, raw', 'Spices, saffron', 'Ginger, ground', 'Koko Samoa', 'Fish skewers', 'Tofu banh mi', 'Moi moi and ogi', 'Ugali and chicken stew', 'Goat pepper soup', 'Pretzels, soft, from school lunch', 'Bread, whole wheat',
+  ])('%s does not borrow a picture of something else', (name) => { const k = photoKeyFor(name); expect(k === undefined || k.startsWith('dish_') || ['salt', 'oden'].includes(k), String(k)).toBe(true); });
+  it.each([['Ice creams, vanilla', 'ice_cream_vanilla'], ['Ice cream, soft serve, chocolate', 'soft_ice_cream'], ['Sweet potato, orange flesh, raw', 'sweet_potato_raw'], ['Apple, granny smith, unpeeled, raw', 'green_apple'], ['Garlic butter naan', 'garlic_naan'],
+    ['Lasagne, beef, homemade', 'lasagne'], ['Shrimp paella', 'shallow_pan_of_food'], ['Burrito bowl with steak', 'burrito_bowl'], ['Chicken biryani', 'chicken_biryani']])('%s shows its own picture', (name, key) => expect(photoKeyFor(name)).toBe(key));
 });

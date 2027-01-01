@@ -4,7 +4,7 @@ import { photoKeyFor } from './foodPhotos';
 describe('photoKeyFor only shows a photo that plainly is the food', () => {
   it('gives plain foods their photo', () => {
     expect(photoKeyFor('Egg, whole, boiled', 'Eggs')).toBe('egg');
-    expect(photoKeyFor('Bread, wheat', 'Baked goods')).toBe('bread');
+    expect(photoKeyFor('Bread, white', 'Baked goods')).toBe('bread');
     expect(photoKeyFor('Chicken, breast, grilled with skin, meat only', 'Poultry')).toBe('chicken_breast');
     expect(photoKeyFor('Banana, raw', 'Fruits')).toBe('banana');
     expect(photoKeyFor('Jollof rice (party jollof)', 'Nigerian')).toBe('jollof');
