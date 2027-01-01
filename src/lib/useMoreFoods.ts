@@ -16,7 +16,7 @@ export function closeMatch(query: string, names: string[]): boolean {
 }
 
 /** Products whose own name also turns up in dishes: "nutella" means the jar, before Nutella toast. */
-const PRODUCT_NAME = /^(nutella|oreos?|pringles|doritos|cheetos|lay'?s|kit ?kats?|snickers|twix|bounty|toblerone|ferrero( rocher)?|kinder( bueno)?|milka|cadbury|lindt|skittles|haribo|m&m'?s|cheerios|weetabix|philadelphia|babybel|maggi|biscoff|lotus biscoff|quorn|huel|ritz|tuc|magnum|chobani|activia|yakult|coca[- ]?cola|coke|pepsi|fanta|sprite|red bull|monster)$/i;
+const PRODUCT_NAME = /^(nutella|oreos?|pringles|doritos|cheetos|lay'?s|kit ?kats?|snickers|twix|bounty|toblerone|ferrero( rocher)?|kinder( bueno)?|milka|cadbury|lindt|skittles|haribo|m&m'?s|cheerios|weetabix|philadelphia|babybel|maggi|biscoff|lotus biscoff|quorn|huel|ritz|tuc|magnum|chobani|activia|yakult|coca[- ]?cola|coke|pepsi( max)?|fanta|sprite|red bull|monster( energy)?|dr\.? ?pepper|takis|up ?(&|and|n) ?go|choco ?pies?|tango|ting|laughing cow|indomie|skyr|ajvar|brunost|labneh|merguez( sausages?)?|horlicks|ovaltine|cr[eè]me br[uû]l[eé]e)$/i;
 export const isProductName = (query: string): boolean => PRODUCT_NAME.test(query.trim().replace(/’/g, "'"));
 
 export interface MoreFoods { foods: Food[]; loading: boolean; error: boolean; offline: boolean; hasMore: boolean; more: () => void; retry: () => void }

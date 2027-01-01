@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 export const plainName = (s) => s
   .replace(/caipirinha-style limeade/gi, 'Brazilian limeade').replace(/rum-free |beer-free /g, '')
   .replace(/ ?\((alcohol-free|no alcohol)\)/g, '').replace(/,? (alcohol-free|sin alcohol|no alcohol|no marsala|no kirsch|no rum|without rum)\b/g, '')
+  .replace(/^Horiatiki \(/, 'Greek salad (horiatiki, ')
   .replace(/ ,/g, ',').replace(/ {2,}/g, ' ').trim();
 if (import.meta.url === `file://${process.argv[1]}`) {
 const write = process.argv.includes('--write'), renamed = new Map();
