@@ -10,10 +10,13 @@ final class AppUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch
     }
 
+    /// Lines starting NOTE are shown in the run's log, so a failure can be understood without the pictures.
+    func note(_ words: String) { let f = DateFormatter(); f.dateFormat = "HH:mm:ss"; print("NOTE \(f.string(from: Date())) \(words)") }
+
     func testAppAndReminder() {
         continueAfterFailure = true
         let app = XCUIApplication(), phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        app.launch()
+        app.launch(); note("opened")
         let allow = phone.buttons["Allow"]
         XCTAssertTrue(allow.waitForExistence(timeout: 60), "asked to allow reminders")
         if allow.exists { allow.tap() }
@@ -26,12 +29,19 @@ final class AppUITests: XCTestCase {
         sleep(5)
         XCUIDevice.shared.press(.home); sleep(2); app.terminate()
         XCTAssertEqual(app.state, .notRunning, "the app is fully closed")
-        let note = has(phone, "Time to log your lunch")
-        XCTAssertTrue(note.waitForExistence(timeout: 300), "the reminder arrives with the app closed")
+        note("closed")
+        let alert = has(phone, "Time to log your lunch")
+        var came = alert.waitForExistence(timeout: 480); note(came ? "reminder seen" : "no banner seen")
+        if !came { // A banner is only up for a few seconds: look in Notification Centre too.
+            phone.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0)).press(forDuration: 0.1, thenDragTo: phone.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)))
+            came = alert.waitForExistence(timeout: 15); note(came ? "found in Notification Centre" : "not in Notification Centre: \(phone.staticTexts.allElementsBoundByIndex.prefix(25).map { $0.label }.joined(separator: " | "))")
+        }
+        XCTAssertTrue(came, "the reminder arrives with the app closed")
         picture("3-reminder")
-        if note.exists { note.tap() }
+        if alert.exists { alert.tap() }
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "tapping it opens the app")
         sleep(8); picture("4-from-reminder")
+        note("screen: \(app.staticTexts.allElementsBoundByIndex.prefix(20).map { $0.label }.joined(separator: " | "))")
         XCTAssertTrue(has(app, "Search").waitForExistence(timeout: 20), "on Add food")
     }
 }

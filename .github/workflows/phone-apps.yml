@@ -89,7 +89,7 @@ jobs:
         run: |
           xcodebuild -version
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
-          xcodebuild test -project phone/ios/App/App.xcodeproj -scheme AppWithTests -destination "id=$ID" -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: Skipping|Test Case|XCTAssert|BUILD|TEST|failed" || true
+          xcodebuild test -project phone/ios/App/App.xcodeproj -scheme AppWithTests -destination "id=$ID" -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "^NOTE|error:|warning: Skipping|Test Case|XCTAssert|BUILD|TEST|failed" || true
           grep -q "TEST SUCCEEDED" build.log
       - name: Pictures
         if: always()
