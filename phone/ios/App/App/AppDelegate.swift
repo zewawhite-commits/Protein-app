@@ -13,6 +13,14 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     ) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
         configuration.delegateClass = SceneDelegate.self
+        // A tapped reminder can start the app before its screens exist, and nobody is listening yet.
+        // Hand it over as an address: Capacitor keeps those until the screens are up (src/lib/web.ts, screenFor).
+        if let tapped = options.notificationResponse,
+           let link = (tapped.notification.request.content.userInfo["cap_extra"] as? [String: Any])?["link"] as? String {
+            var address = URLComponents()
+            address.scheme = "com.nutivili.app"; address.host = "go"; address.queryItems = [URLQueryItem(name: "to", value: link)]
+            if let url = address.url { SceneDelegateProxy.shared.handle(openURL: url) }
+        }
         return configuration
     }
 

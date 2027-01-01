@@ -25,7 +25,10 @@ export function serverAddress(input: string, pageOrigin: string): string {
 export function screenFor(url: string): string | null {
   try {
     const u = new URL(url);
-    if (u.protocol === `${APP_SCHEME}:`) return null;
+    if (u.protocol === `${APP_SCHEME}:`) { // only the phone's own "go" address, and only to a screen inside the app
+      const to = u.hostname === 'go' || url.startsWith(`${APP_SCHEME}://go?`) ? u.searchParams.get('to') : null;
+      return to && /^\/(?![/\\])/.test(to) ? to : null;
+    }
     if (u.origin !== SITE || /^\/(api|assets|data|icons)\//.test(u.pathname) || u.pathname === '/app-signin.html') return null;
     return u.pathname + u.search + u.hash;
   } catch { return null; }
