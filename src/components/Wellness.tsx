@@ -1,35 +1,70 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bookmark, Brain, ChevronRight, Dumbbell, Eye, Flower, Flower2, Hand, HeartPulse, Leaf, Link2, Lock, MoonStar, PersonStanding, Pill, Salad, Send, Smile, Sparkles, SquarePen, Sun, Waves, type LucideIcon } from 'lucide-react';
-import { KINDS, guideLink, guidePath, guidesAbout, type Cat, type GuideInfo } from '@/lib/wellness';
+import { Bookmark, ChevronRight, Link2, Lock, Send, SquarePen } from 'lucide-react';
+import { KINDS, guideLink, guidePath, guidesAbout, type GuideInfo } from '@/lib/wellness';
+import { COVER, guidePhoto } from '@/lib/wellnessPhotos';
 import { useHasTier } from '@/lib/perks';
 import { useStore } from '@/store/useStore';
 import { Sheet, cx } from './ui';
 import { haptic, toast } from './fx';
 
-export const CAT_ICON: Record<Cat, LucideIcon> = { hair: Waves, skin: Sparkles, natural: Leaf, women: Flower, body: PersonStanding, habits: Sun, sleep: MoonStar, food: Salad, nails: Hand, mind: Brain, fitness: Dumbbell, oral: Smile, eyes: Eye, supplements: Pill, lifestyle: HeartPulse };
 export const kindName = (g: GuideInfo) => KINDS.find((k) => k.id === g.kind)!.one;
 
-export function GuideRow({ g, onOpen, why, bare }: { g: GuideInfo; onOpen?: () => void; /** In a list where every icon would be the same. */ bare?: boolean; /** Why it's suggested, in place of its topic. */ why?: string }) {
-  const I = CAT_ICON[g.cat];
+/** A photograph that fills its box. If it can't load, the box stays a quiet tint. */
+export function Photo({ src, className, eager, children }: { src: string; className?: string; eager?: boolean; children?: ReactNode }) {
+  const [bad, setBad] = useState('');
   return (
-    <Link to={guidePath(g.id)} onClick={onOpen} className="flex items-center gap-3.5 py-3 active:opacity-70" data-testid="guide-row">
-      {!bare && <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent"><I size={21} /></span>}
+    <span className={cx('relative block overflow-hidden bg-raised', className)}>
+      {bad !== src && <img src={src} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setBad(src)} className="absolute inset-0 h-full w-full object-cover object-[50%_35%]" />}
+      {children}
+    </span>
+  );
+}
+
+/** A guide in a list. */
+export function GuideRow({ g, onOpen, why }: { g: GuideInfo; onOpen?: () => void; /** Why it's suggested, in place of its topic. */ why?: string }) {
+  return (
+    <Link to={guidePath(g.id)} onClick={onOpen} className="flex items-center gap-3.5 py-2.5 active:opacity-70" data-testid="guide-row">
+      <Photo src={guidePhoto(g, true)} className="h-16 w-16 shrink-0 rounded-2xl" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[16px] font-semibold leading-snug">{g.title}</span>
-        <span className="line-clamp-1 text-[14px] text-silver">{bare ? g.sum : why ?? `${kindName(g)} · ${g.sub}`}</span>
+        <span className="line-clamp-2 text-[16px] font-semibold leading-snug">{g.title}</span>
+        <span className="line-clamp-1 text-[14px] text-silver">{why ?? `${kindName(g)} · ${g.sub}`}</span>
       </span>
       <ChevronRight size={18} className="shrink-0 text-dim" />
     </Link>
   );
 }
 
+/** A guide as a picture with its name under it, for rows you swipe and for grids. */
+export function GuideTile({ g, why, wide, className }: { g: GuideInfo; why?: string; wide?: boolean; className?: string }) {
+  return (
+    <Link to={guidePath(g.id)} className={cx('block active:opacity-80', className)} data-testid="guide-row">
+      <Photo src={guidePhoto(g)} className={cx('rounded-[20px]', wide ? 'aspect-[4/3]' : 'aspect-[5/6]')} />
+      <span className="mt-2 line-clamp-2 text-[15px] font-semibold leading-snug">{g.title}</span>
+      <span className="mt-0.5 line-clamp-1 text-[13px] text-silver">{why ?? kindName(g)}</span>
+    </Link>
+  );
+}
+
+/** A row of guides you swipe through. */
+export function Rail({ title, list, more, why, wide, testId }: { title: string; list: GuideInfo[]; more?: () => void; why?: (g: GuideInfo) => string | undefined; wide?: boolean; testId?: string }) {
+  if (!list.length) return null;
+  return (
+    <section className="mt-7" data-testid={testId} aria-label={title}>
+      <div className="flex items-center justify-between gap-3"><h2 className="section-title">{title}</h2>{more && <button onClick={more} className="hit shrink-0 text-[14px] font-semibold text-accent" aria-label={`See all: ${title}`}>See all</button>}</div>
+      <div className="no-scrollbar -mx-5 mt-2.5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5">
+        {list.map((g) => <GuideTile key={g.id} g={g} why={why?.(g)} wide={wide} className={cx('shrink-0 snap-start', wide ? 'w-[232px]' : 'w-[148px]')} />)}
+      </div>
+    </section>
+  );
+}
+
 /** A guide shared in a post or a message. Anyone sees what it's called; opening it needs Plus. */
 export function GuideCard({ g, className, still }: { g: GuideInfo; className?: string; /** Attached to something being written: nothing to open yet. */ still?: boolean }) {
-  const I = CAT_ICON[g.cat], plus = useHasTier('plus');
+  const plus = useHasTier('plus');
   return (
-    <Link to={guidePath(g.id)} onClick={(e) => e.stopPropagation()} className={cx('flex items-center gap-3 rounded-2xl bg-accent/10 p-3.5 text-left text-ink', className)} data-testid="guide-card">
-      <I size={22} className="shrink-0 text-accent" />
+    <Link to={guidePath(g.id)} onClick={(e) => e.stopPropagation()} className={cx('flex items-center gap-3 rounded-2xl bg-accent/10 p-2.5 pr-3.5 text-left text-ink', className)} data-testid="guide-card">
+      <Photo src={guidePhoto(g, true)} className="h-14 w-14 shrink-0 rounded-xl" />
       <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-snug">{g.title}</span><span className="block text-[13px] text-silver">Wellness Library · {kindName(g)}</span></span>
       {still ? null : plus ? <ChevronRight size={18} className="shrink-0 text-silver" /> : <span className="flex shrink-0 items-center gap-1 text-[13px] font-semibold text-accent"><Lock size={13} /> Plus</span>}
     </Link>
@@ -38,7 +73,7 @@ export function GuideCard({ g, className, still }: { g: GuideInfo; className?: s
 
 export function SaveGuide({ g }: { g: GuideInfo }) {
   const on = useStore((s) => (s.savedGuides ?? []).some((x) => x.id === g.id));
-  return <button onClick={() => { haptic(); toast(useStore.getState().toggleSavedGuide(g.id) ? 'Saved' : 'Removed from Saved'); }} aria-pressed={on} aria-label={on ? 'Remove from Saved' : 'Save'} className={cx('grid h-11 w-11 place-items-center rounded-full bg-raised', on && 'text-accent')} data-testid="save-guide"><Bookmark size={20} fill={on ? 'currentColor' : 'none'} /></button>;
+  return <button onClick={() => { haptic(); toast(useStore.getState().toggleSavedGuide(g.id) ? 'Saved' : 'Removed from Saved'); }} aria-pressed={on} aria-label={on ? 'Remove from Saved' : 'Save'} className={cx('grid h-11 w-11 place-items-center rounded-full bg-surface', on ? 'text-accent' : 'text-ink')} style={{ boxShadow: 'var(--shadow)' }} data-testid="save-guide"><Bookmark size={20} fill={on ? 'currentColor' : 'none'} /></button>;
 }
 
 export function ShareGuide({ g, open, onClose }: { g: GuideInfo; open: boolean; onClose: () => void }) {
@@ -73,10 +108,11 @@ export function GuideMention({ text }: { text: string }) {
 export function WellnessCard() {
   if (!useHasTier('plus')) return null;
   return (
-    <Link to="/library" onClick={() => haptic()} className="card mt-3 flex items-center gap-3.5 p-4 transition active:scale-[.99]" data-testid="wellness-card">
-      <Flower2 size={22} className="shrink-0 text-accent" />
-      <span className="min-w-0 flex-1"><span className="block text-[16px] font-bold">Wellness Library</span><span className="block truncate text-[14px] text-silver">Hair, skin, nails, habits and more</span></span>
-      <ChevronRight size={18} className="text-dim" />
+    <Link to="/library" onClick={() => haptic()} className="mt-3 block transition active:scale-[.99]" data-testid="wellness-card">
+      <Photo src={COVER[1]} className="h-[132px] rounded-[20px]">
+        <span className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-transparent" />
+        <span className="absolute inset-x-4 bottom-3.5 text-white"><span className="block text-[18px] font-bold leading-tight">Wellness Library</span><span className="mt-0.5 block text-[14px] text-white/85">Hair, skin, nails, habits and more</span></span>
+      </Photo>
     </Link>
   );
 }

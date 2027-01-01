@@ -68,6 +68,8 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         navigateFallback: `${base}index.html`,
         importScripts: ['notify.js'],
+        // The library's photographs: kept once seen, so a guide you've opened still has its picture offline.
+        runtimeCaching: [{ urlPattern: /\/wellness\/[\w-]+\.webp$/, handler: 'CacheFirst', options: { cacheName: 'wellness-photos', expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [200] } } }],
       },
     }),
   ],

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Bookmark, CalendarCheck, Check, ChevronRight, ExternalLink, History, LayoutGrid, Loader2, Lock, PencilLine, Search, Share2, ShieldAlert, SlidersHorizontal, Stethoscope, X, type LucideIcon } from 'lucide-react';
+import { Bookmark, CalendarCheck, Check, ChevronRight, ExternalLink, History, LayoutGrid, Loader2, PencilLine, Search, Share2, ShieldAlert, SlidersHorizontal, Stethoscope, X, type LucideIcon } from 'lucide-react';
 import { BASIS, CATS, FRONT, GuideError, KINDS, WHEN, doneNow, findGuides, info, isDone, lastDays, narrow, suggest, useGuide, useLibrary, useRecentGuides, useSavedGuides, type Basis, type Cat, type Filters, type GuideInfo, type GuideKind, type GuideText, type When } from '@/lib/wellness';
 import { useSession } from '@/lib/account';
 import { useHasTier } from '@/lib/perks';
@@ -14,7 +14,8 @@ import { useStore } from '@/store/useStore';
 import { BackButton } from '@/components/BackHeader';
 import { NutrientList } from '@/components/Nutrients';
 import { SignInButtons } from '@/components/SignIn';
-import { CAT_ICON, GuideRow, SaveGuide, ShareGuide, kindName } from '@/components/Wellness';
+import { GuideRow, GuideTile, Photo, Rail, SaveGuide, ShareGuide, kindName } from '@/components/Wellness';
+import { COVER, catPhoto, guidePhoto } from '@/lib/wellnessPhotos';
 import { Sheet, cx } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 
@@ -42,18 +43,29 @@ export default function Library() {
 
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16" data-testid="library">
-      <header className="pt-safe flex items-center gap-3 pb-4">
-        <BackButton onClick={back} />
-        <h1 className="page-title min-w-0 flex-1">{view ? VIEWS[view] : cat?.label ?? 'Wellness Library'}</h1>
-        {owner && front && <Link to="/library/manage" className="grid h-11 w-11 place-items-center rounded-full bg-raised" aria-label="Edit the library" data-testid="manage-library"><PencilLine size={19} /></Link>}
-      </header>
+      {view || (!front && !cat) ? (
+        <header className="pt-safe flex items-center gap-3 pb-4">
+          <BackButton onClick={view ? back : clear} />
+          <h1 className="page-title min-w-0 flex-1">{view ? VIEWS[view] : 'Wellness Library'}</h1>
+        </header>
+      ) : cat && plus ? (
+        <Top src={catPhoto(cat.id)} onBack={back}>
+          <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/10" />
+          <div className="absolute inset-x-5 bottom-4 text-white"><h1 className="text-[30px] font-extrabold leading-tight tracking-tight">{cat.label}</h1><p className="num mt-0.5 text-[15px] text-white/85">{pool.length} guides</p></div>
+        </Top>
+      ) : (
+        <>
+          <Cover onBack={back}>{owner && <Link to="/library/manage" className={FLOAT} style={{ boxShadow: 'var(--shadow)' }} aria-label="Edit the library" data-testid="manage-library"><PencilLine size={19} /></Link>}</Cover>
+          <h1 className="text-[32px] font-extrabold leading-[1.1] tracking-tight">Wellness Library</h1>
+        </>
+      )}
       {!plus ? <Locked count={everything.length} /> : (
         <>
-          {front && <p className="-mt-2 pb-4 text-[16px] text-silver">Explore, learn and build healthier routines.</p>}
+          {front && <p className="pb-4 pt-1.5 text-[16px] text-silver">Explore, learn and build healthier routines.</p>}
           {view !== 'all' && view !== 'routines' && <div className="flex gap-2.5">
             <label className="relative block min-w-0 flex-1">
               <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-silver" />
-              <input className={cx('field !h-12 !pl-11', q ? '!pr-11' : '!pr-2')} value={q} onChange={(e) => setQ(e.target.value)} placeholder="hair, skin, ingredients, habits…" aria-label="Search the library" />
+              <input className={cx('field !h-12 !pl-11', q ? '!pr-11' : '!pr-2 text-ellipsis')} value={q} onChange={(e) => setQ(e.target.value)} placeholder="hair, skin, ingredients, habits…" aria-label="Search the library" />
               {q && <button onClick={() => setQ('')} className="absolute right-0 top-0 grid h-12 w-11 place-items-center text-silver" aria-label="Clear"><X size={17} /></button>}
             </label>
             <button onClick={() => { haptic(); setFiltering(true); }} className={cx('relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl', on ? 'bg-primary text-on-primary' : 'bg-raised')} aria-label={on ? `Filters, ${on} on` : 'Filters'} data-testid="filters"><SlidersHorizontal size={19} /></button>
@@ -64,8 +76,10 @@ export default function Library() {
                 {['', ...subs].map((s) => <button key={s || 'all'} onClick={() => { haptic(); put({ sub: s }); }} aria-pressed={topic === s} className={cx('h-11 shrink-0 whitespace-nowrap border-b-2 text-[15px]', topic === s ? 'border-accent font-semibold text-ink' : 'border-transparent text-silver')}>{s || 'All'}</button>)}
               </div>}
               {on > 0 && <p className="mt-3 flex items-center justify-between text-[14px] text-silver" data-testid="filter-line"><span>{list.length} {list.length === 1 ? 'result' : 'results'}</span><button onClick={() => put({ kind: '', in: '', easy: '', time: '', when: '' })} className="hit font-semibold text-accent">Clear filters</button></p>}
-              {list.length ? <div className="mt-2 divide-y divide-line" data-testid="guide-list">{list.map((g) => <GuideRow key={g.id} g={g} bare={!!cat} />)}</div>
-                : <div className="py-14 text-center text-[15px] text-silver" data-testid="no-guides">{view && !q.trim() && !on ? (view === 'saved' ? 'Tap the bookmark on a guide to keep it here.' : 'Guides you open show up here.') : <>Nothing found.<button onClick={clear} className="hit mx-auto mt-3 block font-semibold text-accent">See everything</button></>}</div>}
+              {!list.length ? null : cat && !topic && !q.trim() && !on ? <div data-testid="guide-list">{subs.map((x) => <Rail key={x} title={x} list={list.filter((g) => g.sub === x)} more={() => { haptic(); put({ sub: x }); window.scrollTo(0, 0); }} />)}</div>
+                : cat ? <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-5" data-testid="guide-list">{list.map((g) => <GuideTile key={g.id} g={g} />)}</div>
+                  : <div className="mt-3" data-testid="guide-list">{list.map((g) => <GuideRow key={g.id} g={g} />)}</div>}
+              {!list.length && <div className="py-14 text-center text-[15px] text-silver" data-testid="no-guides">{view && !q.trim() && !on ? (view === 'saved' ? 'Tap the bookmark on a guide to keep it here.' : 'Guides you open show up here.') : <>Nothing found.<button onClick={clear} className="hit mx-auto mt-3 block font-semibold text-accent">See everything</button></>}</div>}
             </>
           )}
         </>
@@ -99,23 +113,45 @@ function Go({ icon: I, label, note, onClick, id }: { icon: LucideIcon; label: st
   return <button onClick={onClick} className="flex w-full items-center gap-3.5 py-3.5 text-left active:opacity-70" data-testid={id}><I size={21} className="shrink-0 text-accent" /><span className="min-w-0 flex-1 text-[16px] font-semibold">{label}</span>{note && <span className="num shrink-0 text-[14px] text-silver">{note}</span>}<ChevronRight size={18} className="shrink-0 text-dim" /></button>;
 }
 
+const FLOAT = 'grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface text-ink transition active:scale-95';
+/** A photograph across the top of the page, under the phone's status bar. */
+function Top({ src, onBack, right, children }: { src: string; onBack: () => void; right?: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="relative -mx-5 mb-4">
+      <Photo src={src} eager className="h-[300px] rounded-b-[28px]">{children}</Photo>
+      <div className="pt-safe absolute inset-x-5 top-0 flex items-center gap-2"><BackButton onClick={onBack} /><span className="flex-1" />{right}</div>
+    </header>
+  );
+}
+function Cover({ onBack, children }: { onBack: () => void; children?: ReactNode }) {
+  return (
+    <header className="relative -mx-5 mb-5">
+      <div className="grid h-[320px] grid-cols-[1.25fr_1fr] grid-rows-2 gap-1.5 overflow-hidden rounded-b-[28px]">
+        <Photo src={COVER[0]} eager className="row-span-2" /><Photo src={COVER[1]} eager /><Photo src={COVER[2]} eager />
+      </div>
+      <div className="pt-safe absolute inset-x-5 top-0 flex items-center gap-2"><BackButton onClick={onBack} /><span className="flex-1" />{children}</div>
+    </header>
+  );
+}
+
 function Front({ go, list, saved, recent }: { go: (o: Record<string, string>) => void; list: GuideInfo[]; saved: GuideInfo[]; recent: GuideInfo[] }) {
   const log = useStore((s) => s.routineDays), cycle = useStore((s) => s.settings.cycle?.on), profile = useStore((s) => s.profile);
   const mine = saved.filter((g) => g.kind === 'routine'), done = mine.filter((g) => doneNow(g, log)).length;
-  const [now] = useState(() => new Date());
+  const [now] = useState(() => new Date()), late = now.getHours() >= 15 || now.getHours() < 4;
   const picks = useMemo(() => suggest({ saved: saved.map((g) => g.id), recent: recent.map((g) => g.id), hour: now.getHours(), day: todayKey(), cycle, pregnant: profile?.pregnant, goals: profile?.goals }, list), [saved, recent, list, cycle, profile, now]);
   return (
     <>
       <div className="mt-5 grid grid-cols-2 gap-3">
-        {FRONT.map((c) => { const I = CAT_ICON[c.id]; return (
-          <button key={c.id} onClick={() => go({ cat: c.id })} className="card flex min-h-[124px] flex-col items-start p-4 text-left transition active:scale-[.98]" data-testid={`cat-${c.id}`}>
-            <I size={24} className="text-accent" />
-            <span className="mt-auto block pt-4 text-[16px] font-bold leading-snug">{c.label}</span>
-            <span className="mt-0.5 block text-[13px] leading-snug text-silver">Explore guides</span>
+        {FRONT.map((c) => (
+          <button key={c.id} onClick={() => go({ cat: c.id })} className="block text-left transition active:scale-[.98]" data-testid={`cat-${c.id}`}>
+            <Photo src={catPhoto(c.id)} className="aspect-[5/6] rounded-[20px]">
+              <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 via-45% to-transparent to-80%" />
+              <span className="absolute inset-x-3.5 bottom-3 text-white"><span className="block text-[17px] font-bold leading-snug">{c.label}</span><span className="mt-0.5 block text-[13px] text-white/85">Explore guides</span></span>
+            </Photo>
           </button>
-        ); })}
+        ))}
       </div>
-      <section className="mt-5" aria-label="Discover"><h2 className="section-title">Discover</h2>
+      <section className="mt-7" aria-label="Discover"><h2 className="section-title">Discover</h2>
         <div className="mt-1 divide-y divide-line">
           <Go id="all-topics" icon={LayoutGrid} label="All topics" note={`${CATS.length}`} onClick={() => go({ view: 'all' })} />
           <Go id="saved-guides" icon={Bookmark} label="Saved guides and routines" note={saved.length ? `${saved.length}` : ''} onClick={() => go({ view: 'saved' })} />
@@ -123,20 +159,21 @@ function Front({ go, list, saved, recent }: { go: (o: Record<string, string>) =>
           <Go id="recent-guides" icon={History} label="Recently viewed" note={recent.length ? `${recent.length}` : ''} onClick={() => go({ view: 'recent' })} />
         </div>
       </section>
-      <section className="mt-6" data-testid="for-you"><h2 className="section-title">For you</h2>
-        <div className="mt-1 divide-y divide-line">{picks.map(({ g, why }) => <GuideRow key={g.id} g={g} why={why} />)}</div>
-      </section>
+      <Rail title="For you" testId="for-you" wide list={picks.map((p) => p.g)} why={(g) => picks.find((p) => p.g === g)?.why} />
+      <Rail title={late ? 'Evening routines' : 'Morning routines'} list={list.filter((g) => g.when === (late ? 'evening' : 'morning'))} why={(g) => g.sub} more={() => go({ kind: 'routine', when: late ? 'evening' : 'morning' })} />
+      <Rail title="From the kitchen" list={list.filter((g) => g.sub === 'Kitchen ingredients')} why={(g) => g.sum} more={() => go({ cat: 'natural', sub: 'Kitchen ingredients' })} />
       <p className="mt-6 text-[13px] text-silver">General information, not medical advice.</p>
     </>
   );
 }
 
 function AllTopics({ go, list }: { go: (o: Record<string, string>) => void; list: GuideInfo[] }) {
-  return <div className="divide-y divide-line" data-testid="topic-list">{CATS.map((c) => { const I = CAT_ICON[c.id]; return (
-    <button key={c.id} onClick={() => go({ cat: c.id })} className="flex w-full items-center gap-3.5 py-3.5 text-left active:opacity-70" data-testid={`topic-${c.id}`}>
-      <I size={22} className="shrink-0 text-accent" /><span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">{c.label}</span><span className="block text-[14px] text-silver">{c.sub}</span></span><span className="num text-[14px] text-silver">{list.filter((g) => g.cat === c.id).length}</span><ChevronRight size={18} className="shrink-0 text-dim" />
+  return <div data-testid="topic-list">{CATS.map((c) => (
+    <button key={c.id} onClick={() => go({ cat: c.id })} className="flex w-full items-center gap-3.5 py-2.5 text-left active:opacity-70" data-testid={`topic-${c.id}`}>
+      <Photo src={catPhoto(c.id, true)} className="h-[72px] w-[72px] shrink-0 rounded-2xl" />
+      <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">{c.label}</span><span className="block text-[14px] text-silver">{c.sub}</span></span><span className="num text-[14px] text-silver">{list.filter((g) => g.cat === c.id).length}</span><ChevronRight size={18} className="shrink-0 text-dim" />
     </button>
-  ); })}</div>;
+  ))}</div>;
 }
 
 /** The last seven days of a routine, today last. */
@@ -168,10 +205,9 @@ function MyRoutines({ go }: { go: (o: Record<string, string>) => void }) {
 function RoutineRow({ g }: { g: GuideInfo }) {
   const { done, flip } = useDone(g);
   return (
-    <div className="flex items-center gap-3.5 py-3.5" data-testid="routine-row">
+    <div className="flex items-center gap-3.5 py-2.5" data-testid="routine-row">
+      <Link to={`/library/${g.id}`} className="flex min-w-0 flex-1 items-center gap-3.5"><Photo src={guidePhoto(g, true)} className="h-16 w-16 shrink-0 rounded-2xl" /><span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-snug">{g.title}</span><span className="mt-2 block"><Week id={g.id} /></span></span></Link>
       <button onClick={flip} aria-pressed={done} aria-label={done ? `${g.title}: done. Undo` : `Mark ${g.title} as done`} className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-full', done ? 'bg-primary text-on-primary' : 'bg-raised text-silver')}><Check size={20} strokeWidth={3} /></button>
-      <Link to={`/library/${g.id}`} className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-snug">{g.title}</span><span className="mt-2 block"><Week id={g.id} /></span></Link>
-      <ChevronRight size={18} className="shrink-0 text-dim" />
     </div>
   );
 }
@@ -180,11 +216,10 @@ function RoutineRow({ g }: { g: GuideInfo }) {
 function Locked({ g, count = 0 }: { g?: GuideInfo; count?: number }) {
   return (
     <div className="pt-4" data-testid="library-locked">
-      <span className="grid h-14 w-14 place-items-center rounded-full bg-accent/10 text-accent"><Lock size={24} /></span>
-      <h2 className="mt-4 text-[24px] font-extrabold leading-tight">{g ? g.title : 'Look after yourself, naturally'}</h2>
+      <h2 className="text-[24px] font-extrabold leading-tight">{g ? g.title : 'Look after yourself, naturally'}</h2>
       <p className="mt-2 text-[16px] text-silver">{g ? `${g.sum} This ${kindName(g).toLowerCase()} is in the Wellness Library, which comes with Plus.` : `${Math.floor(count / 10) * 10}+ guides and routines for hair, skin, sleep and daily habits, with the evidence and safety notes for each. It comes with Plus.`}</p>
       <Link to="/premium" className="btn-primary mt-6 w-full">See Plus</Link>
-      {!g && <ul className="mt-7 space-y-3.5">{FRONT.map((c) => { const I = CAT_ICON[c.id]; return <li key={c.id} className="flex items-center gap-3.5"><I size={20} className="shrink-0 text-accent" /><span className="text-[15px]"><b>{c.label}</b><span className="block text-[14px] text-silver">{c.sub}</span></span></li>; })}</ul>}
+      {!g && <div className="mt-7 grid grid-cols-2 gap-3">{FRONT.map((c) => <Photo key={c.id} src={catPhoto(c.id)} className="aspect-square rounded-[20px]"><span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 via-45% to-transparent to-80%" /><span className="absolute inset-x-3.5 bottom-3 text-[16px] font-bold leading-snug text-white">{c.label}</span></Photo>)}</div>}
     </div>
   );
 }
@@ -203,10 +238,7 @@ function GuideView({ g }: { g: GuideInfo }) {
   useEffect(() => { if (text) saw(g.id); }, [!!text, g.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16" data-testid="guide">
-      <header className="pt-safe flex items-center gap-2 pb-4">
-        <BackButton onClick={() => goBack(nav, '/library')} /><span className="flex-1" />
-        {text && <><SaveGuide g={g} /><button onClick={() => { haptic(); setSharing(true); }} className="grid h-11 w-11 place-items-center rounded-full bg-raised" aria-label="Share"><Share2 size={19} /></button></>}
-      </header>
+      <Top src={text?.image || guidePhoto(g)} onBack={() => goBack(nav, '/library')} right={text && <><SaveGuide g={g} /><button onClick={() => { haptic(); setSharing(true); }} className={FLOAT} style={{ boxShadow: 'var(--shadow)' }} aria-label="Share"><Share2 size={19} /></button></>} />
       {why === 'plus' ? <Locked g={g} /> : (
         <>
           <p className="text-[14px] font-semibold text-accent">{CATS.find((c) => c.id === g.cat)!.label} · {kindName(g)}</p>
@@ -258,10 +290,9 @@ const dateText = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(und
 /** The guide itself. Also what the owner sees in the editor's preview. */
 export function GuideBody({ g, t, children }: { g: GuideInfo; t: GuideText; children?: ReactNode }) {
   const keys = (g.nutrients ?? []).filter((k): k is ExtraKey => k in NUTRIENTS);
-  const used = [...new Set(t.body.map(([, b]) => b))], [pic, setPic] = useState(true), next = t.next.map((id) => info(id)).filter((x): x is GuideInfo => !!x);
+  const used = [...new Set(t.body.map(([, b]) => b))], next = t.next.map((id) => info(id)).filter((x): x is GuideInfo => !!x);
   return (
     <>
-      {t.image && pic && <img src={t.image} alt="" onError={() => setPic(false)} className="mt-5 aspect-[16/10] w-full rounded-[20px] object-cover" />}
       {t.steps && t.steps.length > 0 && <Steps g={g} steps={t.steps} />}
       {t.body.map(([h, b, x]) => (
         <section key={h} className="mt-6">
@@ -272,7 +303,7 @@ export function GuideBody({ g, t, children }: { g: GuideInfo; t: GuideText; chil
       {t.safety.length > 0 && <section className="mt-7 rounded-[20px] bg-danger/10 p-4" data-testid="safety"><h2 className="flex items-center gap-2 text-[16px] font-bold text-danger"><ShieldAlert size={18} /> Safety</h2><ul className="mt-2 space-y-2 text-[15px] leading-relaxed">{t.safety.map((l) => <li key={l}>{l}</li>)}</ul></section>}
       {t.help && <section className="mt-3 rounded-[20px] bg-raised p-4"><h2 className="flex items-center gap-2 text-[16px] font-bold"><Stethoscope size={18} /> When to see someone</h2><p className="mt-1.5 text-[15px] leading-relaxed">{t.help}</p></section>}
       {keys.length > 0 && <Mine keys={keys} />}
-      {next.length > 0 && <section className="mt-7" data-testid="related"><h2 className="section-title">Related guides</h2><div className="divide-y divide-line">{next.map((x) => <GuideRow key={x.id} g={x} />)}</div></section>}
+      <Rail title="Related guides" testId="related" list={next} />
       <details className="mt-6 text-[14px]"><summary className="hit cursor-pointer font-semibold text-silver">Sources and labels</summary>
         <ul className="mt-2 space-y-2.5">{t.sources.map(([n, u]) => <li key={u}><a href={u} target="_blank" rel="noreferrer noopener" className="inline-flex items-start gap-1.5 text-accent">{n}<ExternalLink size={13} className="mt-1 shrink-0" /></a></li>)}</ul>
         <ul className="mt-3 space-y-1 text-silver">{used.map((b) => <li key={b}><b>{BASIS[b].label}{b === 'general' ? ' (no label)' : ''}:</b> {BASIS[b].says}.</li>)}</ul>

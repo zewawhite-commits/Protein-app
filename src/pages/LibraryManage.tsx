@@ -9,6 +9,8 @@ import { BackButton } from '@/components/BackHeader';
 import { cx } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import { GuideBody } from './Library';
+import { Photo } from '@/components/Wellness';
+import { guidePhoto } from '@/lib/wellnessPhotos';
 
 const Page = ({ title, back, children, action }: { title: string; back: () => void; children: ReactNode; action?: ReactNode }) => (
   <div className="mx-auto min-h-dvh max-w-lg px-5 pb-32" data-testid="library-manage"><header className="pt-safe flex items-center gap-3 pb-4"><BackButton onClick={back} /><h1 className="page-title min-w-0 flex-1">{title}</h1>{action}</header>{children}</div>
@@ -72,7 +74,7 @@ export function LibraryEdit() {
   return (
     <Page title={isNew ? 'New article' : 'Edit article'} back={back} action={at && <Tag warn={!at.published}>{at.hidden ? 'Unpublished' : !at.published ? 'Draft' : at.draft ? 'Has a draft' : 'Published'}</Tag>}>
       <div className="flex gap-2">{([[false, 'Edit'], [true, 'Preview']] as const).map(([v, l]) => <button key={l} onClick={() => setLook(v)} aria-pressed={look === v} className={cx('chip', look === v && 'chip-on')}>{l}</button>)}</div>
-      {look ? <div className="mt-4" data-testid="preview"><p className="text-[14px] font-semibold text-accent">{CATS.find((c) => c.id === g.cat)!.label}</p><h2 className="mt-1 text-[26px] font-extrabold leading-tight">{g.title || 'No title yet'}</h2><p className="mt-1.5 text-[16px] text-silver">{g.sum}</p><GuideBody g={{ ...g, min: 1 }} t={{ ...g, sources: g.src, checked: g.checked ?? todayKey() }} /></div> : (
+      {look ? <div className="mt-4" data-testid="preview"><Photo src={f.image.trim() || guidePhoto(g)} className="mb-4 aspect-[16/10] rounded-[20px]" /><p className="text-[14px] font-semibold text-accent">{CATS.find((c) => c.id === g.cat)!.label}</p><h2 className="mt-1 text-[26px] font-extrabold leading-tight">{g.title || 'No title yet'}</h2><p className="mt-1.5 text-[16px] text-silver">{g.sum}</p><GuideBody g={{ ...g, min: 1 }} t={{ ...g, sources: g.src, checked: g.checked ?? todayKey() }} /></div> : (
         <>
           <Field label="Title"><input className="field" value={f.title} maxLength={80} onChange={(e) => set({ title: e.target.value, ...(isNew && (!f.id || f.id === slug(f.title)) && { id: slug(e.target.value) }) })} data-testid="a-title" /></Field>
           {isNew && <Field label="Address" hint="Small letters, numbers and dashes. It can’t be changed later."><input className="field" value={f.id} onChange={(e) => set({ id: e.target.value })} autoCapitalize="none" /></Field>}
