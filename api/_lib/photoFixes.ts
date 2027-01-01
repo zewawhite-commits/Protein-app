@@ -109,7 +109,14 @@ export const WRONG: Record<string, string> = {
  "dish_egg_biryani": "960px-A_North_Indian_lunch_plate.jpg",
  "look:pasta-veg": "2456457684_5a4439aeae_b.jpg",
  "look:pancakes-banana": "photo-1541288097308-7b8e3f58c4c6",
- "look:curry-chickpea": "2449745966_299d886b8e_b.jpg"
+ "look:curry-chickpea": "2449745966_299d886b8e_b.jpg",
+ "jollof_chicken_plantain": "960px-WLA2025-Osun012.jpg",
+ "mie_goreng": "960px-Indomie_Mie_Goreng_Iga_Penyet_2.JPG",
+ "canned_food": "960px-Pirkka_Sweet_Chili_canned_tuna.jpg",
+ "dish_tuo_zaafi_with_ayoyo": "960px-Ghanaian_local_dish.jpg",
+ "dish_ackee_and_saltfish_with_fried_dumplings": "960px-Jamaican_breakfast_foods.jpg",
+ "dish_ndambe": "960px-Senegalese_breakfast_sandwich.jpg",
+ "dish_kosha_mangsho": "960px-Odia_Mutton_Curry_%28Mansha_Tarkari%29_Rotated.jpg",
 };
 
 export const BETTER: Record<string, FreePhoto> = {"chicken_tacos": {"url": "https://live.staticflickr.com/7492/15737968131_4246c51f8b_b.jpg", "author": "ray_explores", "authorUrl": "https://www.flickr.com/photos/66801522@N00", "page": "https://www.flickr.com/photos/66801522@N00/15737968131", "licence": "CC BY 2.0", "licenceUrl": "https://creativecommons.org/licenses/by/2.0/"},
