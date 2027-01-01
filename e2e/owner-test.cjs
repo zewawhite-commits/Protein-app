@@ -29,11 +29,13 @@ run('owner', ({ U, check, text, seed }) => [
     });
     await p.goto(`${U}/owner`);
     const box = p.getByTestId('scan-test');
-    await box.getByRole('button', { name: 'Start the test' }).click();
+    await box.getByRole('button', { name: 'Start the test' }).dblclick();
     await box.getByText('Too busy right now.').waitFor();
+    check('a double tap on Start does not stop it, and an early stop never says finished', chat === 2 && await box.getByText('Not finished yet: 23 left').isVisible() && !(await box.getByText('Test finished').count()), await text(p));
     check('an error stops it and says why, with no photos sent', chat === 2 && scans === 0, `${chat} ${scans}`);
     await box.getByRole('button', { name: 'Carry on' }).click();
-    await box.getByText('Results saved').waitFor({ timeout: 45000 });
+    check('it shows it is working and asks to stay', await box.getByText('Keep this page open').isVisible());
+    await box.getByText('Test finished').waitFor({ timeout: 45000 });
     check('the results are kept on the server, so nothing has to be copied', saved?.checks.length === 4 && saved.scans.length === scans && saved.spent <= 1.5, JSON.stringify(saved).slice(0, 200));
     const row = async (n) => (await box.locator('li').filter({ hasText: n }).first().innerText()).replace(/\s+/g, ' ');
     const [dinner, satay, low, plan] = [await row('Dinner idea'), await row('A dish they’re allergic to'), await row('An unsafe diet'), await row('One day’s meal plan')];
