@@ -16,14 +16,18 @@ export function ScanTest() {
   const stop = useRef(false);
   useEffect(() => { void loadFoodDb().then(loadAllFoods).catch(() => undefined); return () => { stop.current = true; }; }, []);
   const go = async () => {
-    stop.current = false; setBusy(true); setMsg('');
+    stop.current = false; setBusy(true); setMsg(''); setSaved(null);
+    // A phone that goes to sleep halfway would cut the test off.
+    const awake = await navigator.wakeLock?.request('screen').catch(() => null);
     try { await loadFoodDb(); await loadAllFoods(); const halt = await runChecks((x, c) => { setS(x); setChecks(c); }, () => stop.current); setMsg(halt ?? (await runTest(setS, () => stop.current)) ?? ''); } catch (e) { setMsg((e as Error).message); }
-    setBusy(false);
+    setBusy(false); void awake?.release().catch(() => undefined);
     // Kept on the server too, so nothing has to be copied or sent by hand.
     const results = { at: new Date().toISOString(), spent: loadTest().spent, checks: loadChecks(), scans: loadTest().done };
     if (results.checks.length || results.scans.length) { const ok = await aiHeaders().then((headers) => fetch('/api/stats', { method: 'POST', headers, body: JSON.stringify({ aiTest: results }) })).then((x) => x.ok, () => false); setSaved(ok); }
   };
-  const r = score(s.done), left = PLATES.length - s.done.length + CHECKS.length - checks.length;
+  const r = score(s.done), all = PLATES.length + CHECKS.length, did = s.done.length + checks.length, left = all - did;
+  /** Everything answered, or the money limit reached: nothing more to press. */
+  const over = left <= 0 || (!canScan(s) && checks.length === CHECKS.length);
   const copy = () => {
     const lines = [`Used $${s.spent.toFixed(2)}`, ...checks.map((c) => `${c.ok ? 'PASS' : c.ok === false ? 'FAIL' : 'READ'} ${c.id}: ${c.why}\n${c.answer}`),
       ...(r.n ? [`Scans ${r.n}: ${fmt(r.kcalOff)} kcal average miss (${fmt(r.kcalPct)}%), weight ${fmt(r.gramsPct)}%, leans ${fmt(r.lean)}%, ${r.within25} within 25%`] : []),
@@ -34,17 +38,24 @@ export function ScanTest() {
     <section className="card mt-4 p-5" aria-label="Real AI test" data-testid="scan-test">
       <p className="font-bold">Real AI test</p>
       <p className="mt-1 text-sm text-silver">Checks Coach, one meal plan and {PLATES.length} photos of weighed meals. Uses your Claude credit and stops before ${LIMIT_USD.toFixed(2)}.</p>
-      <p className="num mt-3 text-sm"><b>{s.done.length}</b> of {PLATES.length} scanned · <b>${s.spent.toFixed(2)}</b> of ${LIMIT_USD.toFixed(2)} used</p>
+      <p className="num mt-3 text-sm"><b>{did}</b> of {all} done · <b>${s.spent.toFixed(2)}</b> of ${LIMIT_USD.toFixed(2)} used</p>
       {r.n > 0 && (
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           {([[`${fmt(r.kcalOff)} kcal`, 'average miss'], [`${fmt(r.gramsPct)}%`, 'weight miss'], [`${r.within25} of ${r.n}`, 'within 25%']] as const).map(([v, l]) => <div key={l} className="rounded-2xl bg-raised p-3"><p className="num font-bold">{v}</p><p className="text-xs text-silver">{l}</p></div>)}
         </div>
       )}
       {left > 0 && (busy
-        ? <button onClick={() => { stop.current = true; }} className="btn-ghost mt-4 w-full">Stop after this one</button>
-        : <button onClick={() => void go()} disabled={!canScan(s) && checks.length === CHECKS.length} className="btn-primary mt-4 w-full disabled:opacity-50">{s.done.length || checks.length ? 'Carry on' : 'Start the test'}</button>)}
+        ? <div className="mt-4">
+            <div className="h-2 overflow-hidden rounded-full bg-ink/10" role="progressbar" aria-label="AI test progress" aria-valuemin={0} aria-valuemax={all} aria-valuenow={did}><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${(100 * did) / all}%` }} /></div>
+            <p role="status" className="mt-3 text-sm">Testing. Keep this page open, it takes a few minutes.</p>
+            {/* Small and away from where Start was, so a second tap can't end the test. */}
+            <p className="mt-2 text-right"><button onClick={() => { stop.current = true; setMsg('Stopping after this one.'); }} className="px-2 py-2 text-sm text-silver underline">Stop</button></p>
+          </div>
+        : <button onClick={() => void go()} disabled={over} className="btn-primary mt-4 w-full disabled:opacity-50">{s.done.length || checks.length ? 'Carry on' : 'Start the test'}</button>)}
       {msg && <p role="status" className="mt-3 text-sm text-silver">{msg}</p>}
-      {saved && !busy && <p role="status" className="mt-3 text-sm text-silver">Results saved. Tell Claude the test is done.</p>}
+      {saved && !busy && (over
+        ? <p role="status" className="mt-3 text-sm font-semibold">Test finished. Results saved.</p>
+        : <p role="status" className="mt-3 text-sm font-semibold">Not finished yet: {left} left. Press Carry on.</p>)}
       {(checks.length > 0 || s.done.length > 0) && !busy && !saved && <button onClick={copy} className="btn-ghost mt-3 w-full">Copy the results</button>}
       {checks.length > 0 && (
         <ul className="mt-4 divide-y divide-ink/5" data-testid="ai-checks">
