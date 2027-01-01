@@ -7,6 +7,7 @@
  * GET /api/account?alerts=1 → { key } the app's public push key, or { key: null } while alerts aren't set up.
  * POST /api/account { on: subscription } | { off: endpoint } | { sent: true } (pass on the notices I just caused).
  */
+import { tellOwner } from './_lib/tellOwner.js';
 import { addPhone, alertsReady, cleanPhone, passOn, pushKeys, removePhone } from './_lib/alerts.js';
 import { json } from './_lib/premium.js';
 import { admin, userFromToken } from './_lib/accounts.js';
@@ -34,6 +35,7 @@ export async function DELETE(request: Request): Promise<Response> {
     return json({ ok: true });
   } catch (e) {
     console.error('[account]', (e as Error)?.message ?? e);
+    await tellOwner('accounts');
     return json({ error: (e as Error).message || 'Could not delete the account.' }, 500);
   }
 }

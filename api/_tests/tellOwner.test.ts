@@ -12,6 +12,8 @@ describe('telling the owner when something breaks', () => {
     const at = new Date('2026-01-01T10:05:00Z');
     expect(await firstThisHour('app', at, count)).toBe(true); expect(await firstThisHour('app', at, count)).toBe(false); expect(await firstThisHour('ai', at, count)).toBe(true);
     expect(await firstThisHour('app', new Date('2026-01-01T11:00:00Z'), count)).toBe(true); expect(await firstThisHour('app', at, async () => Infinity)).toBe(false);
+    const slow = []; for (let i = 0; i < 7; i++) slow.push(await firstThisHour('foods', at, count, 5));
+    expect(slow).toEqual([false, false, false, false, true, false, false]);
   });
   it('one dead phone doesn’t stop the others', async () => {
     const sent: string[] = []; await ring([{ endpoint: 'a', p256dh: '', auth: '' }, { endpoint: 'b', p256dh: '', auth: '' }], { title: 't', link: '/owner', tag: 'x' }, async (p) => { if (p.endpoint === 'a') throw new Error('gone'); sent.push(p.endpoint); });

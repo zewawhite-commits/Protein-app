@@ -13,6 +13,7 @@
  * down), which keeps searches quick and the sources' request limits safe.
  * Pages are 1-based; `hasMore` says whether to offer "Load more".
  */
+import { tellOwner } from './tellOwner.js';
 import { barcodeForms } from '../../src/lib/barcodes.js';
 import { admin } from './accounts.js';
 import { barcodeFoodDb, otherPacksDb, foodDb, searchFoodDb } from './foodDb.js';
@@ -141,7 +142,7 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
   let foods = dedupe([...(m?.foods ?? []).map((x) => liveById.get(x.id) ?? x), ...live]);
   // Our database didn't answer (too slow or down): log it and don't save this page as complete.
   const dbFailed = mine.status === 'rejected';
-  if (dbFailed) console.error('[foods] our food database did not answer:', String((mine.reason as Error)?.message ?? mine.reason).slice(0, 120));
+  if (dbFailed) { console.error('[foods] our food database did not answer:', String((mine.reason as Error)?.message ?? mine.reason).slice(0, 120)); await tellOwner('foods'); }
   const failed = [dbFailed && 'Nutivili food database', !u && want.has('usda') && 'USDA', !o && want.has('off') && 'Open Food Facts'].filter(Boolean) as string[];
   if (!u && !o && !m?.foods.length) foods = (await fromStore(db, q, page, size).catch(() => [])).filter((x) => !packaged || x.kind === 'branded');
   const total = (u?.total ?? 0) + (o?.total ?? 0);

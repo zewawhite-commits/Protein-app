@@ -8,6 +8,8 @@ import { ring, type Phone } from './alerts.js';
 const SAY = {
   app: 'The app hit an error on someone’s phone',
   ai: 'Coach, scans or plans aren’t answering',
+  foods: 'Food search can’t reach the food database',
+  accounts: 'Accounts aren’t answering properly',
   aiAccount: 'The AI account refused a request. Check its credit and key',
 } as const;
 export type Trouble = keyof typeof SAY;
@@ -35,15 +37,22 @@ async function ownerIds(): Promise<string[]> {
   return ids;
 }
 
-/** True the first time this kind happens in an hour. */
-export async function firstThisHour(kind: string, now = new Date(), count = useScan): Promise<boolean> {
-  const left = await count(`alert:${kind}:${now.toISOString().slice(0, 13)}`, 1);
-  return Number.isFinite(left) && left >= 0;
+/** True once an hour for each kind: the first time it happens, or the nth when one slip is no news. */
+export async function firstThisHour(kind: string, now = new Date(), count = useScan, nth = 1): Promise<boolean> {
+  return (await count(`alert:${kind}:${now.toISOString().slice(0, 13)}`, nth)) === 0;
 }
-export async function tellOwner(kind: Trouble): Promise<void> {
+/** The food database can be slow to wake now and then. Five failures in an hour is trouble. */
+const NTH: Partial<Record<Trouble, number>> = { foods: 5 };
+
+/** Never holds a person's request up for more than 3 seconds. */
+export const tellOwner = (kind: Trouble): Promise<void> => {
+  let t: ReturnType<typeof setTimeout>;
+  return Promise.race([tell(kind), new Promise<void>((done) => { t = setTimeout(done, 3000); })]).finally(() => clearTimeout(t));
+};
+async function tell(kind: Trouble): Promise<void> {
   try {
     const db = admin();
-    if (!db || !(await firstThisHour(kind))) return;
+    if (!db || !(await firstThisHour(kind, new Date(), useScan, NTH[kind]))) return;
     const ids = await ownerIds();
     if (!ids.length) return;
     const { data } = await db.from('push_subscriptions').select('endpoint, p256dh, auth').in('user_id', ids).limit(10);

@@ -16,6 +16,7 @@ run('nutrients', ({ U, check, text, st, seed, shot }) => [
     await shot(p, 'other');
     await p.getByTestId('breakdown-carbs').locator('summary').click(); check('a nutrient no food has a figure for says no data, not 0', /no data/.test(await row(p, 'solubleFiber').innerText()));
     await p.getByLabel('Find a nutrient').fill('omega-3'); check('search finds EPA, DHA and ALA', /EPA/.test(await text(p)) && /DHA/.test(await text(p)) && /ALA/.test(await text(p)));
+    await p.getByLabel('Find a nutrient').fill('flavonoid'); check('flavonoids show a real total', /\d/.test(await row(p, 'flavonoids').innerText()), await text(p)); await shot(p, 'flavonoids');
     await p.getByLabel('Find a nutrient').fill('creatine'); check('creatine is honest', /don’t measure this one/.test(await text(p)), await text(p));
     await p.getByLabel('Day before').click(); await p.getByLabel('Find a nutrient').fill(''); await p.getByText('Log food for this day').waitFor(); check('an empty day says so', /Yesterday/.test(await text(p)) && /Log food for this day/.test(await text(p)));
     check('nothing runs off the side', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

@@ -42,7 +42,19 @@ describe('the detailed nutrient table', () => {
   it('really covers what the app says it does', () => {
     const measured = all.filter((r) => r[10] !== 'r').map((r) => ({ id: `${PRE[r[10]]}:${r[0]}`, per100: per(r) }));
     const n = (k: (typeof DETAIL_KEYS)[number]) => measured.filter((f) => valueOf(f, k) != null).length;
-    for (const [k, least] of [['choline', 9000], ['leucine', 5000], ['epa', 12000], ['dha', 12000], ['ala', 14000], ['glucose', 5000], ['lycopene', 10000], ['lutein', 10000], ['betaCarotene', 12000], ['caffeine', 11000], ['chloride', 3000], ['fluoride', 900], ['phytate', 700]] as const) expect(n(k), k).toBeGreaterThan(least);
+    for (const [k, least] of [['choline', 9000], ['leucine', 5000], ['epa', 12000], ['dha', 12000], ['ala', 14000], ['glucose', 5000], ['lycopene', 10000], ['lutein', 10000], ['betaCarotene', 12000], ['caffeine', 11000], ['chloride', 3000], ['fluoride', 900], ['phytate', 700], ['flavonoids', 7000], ['isoflavones', 7000], ['anthocyanins', 7000]] as const) expect(n(k), k).toBeGreaterThan(least);
+  });
+});
+
+describe('flavonoids and iodine from the official tables', () => {
+  const iodine = (name: string) => all.find((x) => x[1] === name)![11]?.[29] ?? null; // extraFields: iodine
+  const plain = (name: string) => { const r = all.find((x) => x[1] === name)!; return { id: `${PRE[r[10]]}:${r[0]}`, per100: per(r) }; };
+  it('match the published figures', () => {
+    expect(valueOf(plain('Blueberries, raw'), 'anthocyanins')).toBe(163); expect(valueOf(plain('Blueberries, raw'), 'flavonoids')).toBe(181); expect(iodine('Fish, haddock, raw')).toBe(227);
+  });
+  it('the parts are never more than the whole, and plain salt isn’t called iodised', () => {
+    for (const r of all.filter((x) => x[10] !== 'r')) { const f = { id: `${PRE[r[10]]}:${r[0]}`, per100: per(r) }, t = valueOf(f, 'flavonoids'); if (t != null) expect((valueOf(f, 'isoflavones') ?? 0) + (valueOf(f, 'anthocyanins') ?? 0), r[1]).toBeLessThanOrEqual(t * 1.01 + 0.1); }
+    expect(iodine('Salt, table')).toBeNull();
   });
 });
 

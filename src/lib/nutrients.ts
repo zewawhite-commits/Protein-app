@@ -27,6 +27,7 @@ export const DETAIL_KEYS = [
   'chloride', 'chromium', 'molybdenum', 'fluoride',
   ...AMINO_KEYS,
   'choline', 'betaine', 'alphaCarotene', 'cryptoxanthin', 'lycopene', 'lutein', 'phytosterols', 'caffeine', 'theobromine', 'oxalate', 'phytate', 'foodWater',
+  'flavonoids', 'isoflavones', 'anthocyanins',
 ] as const;
 export type DetailKey = (typeof DETAIL_KEYS)[number];
 export type ExtraKey = (typeof EXTRA_KEYS)[number] | DetailKey;
@@ -134,6 +135,9 @@ export const NUTRIENTS: Record<ExtraKey, NutrientInfo> = {
   lycopene: { label: 'Lycopene', unit: 'µg', dv: null, group: 'other' },
   alphaCarotene: { label: 'Alpha-carotene', unit: 'µg', dv: null, group: 'other' },
   cryptoxanthin: { label: 'Beta-cryptoxanthin', unit: 'µg', dv: null, group: 'other' },
+  flavonoids: { label: 'Flavonoids', unit: 'mg', dv: null, group: 'other', note: 'Plant compounds in tea, berries, citrus and onions. 29 kinds added together' },
+  anthocyanins: { label: 'Anthocyanins', unit: 'mg', dv: null, group: 'other', note: 'The red and blue colours in berries. Part of flavonoids' },
+  isoflavones: { label: 'Isoflavones', unit: 'mg', dv: null, group: 'other', note: 'Mostly from soy. Part of flavonoids' },
   phytosterols: { label: 'Plant sterols', unit: 'mg', dv: null, group: 'other' },
   caffeine: { label: 'Caffeine', unit: 'mg', dv: null, limit: true, group: 'other' },
   theobromine: { label: 'Theobromine', unit: 'mg', dv: null, group: 'other' },
@@ -143,7 +147,7 @@ export const NUTRIENTS: Record<ExtraKey, NutrientInfo> = {
 };
 
 /** Asked for, but no official food table we can use measures them, so the app doesn't show a number for them. */
-export const NOT_MEASURED = ['Creatine', 'Polyphenols', 'Flavonoids', 'Prebiotics'] as const;
+export const NOT_MEASURED = ['Creatine', 'Total polyphenols', 'Prebiotics'] as const;
 
 /**
  * Added sugar, when it can honestly be known without a label: plain, single-ingredient foods
