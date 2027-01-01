@@ -1,3 +1,5 @@
+import { findGuides } from '@/lib/wellness';
+import { GuideRow } from '@/components/Wellness';
 import { targetsFor } from '@/lib/dayTargets';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -200,9 +202,12 @@ export default function SearchPage() {
     recipes: results.lib.length + results.myRecipes.length + results.aiRecipes.length,
     mine: results.myFoods.length + results.myRecipes.length + results.aiRecipes.length + results.meals.length + results.favs.length,
   };
-  const total = counts ? counts.foods + counts.recipes + counts.mine + (results?.dishIngredients ? 1 : 0) + (dbMode ? 0 : findPlaces(q).length) : 0;
+  const total = counts ? counts.foods + counts.recipes + counts.mine + (results?.dishIngredients ? 1 : 0) + (dbMode ? 0 : findPlaces(q).length + findGuides(q).length) : 0;
   const empty = !text.trim() && !(dbMode && filters.group);
-  const places = useMemo(() => findPlaces(q), [q]);
+  const places = useMemo(() => findPlaces(q), [q]), guides = useMemo(() => findGuides(q).slice(0, 4), [q]);
+  // Nothing to eat matches, so the guides are the answer.
+  const guidesFirst = !!counts && !counts.foods && !counts.recipes && !counts.mine;
+  const library = !dbMode && tab === 'all' && guides.length > 0 && <Section title="Wellness Library">{guides.map((g) => <div key={g.id} className="px-2"><GuideRow g={g} onOpen={remember} /></div>)}</Section>;
   const canCompare = tab === 'foods' || tab === 'ingredients';
 
   // "Nutella" is the jar: the product goes above dishes made with it.
@@ -252,6 +257,7 @@ export default function SearchPage() {
           )}
           <ActionCard parsed={parsed} foods={results.foods} custom={custom} onFood={openFood} onGrocery={toGrocery} dish={results.dishIngredients} />
 
+          {guidesFirst && library}
           {productFirst && products}
           {(tab === 'all' || tab === 'foods') && results.foods.length > 0 && (
             <Section title="Foods" more={tab === 'all' && results.foods.length > 5 ? () => setTab('foods') : undefined}>
@@ -296,6 +302,7 @@ export default function SearchPage() {
             </p>
           )}
           {!productFirst && products}
+          {!guidesFirst && library}
           {total === 0 && !parsed.action && <NoMatch q={text} />}
           {total === 0 && parsed.action && (parsed.action.kind === 'have' || parsed.action.kind === 'pantry') && <p className="card p-4 text-[14px] text-silver">{parsed.action.kind === 'pantry' && !pantry.length ? <>Your pantry is empty. <Link to="/grocery?pantry=1" className="font-semibold text-accent">Add what you keep at home</Link>.</> : 'No recipes use those ingredients yet.'}</p>}
         </div>

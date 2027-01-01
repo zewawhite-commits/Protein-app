@@ -24,6 +24,7 @@ import { accountsEnabled, useSession } from '@/lib/account';
 import { useStore } from '@/store/useStore';
 import { useDay, useDayTargets, useFoodDb } from '@/lib/hooks';
 import { AllergyMention, useAvoid } from '@/components/Allergy';
+import { GuideMention } from '@/components/Wellness';
 import { allergensIn, avoidSet, foodAllergens } from '@/lib/allergens';
 import { isAlcoholic } from '@/lib/alcohol';
 import { confidentMatch, splitName } from '@/lib/foods';
@@ -433,6 +434,7 @@ function Chat({ header }: { header: HTMLElement | null }) {
               )}
             </div>
             {!m.error && <AllergyMention text={m.content} />}
+            {!m.error && !m.streaming && i > 0 && msgs[i - 1].role === 'user' && <GuideMention text={msgs[i - 1].content} />}
             <div className="mt-1 flex items-center gap-3 px-1">
               {!m.error && !m.streaming && (
                 <button

@@ -3,6 +3,7 @@ import type { Settings } from './types.js';
 /** Parts of Home the person can hide. Food logging and calories always show. */
 export const HOME_SECTIONS = [
   { id: 'shortcuts', label: 'Shortcuts', sub: 'Diary, recipes, grocery, exercises' },
+  { id: 'library', label: 'Wellness Library', sub: 'Comes with Plus' },
   { id: 'nutrition', label: 'Nutrition overview', sub: 'Protein, carbs, fat and more' },
   { id: 'suggestions', label: 'Suggestions', sub: 'What to eat next' },
   { id: 'exercise', label: 'Exercise list', sub: 'What you logged that day' },

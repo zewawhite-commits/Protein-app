@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ALL_KEYS, AMINO_KEYS, DETAIL_KEYS, NOT_MEASURED, NUTRIENTS } from './nutrients';
 import { setDetails, setRecipeLookup, valueOf } from './nutrientDetails';
 import { knownTotals, sumEntries } from './nutrition';
-import { labelDetails } from './openFoodFacts';
+import { labelDetails } from './labelNutrients';
 import { recipePer100 } from './recipeMath';
 import { reference } from './references';
 import type { LogEntry, Per100 } from './types';

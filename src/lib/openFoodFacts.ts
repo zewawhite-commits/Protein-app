@@ -7,7 +7,7 @@ import { barcodeForms, labelEnergy } from './barcodes';
  * community-contributed, ODbL licence). Used live for branded products not in the
  * bundled databases. Products without a protein-per-100 g value are skipped.
  */
-import type { DetailKey } from './nutrients';
+import { labelDetails } from './labelNutrients';
 import type { Food } from './types';
 
 const BASE = 'https://world.openfoodfacts.org';
@@ -48,15 +48,6 @@ const lbl = (p: Pick<OffProduct, 'ingredients_text_en' | 'ingredients_text' | 'l
     ? { ...(ingredients && { ingredients }), ...(tags.length && { tags }), ...(allergens.length && { allergens }), ...(traces.length && { traces }) }
     : undefined;
 };
-/** Detailed nutrients a pack can list. Only the ones it does list are kept, so nothing is stored as "unknown" twice. */
-const LABEL: [DetailKey, string, (v: unknown) => number | null][] = [
-  ['solubleFiber', 'soluble-fiber', n], ['insolubleFiber', 'insoluble-fiber', n], ['glucose', 'glucose', n], ['fructose', 'fructose', n], ['sucrose', 'sucrose', n], ['lactose', 'lactose', n], ['maltose', 'maltose', n],
-  ['ala', 'alpha-linolenic-acid', n], ['epa', 'eicosapentaenoic-acid', n], ['dha', 'docosahexaenoic-acid', n], ['linoleic', 'linoleic-acid', n], ['arachidonic', 'arachidonic-acid', n],
-  ['chloride', 'chloride', mg], ['chromium', 'chromium', ug], ['molybdenum', 'molybdenum', ug], ['fluoride', 'fluoride', ug], ['choline', 'choline', mg], ['caffeine', 'caffeine', mg], ['betaCarotene', 'beta-carotene', ug],
-];
-export const labelDetails = (nu: Record<string, unknown>): Partial<Record<DetailKey, number>> =>
-  Object.fromEntries(LABEL.flatMap(([k, tag, unit]) => { const raw = nu[`${tag}_100g`], v = raw === '' || raw == null ? null : unit(raw); return v == null ? [] : [[k, v]]; }));
-
 export function offToFood(p: OffProduct): Food | null {
   const nu = p.nutriments ?? {};
   const { kcal, protein } = labelEnergy({ kcal: n(nu['energy-kcal_100g']), kj: n(nu.energy_100g), protein: n(nu.proteins_100g), carbs: n(nu.carbohydrates_100g), fat: n(nu.fat_100g) });

@@ -1,3 +1,5 @@
+import { guideIn, guideLink, type GuideInfo } from '@/lib/wellness';
+import { GuideCard } from '../Wellness';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Camera, Check, CheckCheck, ChefHat, Clock, Copy, FileText, Flag, Images, Loader2, Mic, MoreHorizontal, Pencil, Plus, Reply, ShieldOff, SquarePlay, Trash2, Undo2, X } from 'lucide-react';
@@ -35,7 +37,7 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour
 const active = (iso: string) => (Date.now() - Date.parse(iso) < 130_000 ? 'Online' : `Active ${posted(iso).toLowerCase()}`);
 
 /** One private conversation. */
-export function Thread({ other, chat, profile, onBack, preRecipe, prePost }: { other: string; chat?: ChatSummary; profile?: PublicProfile; onBack: () => void; preRecipe?: string; prePost?: { post_id: string; title: string } }) {
+export function Thread({ other, chat, profile, onBack, preRecipe, prePost, preGuide }: { other: string; chat?: ChatSummary; profile?: PublicProfile; onBack: () => void; preRecipe?: string; prePost?: { post_id: string; title: string }; preGuide?: GuideInfo }) {
   const nav = useNavigate(), loc = useLocation(), [params] = useSearchParams();
   const { rich } = useMe();
   const view = params.get('info') as 'info' | 'media' | 'search' | null;
@@ -47,7 +49,7 @@ export function Thread({ other, chat, profile, onBack, preRecipe, prePost }: { o
   const [text, setText] = useState(''), [picks, setPicks] = useState<Pick[]>([]), [preparing, setPreparing] = useState(false);
   const [replyTo, setReplyTo] = useState<DM | null>(null), [editing, setEditing] = useState<DM | null>(null);
   const [act, setAct] = useState<DM | null>(null), [plus, setPlus] = useState(false), [voice, setVoice] = useState(false), [recipesOpen, setRecipesOpen] = useState(!!preRecipe);
-  const [post, setPost] = useState(prePost);
+  const [post, setPost] = useState(prePost), [guide, setGuide] = useState(preGuide);
   const [reporting, setReporting] = useState<Parameters<typeof report>[0] | null>(null), [viewer, setViewer] = useState<string | null>(null), [look, setLook] = useState<Pick | null>(null);
   const [muted, setMuted] = useState(!!chat?.muted), [archived, setArchived] = useState(!!chat?.archived);
   const [flash, setFlash] = useState(''), [away, setAway] = useState(false);
@@ -55,7 +57,7 @@ export function Thread({ other, chat, profile, onBack, preRecipe, prePost }: { o
   const since = useRef<string>(), drafts = useRef(new Map<string, Draft>()), urls = useRef<string[]>([]), seenAt = useRef('');
   const end = useRef<HTMLDivElement>(null), box = useRef<HTMLTextAreaElement>(null), photos = useRef<HTMLInputElement>(null), camera = useRef<HTMLInputElement>(null), videos = useRef<HTMLInputElement>(null), files = useRef<HTMLInputElement>(null);
   const stick = useRef(true), keep = useRef<number | null>(null), jump = useRef<string | null>(null);
-  const request = !!chat?.request && !accepted, name = profile?.display_name ?? 'this person';
+  const request = !!chat?.request && !accepted, name = profile?.display_name ?? 'This person';
   useEffect(() => { setMuted(!!chat?.muted); setArchived(!!chat?.archived); }, [chat?.muted, chat?.archived]);
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
@@ -150,12 +152,12 @@ export function Thread({ other, chat, profile, onBack, preRecipe, prePost }: { o
       try { await editDM(editing.id, text); setEditing(null); setText(''); void load(); } catch (e) { toast((e as Error).message); }
       return;
     }
-    if (!text.trim() && !picks.length && !post) return;
+    if (!text.trim() && !picks.length && !post && !guide) return;
     haptic(); stick.current = true;
-    const reply = replyTo?.id ?? null, body = text.trim() || undefined;
+    const reply = replyTo?.id ?? null, body = [text.trim(), guide && guideLink(guide.id)].filter(Boolean).join('\n') || undefined;
     // Several files go as several messages, in order; the words go with the first.
     const ids = picks.length ? picks.map((p, i) => queue({ file: p.file, url: p.url, body: i ? undefined : body, reply: i ? null : reply })) : [queue({ body, reply, post })];
-    setText(''); setPicks([]); setReplyTo(null); setPost(undefined);
+    setText(''); setPicks([]); setReplyTo(null); setPost(undefined); setGuide(undefined);
     for (const id of ids) await deliver(id);
   }
   const quick = (d: Draft) => { stick.current = true; void deliver(queue({ ...d, reply: replyTo?.id ?? null })); setReplyTo(null); };
@@ -215,7 +217,8 @@ export function Thread({ other, chat, profile, onBack, preRecipe, prePost }: { o
                 onClick={(e) => { if (!m.pending && !(e.target as HTMLElement).closest('a,button,video,audio,input')) setAct(m); }}>
                 {m.reply_to && <button type="button" onClick={() => { if (quoted) void jumpTo(quoted); }} className="mb-1 max-w-[80%] truncate rounded-xl border-l-[3px] border-accent bg-raised px-3 py-1.5 text-left text-[13px] text-silver">{quoted ? preview(quoted) : 'Earlier message'}</button>}
                 {m.attachment && <div className="max-w-[85%]"><FileBubble m={m} local={drafts.current.get(m.id)?.url} onOpen={() => setViewer(m.id)} /></div>}
-                {m.body && <span className={cx('max-w-[82%] cursor-pointer whitespace-pre-wrap break-words rounded-[20px] px-4 py-2.5 text-[16px] leading-snug', mine ? 'rounded-br-md bg-primary text-on-primary' : 'rounded-bl-md bg-raised', m.pending === 'failed' && 'opacity-60')}>{linkParts(m.body).map((x, k) => (x.href ? <a key={k} href={x.href} target="_blank" rel="noreferrer noopener" className="break-all underline underline-offset-2">{x.text}</a> : x.text))}</span>}
+                {guideIn(m.body).text && <span className={cx('max-w-[82%] cursor-pointer whitespace-pre-wrap break-words rounded-[20px] px-4 py-2.5 text-[16px] leading-snug', mine ? 'rounded-br-md bg-primary text-on-primary' : 'rounded-bl-md bg-raised', m.pending === 'failed' && 'opacity-60')}>{linkParts(guideIn(m.body).text).map((x, k) => (x.href ? <a key={k} href={x.href} target="_blank" rel="noreferrer noopener" className="break-all underline underline-offset-2">{x.text}</a> : x.text))}</span>}
+                {guideIn(m.body).guide && <GuideCard g={guideIn(m.body).guide!} className="mt-1 max-w-[82%]" />}
                 {m.shared_post && <Link to={`/post/${m.shared_post.post_id}`} className="mt-1 max-w-[82%] rounded-[20px] bg-surface px-4 py-3 text-[15px]" style={{ boxShadow: 'var(--shadow)' }}><span className="block text-[13px] text-silver">Post</span><b className="line-clamp-2">{m.shared_post.title}</b></Link>}
                 {m.recipe && <div className="w-full max-w-[92%] [&>div]:mx-0"><SharedRecipeCard recipe={m.recipe} /></div>}
                 <span className="mt-0.5 flex items-center gap-1.5 px-1.5 text-[12px] text-silver">
@@ -242,6 +245,7 @@ export function Thread({ other, chat, profile, onBack, preRecipe, prePost }: { o
               <div className="mb-2 flex items-center gap-2 rounded-2xl bg-raised px-3.5 py-1 text-[14px]"><span className="min-w-0 flex-1 truncate"><b>{editing ? 'Editing' : 'Replying to'}</b> · {preview((editing ?? replyTo)!)}</span><button onClick={() => { setReplyTo(null); if (editing) { setEditing(null); setText(''); } }} className="grid h-10 w-10 place-items-center" aria-label="Cancel"><X size={17} /></button></div>
             )}
             {post && <div className="mb-2 flex items-center gap-2 rounded-2xl bg-raised px-3.5 py-1 text-[14px]"><span className="min-w-0 flex-1 truncate"><b>Post</b> · {post.title}</span><button onClick={() => setPost(undefined)} className="grid h-10 w-10 place-items-center" aria-label="Don’t send"><X size={17} /></button></div>}
+            {guide && <div className="mb-2 flex items-center gap-2 rounded-2xl bg-raised px-3.5 py-1 text-[14px]" data-testid="chat-guide"><span className="min-w-0 flex-1 truncate"><b>Guide</b> · {guide.title}</span><button onClick={() => setGuide(undefined)} className="grid h-10 w-10 place-items-center" aria-label="Don’t send"><X size={17} /></button></div>}
             {(picks.length > 0 || preparing) && (
               <div className="no-scrollbar mb-2 flex gap-2 overflow-x-auto" data-testid="picks">
                 {picks.map((p) => (
@@ -256,8 +260,8 @@ export function Thread({ other, chat, profile, onBack, preRecipe, prePost }: { o
             <div className="flex items-end gap-2">
               {files_ok && !editing && <button onClick={() => { haptic(); setPlus(true); }} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-raised" aria-label="Attach" data-testid="chat-plus"><Plus size={23} /></button>}
               <textarea ref={box} rows={1} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); void send(); } }} placeholder="Message" aria-label="Message" className="min-h-[48px] min-w-0 flex-1 resize-none rounded-[24px] bg-raised px-4 py-[13px] text-[16px] leading-snug outline-none placeholder:text-silver" data-testid="chat-box" />
-              {text.trim() || picks.length || post || editing || !files_ok || !rich
-                ? <button onClick={() => void send()} disabled={preparing || (!text.trim() && !picks.length && !post)} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary text-on-primary disabled:opacity-40" aria-label={editing ? 'Save edit' : 'Send'} data-testid="send"><ArrowUp size={21} /></button>
+              {text.trim() || picks.length || post || guide || editing || !files_ok || !rich
+                ? <button onClick={() => void send()} disabled={preparing || (!text.trim() && !picks.length && !post && !guide)} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary text-on-primary disabled:opacity-40" aria-label={editing ? 'Save edit' : 'Send'} data-testid="send"><ArrowUp size={21} /></button>
                 : <button onClick={() => { haptic(); setVoice(true); }} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary text-on-primary" aria-label="Voice message" data-testid="chat-voice"><Mic size={21} /></button>}
             </div>
           </>

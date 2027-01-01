@@ -1,3 +1,4 @@
+import { info } from '@/lib/wellness';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Archive, BellOff, ChevronRight, Loader2, PenSquare, Search } from 'lucide-react';
@@ -22,8 +23,8 @@ export default function Messages() {
   const nav = useNavigate();
   const { session, id: me, me: mine } = useMe();
   const [params, setParams] = useSearchParams();
-  const open = params.get('with'), sending = params.get('recipe') ?? '', postId = params.get('post'), postTitle = params.get('title') ?? '';
-  const keep = { ...(sending ? { recipe: sending } : {}), ...(postId ? { post: postId, title: postTitle } : {}) };
+  const open = params.get('with'), sending = params.get('recipe') ?? '', postId = params.get('post'), postTitle = params.get('title') ?? '', guide = info(params.get('guide') ?? '');
+  const keep = { ...(sending ? { recipe: sending } : {}), ...(postId ? { post: postId, title: postTitle } : {}), ...(guide ? { guide: guide.id } : {}) };
   const sendingName = useStore((s) => s.customFoods.find((c) => c.id === sending)?.name);
   const [list, setList] = useState<ChatSummary[] | null>(null), [error, setError] = useState('');
   const [partner, setPartner] = useState<(PublicProfile & { user_id: string }) | null>(null);
@@ -45,7 +46,7 @@ export default function Messages() {
 
   if (session === null) return <Shell back={() => goBack(nav, '/feed')}><div className="card p-5"><p className="mb-3 font-semibold">Sign in to send messages</p><SignInButtons /></div></Shell>;
   if (session && mine !== undefined && !mine?.username) return <Shell back={() => goBack(nav, '/feed')}><SetUpFirst /></Shell>;
-  if (open) return <Thread key={open} other={open} chat={known} profile={known?.profile ?? (partner?.user_id === open ? partner : undefined)} preRecipe={sending} prePost={postId ? { post_id: postId, title: postTitle } : undefined}
+  if (open) return <Thread key={open} other={open} chat={known} profile={known?.profile ?? (partner?.user_id === open ? partner : undefined)} preRecipe={sending} prePost={postId ? { post_id: postId, title: postTitle } : undefined} preGuide={guide}
     onBack={() => { load(); if (openedDirectly() || params.get('info')) nav('/messages', { replace: true }); else nav(-1); }} />;
 
   const waiting = list?.filter((c) => c.request && !c.archived).length ?? 0, stored = list?.filter((c) => c.archived).length ?? 0;
@@ -57,7 +58,7 @@ export default function Messages() {
   return (
     <Shell title={tab === 'archived' ? 'Archived' : 'Messages'} back={() => goBack(nav, tab === 'archived' ? '/messages' : '/feed')} right={<button onClick={() => { haptic(); setComposing(true); }} className="grid h-11 w-11 place-items-center rounded-full bg-primary text-on-primary" aria-label="New message" data-testid="new-message"><PenSquare size={19} /></button>}>
       <Sheet open={composing} onClose={() => setComposing(false)} title="New message">{composing && <PickPerson onPick={(p) => { setComposing(false); setPartner(p); start(p.user_id); }} />}</Sheet>
-      {(sendingName || postId) && <p className="mb-3 text-[15px] font-semibold text-accent">Choose who to send “{sendingName ?? postTitle}” to.</p>}
+      {(sendingName || postId || guide) && <p className="mb-3 text-[15px] font-semibold text-accent">Choose who to send “{sendingName ?? guide?.title ?? postTitle}” to.</p>}
       <label className="relative block">
         <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-silver" />
         <input className="field !h-12 !pl-11" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search chats and messages" />

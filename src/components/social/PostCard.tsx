@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Bookmark, Dumbbell, Flame, Heart, MessageCircle, Send, Smile, ThumbsUp } from 'lucide-react';
 import { REACTIONS, ago, personLink, toggleReaction, type Post, type Reaction } from '@/lib/social';
 import { kindLabel, kindOf } from '@/lib/postKinds';
+import { guideIn } from '@/lib/wellness';
+import { GuideCard } from '../Wellness';
 import { useStore } from '@/store/useStore';
 import { useFollows } from '@/lib/follows';
 import { Avatar } from '../Avatar';
@@ -38,8 +40,9 @@ export function PostCard({ post, me, demo, full, onChange, onGone, onComment }: 
   const others = (post.likers ?? []).filter((l) => l.user_id !== me);
   const kind = kindLabel(kindOf(post));
   const ask = () => toast('Sign in to join in');
+  const { text: caption, guide } = guideIn(post.caption);
   const to = personLink({ username: post.author?.username }, post.user_id);
-  const long = !full && ((post.caption?.length ?? 0) > 220 || (post.caption?.split('\n').length ?? 0) > 4);
+  const long = !full && (caption.length > 220 || caption.split('\n').length > 4);
 
   async function react(emoji: Reaction, on: boolean) {
     if (!me || saving.current) return;
@@ -71,10 +74,11 @@ export function PostCard({ post, me, demo, full, onChange, onGone, onComment }: 
       </div>
       <div className={cx('mt-3', !full && !demo && 'cursor-pointer')} onClick={full || demo ? undefined : () => nav(`/post/${post.id}`)}>
         <h2 className="break-words text-[17px] font-bold leading-snug">{full || demo ? post.title : <Link to={`/post/${post.id}`} onClick={(e) => e.stopPropagation()}>{post.title}</Link>}</h2>
-        {post.caption && <p className={cx('mt-1 whitespace-pre-line break-words text-[15px] leading-relaxed text-ink/80', long && 'line-clamp-4')}>{post.caption}</p>}
+        {caption && <p className={cx('mt-1 whitespace-pre-line break-words text-[15px] leading-relaxed text-ink/80', long && 'line-clamp-4')}>{caption}</p>}
         {long && <span className="text-[14px] font-semibold text-accent">Read more</span>}
       </div>
       <PostMedia media={post.media ?? []} title={post.title} />
+      {guide && <GuideCard g={guide} className="mt-3" />}
       {post.recipe && <div className="-mx-4"><SharedRecipeCard recipe={post.recipe} /></div>}
       {post.kcal != null && (
         <p className="num mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-silver" data-testid="post-nutrition">

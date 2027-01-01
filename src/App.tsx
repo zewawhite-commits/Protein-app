@@ -32,6 +32,8 @@ const SearchPage = lazy(() => import('./pages/Search'));
 
 const Insights = lazy(() => import('./pages/Insights'));
 const NutrientsPage = lazy(() => import('./pages/NutrientsPage'));
+const Library = lazy(() => import('./pages/Library'));
+const GuidePage = lazy(() => import('./pages/Library').then((m) => ({ default: m.GuidePage })));
 const AllNutrients = lazy(() => import('./pages/AllNutrients'));
 const ReportsPage = lazy(() => import('./pages/Reports'));
 const Plants = lazy(() => import('./pages/Plants'));
@@ -148,6 +150,8 @@ export default function App() {
         <Route path="goals" element={<Goals />} />
         <Route path="nutrients" element={<NutrientsPage />} />
         <Route path="all-nutrients" element={<AllNutrients />} />
+        <Route path="library" element={<Library />} />
+        <Route path="library/:id" element={<GuidePage />} />
         <Route path="wellness/cycle" element={<Cycle />} />
         <Route path="grocery" element={<Grocery />} />
         <Route path="search" element={<SearchPage />} />

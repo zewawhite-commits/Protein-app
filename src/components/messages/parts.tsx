@@ -1,3 +1,4 @@
+import { guideIn } from '@/lib/wellness';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, FileText, Flag, Forward, Loader2, MessageSquareText, Play, X } from 'lucide-react';
 import { chats, fileUrl, forwardFile, saveFile, type Attachment, type ChatSummary, type DM } from '@/lib/dm';
@@ -9,7 +10,8 @@ import { haptic, toast } from '../fx';
 export const isImage = (a: Attachment) => a.type.startsWith('image/'), isVideo = (a: Attachment) => a.type.startsWith('video/'), isAudio = (a: Attachment) => a.type.startsWith('audio/');
 export const sizeOf = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 /** One line about a message, for lists and replies. */
-export const preview = (m: DM) => (m.attachment ? (isImage(m.attachment) ? 'Photo' : isVideo(m.attachment) ? 'Video' : isAudio(m.attachment) ? 'Voice message' : m.attachment.name) + (m.body ? ` · ${m.body}` : '') : m.recipe ? `Recipe: ${m.recipe.name}` : m.shared_post ? `Post: ${m.shared_post.title}` : m.body ?? '');
+export const preview = (m: DM) => (m.attachment ? (isImage(m.attachment) ? 'Photo' : isVideo(m.attachment) ? 'Video' : isAudio(m.attachment) ? 'Voice message' : m.attachment.name) + (m.body ? ` · ${m.body}` : '') : m.recipe ? `Recipe: ${m.recipe.name}` : m.shared_post ? `Post: ${m.shared_post.title}` : bodyLine(m.body));
+const bodyLine = (b?: string | null) => { const { text, guide } = guideIn(b); return guide ? `Guide: ${guide.title}${text ? ` · ${text}` : ''}` : b ?? ''; };
 
 /** The short-lived private link to a file. `null` once it's no longer there. */
 export function useFileUrl(path?: string) {

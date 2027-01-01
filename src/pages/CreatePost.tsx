@@ -12,6 +12,8 @@ import { MEAL_LABELS, allMeals, feedMeal } from '@/lib/meals';
 import { getPhoto, resizeImage } from '@/lib/photos';
 import { COMMUNITY_ID, postsById, savePost, type Media, type NewMedia, type Post } from '@/lib/social';
 import { MAX_TAGS, MAX_TEXT, MAX_TITLE, POST_KINDS, TOPICS, clock, splitPost, type PostKind } from '@/lib/postKinds';
+import { guideIn, guideLink, info } from '@/lib/wellness';
+import { GuideCard } from '@/components/Wellness';
 import { MAX_PHOTOS, photoFrom, videoFrom } from '@/lib/media';
 import type { Meal } from '@/lib/types';
 import { SignInButtons } from '@/components/SignIn';
@@ -61,7 +63,9 @@ function Composer({ old, rich, groupId, from }: { old?: Post; rich: boolean; gro
   const recipes = useMemo(() => customFoods.filter((c) => c.recipe && !c.archived), [customFoods]);
   const startKind = (from.get('type') as PostKind | null);
   const [title, setTitle] = useState(old?.title ?? from.get('title') ?? recipes.find((r) => r.id === from.get('recipe'))?.name ?? '');
-  const [text, setText] = useState(old?.caption ?? from.get('text') ?? '');
+  const [start] = useState(() => guideIn(old?.caption));
+  const [text, setText] = useState(old ? start.text : from.get('text') ?? '');
+  const [guide, setGuide] = useState(old ? start.guide : info(from.get('guide') ?? ''));
   const [kind, setKind] = useState<PostKind | null>(old ? old.kind ?? null : POST_KINDS.some((k) => k.id === startKind) ? startKind : from.get('recipe') ? 'meal' : null);
   const [tags, setTags] = useState<string[]>(old?.tags ?? []);
   const [items, setItems] = useState<Item[]>(() => (old?.media ?? []).map((m) => ({ key: m.path, m, url: m.type === 'video' ? m.thumbUrl : m.url, label: m.label ?? '' })));
@@ -74,8 +78,8 @@ function Composer({ old, rich, groupId, from }: { old?: Post; rich: boolean; gro
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
   const eaten = meal ? entries.filter((e) => e.meal === meal) : [], total = sumEntries(eaten);
   const pics = items.filter((i) => i.m.type === 'image'), clips = items.filter((i) => i.m.type === 'video'), sound = items.find((i) => i.m.type === 'audio');
-  const ready = !!title.trim() || !!text.trim() || items.length > 0 || !!meal || !!recipe;
-  const changed = old ? picked || title !== old.title || text !== (old.caption ?? '') : ready;
+  const ready = !!title.trim() || !!text.trim() || items.length > 0 || !!meal || !!recipe || !!guide;
+  const changed = old ? picked || title !== old.title || text !== start.text || guide !== start.guide : ready;
 
   const show = (m: NewMedia): Item => { const b = m.type === 'video' ? m.thumb : m.blob; const url = b && URL.createObjectURL(b); if (url) urls.current.push(url); return { key: Math.random().toString(36).slice(2), m, url, label: '' }; };
   async function add(files: FileList | null, make: (f: File) => Promise<NewMedia>, type: Media['type'], max: number) {
@@ -106,7 +110,9 @@ function Composer({ old, rich, groupId, from }: { old?: Post; rich: boolean; gro
       const rec = recipes.find((c) => c.id === recipe);
       const names = eaten.map((e) => splitName(e.food.name).title);
       const spare = names.length ? names.slice(0, 3).join(', ') + (names.length > 3 ? ` + ${names.length - 3} more` : '') : rec?.name ?? (sound && !pics.length && !clips.length ? 'Voice note' : clips.length ? 'Video' : 'Photo');
-      const said = splitPost(title, text, spare);
+      const said = splitPost(title, text, guide && !items.length && !eaten.length && !rec ? guide.title : spare);
+      // A guide travels as its link, at the end of the words.
+      if (guide) said.caption = `${said.caption.slice(0, MAX_TEXT - 120)}\n\n${guideLink(guide.id)}`.trim();
       const id = await savePost({
         groupId, ...said, kind, tags, media,
         ...(eaten.length ? { meal: feedMeal(meal!), kcal: total.kcal, protein: total.protein, carbs: total.carbs, fat: total.fat } : {}),
@@ -143,6 +149,7 @@ function Composer({ old, rich, groupId, from }: { old?: Post; rich: boolean; gro
           ))}
         </div>
       )}
+      {guide && <div className="relative mt-3" data-testid="attached-guide"><GuideCard g={guide} still className="pointer-events-none !pr-14" /><button onClick={() => { haptic(); setGuide(undefined); }} className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center" aria-label="Remove guide"><X size={18} /></button></div>}
       {sound && <div className="mt-3"><VoiceNote url={sound.url} seconds={sound.m.seconds} onRemove={() => drop(sound.key)} /></div>}
 
       <div className={cx('mt-3 grid gap-2.5', rich ? 'grid-cols-4' : 'grid-cols-2')}>

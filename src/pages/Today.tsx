@@ -1,3 +1,4 @@
+import { WellnessCard } from '@/components/Wellness';
 import { PhotoDiary } from '@/components/PhotoDiary';
 import { WaterCard, waterGoal } from '@/components/Water';
 import { SwipeAway } from '@/components/Swipe';
@@ -126,6 +127,7 @@ export default function Today() {
       {/* Calories come straight after logging, so they show without scrolling. */}
       {!photoDiary && <HeroCard totals={totals} goal={goal} targets={targets} burned={burned} addBurned={addBurned} />}
       {date <= today && shows('shortcuts') && <div className="mt-3"><Shortcuts /></div>}
+      {isToday && shows('library') && <WellnessCard />}
       {isToday && <SwipeAway id="restored"><Restored /></SwipeAway>}
       {isToday && <SwipeAway id={`welcome-${date}`}><WelcomeBack /></SwipeAway>}
 

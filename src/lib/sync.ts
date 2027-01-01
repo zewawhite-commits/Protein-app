@@ -41,6 +41,7 @@ export interface SyncSnapshot {
   sleep?: Record<string, SleepEntry>;
   dayNotes?: Record<string, { text: string; updatedAt?: number }>;
   savedPosts?: (Stamped & { createdAt?: number })[];
+  savedGuides?: (Stamped & { createdAt?: number })[];
   favWorkouts?: (Stamped & { createdAt?: number })[];
   /** id (or "w:<date>" for a weigh-in) → when it was deleted. */
   deleted?: Record<string, number>;
@@ -116,6 +117,7 @@ export function mergeSnapshots(local: SyncSnapshot, remote: SyncSnapshot, localT
     sleep: mergeSleep(local.sleep, remote.sleep, deleted),
     dayNotes: mergeByDay(local.dayNotes, remote.dayNotes),
     savedPosts: mergeList(local.savedPosts, remote.savedPosts, deleted),
+    savedGuides: mergeList(local.savedGuides, remote.savedGuides, deleted),
     favWorkouts: mergeList(local.favWorkouts, remote.favWorkouts, deleted),
     recentFoodIds: [...new Set([...(newer.recentFoodIds ?? []), ...(older.recentFoodIds ?? [])])].slice(0, 24),
     profile: newer.profile ?? older.profile,
