@@ -127,6 +127,10 @@ interface State {
   savedPosts: { id: string; createdAt: number }[];
   /** Wellness Library guides kept to read again. */
   savedGuides: { id: string; createdAt: number }[];
+  /** Wellness Library: guides opened lately, newest first. */
+  recentGuides: { id: string; createdAt: number }[];
+  /** Wellness routines finished: id is `<guide>:<day>`. */
+  routineDays: { id: string; createdAt: number }[];
   /** Ready-made workouts marked with a heart, newest first. */
   favWorkouts: FavWorkout[];
   /** Adds or removes the heart; returns whether it is now a favourite. */
@@ -135,6 +139,9 @@ interface State {
   removeNap: (date: string, id: string) => void;
   toggleSavedPost: (id: string) => boolean;
   toggleSavedGuide: (id: string) => boolean;
+  sawGuide: (id: string) => void;
+  /** Marks a wellness routine finished, or not, on a day. */
+  setRoutineDone: (id: string, day: string, done: boolean) => void;
   logSleep: (date: string, hours: number | null, quality?: SleepEntry['quality'], times?: { bed?: string; wake?: string }) => void;
   addWater: (date: string, ml: number, part?: DayPart) => void;
   /** Each drink logged, by day, so people can see and undo what they added and when. */
@@ -244,6 +251,8 @@ export const useStore = create<State>()(
       dayNotes: {},
       savedPosts: [],
       savedGuides: [],
+      recentGuides: [],
+      routineDays: [],
       favWorkouts: [],
       waterLog: {},
       steps: {},
@@ -364,6 +373,12 @@ export const useStore = create<State>()(
         });
         return on;
       },
+      sawGuide: (id) => set((s) => ({ recentGuides: [{ id, createdAt: Date.now() }, ...(s.recentGuides ?? []).filter((x) => x.id !== id)].slice(0, 20) })),
+      setRoutineDone: (id, day, done) => set((s) => {
+        const key = `${id}:${day}`, rest = (s.routineDays ?? []).filter((x) => x.id !== key), had = rest.length !== (s.routineDays ?? []).length;
+        if (had === done) return s;
+        return done ? { routineDays: [{ id: key, createdAt: Date.now() }, ...rest].slice(0, 600) } : { routineDays: rest, deleted: { ...s.deleted, [key]: Date.now() } };
+      }),
       toggleFavWorkout: (w) => {
         const on = !(get().favWorkouts ?? []).some((x) => x.id === w.id);
         set((s) => {
@@ -533,6 +548,8 @@ export const useStore = create<State>()(
           dayNotes: (d as { dayNotes?: State['dayNotes'] }).dayNotes ?? {},
           savedPosts: (d as { savedPosts?: State['savedPosts'] }).savedPosts ?? [],
           savedGuides: (d as { savedGuides?: State['savedGuides'] }).savedGuides ?? [],
+          recentGuides: (d as { recentGuides?: State['recentGuides'] }).recentGuides ?? [],
+          routineDays: (d as { routineDays?: State['routineDays'] }).routineDays ?? [],
           favWorkouts: (d as { favWorkouts?: FavWorkout[] }).favWorkouts ?? [],
           waterLog: (d as { waterLog?: Record<string, WaterDrink[]> }).waterLog ?? {},
           steps: (d as { steps?: Record<string, StepDay> }).steps ?? {},
@@ -542,7 +559,7 @@ export const useStore = create<State>()(
       },
 
       resetAll: () =>
-        set({ profile: null, settings: defaultSettings, entries: [], customFoods: [], goalHistory: {}, recentFoodIds: [], favoriteFoodIds: [], remoteFoods: {}, savedMeals: [], savedPlans: [], workoutPlan: null, savedRecipes: [], savedCooks: [], recipeCollections: [], scheduledWorkouts: [], groceryLists: [], pantry: [], coachChats: [], weights: [], exercises: [], measurements: [], routines: [], savedExerciseIds: [], customExercises: [], workoutLogs: [], activeWorkout: null, progressPhotos: [], premium: null, perks: null, serverTier: null, picks: {}, water: {}, waterLog: {}, steps: {}, fasts: [], sleep: {}, dayNotes: {}, savedPosts: [], savedGuides: [], favWorkouts: [], deleted: {} }),
+        set({ profile: null, settings: defaultSettings, entries: [], customFoods: [], goalHistory: {}, recentFoodIds: [], favoriteFoodIds: [], remoteFoods: {}, savedMeals: [], savedPlans: [], workoutPlan: null, savedRecipes: [], savedCooks: [], recipeCollections: [], scheduledWorkouts: [], groceryLists: [], pantry: [], coachChats: [], weights: [], exercises: [], measurements: [], routines: [], savedExerciseIds: [], customExercises: [], workoutLogs: [], activeWorkout: null, progressPhotos: [], premium: null, perks: null, serverTier: null, picks: {}, water: {}, waterLog: {}, steps: {}, fasts: [], sleep: {}, dayNotes: {}, savedPosts: [], savedGuides: [], recentGuides: [], routineDays: [], favWorkouts: [], deleted: {} }),
     }),
     {
       name: 'protein-app',
@@ -573,7 +590,7 @@ useStore.subscribe((s, prev) => {
   const changed =
     s.entries !== prev.entries || s.profile !== prev.profile || s.customFoods !== prev.customFoods ||
     s.goalHistory !== prev.goalHistory || s.favoriteFoodIds !== prev.favoriteFoodIds ||
-    s.savedMeals !== prev.savedMeals || s.savedPlans !== prev.savedPlans || s.workoutPlan !== prev.workoutPlan || s.savedRecipes !== prev.savedRecipes || s.savedCooks !== prev.savedCooks || s.recipeCollections !== prev.recipeCollections || s.scheduledWorkouts !== prev.scheduledWorkouts || s.groceryLists !== prev.groceryLists || s.pantry !== prev.pantry || s.coachChats !== prev.coachChats || s.measurements !== prev.measurements || s.routines !== prev.routines || s.savedExerciseIds !== prev.savedExerciseIds || s.customExercises !== prev.customExercises || s.workoutLogs !== prev.workoutLogs || s.weights !== prev.weights || s.exercises !== prev.exercises || s.water !== prev.water || s.waterLog !== prev.waterLog || s.steps !== prev.steps || s.fasts !== prev.fasts || s.sleep !== prev.sleep || s.dayNotes !== prev.dayNotes || s.savedPosts !== prev.savedPosts || s.savedGuides !== prev.savedGuides || s.favWorkouts !== prev.favWorkouts || s.deleted !== prev.deleted;
+    s.savedMeals !== prev.savedMeals || s.savedPlans !== prev.savedPlans || s.workoutPlan !== prev.workoutPlan || s.savedRecipes !== prev.savedRecipes || s.savedCooks !== prev.savedCooks || s.recipeCollections !== prev.recipeCollections || s.scheduledWorkouts !== prev.scheduledWorkouts || s.groceryLists !== prev.groceryLists || s.pantry !== prev.pantry || s.coachChats !== prev.coachChats || s.measurements !== prev.measurements || s.routines !== prev.routines || s.savedExerciseIds !== prev.savedExerciseIds || s.customExercises !== prev.customExercises || s.workoutLogs !== prev.workoutLogs || s.weights !== prev.weights || s.exercises !== prev.exercises || s.water !== prev.water || s.waterLog !== prev.waterLog || s.steps !== prev.steps || s.fasts !== prev.fasts || s.sleep !== prev.sleep || s.dayNotes !== prev.dayNotes || s.savedPosts !== prev.savedPosts || s.savedGuides !== prev.savedGuides || s.recentGuides !== prev.recentGuides || s.routineDays !== prev.routineDays || s.favWorkouts !== prev.favWorkouts || s.deleted !== prev.deleted;
   if (changed && s.lastModified === prev.lastModified) useStore.setState({ lastModified: Date.now() });
 });
 
@@ -591,9 +608,9 @@ setRecipeLookup((id) => useStore.getState().customFoods.find((f) => f.id === id)
 
 export function exportData() {
   // Premium passes and personal API keys are never written to backup files.
-  const { profile, settings, entries, customFoods, goalHistory, recentFoodIds, favoriteFoodIds, remoteFoods, savedMeals, savedPlans, workoutPlan, savedRecipes, savedCooks, recipeCollections, scheduledWorkouts, groceryLists, pantry, coachChats, weights, exercises, measurements, routines, savedExerciseIds, customExercises, workoutLogs, water, waterLog, steps, fasts, sleep, dayNotes, savedPosts, savedGuides, favWorkouts, deleted } = useStore.getState();
+  const { profile, settings, entries, customFoods, goalHistory, recentFoodIds, favoriteFoodIds, remoteFoods, savedMeals, savedPlans, workoutPlan, savedRecipes, savedCooks, recipeCollections, scheduledWorkouts, groceryLists, pantry, coachChats, weights, exercises, measurements, routines, savedExerciseIds, customExercises, workoutLogs, water, waterLog, steps, fasts, sleep, dayNotes, savedPosts, savedGuides, recentGuides, routineDays, favWorkouts, deleted } = useStore.getState();
   const safeSettings = settings;
-  return { app: 'protein-app', exportedAt: new Date().toISOString(), profile, settings: safeSettings, entries, customFoods, goalHistory, recentFoodIds, favoriteFoodIds, remoteFoods, savedMeals, savedPlans, workoutPlan, savedRecipes, savedCooks, recipeCollections, scheduledWorkouts, groceryLists, pantry, coachChats, weights, exercises, measurements, routines, savedExerciseIds, customExercises, workoutLogs, water, waterLog, steps, fasts, sleep, dayNotes, savedPosts, savedGuides, favWorkouts, deleted };
+  return { app: 'protein-app', exportedAt: new Date().toISOString(), profile, settings: safeSettings, entries, customFoods, goalHistory, recentFoodIds, favoriteFoodIds, remoteFoods, savedMeals, savedPlans, workoutPlan, savedRecipes, savedCooks, recipeCollections, scheduledWorkouts, groceryLists, pantry, coachChats, weights, exercises, measurements, routines, savedExerciseIds, customExercises, workoutLogs, water, waterLog, steps, fasts, sleep, dayNotes, savedPosts, savedGuides, recentGuides, routineDays, favWorkouts, deleted };
 }
 
 // Look-only mode (sign-up code not entered yet): saving is blocked and the code sheet opens.

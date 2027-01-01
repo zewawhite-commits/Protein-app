@@ -1,23 +1,23 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bookmark, ChevronRight, Flower2, Hand, Leaf, Link2, Lock, MoonStar, PersonStanding, Salad, Send, Sparkles, SquarePen, Waves, type LucideIcon } from 'lucide-react';
+import { Bookmark, Brain, ChevronRight, Dumbbell, Eye, Flower, Flower2, Hand, HeartPulse, Leaf, Link2, Lock, MoonStar, PersonStanding, Pill, Salad, Send, Smile, Sparkles, SquarePen, Sun, Waves, type LucideIcon } from 'lucide-react';
 import { KINDS, guideLink, guidePath, guidesAbout, type Cat, type GuideInfo } from '@/lib/wellness';
 import { useHasTier } from '@/lib/perks';
 import { useStore } from '@/store/useStore';
 import { Sheet, cx } from './ui';
 import { haptic, toast } from './fx';
 
-export const CAT_ICON: Record<Cat, LucideIcon> = { hair: Waves, skin: Sparkles, nails: Hand, natural: Leaf, habits: MoonStar, body: PersonStanding, food: Salad };
+export const CAT_ICON: Record<Cat, LucideIcon> = { hair: Waves, skin: Sparkles, natural: Leaf, women: Flower, body: PersonStanding, habits: Sun, sleep: MoonStar, food: Salad, nails: Hand, mind: Brain, fitness: Dumbbell, oral: Smile, eyes: Eye, supplements: Pill, lifestyle: HeartPulse };
 export const kindName = (g: GuideInfo) => KINDS.find((k) => k.id === g.kind)!.one;
 
-export function GuideRow({ g, onOpen }: { g: GuideInfo; onOpen?: () => void }) {
+export function GuideRow({ g, onOpen, why, bare }: { g: GuideInfo; onOpen?: () => void; /** In a list where every icon would be the same. */ bare?: boolean; /** Why it's suggested, in place of its topic. */ why?: string }) {
   const I = CAT_ICON[g.cat];
   return (
     <Link to={guidePath(g.id)} onClick={onOpen} className="flex items-center gap-3.5 py-3 active:opacity-70" data-testid="guide-row">
-      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent"><I size={21} /></span>
+      {!bare && <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent/10 text-accent"><I size={21} /></span>}
       <span className="min-w-0 flex-1">
         <span className="block text-[16px] font-semibold leading-snug">{g.title}</span>
-        <span className="line-clamp-1 text-[14px] text-silver">{kindName(g)} · {g.sub}</span>
+        <span className="line-clamp-1 text-[14px] text-silver">{bare ? g.sum : why ?? `${kindName(g)} · ${g.sub}`}</span>
       </span>
       <ChevronRight size={18} className="shrink-0 text-dim" />
     </Link>

@@ -42,6 +42,8 @@ export interface SyncSnapshot {
   dayNotes?: Record<string, { text: string; updatedAt?: number }>;
   savedPosts?: (Stamped & { createdAt?: number })[];
   savedGuides?: (Stamped & { createdAt?: number })[];
+  recentGuides?: (Stamped & { createdAt?: number })[];
+  routineDays?: (Stamped & { createdAt?: number })[];
   favWorkouts?: (Stamped & { createdAt?: number })[];
   /** id (or "w:<date>" for a weigh-in) → when it was deleted. */
   deleted?: Record<string, number>;
@@ -118,6 +120,9 @@ export function mergeSnapshots(local: SyncSnapshot, remote: SyncSnapshot, localT
     dayNotes: mergeByDay(local.dayNotes, remote.dayNotes),
     savedPosts: mergeList(local.savedPosts, remote.savedPosts, deleted),
     savedGuides: mergeList(local.savedGuides, remote.savedGuides, deleted),
+    // A guide taken out of Saved keeps its place in Recently viewed, so its mark doesn't count here.
+    recentGuides: mergeList(local.recentGuides, remote.recentGuides, {}).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)).slice(0, 20),
+    routineDays: mergeList(local.routineDays, remote.routineDays, deleted),
     favWorkouts: mergeList(local.favWorkouts, remote.favWorkouts, deleted),
     recentFoodIds: [...new Set([...(newer.recentFoodIds ?? []), ...(older.recentFoodIds ?? [])])].slice(0, 24),
     profile: newer.profile ?? older.profile,
