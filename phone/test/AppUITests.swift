@@ -45,7 +45,7 @@ final class AppUITests: XCTestCase {
         sleep(8); picture("4-from-reminder")
         note("screen: \(app.staticTexts.allElementsBoundByIndex.prefix(20).map { $0.label }.joined(separator: " | "))")
         let words = "Search any food"
-        let box = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR placeholderValue CONTAINS %@", words, words)).firstMatch
+        let box = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR placeholderValue == %@", words, words)).firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 20), "on Add food")
     }
 }
