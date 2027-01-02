@@ -8,7 +8,7 @@ import { goBack } from '@/lib/back';
 import { ArrowDown, ArrowUp, BookOpen, Check, ChevronLeft, ChevronRight, Dumbbell, History, Pause, Play, Plus, RefreshCw, Search, SkipForward, SlidersHorizontal, Timer, Trash2, Trophy, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { CATEGORY_NAMES, LIBRARY, findExercise } from '@/data/exerciseLibrary';
-import { GuideBrowser, GuideSheet } from '@/components/ExerciseGuide';
+import { GuideSheet } from '@/components/ExerciseGuide';
 import { HowToByName } from '@/components/HowTo';
 import { CATEGORY_LABEL, SET_TYPES, clock, countsSet, elapsed, est1rm, fillFrom, guideAuto, guideClock, guideMove, guideToggle, nextSetType, paceOf, volumeOf, withSides, type ActiveWorkout, type ExerciseKind, type LiveExercise, type WorkoutLog } from '@/lib/liveWorkout';
 import type { Routine } from '@/lib/exercise';
@@ -85,7 +85,6 @@ function Start() {
   const routines = useStore((s) => s.routines);
   const guide = useStore((s) => s.workoutPlan);
   const logs = useStore((s) => s.workoutLogs);
-  const [browse, setBrowse] = useState(false);
   const start = (name: string, exercises: LiveExercise[], routineId?: string) => { haptic(); setActive({ name, startedAt: Date.now(), pausedMs: 0, rest: 90, exercises, ...(routineId ? { routineId } : {}) }); };
   // Started from somewhere else (a routine or the AI guide): ?routine=<id> or ?guideDay=<n>.
   useEffect(() => {
@@ -161,7 +160,6 @@ function Start() {
           <div className="space-y-2">{[...logs].reverse().slice(0, 30).map((l) => <LogCard key={l.id} log={l} />)}</div>
         )}
       </section>
-      <GuideBrowser open={browse} onClose={() => setBrowse(false)} />
     </div>
   );
 }

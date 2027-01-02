@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { Download, LayoutList, Leaf, Apple, Archive, CalendarDays, CalendarPlus, Carrot, Check, ChevronDown, ChevronRight, Copy, CupSoda, Cookie, Drumstick, Eraser, Fish, Home as HomeIcon, Lightbulb, ListChecks, Milk, Minus, MoreHorizontal, Package, Pencil, Plus, RefreshCw, RotateCcw, Search, Share2, ShoppingBasket, SlidersHorizontal, Trash2, UtensilsCrossed, Wheat, type LucideIcon } from 'lucide-react';
+import { X, Download, LayoutList, Leaf, Apple, Archive, CalendarDays, CalendarPlus, Carrot, Check, ChevronDown, ChevronRight, Copy, CupSoda, Cookie, Drumstick, Eraser, Fish, Home as HomeIcon, Lightbulb, ListChecks, Milk, Minus, MoreHorizontal, Package, Pencil, Plus, RefreshCw, RotateCcw, Search, Share2, ShoppingBasket, SlidersHorizontal, Trash2, UtensilsCrossed, Wheat, type LucideIcon } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { splitName } from '@/lib/foods';
 import { addDays, formatDay, todayKey, weekOf } from '@/lib/dates';
@@ -13,7 +13,7 @@ import { mealTypeOf } from '@/lib/recipeIndex';
 import { useMealOptions } from '@/lib/meals';
 import { AISLE_ORDER, type Aisle } from '@/lib/mealPlan';
 import { BrowseSheet, SeasoningTips, useListEdits } from '@/components/grocery/Browse';
-import { PERIOD_LABEL, SOURCE_LABEL, UNITS, groupedByMeal, workedOut, lineCost, applyDiff, applyPantry, planDiff, planKey, type PlanDiff, copyList, everyday, fmtQty, grouped, listText, mergeItems, needsFromPlanned, newList, outstanding, periodRange, periodText, purchased, reuseList, sourcesOf, toBuy, type GroceryItem, type GroceryList, type GroceryUnit, type ListPeriod, REPEAT_LABEL, repeatAfter, type RepeatEvery } from '@/lib/grocery';
+import { PERIOD_LABEL, SOURCE_LABEL, UNITS, groupedByMeal, workedOut, lineCost, applyDiff, applyPantry, pantryOrder, useByNote, planDiff, planKey, type PlanDiff, copyList, everyday, fmtQty, grouped, listText, mergeItems, needsFromPlanned, newList, outstanding, periodRange, periodText, purchased, reuseList, sourcesOf, toBuy, type GroceryItem, type GroceryList, type GroceryUnit, type ListPeriod, REPEAT_LABEL, repeatAfter, type RepeatEvery } from '@/lib/grocery';
 import { HelpPlan } from '@/components/grocery/HelpPlan';
 import { AiList } from '@/components/grocery/AiList';
 import { ManualAdd, UNIT_PICK } from '@/components/grocery/ManualAdd';
@@ -647,14 +647,24 @@ function PantrySheet({ open, onClose }: { open: boolean; onClose: () => void }) 
     <Sheet open={open} onClose={onClose} title="My pantry">
       <div className="" data-testid="pantry">
         <p className="text-[13px] text-silver">Things you already have. They’re marked “In pantry” on your lists. Add an amount and we’ll only list what’s missing.</p>
-        <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
-          <input value={v} onChange={(e) => setV(e.target.value)} placeholder="e.g. Rice, olive oil" className="field min-w-0 flex-1" aria-label="Add to pantry" />
-          <input inputMode="decimal" value={qty} onChange={(e) => setQty(typed(e.target.value))} placeholder="Amount" className="field !w-20 text-center" aria-label="Amount at home" />
+        <form className="mt-3 grid grid-cols-[1fr_auto_auto] gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
+          <input value={v} onChange={(e) => setV(e.target.value)} placeholder="e.g. Rice, olive oil" className="field col-span-3" aria-label="Add to pantry" />
+          <input inputMode="decimal" value={qty} onChange={(e) => setQty(typed(e.target.value))} placeholder="Amount (optional)" className="field min-w-0" aria-label="Amount at home" />
           <select value={unit} onChange={(e) => setUnit(e.target.value as GroceryUnit)} className="field !w-auto !px-2" aria-label="Unit">{UNITS.map((u) => <option key={u} value={u}>{UNIT_PICK[u]}</option>)}</select>
           <button className="btn-primary !h-14 !px-4">Add</button>
         </form>
         {pantry.length === 0 ? <p className="mt-4 text-[14px] text-dim">Nothing in your pantry yet.</p> : (
-          <div className="mt-4 flex flex-wrap gap-2">{pantry.map((p) => <button key={p.id} onClick={() => setPantry(pantry.filter((x) => x.id !== p.id))} className="chip !h-10 text-[14px]" aria-label={`Remove ${p.name} from pantry`}>{p.name}{p.qty ? ` · ${fmtQty({ qty: p.qty, unit: p.unit ?? 'g' })}` : ''} <Trash2 size={13} /></button>)}</div>
+          <ul className="mt-3 divide-y divide-line">{pantryOrder(pantry).map((p) => {
+            const note = useByNote(p.useBy, todayKey());
+            return (
+              <li key={p.id} className="flex min-h-14 items-center gap-2 py-1.5">
+                <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{p.name}</span>
+                  <span className={cx('block text-[13px]', note?.past ? 'text-danger' : note ? 'font-semibold text-accent' : 'text-silver')}>{[p.qty ? fmtQty({ qty: p.qty, unit: p.unit ?? 'g' }) : '', note?.text ?? (p.useBy ? `Use by ${short(p.useBy)}` : '')].filter(Boolean).join(' · ')}</span></span>
+                <label className="relative grid h-11 min-w-11 place-items-center rounded-full text-silver"><CalendarDays size={18} /><input type="date" value={p.useBy ?? ''} onChange={(e) => setPantry(pantry.map((x) => (x.id === p.id ? { ...x, useBy: e.target.value || undefined, updatedAt: Date.now() } : x)))} onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* the phone opens its own */ } }} className="absolute inset-0 opacity-0" aria-label={`Use-by date for ${p.name}`} /></label>
+                <button onClick={() => { const was = pantry; setPantry(pantry.filter((x) => x.id !== p.id)); toast(`${p.name} removed`, { action: { label: 'Undo', run: () => setPantry(was) } }); }} className="grid h-11 w-11 place-items-center rounded-full text-dim" aria-label={`Remove ${p.name} from pantry`}><X size={17} /></button>
+              </li>
+            );
+          })}</ul>
         )}
       </div>
     </Sheet>

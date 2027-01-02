@@ -113,7 +113,15 @@ export interface GroceryList {
 export interface PlanOpts { combine: boolean; qty: boolean; staples: boolean; /** How many people the planned meals are cooked for (each planned amount is one person's). */ people?: number }
 export const PLAN_OPTS: PlanOpts = { combine: true, qty: true, staples: false };
 /** Something at home, optionally with how much there is (then only the rest is bought). */
-export interface PantryItem { id: string; name: string; updatedAt: number; qty?: number; unit?: GroceryUnit }
+export interface PantryItem { id: string; name: string; updatedAt: number; qty?: number; unit?: GroceryUnit; /** Use by (YYYY-MM-DD), typed from the pack. */ useBy?: string }
+/** Soonest to use first; things without a date after, in the order they were added. */
+export const pantryOrder = (p: PantryItem[]): PantryItem[] => [...p].sort((a, b) => (a.useBy ?? '9999').localeCompare(b.useBy ?? '9999'));
+/** "Use today", "Use within 2 days", "Past its date"; nothing when it's more than three days away. */
+export function useByNote(useBy: string | undefined, today: string): { text: string; past: boolean } | null {
+  if (!useBy) return null;
+  const d = Math.round((Date.parse(`${useBy}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 864e5);
+  return d < 0 ? { text: 'Past its date', past: true } : d === 0 ? { text: 'Use today', past: false } : d === 1 ? { text: 'Use by tomorrow', past: false } : d <= 3 ? { text: `Use within ${d} days`, past: false } : null;
+}
 
 export const AISLE_ORDER: Aisle[] = SHELVES;
 

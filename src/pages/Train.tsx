@@ -22,7 +22,7 @@ import { LoadError, Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { SearchAndFilter, type FilterGroup } from '@/components/FilterMenu';
 import { ActivitySummary } from '@/components/Movement';
 import { haptic, toast } from '@/components/fx';
-import { ExerciseSearchAll, LibraryWorkoutSheet, WorkoutLibrary } from '@/components/WorkoutLibrary';
+import { AskForExercise, ExerciseSearchAll, LibraryWorkoutSheet, WorkoutLibrary } from '@/components/WorkoutLibrary';
 import { HeartButton } from '@/components/HeartButton';
 import { TriPlan } from '@/components/TriPlan';
 import { sleepTotal } from '@/lib/sleep';
@@ -222,6 +222,7 @@ function DeviceExercises({ all, extra }: { all: Exercise[] | null; extra: Filter
         ))}
       </ul>
       {list.length > shown && <button onClick={() => setShown((n) => n + 60)} className="btn-ghost w-full">Show more ({list.length - shown} more)</button>}
+      {all && !list.length && <AskForExercise name={q.trim()} />}
       <p className="text-xs text-dim">Steps from Free Exercise DB, plus Nutivili’s own guides.</p>
       <ExerciseSheet ex={open} onClose={() => setOpen(null)} />
     </section>

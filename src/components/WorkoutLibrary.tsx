@@ -1,3 +1,4 @@
+import { sendMessage } from '@/lib/feedback';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ExercisePhoto } from './ExercisePhotos';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -394,9 +395,21 @@ export function ExerciseSearchAll({ extra = [] }: { extra?: FilterGroup[] }) {
           </li>
         ))}
       </ul>
-      {list && !list.length && !err && <p className="text-sm text-silver">No exercises match.</p>}
+      {list && !list.length && !err && <AskForExercise name={key} />}
       {more && <button onClick={() => setPage((p) => p + 1)} className="btn-ghost w-full">Show more</button>}
       <ExerciseInfoSheet id={open} onClose={() => setOpen(null)} />
     </section>
+  );
+}
+
+/** Nothing found: one tap asks us to add it. */
+export function AskForExercise({ name }: { name: string }) {
+  const [sent, setSent] = useState('');
+  return (
+    <div className="py-4 text-center">
+      <p className="text-[15px] text-silver">No exercises match.</p>
+      {name.length > 2 && (sent === name ? <p className="mt-2 text-[15px] font-semibold text-accent">Thanks. We’ll look at adding it.</p>
+        : <button onClick={async () => { try { await sendMessage('feedback', `Missing exercise: ${name.slice(0, 80)}`); setSent(name); haptic(); } catch (e) { toast((e as Error).message); } }} className="btn-ghost mt-3" data-testid="ask-exercise">Ask us to add “{name.slice(0, 40)}”</button>)}
+    </div>
   );
 }

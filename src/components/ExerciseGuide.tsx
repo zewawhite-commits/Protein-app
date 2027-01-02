@@ -1,10 +1,9 @@
 import { haptic, toast } from './fx';
-import { useMemo, useState} from 'react';
-import { ChevronRight, Search } from 'lucide-react';
+import { useState } from 'react';
 import { useStore } from '@/store/useStore';
 import { ExercisePhoto } from './ExercisePhotos';
-import { CATEGORY_NAMES, EQUIP_NAMES, LEVEL_NAMES, LIBRARY, alternativesFor, findExercise, type Category, type Equip, type LibExercise, type Level, type Place } from '@/data/exerciseLibrary';
-import { Segmented, Sheet, cx } from './ui';
+import { EQUIP_NAMES, LEVEL_NAMES, alternativesFor, findExercise, type Equip, type LibExercise, type Level } from '@/data/exerciseLibrary';
+import { Sheet, cx } from './ui';
 import { HowToPanel, useExerciseByName } from './HowTo';
 import { howTo } from '@/lib/exerciseHowTo';
 
@@ -100,41 +99,3 @@ export function usePrefs(): { equipment?: Equip[]; maxLevel?: Level } {
     return { equipment: p?.equipment?.length ? p.equipment : undefined, maxLevel: p?.level === 'beginner' ? 2 : undefined };
   } catch { return {}; }
 }
-
-/** The whole library: by muscle group, filtered by where you train and your level. */
-export function GuideBrowser({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick?: (ex: LibExercise) => void }) {
-  const [name, setName] = useState<string | null>(null);
-  const [cat, setCat] = useState<Category | 'all'>('all');
-  const [place, setPlace] = useState<Place | 'any'>('any');
-  const [level, setLevel] = useState<Level | 0>(0);
-  const [q, setQ] = useState('');
-  const list = useMemo(() => LIBRARY.filter((e) => (cat === 'all' || e.category === cat) && (place === 'any' || e.places.includes(place)) && (!level || e.level === level) && (!q.trim() || `${e.name} ${e.primary.join(' ')} ${e.secondary.join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()))), [cat, place, level, q]);
-  return (
-    <>
-      <Sheet open={open && !name} onClose={onClose} title="Exercise library">
-        <div className="relative"><Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-dim" /><input className="field !pl-11" placeholder="Search exercises or muscles" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the exercise library" /></div>
-        <div className="-mx-5 mt-2 flex gap-1.5 overflow-x-auto px-5 no-scrollbar">
-          {(['all', ...Object.keys(CATEGORY_NAMES)] as (Category | 'all')[]).map((c) => <button key={c} onClick={() => setCat(c)} className={cx('chip !h-8 shrink-0 !px-3 text-[13px]', cat === c && 'chip-on')}>{c === 'all' ? 'All' : CATEGORY_NAMES[c]}</button>)}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Segmented<Place | 'any'> value={place} onChange={setPlace} options={[{ value: 'any', label: 'Anywhere' }, { value: 'home', label: 'Home' }, { value: 'gym', label: 'Gym' }, { value: 'outdoors', label: 'Outdoors' }]} />
-          <Segmented<string> value={String(level)} onChange={(v) => setLevel(Number(v) as Level | 0)} options={[{ value: '0', label: 'All levels' }, { value: '1', label: 'Beginner' }, { value: '2', label: 'Inter.' }, { value: '3', label: 'Adv.' }]} />
-        </div>
-        <p className="mt-2 px-1 text-xs text-dim">{list.length} exercise{list.length === 1 ? '' : 's'} · each has a full written guide</p>
-        <div className="mt-1 max-h-[52dvh] divide-y divide-line overflow-y-auto">
-          {list.map((x) => (
-            <div key={x.id} className="flex items-center gap-3 px-1 py-2.5">
-              <button onClick={() => setName(x.name)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                <span className="min-w-0"><span className="block truncate font-semibold">{x.name}</span><span className="block truncate text-xs text-silver">{x.primary.join(', ')} · {LEVEL_NAMES[x.level]} · {x.equipment.map((e) => EQUIP_NAMES[e]).join(', ')}</span></span>
-              </button>
-              {onPick ? <button onClick={() => onPick(x)} className="chip !h-8 shrink-0 !px-3 text-[13px]">Add</button> : <ChevronRight size={16} className="shrink-0 text-dim" />}
-            </div>
-          ))}
-          {list.length === 0 && <p className="py-6 text-center text-sm text-silver">Nothing matches — try another filter.</p>}
-        </div>
-      </Sheet>
-      <GuideSheet name={name} onClose={() => setName(null)} />
-    </>
-  );
-}
-

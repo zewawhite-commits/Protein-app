@@ -37,4 +37,14 @@ run('workout-log', ({ check, seed, st, text, shot }) => [
     await seed(p, { settings: { priorityNutrients: ['zinc', 'iron'], homeNutrients: ['zinc', 'iron'] } }); await p.goto(`${U}/nutrients`); const b = p.getByTestId('nutrients-reset'); await b.click(); await p.waitForTimeout(300);
     check('Home goes back to protein, carbs, iron and fibre', (await st(p)).settings.homeNutrients.join() === 'protein,carbs,iron,fiber', JSON.stringify((await st(p)).settings.homeNutrients)); check('and the button goes away', !(await b.isVisible()));
   }],
+  ['pantry', async (p) => {
+    await seed(p, { pantry: [{ id: 'a', name: 'Rice', updatedAt: 1, qty: 500, unit: 'g' }, { id: 'b', name: 'Milk', updatedAt: 1 }] }); await p.goto(`${U}/grocery?pantry=1`); await p.getByLabel('Use-by date for Milk').fill(key(1)); await p.waitForTimeout(300);
+    const t = await p.getByTestId('pantry').innerText(); check('the food to use first is on top, with its day', /Milk[\s\S]*Use by tomorrow[\s\S]*Rice[\s\S]*500 g/.test(t), t); await shot(p, 'pantry');
+    await p.getByLabel('Remove Milk from pantry').click(); await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(300); check('removing can be undone', (await st(p)).pantry.length === 2);
+  }],
+  ['ask exercise', async (p) => {
+    let sent = ''; await p.route('**/api/feedback', (r) => { sent = r.request().postData(); return r.fulfill({ json: { ok: true } }); });
+    await seed(p, { activeWorkout: live() }); await p.route('**/api/workouts?*', (r) => r.fulfill({ json: { exercises: [], hasMore: false } })); await p.goto(`${U}/train?tab=exercises`); await p.getByPlaceholder('Search exercises').fill('zercher carry thing'); await p.getByTestId('ask-exercise').click(); await p.waitForTimeout(300);
+    check('a missing exercise can be asked for', /Missing exercise: zercher carry thing/.test(sent), sent);
+  }],
 ], { at: 3 });
