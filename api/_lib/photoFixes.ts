@@ -117,6 +117,10 @@ export const WRONG: Record<string, string> = {
  "dish_ackee_and_saltfish_with_fried_dumplings": "960px-Jamaican_breakfast_foods.jpg",
  "dish_ndambe": "960px-Senegalese_breakfast_sandwich.jpg",
  "dish_kosha_mangsho": "960px-Odia_Mutton_Curry_%28Mansha_Tarkari%29_Rotated.jpg",
+ "dish_brown_stew_chicken": "960px-Jamaican_fricassee_chicken.jpg",
+ "dish_kuru_fasulye_vegan": "960px-Kuru_fasulye%2C_Turkish_style.jpg",
+ "dish_lontong_sayur": "960px-Lontong_Cap_Go_Meh_1.jpg",
+ "dish_yaprak_sarma": "960px-Sarma%2C_with_meat.jpg",
 };
 
 export const BETTER: Record<string, FreePhoto> = {"chicken_tacos": {"url": "https://live.staticflickr.com/7492/15737968131_4246c51f8b_b.jpg", "author": "ray_explores", "authorUrl": "https://www.flickr.com/photos/66801522@N00", "page": "https://www.flickr.com/photos/66801522@N00/15737968131", "licence": "CC BY 2.0", "licenceUrl": "https://creativecommons.org/licenses/by/2.0/"},
