@@ -24,6 +24,8 @@ export interface SyncSnapshot {
   customFoods?: (Stamped & { updatedAt?: number; createdAt?: number })[];
   savedMeals?: (Stamped & { createdAt?: number })[];
   savedPlans?: (Stamped & { createdAt?: number; updatedAt?: number })[];
+  wellnessPlans?: (Stamped & { createdAt?: number; updatedAt?: number })[];
+  workoutPlans?: (Stamped & { createdAt?: number; updatedAt?: number })[];
   savedRecipes?: (Stamped & { createdAt?: number })[];
   savedCooks?: (Stamped & { createdAt?: number })[];
   recipeCollections?: (Stamped & { createdAt?: number; updatedAt?: number })[];
@@ -82,6 +84,16 @@ function pickSettings(a: unknown, b: unknown, fallback: unknown): unknown {
   return ta === tb ? fallback ?? a ?? b : ta > tb ? a : b;
 }
 
+type SavedBits = { coachSaved?: (Stamped & { createdAt?: number; updatedAt?: number })[]; coachCreations?: Record<string, { at?: number }> };
+/** Saved advice and the names and archive marks live in settings, but are merged one by one so neither phone's are lost. */
+function keepSaved(chosen: unknown, a: unknown, b: unknown, deleted: Record<string, number>): unknown {
+  const x = (a ?? {}) as SavedBits, y = (b ?? {}) as SavedBits;
+  if (!x.coachSaved && !y.coachSaved && !x.coachCreations && !y.coachCreations) return chosen;
+  const marks = { ...(x.coachCreations ?? {}) };
+  for (const [k, v] of Object.entries(y.coachCreations ?? {})) if (!marks[k] || (v.at ?? 0) >= (marks[k].at ?? 0)) marks[k] = v;
+  return { ...(chosen as object), ...((x.coachSaved || y.coachSaved) && { coachSaved: mergeList(x.coachSaved, y.coachSaved, deleted).sort((p, q) => (q.createdAt ?? 0) - (p.createdAt ?? 0)) }), ...((x.coachCreations || y.coachCreations) && { coachCreations: marks }) };
+}
+
 /** Merge this device's copy with the cloud copy. `localTime`/`remoteTime`: when each last changed. */
 export function mergeSnapshots(local: SyncSnapshot, remote: SyncSnapshot, localTime: number, remoteTime: number, now = Date.now()): SyncSnapshot {
   const newer = remoteTime > localTime ? remote : local;
@@ -106,6 +118,8 @@ export function mergeSnapshots(local: SyncSnapshot, remote: SyncSnapshot, localT
     customFoods: mergeList(local.customFoods, remote.customFoods, deleted),
     savedMeals: mergeList(local.savedMeals, remote.savedMeals, deleted),
     savedPlans: mergeList(local.savedPlans, remote.savedPlans, deleted),
+    wellnessPlans: mergeList(local.wellnessPlans, remote.wellnessPlans, deleted),
+    workoutPlans: mergeList(local.workoutPlans, remote.workoutPlans, deleted),
     savedRecipes: mergeList(local.savedRecipes, remote.savedRecipes, deleted),
     savedCooks: mergeList(local.savedCooks, remote.savedCooks, deleted),
     recipeCollections: mergeList(local.recipeCollections, remote.recipeCollections, deleted),
@@ -129,7 +143,7 @@ export function mergeSnapshots(local: SyncSnapshot, remote: SyncSnapshot, localT
     recentFoodIds: [...new Set([...(newer.recentFoodIds ?? []), ...(older.recentFoodIds ?? [])])].slice(0, 24),
     profile: newer.profile ?? older.profile,
     // Settings (colour, theme, units…): the copy where a setting was changed last wins, whichever copy is newer overall.
-    settings: pickSettings(local.settings, remote.settings, newer.settings),
+    settings: keepSaved(pickSettings(local.settings, remote.settings, newer.settings), local.settings, remote.settings, deleted),
     deleted,
   };
 }

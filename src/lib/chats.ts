@@ -4,7 +4,7 @@
  */
 import { useStore } from '@/store/useStore';
 
-export interface PastChat<M = { role: string; content: string; thumb?: string }> { id: string; title: string; at: number; updatedAt: number; msgs: M[] }
+export interface PastChat<M = { role: string; content: string; thumb?: string }> { id: string; title: string; at: number; updatedAt: number; msgs: M[]; /** The person gave it its own name. */ named?: boolean }
 
 const OLD_KEY = 'nutivili-coach-chats';
 const MAX = 300;
@@ -32,10 +32,20 @@ export function archiveChat<M extends { role: string; content: string }>(msgs: M
   const first = real.find((m) => m.role === 'user')!.content.replace(/\s+/g, ' ').trim();
   const title = first.length > 60 ? `${first.slice(0, 57)}…` : first;
   const now = Date.now();
-  const chat = { id, title, at: cur?.at ?? now, updatedAt: now, msgs: real as unknown as PastChat['msgs'] };
+  const chat = { id, title: cur && (cur as PastChat).named ? cur.title : title, ...(cur && (cur as PastChat).named && { named: true }), at: cur?.at ?? now, updatedAt: now, msgs: real as unknown as PastChat['msgs'] };
   useStore.setState((s) => ({ coachChats: [chat, ...s.coachChats.filter((c) => c.id !== id)].slice(0, MAX) }));
 }
 
 export function removeChat(id: string): void {
   useStore.setState((s) => ({ coachChats: s.coachChats.filter((c) => c.id !== id), deleted: { ...s.deleted, [id]: Date.now() } }));
+}
+
+export function renameChat(id: string, title: string): void {
+  useStore.setState((s) => ({ coachChats: s.coachChats.map((c) => (c.id === id ? { ...c, title, named: true, updatedAt: Date.now() } : c)) }));
+}
+
+/** Chats whose name or messages have every word typed. */
+export function findChats<M extends { content: string }>(list: PastChat<M>[], q: string): PastChat<M>[] {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  return words.length ? list.filter((c) => { const hay = `${c.title} ${c.msgs.map((m) => m.content).join(' ')}`.toLowerCase(); return words.every((w) => hay.includes(w)); }) : list;
 }

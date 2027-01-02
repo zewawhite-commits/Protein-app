@@ -1,20 +1,25 @@
+import { here } from '@/lib/sayWhereSaved';
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronDown, Dumbbell, Lightbulb, Loader2, RotateCcw, Timer } from 'lucide-react';
+import { Check, ChevronDown, Dumbbell, Lightbulb, Loader2, Pencil, Plus, RotateCcw, Timer, Trash2 } from 'lucide-react';
+import { activeOf } from '@/lib/planShelf';
+import { lastDone } from '@/lib/liveWorkout';
+import { useUnits } from '@/lib/useUnits';
+import { PlanBar, usePlanActions } from './PlanBar';
 import { useStore } from '@/store/useStore';
 import { aiHeaders } from '@/lib/premium';
 import { todayKey } from '@/lib/dates';
 import { avoidedExercises } from '@/lib/avoidExercises';
 import { burnedKcal } from '@/lib/exercise';
-import type { Goal, WorkoutDay, WorkoutPlan, WorkoutRequest } from '@/lib/workout';
-import { findExercise, CATEGORY_NAMES } from '@/data/exerciseLibrary';
+import type { Goal, WorkoutDay, WorkoutExercise, WorkoutPlan, WorkoutRequest } from '@/lib/workout';
+import { CATEGORY_NAMES, EQUIP_NAMES, LIBRARY, alternativesFor, findExercise } from '@/data/exerciseLibrary';
 import { useCoachContext } from '@/pages/Coach';
 import { SignInButtons } from './SignIn';
-import { GuideSheet } from './ExerciseGuide';
+import { GuideSheet, usePrefs } from './ExerciseGuide';
 import { PlanBadge } from './PlanBadge';
 import { WORKOUTS, KIT_NAMES } from '@/data/workouts';
-import { Fold, cx } from './ui';
+import { Fold, Sheet, cx, fmt } from './ui';
 import { haptic, toast } from './fx';
 
 const DAYS_FOR: Record<string, number> = { sedentary: 2, light: 3, active: 4, athlete: 5 };
@@ -45,8 +50,12 @@ function recentTraining(): string[] {
 export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
   const context = useCoachContext();
   const profile = useStore((s) => s.profile);
-  const saved = useStore((s) => s.workoutPlan);
-  const setWorkoutPlan = useStore((s) => s.setWorkoutPlan);
+  const plans = useStore((s) => s.workoutPlans), marks = useStore((s) => s.settings.coachCreations);
+  const url = new URLSearchParams(location.search);
+  // Opened from somewhere (?open=id): that one; otherwise the one in use, else the latest.
+  const [openId, setOpenId] = useState<string | null>(() => (plans.find((p) => p.id === url.get('open')) ?? activeOf(plans) ?? plans.find((p) => !marks?.[p.id]?.archived))?.id ?? null);
+  const saved = plans.find((p) => p.id === openId) ?? null, acts = usePlanActions('workout', openId);
+  const save = (plan: WorkoutPlan, ai = false) => { if (!openId) return; useStore.getState().updateWorkoutPlan(openId, plan, { ai }); acts.refresh(); };
   // Your choices are remembered for next time (and used by the coach).
   const [req, setReqState] = useState<WorkoutRequest>(() => { try { const r = JSON.parse(localStorage.getItem('nutivili-workout-prefs') ?? 'null'); if (r?.daysPerWeek) return r as WorkoutRequest; } catch { /* none */ } return ({
     daysPerWeek: DAYS_FOR[profile?.activity ?? ''] ?? 3,
@@ -56,10 +65,11 @@ export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
     focus: '',
   }); });
   const setReq = (r: WorkoutRequest) => { setReqState(r); try { localStorage.setItem('nutivili-workout-prefs', JSON.stringify(r)); } catch { /* ignore */ } };
-  const [editing, setEditing] = useState(!saved);
+  const [editing, setEditing] = useState(!saved || url.get('new') === '1');
   const [state, setState] = useState<{ busy: boolean; error?: string; premium?: boolean; signIn?: boolean }>({ busy: false });
 
-  async function make(r: WorkoutRequest = req) {
+  /** `adjust`: change the programme that's open; how it was stays under Earlier versions. Otherwise a new draft. */
+  async function make(r: WorkoutRequest = req, adjust = false) {
     haptic();
     setState({ busy: true });
     try {
@@ -70,7 +80,8 @@ export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
       if (res.status === 401) return setState({ busy: false, error: data.error, signIn: true });
       if (res.status === 402) return setState({ busy: false, error: data.error, premium: true });
       if (!res.ok) throw new Error(data.error || 'Could not make a workout guide.');
-      setWorkoutPlan(data);
+      const plan: WorkoutPlan = { title: data.title, daysPerWeek: data.daysPerWeek, days: data.days, tips: data.tips };
+      if (adjust && openId) { save(plan, true); toast('Changed. How it was before is under Earlier versions.'); } else { const made = useStore.getState().saveWorkoutPlan(plan, { status: 'draft' }); setOpenId(made.id); here('workouts', made.id); }
       setEditing(false);
       setState({ busy: false });
     } catch (e) {
@@ -127,7 +138,7 @@ export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
           <button onClick={() => void make()} disabled={state.busy} className="btn-primary mt-4 w-full">
             {state.busy ? <><Loader2 size={18} className="animate-spin" /> Building your week…</> : 'Build my workout guide'}
           </button>
-          {saved && !state.busy && <button onClick={() => setEditing(false)} className="mt-2 w-full text-sm font-semibold text-silver">Keep my current guide</button>}
+          {saved && !state.busy && <button onClick={() => setEditing(false)} className="mt-2 w-full text-sm font-semibold text-silver">Back to my plan</button>}
           {state.error && (
             <p className="mt-3 rounded-2xl bg-raised px-3 py-2 text-sm text-silver">
               {state.error} {state.premium && <Link to="/premium" className="font-semibold text-accent">Get Plus</Link>}
@@ -137,26 +148,22 @@ export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
         </section>
       ) : saved && (
         <>
-          <section className="card p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[17px] font-bold leading-snug">{saved.plan.title}</p>
-                <p className="mt-0.5 text-sm text-silver">{saved.plan.daysPerWeek} days a week</p>
-              </div>
-              <button onClick={() => setEditing(true)} className="chip !h-9 shrink-0"><RotateCcw size={15} /> New guide</button>
-            </div>
-          </section>
+          <div className="flex items-center justify-between gap-3">
+            <button onClick={() => setEditing(true)} className="btn-ghost !h-11 flex-1 text-[15px]" data-testid="workout-another"><RotateCcw size={15} /> Make another plan</button>
+            {plans.length > 1 && <Link to="/my-plans?type=workout" className="px-2 text-[14px] font-semibold text-accent">See all</Link>}
+          </div>
+          <PlanBar kind="workout" id={saved.id} onGone={() => { setOpenId(null); setEditing(true); }} onOpen={setOpenId} />
           <section className="card p-4">
             <p className="text-[14px] font-semibold">Life changed? Adjust this week</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {ADJUST.map(([label, patch]) => (
-                <button key={label} disabled={state.busy} onClick={() => { const next = { ...req, ...patch }; setReq(next); void make(next); }} className="chip !h-9 text-[14px]">{label}</button>
+                <button key={label} disabled={state.busy} onClick={() => { const next = { ...req, ...patch }; setReq(next); void make(next, true); }} className="chip !h-9 text-[14px]">{label}</button>
               ))}
             </div>
             {state.busy && <p className="mt-2 flex items-center gap-2 text-sm text-silver"><Loader2 size={15} className="animate-spin" /> Rebuilding your week…</p>}
             {state.error && <p className="mt-2 text-sm text-silver">{state.error} {state.premium && <Link to="/premium" className="font-semibold text-accent">Get Plus</Link>}</p>}
           </section>
-          {saved.plan.days.map((d, i) => <DayCard key={i} day={d} index={i} defaultOpen={i === 0} />)}
+          {saved.plan.days.map((d, i) => <DayCard key={`${saved.id}:${i}`} day={d} index={i} planId={saved.id} defaultOpen={i === 0} onChange={(day) => save({ ...saved.plan, days: saved.plan.days.map((x, k) => (k === i ? day : x)) })} />)}
           {saved.plan.tips.length > 0 && (
             <div className="card p-5">
               <p className="flex items-center gap-2 font-semibold"><Lightbulb size={16} className="text-accent" /> Tips</p>
@@ -170,7 +177,11 @@ export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
   );
 }
 
-function DayCard({ day, defaultOpen, index }: { day: WorkoutDay; defaultOpen: boolean; index: number }) {
+function DayCard({ day, defaultOpen, index, planId, onChange }: { day: WorkoutDay; defaultOpen: boolean; index: number; planId: string; onChange: (d: WorkoutDay) => void }) {
+  const logs = useStore((s) => s.workoutLogs), times = logs.filter((l) => l.planId === planId && l.planDay === index);
+  const [editing, setEditing] = useState<number | null>(null), { w: wu, load } = useUnits();
+  /** What they did last time, from any finished workout. */
+  const last = (name: string) => lastDone(logs, name, (kg) => `${fmt(load(kg)!, 1)} ${wu}`);
   const [open, setOpen] = useState(defaultOpen);
   const addExercise = useStore((s) => s.addExercise);
   const kg = useStore((s) => s.profile?.bodyWeightKg ?? 0);
@@ -191,33 +202,67 @@ function DayCard({ day, defaultOpen, index }: { day: WorkoutDay; defaultOpen: bo
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><Dumbbell size={19} /></span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[17px] font-bold">{day.weekday ? `${day.weekday} · ` : ''}{day.name}</p>
-          <p className="flex items-center gap-1.5 text-sm text-silver"><Timer size={14} /> {day.minutes} min · {day.exercises.length} exercises</p>
+          <p className="flex items-center gap-1.5 text-sm text-silver"><Timer size={14} /> {day.minutes} min · {day.exercises.length} exercises{times.length ? ` · done ${times.length}×` : ''}</p>
         </div>
         <ChevronDown size={18} className={cx('shrink-0 text-dim transition', open && 'rotate-180')} />
       </button>
       {open && (
         <div className="px-5 pb-5">
+          <label className="mb-3 flex items-center justify-between gap-3 text-[14px] text-silver">Training day<select value={day.weekday ? WEEKDAYS.find((w) => day.weekday!.startsWith(w)) ?? '' : ''} onChange={(e) => onChange({ ...day, weekday: e.target.value || undefined })} className="h-10 rounded-full bg-raised px-3 text-[14px] font-semibold text-ink" aria-label={`Day for ${day.name}`} data-testid="day-weekday"><option value="">Any day</option>{WEEKDAYS.map((w) => <option key={w}>{w}</option>)}</select></label>
           {day.warmup && <p className="rounded-2xl bg-raised px-4 py-3 text-sm"><b>Warm-up:</b> {day.warmup}</p>}
           <ol className="mt-3 space-y-3">
             {day.exercises.map((e, i) => (
               <li key={i} className="flex gap-3">
                 <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full bg-raised text-xs font-bold">{i + 1}</span>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1" data-testid="plan-exercise">
                   <button onClick={() => setGuide(e.name)} className="text-left text-[15px] font-semibold">{e.name}{findExercise(e.name) && <span className="ml-1.5 text-xs font-semibold text-accent">How to</span>}</button>
                   <p className="num text-sm text-silver">{e.sets} × {e.reps}{e.restSeconds ? ` · rest ${e.restSeconds >= 60 ? `${Math.round(e.restSeconds / 6) / 10} min` : `${e.restSeconds} s`}` : ''}</p>
                   {e.how && <p className="text-sm text-dim">{e.how}</p>}
+                  {last(e.name) && <p className="num text-sm text-accent" data-testid="last-time">Last time: {last(e.name)}</p>}
                 </div>
+                <button onClick={() => { haptic(); setEditing(i); }} className="grid h-11 w-9 shrink-0 place-items-center text-silver" aria-label={`Change ${e.name}`} data-testid="exercise-edit"><Pencil size={16} /></button>
               </li>
             ))}
           </ol>
+          <button onClick={() => setEditing(-1)} className="chip mt-3 !h-10 text-[14px]" data-testid="exercise-add"><Plus size={15} /> Add an exercise</button>
+          <EditExercise day={day} at={editing} onClose={() => setEditing(null)} onChange={onChange} />
           <GuideSheet name={guide} onClose={() => setGuide(null)} />
-          <Link to={`/workout?guideDay=${index}`} className="btn-primary mt-5 w-full">Start it live — change anything as you go</Link>
+          <Link to={`/workout?guideDay=${index}&plan=${planId}`} className="btn-primary mt-5 w-full">Start it live — change anything as you go</Link>
           <button onClick={logDone} disabled={done} className="btn-ghost mt-2 w-full">
             {done ? <><Check size={18} /> Logged for today</> : 'Already did it? Log it'}
           </button>
         </div>
       )}
     </section>
+  );
+}
+
+/** Change, swap, add or take out one exercise. Finished workouts are a separate history and never change. */
+function EditExercise({ day, at, onClose, onChange }: { day: WorkoutDay; at: number | null; onClose: () => void; onChange: (d: WorkoutDay) => void }) {
+  const e = at != null && at >= 0 ? day.exercises[at] : null, adding = at === -1;
+  const [q, setQ] = useState(''), prefs = usePrefs(), settings = useStore((s) => s.settings);
+  const put = (x: WorkoutExercise | null) => onChange({ ...day, exercises: adding ? (x ? [...day.exercises, x] : day.exercises) : day.exercises.flatMap((y, i) => (i === at ? (x ? [x] : []) : [y])) });
+  const from = e && findExercise(e.name), avoid = avoidedExercises(settings, todayKey());
+  const t = q.trim().toLowerCase();
+  const list = t.length > 1 ? LIBRARY.filter((x) => x.name.toLowerCase().includes(t)).slice(0, 12) : from ? alternativesFor(from, { ...prefs, avoid }) : adding ? LIBRARY.filter((x) => x.kind === 'strength' && !avoid.includes(x.name) && !day.exercises.some((y) => y.name === x.name)).slice(0, 12) : [];
+  const close = () => { setQ(''); onClose(); };
+  const num = (v: string, max: number) => Math.min(max, Number(v.replace(/\D/g, '')) || 0);
+  const box = 'field mt-1 !h-11 text-center text-base font-bold';
+  return (
+    <Sheet open={at != null} onClose={close} title={e ? e.name : 'Add an exercise'}>
+      <div data-testid="exercise-sheet">
+        {e && <div className="grid grid-cols-3 gap-2 text-center text-[13px] text-silver">
+          <label>Sets<input inputMode="numeric" className={box} value={e.sets || ''} onChange={(x) => put({ ...e, sets: num(x.target.value, 20) })} data-testid="edit-sets" /></label>
+          <label>Reps or time<input maxLength={12} className={box} value={e.reps} onChange={(x) => put({ ...e, reps: x.target.value })} data-testid="edit-reps" /></label>
+          <label>Rest (s)<input inputMode="numeric" className={box} value={e.restSeconds || ''} onChange={(x) => put({ ...e, restSeconds: num(x.target.value, 900) })} /></label>
+        </div>}
+        {e && <p className="label mt-5">Swap it for</p>}
+        <input value={q} onChange={(x) => setQ(x.target.value)} placeholder="Search exercises" className="field" aria-label="Search exercises" data-testid="exercise-search" />
+        <ul className="mt-1 divide-y divide-line">{list.map((x) => <li key={x.id}><button onClick={() => { haptic(); put({ name: x.name, sets: e?.sets || x.rx.sets || 3, reps: e?.reps || String(x.rx.reps), restSeconds: e?.restSeconds || x.rx.rest || 60, how: '' }); close(); toast(e ? `${e.name} swapped for ${x.name}` : `${x.name} added`); }} className="w-full py-3 text-left" data-testid="exercise-pick"><span className="block text-[15px] font-semibold">{x.name}</span><span className="block text-[13px] text-silver">{x.primary.join(', ')} · {x.equipment.map((k) => EQUIP_NAMES[k]).join(', ')}</span></button></li>)}</ul>
+        {t.length > 1 && !list.length && <p className="py-3 text-[14px] text-silver">No exercise with that name.</p>}
+        {e && day.exercises.length > 1 && <button onClick={() => { put(null); close(); toast(`${e.name} taken out`); }} className="mt-3 flex items-center gap-2 py-2 text-[15px] font-semibold text-danger" data-testid="exercise-remove"><Trash2 size={16} /> Take it out</button>}
+      </div>
+    </Sheet>
   );
 }
 

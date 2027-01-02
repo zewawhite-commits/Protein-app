@@ -65,6 +65,7 @@ const LiveWorkout = lazy(() => import('./pages/LiveWorkout'));
 const Train = lazy(() => import('./pages/Train'));
 const SharedRecipePage = lazy(() => import('./pages/SharedRecipePage'));
 const Feed = lazy(() => import('./pages/Feed'));
+const MyPlans = lazy(() => import('./pages/MyPlans'));
 const CreatePost = lazy(() => import('./pages/CreatePost')), PostPage = lazy(() => import('./pages/PostPage'));
 const People = lazy(() => import('./pages/People')), Person = lazy(() => import('./pages/Person'));
 
@@ -151,6 +152,7 @@ export default function App() {
         <Route path="help" element={<Help />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="routines" element={<Routines />} />
+        <Route path="my-plans" element={<MyPlans />} />
         <Route path="workout" element={<LiveWorkout />} />
         <Route path="train" element={<Train />} />
         <Route path="goals" element={<Goals />} />

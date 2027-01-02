@@ -14,7 +14,7 @@ import { ProMore } from '@/components/ProOnly';
 import { WeeklyReport } from '@/components/WeeklyReport';
 import { EatingPatterns, NutrientAverages, NutrientGaps, PlantDiversity, PlantNutrients, TargetCheck } from '@/components/NutritionInsights';
 import { useEffect, useMemo, useState } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { ChevronRight, MessageCircle } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
 import { lastNDays, todayKey, fromKey, formatDay } from '@/lib/dates';
 import { nutrientsFor } from '@/lib/nutrition';
@@ -216,6 +216,7 @@ export default function Insights() {
       {/* 3. How you're eating, beyond the chart. Home's "View all" opens here. */}
       <div id="insights" className="mt-4 scroll-mt-4 space-y-4">
         <WeeklyReport />
+        <Link to="/my-plans?type=review&tab=saved" className="card flex items-center justify-between p-4 text-[15px] font-semibold" data-testid="saved-reviews">Saved reviews <ChevronRight size={18} className="text-silver" /></Link>
         <NutrientAverages range={Number(range)} />
         <NutrientGaps />
         <PlantNutrients />

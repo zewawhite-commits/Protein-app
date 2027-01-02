@@ -10,8 +10,8 @@ import { AI_TASTE } from './tastes.js';
 import type { CoachContext } from './coach.js';
 import { minKcal } from './energy.js';
 
-export interface PlanItem { name: string; localName: string; searchQueries: string[]; grams: number }
-export interface PlanMeal { meal: 'breakfast' | 'lunch' | 'dinner' | 'snack'; title: string; items: PlanItem[]; /** About how long it takes to make (the AI's estimate). */ minutes?: number }
+export interface PlanItem { name: string; localName: string; searchQueries: string[]; grams: number; /** The exact food, when the person picked it themselves. */ foodId?: string }
+export interface PlanMeal { meal: 'breakfast' | 'lunch' | 'dinner' | 'snack'; title: string; items: PlanItem[]; /** About how long it takes to make (the AI's estimate). */ minutes?: number; /** Portion the person chose (1 = as planned). */ scale?: number; /** The person swapped this meal themselves. */ mine?: boolean }
 export interface DayPlan { title: string; meals: PlanMeal[]; tips: string[]; /** Portions were made bigger so the day reaches this many calories. */ raised?: number }
 
 const ITEM = {
@@ -80,7 +80,8 @@ const MOST = 1.6;
  * unsure, so such a day is left alone and the screen says so.
  */
 export function raisePlan(plan: DayPlan, floor: number, kcalOf: (item: PlanItem) => number | null | undefined): DayPlan {
-  if (plan.raised) return plan;
+  // A day the person changed by hand is left as they made it.
+  if (plan.raised || plan.meals.some((m) => m.mine || m.scale)) return plan;
   let total = 0;
   for (const m of plan.meals) for (const i of m.items) { const k = kcalOf(i); if (k == null) return plan; total += (k * i.grams) / 100; }
   if (total <= 0 || total >= floor) return plan;
@@ -126,7 +127,8 @@ export function editRequest(current: DayPlan, ask: string, only?: number): strin
 
 /** Put the AI's answer back into the plan: for a one-meal change, only that meal is taken from it. */
 export function applyEdit(current: DayPlan, next: DayPlan, only?: number): DayPlan {
-  if (only == null || !current.meals[only]) return next.meals.length ? next : current;
+  // Meals the AI gave back unchanged keep the exact food and portion the person picked.
+  if (only == null || !current.meals[only]) return next.meals.length ? { ...next, meals: next.meals.map((m) => current.meals.find((c) => c.meal === m.meal && c.title === m.title && c.items.length === m.items.length && c.items.every((x, i) => x.name === m.items[i].name && x.grams === m.items[i].grams)) ?? m) } : current;
   const kind = current.meals[only].meal;
   const same = next.meals.filter((m) => m.meal === kind);
   // Prefer the one that actually changed; the AI returns the others unchanged.
@@ -145,9 +147,11 @@ export function sanitizePlan(raw: unknown): DayPlan {
       name: String(i?.name ?? '').slice(0, 60),
       localName: String(i?.localName ?? '').slice(0, 60),
       searchQueries: (Array.isArray(i?.searchQueries) ? i.searchQueries : []).map((q) => String(q).slice(0, 60)).filter(Boolean).slice(0, 3),
+      ...(typeof i?.foodId === 'string' && { foodId: i.foodId.slice(0, 80) }),
       grams: Number.isFinite(i?.grams) && i.grams > 0 && i.grams <= 1500 ? Math.round(i.grams) : 100,
     })).filter((i) => i.name),
     ...(Number.isFinite(m.minutes) && m.minutes! >= 0 && m.minutes! <= 600 && { minutes: Math.round(m.minutes!) }),
+    ...(Number.isFinite(m.scale) && m.scale! > 0 && m.scale! <= 4 && { scale: m.scale }), ...(m.mine === true && { mine: true }),
   })).filter((m) => m.items.length);
   return {
     title: String(r.title ?? 'Your day').slice(0, 80),

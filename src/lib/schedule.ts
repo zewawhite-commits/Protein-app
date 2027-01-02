@@ -26,7 +26,7 @@ export interface PlanActual { minutes?: number; km?: number; kg?: number; exerci
 
 /** Something put on a day in the weekly planner. A workout comes from the library (workoutId), the person's routines (routineId) or their own words. */
 export interface ScheduledWorkout {
-  id: string; date: string; name: string; workoutId?: number; routineId?: string; minutes?: number;
+  id: string; date: string; name: string; workoutId?: number; routineId?: string; /** From a workout programme: which one, and which day of it. */ planId?: string; planDay?: number; minutes?: number;
   kind?: PlanKind;
   /** Which activity a workout is (run, swim, weights…), so it's logged as the right one. */
   activity?: ExerciseType;

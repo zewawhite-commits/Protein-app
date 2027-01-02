@@ -39,7 +39,12 @@ const minutes = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); 
 
 export function computeNudges(o: {
   date: string; now: Date; entries: LogEntry[]; totals: Totals; proteinGoal: number; targets: Targets | null; streak: number;
-  times?: Partial<Record<'breakfast' | 'lunch' | 'dinner', string>> & { enabled?: boolean; workoutOn?: boolean; workout?: string; weighOn?: boolean; weigh?: string; waterOn?: boolean; streakOn?: boolean; tipsOn?: boolean; planOn?: boolean };
+  times?: Partial<Record<'breakfast' | 'lunch' | 'dinner', string>> & { enabled?: boolean; workoutOn?: boolean; workout?: string; weighOn?: boolean; weigh?: string; waterOn?: boolean; streakOn?: boolean; tipsOn?: boolean; planOn?: boolean; planNewsOn?: boolean; reviewOn?: boolean };
+  /** Plans waiting to be looked over, and the ones in use that end today or tomorrow. */
+  drafts?: { id: string; title: string; link: string }[];
+  ending?: { id: string; title: string; link: string; last: 'today' | 'tomorrow' }[];
+  /** Days with food in the last seven. */
+  loggedWeek?: number;
   /** What's still to do in today's plan. */
   plans?: { id: string; time?: string; title: string; detail: string; meal?: string; routine?: boolean; link: string }[];
   workedOut?: boolean; weighed?: boolean; gentle?: boolean;
@@ -75,6 +80,11 @@ export function computeNudges(o: {
   if (o.times?.weighOn && !o.weighed && nowMin >= minutes(o.times.weigh ?? EXTRA_TIMES.weigh)) {
     out.push({ id: `${o.date}:weigh`, kind: 'tip', title: 'Weigh-in', body: 'Log today’s weight to keep your trend line up to date. One number, ten seconds.', link: '/insights' });
   }
+  if (o.times?.planNewsOn !== false) {
+    for (const d of (o.drafts ?? []).slice(0, 2)) out.push({ id: `draft:${d.id}`, kind: 'tip', update: true, title: 'A plan is waiting', body: `Look over “${d.title}” and start it when you’re ready.`, link: d.link });
+    for (const e of o.ending ?? []) out.push({ id: `ending:${e.id}:${o.date}`, kind: 'tip', update: true, title: `“${e.title}” ends ${e.last}`, body: 'Use it again or make a new one.', link: e.link });
+  }
+  if (o.times?.reviewOn !== false && o.now.getDay() === 1 && (o.loggedWeek ?? 0) >= 3) out.push({ id: `${o.date}:review`, kind: 'win', update: true, title: 'Your weekly review is ready', body: `You logged ${o.loggedWeek} of the last 7 days.`, link: '/coach?review=week' });
   const p = o.totals.protein;
   // Each kind can be switched off on its own in Notifications & reminders.
   const tips = o.times?.tipsOn !== false; const waterOn = o.times?.waterOn !== false; const streakOn = o.times?.streakOn !== false;

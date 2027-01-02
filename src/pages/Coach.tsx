@@ -4,15 +4,18 @@ import { crisisReply } from '@/lib/safety';
 import { utter } from '@/lib/voice';
 import { FoodVisual } from '@/components/FoodIcon';
 import { goalsForCoach } from '@/lib/myGoals';
-import { archiveChat, pastChats, removeChat, type PastChat } from '@/lib/chats';
+import { archiveChat, findChats, pastChats, removeChat, renameChat, type PastChat } from '@/lib/chats';
+import { activeOf, askedDay, daysOf } from '@/lib/planShelf';
+import { refreshMeals } from '@/lib/planPlaces';
+import { KIND_NAME, savedAsk, savedItems } from '@/lib/savedItems';
 import { mealLabel } from '@/lib/meals';
 import { makeItem } from '@/lib/grocery';
 import { useAddToGrocery } from '@/components/grocery/AddToGrocery';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowUp, Bookmark, ChevronRight, FolderOpen, History, ImagePlus, Mic, SquarePen, Trash2, Volume2, VolumeX, X } from 'lucide-react';
-import { CoachHelp, CoachSnapshot, MyCreations, saveRecommendation } from '@/components/CoachHome';
+import { ArrowUp, Bookmark, ChevronRight, FolderOpen, History, ImagePlus, Mic, Pencil, SquarePen, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { CoachHelp, CoachSnapshot, saveRecommendation } from '@/components/CoachHome';
 import { ActivitySummary } from '@/components/Movement';
 import { SR, type Recognizer } from '@/components/VoiceSheet';
 import { useFreePro } from '@/lib/perks';
@@ -48,7 +51,7 @@ import { planChanges, wantsPlanEdit, type DayPlan } from '@/lib/plan';
 import { napHours } from '@/lib/sleep';
 import { haptic, toast } from '@/components/fx';
 
-interface Msg extends ChatTurn { logText?: string; cookedText?: string; activities?: SaidExercise[]; streaming?: boolean; updates?: ProfileUpdate[]; applied?: boolean; foods?: CoachFood[]; error?: boolean; planEdit?: { id: string; before: DayPlan; changes: string[]; undone?: boolean }; premium?: boolean; signIn?: boolean; thumb?: string; fromPhoto?: boolean }
+interface Msg extends ChatTurn { logText?: string; cookedText?: string; activities?: SaidExercise[]; streaming?: boolean; updates?: ProfileUpdate[]; applied?: boolean; foods?: CoachFood[]; error?: boolean; links?: { title: string; sub: string; to: string }[]; planEdit?: { id: string; day?: number; before: DayPlan; changes: string[]; undone?: boolean }; premium?: boolean; signIn?: boolean; thumb?: string; fromPhoto?: boolean }
 interface Pending { data: string; mediaType: 'image/jpeg'; thumb: string }
 
 /** Apply changes the person confirmed in the chat to their profile. */
@@ -187,7 +190,6 @@ export default function Coach() {
   type View = 'chat' | 'plan' | 'workouts';
   const [params, setParams] = useSearchParams();
   const raw = params.get('view');
-  const [creations, setCreations] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const paid = useStore((s) => isPremiumActive(s.premium) || s.serverTier === 'pro' || s.serverTier === 'plus');
   const freePro = useFreePro().on;
@@ -199,11 +201,10 @@ export default function Coach() {
       <header className="pt-safe flex items-center gap-2 pb-4">
         <h1 className="tab-title min-w-0 flex-1">Coach {!(paid || freePro) && <span className="ml-1 inline-block rounded-full bg-accent/15 px-2 py-0.5 align-middle text-[12px] font-bold tracking-wide text-accent">PLUS</span>}</h1>
         <span ref={setSlot} className="flex items-center gap-2" />
-        <button onClick={() => { haptic(); setCreations(true); }} className="chip !h-11 shrink-0 !bg-surface !px-3.5" data-testid="my-creations-btn" aria-label="My Creations"><FolderOpen size={16} /> <span className="roomy">Saved</span></button>
+        <Link to="/my-plans" onClick={() => haptic()} className="chip !h-11 shrink-0 !bg-surface !px-3.5" data-testid="my-plans-btn" aria-label="My Plans & Saved"><FolderOpen size={16} /> <span className="roomy">Saved</span></Link>
       </header>
       <div className="mb-4"><Segmented full value={view} onChange={(v) => { haptic(); setView(v); }} options={[{ value: 'chat', label: 'Chat' }, { value: 'plan', label: 'Meal Plans' }, { value: 'workouts', label: 'Workouts' }]} /></div>
-      {view === 'chat' ? <Chat header={slot} /> : view === 'plan' ? <MealPlans key={params.get('sub') ?? ''} /> : <CoachWorkouts />}
-      <MyCreations open={creations} onClose={() => setCreations(false)} />
+      {view === 'chat' ? <Chat header={slot} /> : view === 'plan' ? <MealPlans key={`${params.get('sub') ?? ''}:${params.get('open') ?? ''}:${params.get('do') ?? ''}`} /> : <CoachWorkouts key={`${params.get('open') ?? ''}:${params.get('new') ?? ''}`} />}
     </div>
   );
 }
@@ -307,21 +308,30 @@ function Chat({ header }: { header: HTMLElement | null }) {
     if (hello) { setMsgs((m) => [...m, { role: 'assistant', content: hello }]); return; }
     const left = remainingAnswer(q, context);
     if (left) { setMsgs((m) => [...m, { role: 'assistant', content: left }]); return; }
-    // "Change my meal plan…": edit the latest saved plan in place, with Undo.
+    // "Change my meal plan…": edit the plan in use (or the latest one) in place, with Undo.
     if (!photo && wantsPlanEdit(q)) {
-      const plans = useStore.getState().savedPlans;
-      const latest = [...plans].sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt))[0];
-      if (!latest) { setMsgs((m) => [...m, { role: 'assistant', content: 'You don’t have a saved meal plan yet. Make one in Meal plans first, then tell me what to change.' }]); return; }
+      const st = useStore.getState(), plans = st.savedPlans.filter((p) => !st.settings.coachCreations?.[p.id]?.archived);
+      const target = activeOf(plans) ?? [...plans].sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt))[0];
+      if (!target) { setMsgs((m) => [...m, { role: 'assistant', content: 'You don’t have a saved meal plan yet. Make one in Meal plans first, then tell me what to change.' }]); return; }
+      const days = daysOf(target), day = askedDay(q, target, todayKey()), before = days[day];
       setBusy(true);
       try {
-        const next = await editPlanAI(context, latest.plan, q);
-        const changes = planChanges(latest.plan, next);
-        useStore.getState().updateSavedPlan(latest.id, next);
-        setMsgs((m) => [...m, { role: 'assistant', content: changes.length ? `I changed “${latest.title}”:\n${changes.map((c) => `• ${c}`).join('\n')}` : `I looked at “${latest.title}” but nothing needed changing for that.`, planEdit: { id: latest.id, before: latest.plan, changes } }]);
+        const next = await editPlanAI(context, before, q);
+        const changes = planChanges(before, next), what = `“${target.title}”${days.length > 1 ? `, day ${day + 1}` : ''}`;
+        useStore.getState().updateSavedPlan(target.id, next, { day, ai: true });
+        refreshMeals(target.id);
+        setMsgs((m) => [...m, { role: 'assistant', content: changes.length ? `I changed ${what}:\n${changes.map((c) => `• ${c}`).join('\n')}` : `I looked at ${what} but nothing needed changing for that.`, planEdit: { id: target.id, day, before, changes } }]);
       } catch (e) {
         const err = e as Error & { premium?: boolean; signIn?: boolean };
         setMsgs((m) => [...m, { role: 'assistant', content: err.message, error: true, premium: err.premium, signIn: err.signIn && !session }]);
       } finally { setBusy(false); }
+      return;
+    }
+    // "Open my current meal plan", "Bring back the seafood boil I saved": found on the phone, no AI needed.
+    const found = photo ? null : savedAsk(q, savedItems(useStore.getState()));
+    if (found) {
+      const list = found.items.map((i) => ({ title: i.title, sub: KIND_NAME[i.kind][0], to: i.to }));
+      setMsgs((m) => [...m, { role: 'assistant', content: list.length === 1 ? 'Here it is.' : list.length ? 'Here’s what you’ve saved.' : `I couldn’t find ${found.what ? `any ${found.what}` : 'that'} in what you’ve saved.`, links: list.length ? list : [{ title: 'My Plans & Saved', sub: 'Look through everything', to: '/my-plans' }] }]);
       return;
     }
     setBusy(true);
@@ -401,7 +411,7 @@ function Chat({ header }: { header: HTMLElement | null }) {
         {msgs.length === 0 && (
           <div className="space-y-5" data-testid="coach-home">
             <CoachSnapshot />
-            <CoachHelp onAsk={ask} onStart={(q) => { if (locked) { ask(q); return; } setText(q); document.querySelector<HTMLTextAreaElement>('[data-testid="coach-input"]')?.focus(); }} onPhoto={() => (locked ? ask('') : fileRef.current?.click())} />
+            <CoachHelp locked={locked} onAsk={ask} onStart={(q) => { if (locked) { ask(q); return; } setText(q); document.querySelector<HTMLTextAreaElement>('[data-testid="coach-input"]')?.focus(); }} onPhoto={() => (locked ? ask('') : fileRef.current?.click())} />
             {locked && <Link to="/premium" className="btn-primary w-full" data-testid="coach-plus">Chat with Coach on Plus</Link>}
             {accountsEnabled && session === null && (
               <div className="card p-4">
@@ -429,11 +439,12 @@ function Chat({ header }: { header: HTMLElement | null }) {
               {m.content}
               {m.premium && <Link to="/premium" className="mt-2 block font-semibold text-accent">See plans →</Link>}
               {m.signIn && <div className="mt-3"><SignInButtons /></div>}
+              {m.links && <span className="mt-2 block divide-y divide-line">{m.links.map((l) => <Link key={l.to} to={l.to} className="flex min-h-12 items-center gap-3 py-2" data-testid="chat-saved"><span className="min-w-0 flex-1"><span className="block truncate font-semibold">{l.title}</span><span className="block text-[13px] text-silver">{l.sub}</span></span><ChevronRight size={17} className="shrink-0 text-dim" /></Link>)}</span>}
               {m.planEdit && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Link to={`/coach?view=plan&open=${m.planEdit.id}`} className="chip !h-9 chip-on" data-testid="plan-edit-open">Open meal plan</Link>
+                  <Link to={`/coach?view=plan&sub=ai&open=${m.planEdit.id}`} className="chip !h-9 chip-on" data-testid="plan-edit-open">Open meal plan</Link>
                   {m.planEdit.changes.length > 0 && (m.planEdit.undone ? <span className="chip !h-9">Undone ✓</span> : (
-                    <button onClick={() => { haptic(); useStore.getState().updateSavedPlan(m.planEdit!.id, m.planEdit!.before); setMsgs((all) => all.map((x, j) => (j === i ? { ...x, planEdit: { ...x.planEdit!, undone: true } } : x))); toast('Plan restored'); }} className="chip !h-9" data-testid="plan-edit-undo">Undo</button>
+                    <button onClick={() => { haptic(); useStore.getState().updateSavedPlan(m.planEdit!.id, m.planEdit!.before, { day: m.planEdit!.day }); refreshMeals(m.planEdit!.id); setMsgs((all) => all.map((x, j) => (j === i ? { ...x, planEdit: { ...x.planEdit!, undone: true } } : x))); toast('Plan restored'); }} className="chip !h-9" data-testid="plan-edit-undo">Undo</button>
                   ))}
                 </div>
               )}
@@ -458,7 +469,7 @@ function Chat({ header }: { header: HTMLElement | null }) {
                   data-testid="reply-speak"
                 >{playing === i ? <VolumeX size={13} /> : <Volume2 size={13} />} {playing === i ? 'Stop' : 'Listen'}</button>
               )}
-              {!m.error && !m.streaming && <button onClick={() => { haptic(); saveRecommendation(m.content); }} className="flex items-center gap-1 text-[13px] text-dim" aria-label="Save this reply to My Creations" data-testid="reply-save"><Bookmark size={12} /> Save</button>}
+              {!m.error && !m.streaming && <button onClick={() => { haptic(); saveRecommendation(m.content, nav); }} className="flex items-center gap-1 text-[13px] text-dim" aria-label="Save this reply" data-testid="reply-save"><Bookmark size={12} /> Save</button>}
               <button onClick={() => setMsgs((all) => all.filter((_, j) => j !== i))} className="flex items-center gap-1 text-[13px] text-dim" aria-label="Delete this reply"><Trash2 size={12} /> Delete</button>
             </div>
             {!!m.foods?.length && <FoodCards foods={m.foods} estimate={m.fromPhoto} onOpen={(food, grams, plan) => setOpen({ food, grams, photo: m.fromPhoto, plan })} />}
@@ -547,21 +558,25 @@ function Chat({ header }: { header: HTMLElement | null }) {
 /** Suggested foods, matched to database records so every number is calculated, not generated. */
 /** Every earlier conversation with the coach, newest first. */
 function PastChats({ open, current, onClose, onPick }: { open: boolean; current: string; onClose: () => void; onPick: (c: PastChat<Msg>) => void }) {
-  const [, redraw] = useState(0);
-  const list = open ? pastChats<Msg>().filter((c) => c.id !== current) : [];
+  const [, redraw] = useState(0), [q, setQ] = useState(''), [naming, setNaming] = useState<{ id: string; title: string } | null>(null);
+  const all = open ? pastChats<Msg>().filter((c) => c.id !== current) : [], list = findChats(all, q);
   return (
-    <Sheet open={open} onClose={onClose} title="Past chats">
-      {list.length === 0 ? <p className="py-6 text-center text-sm text-silver">No earlier chats yet.</p> : (
-        <div className="space-y-1 pb-2">
-          {list.map((c) => (
-            <div key={c.id} className="flex items-center gap-2">
-              <button onClick={() => onPick(c)} className="min-w-0 flex-1 rounded-2xl px-3 py-2.5 text-left active:bg-raised/60">
+    <Sheet open={open} onClose={() => { setNaming(null); onClose(); }} title={naming ? 'Rename chat' : 'Chat history'}>
+      {naming ? <form onSubmit={(e) => { e.preventDefault(); if (!naming.title.trim()) return; renameChat(naming.id, naming.title.trim()); setNaming(null); }}><input autoFocus value={naming.title} maxLength={80} onChange={(e) => setNaming({ ...naming, title: e.target.value })} className="field" aria-label="Chat name" data-testid="chat-name" /><button className="btn-primary mt-3 w-full" disabled={!naming.title.trim()} data-testid="chat-name-save">Save</button></form>
+      : all.length === 0 ? <p className="py-6 text-center text-[15px] text-silver">No earlier chats yet.</p> : (
+        <div className="pb-2">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your chats" className="field" aria-label="Search your chats" data-testid="chat-search" />
+          {list.length === 0 && <p className="py-6 text-center text-[15px] text-silver">No chat mentions “{q.trim()}”.</p>}
+          <div className="mt-2 divide-y divide-line">{list.map((c) => (
+            <div key={c.id} className="flex items-center" data-testid="chat-row">
+              <button onClick={() => onPick(c)} className="min-w-0 flex-1 py-3 text-left">
                 <p className="truncate text-[15px] font-semibold">{c.title}</p>
-                <p className="text-xs text-silver">{new Date(c.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · {c.msgs.length} messages</p>
+                <p className="text-[13px] text-silver">{new Date(c.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · {c.msgs.length} messages</p>
               </button>
-              <button onClick={() => { removeChat(c.id); redraw((x) => x + 1); }} className="grid h-9 w-9 place-items-center rounded-full text-dim" aria-label={`Delete chat ${c.title}`}><Trash2 size={16} /></button>
+              <button onClick={() => setNaming({ id: c.id, title: c.title })} className="grid h-11 w-9 place-items-center text-silver" aria-label={`Rename chat ${c.title}`} data-testid="chat-rename"><Pencil size={16} /></button>
+              <button onClick={() => { if (!window.confirm(`Delete “${c.title}”? Plans and anything you saved from it stay.`)) return; removeChat(c.id); redraw((x) => x + 1); }} className="grid h-11 w-9 place-items-center text-silver" aria-label={`Delete chat ${c.title}`} data-testid="chat-delete"><Trash2 size={16} /></button>
             </div>
-          ))}
+          ))}</div>
         </div>
       )}
     </Sheet>

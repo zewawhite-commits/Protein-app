@@ -1,3 +1,4 @@
+import type { Shelved } from './planShelf.js';
 /** Preparation state of a food record, as described by its source. */
 export type PrepState = 'raw' | 'cooked' | 'dry' | 'na';
 
@@ -151,6 +152,8 @@ export interface LogEntry {
   planGrams?: number;
   /** Planned meal that has been cooked/prepared but not eaten yet. */
   cooked?: boolean;
+  /** The saved meal plan that put it here. */
+  fromPlan?: string;
   /** Planned meal the person didn't have. Never counted. */
   skipped?: boolean;
   photoId?: string;
@@ -258,6 +261,10 @@ export interface Reminders {
   streakOn?: boolean;
   /** Nutrition tips and notices: protein to go, low fibre, salt, a bigger day (on unless switched off). */
   tipsOn?: boolean;
+  /** Meal plan ready to review, or about to end. */
+  planNewsOn?: boolean;
+  /** Last week's review is ready (Mondays). */
+  reviewOn?: boolean;
   /** Kinds of account notices switched off (messages, likes, comments, followers). */
   socialOff?: import('./alertKinds.js').AlertKind[];
   /** No phone alerts from other people between these times. */
@@ -282,10 +289,10 @@ export interface Settings {
   daysDone?: Record<string, boolean>;
   /** Smaller diary rows so more food fits on screen. */
   diaryCompact?: boolean;
-  /** Coach replies the person chose to keep (My Creations → Recommendations). Chats stay separate. */
-  coachSaved?: { id: string; title: string; text: string; createdAt: number }[];
-  /** My Creations: a new name or "archived" for a plan, recipe or workout — the item itself isn't copied anywhere. */
-  coachCreations?: Record<string, { name?: string; archived?: boolean }>;
+  /** Coach replies the person chose to keep (My Plans & Saved → Advice). Chats stay separate. */
+  coachSaved?: { id: string; title: string; text: string; createdAt: number; updatedAt?: number; /** A weekly or nutrition review rather than advice. */ kind?: 'review' }[];
+  /** My Plans & Saved: a new name or "archived" for a plan, recipe or workout — the item itself isn't copied anywhere. */
+  coachCreations?: Record<string, { name?: string; archived?: boolean; /** When it changed, so two phones agree. */ at?: number }>;
   /** Accent colour (green by default); works with light and dark. */
   accent?: 'green' | 'pink';
   /** The + menu: the order of its shortcuts and the ones switched off (ids from LogMenu). */
@@ -301,7 +308,7 @@ export interface Settings {
   adminMode: boolean;
   reminders?: Reminders;
   /** Wellness routines with a reminder: the time, and the day of the week for a weekly one (0 = Sunday). */
-  routineTimes?: Record<string, { time: string; day?: number; title: string }>;
+  routineTimes?: Record<string, { time: string; day?: number; /** Only these days (0 = Sunday). */ days?: number[]; title: string; /** Where it opens, when it isn't a library guide. */ link?: string }>;
   /** Add calories burned by logged exercise to the day's calorie budget. */
   addBurned?: boolean;
   /** How much of the exercise calories to add (percent, default 100). */
@@ -367,12 +374,13 @@ export interface SavedMeal {
 }
 
 /** An AI eating plan the user saved. Item weights are suggestions, never logged automatically. */
-export interface SavedPlan {
-  id: string;
-  title: string;
-  createdAt: number;
-  updatedAt?: number;
+export interface SavedPlan extends Shelved {
+  /** The day, or the first day of a longer plan. */
   plan: import('./plan.js').DayPlan;
+  /** Every day of a plan for several days. */
+  days?: import('./plan.js').DayPlan[];
+  /** How it was before it was changed, newest first. */
+  versions?: import('./planShelf.js').MealVersion[];
 }
 
 /** A body-weight log entry (kg), one per day. */

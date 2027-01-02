@@ -31,12 +31,12 @@ export function planItems(days: string[], rec: { entries: LogEntry[]; plans: Sch
 }
 
 /** Wellness routines with a reminder that aren't done yet. A weekly one comes on its day, unless it was done in the week before. */
-export function routineItems(days: string[], times: Record<string, { time: string; day?: number; title: string }> | undefined, done: { id: string }[] | undefined): PlanItem[] {
+export function routineItems(days: string[], times: Record<string, { time: string; day?: number; days?: number[]; title: string; link?: string }> | undefined, done: { id: string }[] | undefined): PlanItem[] {
   const ticked = new Set((done ?? []).map((x) => x.id)), out: PlanItem[] = [];
   for (const date of days) for (const [id, r] of Object.entries(times ?? {})) {
-    if (!TIME.test(r?.time ?? '') || (r.day != null && fromKey(date).getDay() !== r.day)) continue;
+    if (!TIME.test(r?.time ?? '') || (r.day != null && fromKey(date).getDay() !== r.day) || (r.days?.length && !r.days.includes(fromKey(date).getDay()))) continue;
     if ((r.day != null ? Array.from({ length: 7 }, (_, i) => addDays(date, -i)) : [date]).some((d) => ticked.has(`${id}:${d}`))) continue;
-    out.push({ id: `routine:${date}:${id}`, date, time: r.time, title: r.title, detail: 'Your routine is ready when you are.', routine: true, link: `/library/${id}` });
+    out.push({ id: `routine:${date}:${id}`, date, time: r.time, title: r.title, detail: 'Your routine is ready when you are.', routine: true, link: r.link ?? `/library/${id}` });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.time!.localeCompare(b.time!));
 }

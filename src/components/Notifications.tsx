@@ -1,7 +1,8 @@
+import { activeOf } from '@/lib/planShelf';
 import { NATIVE } from '@/lib/web';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, Bell, BellRing, Droplet, Dumbbell, Flame, Heart, Lightbulb, Moon, MessageCircle, MessagesSquare, Scale, UserPlus } from 'lucide-react';
+import { CalendarClock, Bell, BellRing, Droplet, Dumbbell, Flame, Heart, Lightbulb, Moon, MessageCircle, MessagesSquare, Scale, UserPlus, ClipboardList, CalendarDays } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { alertsOff, alertsOn, alertState, type AlertState } from '@/lib/phoneAlerts';
 import { useSession } from '@/lib/account';
@@ -85,8 +86,15 @@ export function useNudges(): Nudge[] {
   const scheduled = useStore((s) => s.scheduledWorkouts), moves = useStore((s) => s.exercises), logs = useStore((s) => s.workoutLogs);
   const routineTimes = useStore((s) => s.settings.routineTimes), routineDays = useStore((s) => s.routineDays), lists = useStore((s) => s.groceryLists);
   const plans = useMemo(() => [...planItems([date], { entries: all, plans: scheduled, exercises: moves, workoutLogs: logs }, mealLabel, (m) => reminders?.[m as 'lunch']), ...routineItems([date], routineTimes, routineDays)], [date, all, scheduled, moves, logs, reminders, routineTimes, routineDays]);
+  const savedPlans = useStore((s) => s.savedPlans), workoutPlans = useStore((s) => s.workoutPlans), marks = useStore((s) => s.settings.coachCreations);
+  const planNews = useMemo(() => {
+    const live = [...savedPlans.map((p) => ({ p, link: `/coach?view=plan&sub=ai&open=${p.id}`, on: activeOf(savedPlans)?.id === p.id })), ...workoutPlans.map((p) => ({ p, link: `/coach?view=workouts&open=${p.id}`, on: activeOf(workoutPlans)?.id === p.id }))].filter((x) => !marks?.[x.p.id]?.archived);
+    const row = (x: (typeof live)[number]) => ({ id: x.p.id, title: x.p.title, link: x.link });
+    return { drafts: live.filter((x) => x.p.status === 'draft').map(row), ending: live.filter((x) => x.on && (x.p.endDate === date || x.p.endDate === addDays(date, 1))).map((x) => ({ ...row(x), last: x.p.endDate === date ? ('today' as const) : ('tomorrow' as const) })) };
+  }, [savedPlans, workoutPlans, marks, date]);
+  const loggedWeek = useMemo(() => new Set(all.filter((e) => !e.planned && !e.skipped && e.date > addDays(date, -7) && e.date <= date).map((e) => e.date)).size, [all, date]);
   return useMemo(() => {
-    const list = computeNudges({ date, now, entries, totals, proteinGoal: goal, targets, streak, week, times: reminders, workedOut, weighed, gentle, plans, water: { ml: waterMl, goal: waterGoal(weightKg, waterGoalMl), tracks: tracksWater } });
+    const list = computeNudges({ date, now, ...planNews, loggedWeek, entries, totals, proteinGoal: goal, targets, streak, week, times: reminders, workedOut, weighed, gentle, plans, water: { ml: waterMl, goal: waterGoal(weightKg, waterGoalMl), tracks: tracksWater } });
     // Free Plus time ending: say so a day ahead. Nothing is ever charged when it ends.
     const left = perks?.until ? perks.until - now.getTime() : 0;
     if (!paid && left > 0 && left < 36 * 3600e3) {
@@ -94,7 +102,7 @@ export function useNudges(): Nudge[] {
     }
     for (const l of lists) if (l.made === date && l.status === 'active') list.push({ id: `${date}:list:${l.id}`, kind: 'tip', title: `“${l.name}” is ready again`, body: `${l.items.length} item${l.items.length === 1 ? '' : 's'}, nothing ticked yet.`, link: `/grocery?list=${encodeURIComponent(l.id)}` });
     return [...social, ...list];
-  }, [date, now, entries, totals, goal, targets, streak, week, reminders, workedOut, weighed, gentle, perks, paid, social, waterMl, waterGoalMl, weightKg, tracksWater, plans, lists]);
+  }, [date, now, entries, totals, goal, targets, streak, week, reminders, workedOut, weighed, gentle, perks, paid, social, waterMl, waterGoalMl, weightKg, tracksWater, plans, lists, planNews, loggedWeek]);
 }
 
 export const GONE_KEY = 'nutivili-dismissed';
@@ -217,7 +225,7 @@ export function ReminderSettings() {
       ))}
       <h3 className="mb-1 mt-6 text-[13px] font-semibold uppercase tracking-wider text-silver">In the bell</h3>
       <p className="text-sm text-silver">Turn off any kind you don’t want.</p>
-      {([['waterOn', 'Water check', 'Only if you track water: a nudge when you’re under your goal.', Droplet], ['streakOn', 'Streak reminders', '“Keep your streak going” and streak celebrations.', Flame], ['tipsOn', 'Nutrition tips', 'Protein to go, low fibre, salt and bigger-day notices.', Lightbulb]] as const).map(([key, title, sub, Icon]) => (
+      {([['waterOn', 'Water check', 'Only if you track water: a nudge when you’re under your goal.', Droplet], ['streakOn', 'Streak reminders', '“Keep your streak going” and streak celebrations.', Flame], ['tipsOn', 'Nutrition tips', 'Protein to go, low fibre, salt and bigger-day notices.', Lightbulb], ['planNewsOn', 'Your plans', 'A plan waiting to be looked over, or about to end.', ClipboardList], ['reviewOn', 'Weekly review', 'Mondays, if you logged three days or more.', CalendarDays]] as const).map(([key, title, sub, Icon]) => (
         <div key={key} className="mt-4 flex items-center gap-3" data-testid={`bell-${key}`}>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 text-[15px] font-semibold"><Icon size={16} className="text-accent" /> {title}</p>

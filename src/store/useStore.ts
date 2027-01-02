@@ -3,6 +3,7 @@
  * talks to, so it can later be backed by a server (e.g. Supabase) without
  * touching the screens.
  */
+import { fileWorkout, inUse, keepVersion, withStatus, type PlanStatus, type SavedWorkout, type WellnessPlan } from '@/lib/planShelf';
 import { setOwnMeasures } from '@/lib/units';
 import { fromTrash, toTrash } from '@/lib/trash';
 import type { WorkoutPlan } from '@/lib/workout';
@@ -72,7 +73,7 @@ interface State {
   removeProgressPhoto: (id: string) => void;
   savedPlans: SavedPlan[];
   /** The latest AI workout guide the person kept. */
-  workoutPlan: { plan: WorkoutPlan; createdAt: number } | null;
+  workoutPlan: { plan: WorkoutPlan; createdAt: number; id?: string } | null;
   setWorkoutPlan: (plan: WorkoutPlan | null) => void;
   savedRecipes: { id: string; recipe: Recipe; createdAt: number }[];
   /** Library recipes the person saved (synced to every device). */
@@ -99,12 +100,35 @@ interface State {
   coachChats: { id: string; title: string; at: number; updatedAt: number; msgs: { role: string; content: string; thumb?: string }[] }[];
   saveRecipe: (recipe: Recipe) => string;
   removeRecipe: (id: string) => void;
+  /** Another copy of a saved meal, under a new name. */
+  copySavedMeal: (id: string, name: string) => void;
+  /** Take a kept reply or review out for good (on every phone). */
+  removeCoachSaved: (id: string) => void;
   saveMeal: (name: string, entries: LogEntry[], plate?: SavedMeal['plate']) => SavedMeal;
   updateSavedMeal: (id: string, patch: Pick<SavedMeal, 'name' | 'items'>) => void;
   removeSavedMeal: (id: string) => void;
   savePlan: (p: Omit<SavedPlan, 'id' | 'createdAt'>) => SavedPlan;
   removeSavedPlan: (id: string) => void;
-  updateSavedPlan: (id: string, plan: import('@/lib/plan').DayPlan) => void;
+  /** Change a saved plan (or one `day` of it). How it was before is kept under Earlier versions. */
+  updateSavedPlan: (id: string, plan: import('@/lib/plan').DayPlan, o?: { day?: number; ai?: boolean }) => void;
+  /** Rename, set dates, or put an earlier version back. */
+  patchSavedPlan: (id: string, patch: Partial<Pick<SavedPlan, 'title' | 'plan' | 'days' | 'startDate' | 'endDate' | 'versions'>>) => void;
+  setPlanStatus: (id: string, status: PlanStatus, dates?: { startDate?: string; endDate?: string; inPlanner?: boolean }) => void;
+  /** Every workout programme kept. `workoutPlan` is the one in use. */
+  workoutPlans: SavedWorkout[];
+  saveWorkoutPlan: (plan: WorkoutPlan, o?: { title?: string; status?: PlanStatus }) => SavedWorkout;
+  updateWorkoutPlan: (id: string, plan: WorkoutPlan, o?: { ai?: boolean }) => void;
+  patchWorkoutPlan: (id: string, patch: Partial<Pick<SavedWorkout, 'title' | 'startDate' | 'endDate'>>) => void;
+  setWorkoutStatus: (id: string, status: PlanStatus, dates?: { startDate?: string; endDate?: string; inPlanner?: boolean }) => void;
+  removeWorkoutPlan: (id: string) => void;
+  /** Swap the plan's uneaten meals in the planner for these. Returns how many meals it holds now. */
+  placePlanMeals: (planId: string, rows: { date: string; meal: Meal; food: Food; grams: number }[]) => number;
+  placePlanWorkouts: (p: SavedWorkout, rows: { date: string; day: number }[]) => number;
+  /** Habit, drinking and mobility routines made with Coach. */
+  wellnessPlans: WellnessPlan[];
+  saveWellness: (p: Omit<WellnessPlan, 'id' | 'createdAt'> & { id?: string }) => WellnessPlan;
+  setWellnessStatus: (id: string, status: PlanStatus) => void;
+  removeWellness: (id: string) => void;
   /** Signed Premium pass from the server (Paystack subscription). */
   premium: { token: string; exp: number; email: string; plan: string; tier?: 'plus' | 'pro'; scanLimit?: number } | null;
   /** When user data last changed (epoch ms); used to decide which copy wins in cloud sync. */
@@ -170,7 +194,7 @@ interface State {
 
   saveProfile: (p: Profile) => void;
   updateSettings: (s: Partial<Settings>) => void;
-  addEntry: (e: { date: string; meal: Meal; food: Food; grams: number; photoId?: string; note?: string; planned?: boolean; time?: string; plate?: LogEntry['plate']; measure?: LogEntry['measure'] }) => LogEntry;
+  addEntry: (e: { date: string; meal: Meal; food: Food; grams: number; photoId?: string; note?: string; planned?: boolean; time?: string; plate?: LogEntry['plate']; measure?: LogEntry['measure']; fromPlan?: string }) => LogEntry;
   updateEntry: (id: string, patch: Partial<Pick<LogEntry, 'grams' | 'meal' | 'photoId' | 'note' | 'date' | 'planned' | 'time' | 'pos' | 'plate' | 'skipped' | 'planGrams' | 'cooked' | 'measure'>>) => void;
   removeEntry: (id: string, opts?: { keepPhoto?: boolean }) => void;
   toggleFavorite: (foodId: string) => void;
@@ -182,6 +206,9 @@ interface State {
 }
 
 const defaultSettings: Settings = { theme: 'system', bodyUnit: 'kg', adminMode: false };
+
+/** The programme list, and the one in use next to it. */
+const shelf = (workoutPlans: SavedWorkout[]) => ({ workoutPlans, workoutPlan: inUse(workoutPlans) });
 
 /** What a finished workout adds to the day's activity: one line per exercise (calories are an estimate). */
 function activityOfLog(log: WorkoutLog, kg: number): ExerciseEntry[] {
@@ -246,11 +273,11 @@ export const useStore = create<State>()(
         if (!w) return null;
         const minutes = Math.max(1, Math.round(elapsed(w) / 60));
         const done = w.exercises.filter((e) => !e.skipped && (e.sets.some((x) => x.done) || e.minutes || e.km));
-        const log: WorkoutLog = { id: crypto.randomUUID(), date: todayKey(), name: w.name, startedAt: w.startedAt, minutes, exercises: done, note: w.note, ...(w.feel ? { feel: w.feel } : {}), createdAt: Date.now() };
+        const log: WorkoutLog = { id: crypto.randomUUID(), date: todayKey(), name: w.name, startedAt: w.startedAt, minutes, exercises: done, note: w.note, ...(w.feel ? { feel: w.feel } : {}), ...(w.planId ? { planId: w.planId, planDay: w.planDay } : {}), createdAt: Date.now() };
         const entries = activityOfLog(log, get().profile?.bodyWeightKg ?? 0);
         // A workout planned for today counts as done (matched by library workout, routine or name).
         const plan = get().scheduledWorkouts.find((x) => x.date === log.date && isWorkout(x) && isOpen(x)
-          && ((w.workoutId && x.workoutId === w.workoutId) || (w.routineId && x.routineId === w.routineId) || x.name === w.name));
+          && ((w.workoutId && x.workoutId === w.workoutId) || (w.routineId && x.routineId === w.routineId) || (w.planId && x.planId === w.planId && x.planDay === w.planDay) || x.name === w.name));
         set((s) => ({
           workoutLogs: [...s.workoutLogs, log], exercises: [...s.exercises, ...entries], activeWorkout: null,
           ...(plan ? { scheduledWorkouts: s.scheduledWorkouts.map((x) => (x.id === plan.id ? { ...x, doneLogId: log.id, status: 'done' as const, updatedAt: Date.now() } : x)) } : {}),
@@ -320,6 +347,8 @@ export const useStore = create<State>()(
         return { progressPhotos: s.progressPhotos.filter((x) => x.id !== id) };
       }),
 
+      copySavedMeal: (id, name) => set((s) => { const m = s.savedMeals.find((x) => x.id === id); return m ? { savedMeals: [{ ...m, id: crypto.randomUUID(), name, createdAt: Date.now(), updatedAt: undefined }, ...s.savedMeals] } : {}; }),
+      removeCoachSaved: (id) => set((s) => ({ settings: { ...s.settings, coachSaved: (s.settings.coachSaved ?? []).filter((x) => x.id !== id) }, deleted: { ...s.deleted, [id]: Date.now() } })),
       saveMeal: (name, list, plate) => {
         const meal: SavedMeal = { id: crypto.randomUUID(), name: name.trim() || 'My meal', createdAt: Date.now(), items: list.map((e) => ({ foodId: e.foodId, food: e.food, grams: e.grams, ...(e.plate?.unit && { unit: e.plate.unit }) })), ...(plate && { plate }) };
         set((s) => ({ savedMeals: [meal, ...s.savedMeals].slice(0, 1000) }));
@@ -332,10 +361,68 @@ export const useStore = create<State>()(
         set((s) => ({ savedPlans: [plan, ...s.savedPlans].slice(0, 1000) }));
         return plan;
       },
-      updateSavedPlan: (id, plan) => set((s) => ({ savedPlans: s.savedPlans.map((p) => (p.id === id ? { ...p, plan, title: plan.title || p.title, updatedAt: Date.now() } : p)) })),
+      updateSavedPlan: (id, plan, o = {}) => set((s) => ({ savedPlans: s.savedPlans.map((p) => {
+        if (p.id !== id) return p;
+        const now = Date.now(), days = p.days && p.days.map((d, i) => (i === (o.day ?? 0) ? plan : d));
+        // The name follows the plan until the person gives it their own.
+        const title = !days && p.title === p.plan.title ? plan.title || p.title : p.title;
+        return { ...p, plan: days ? days[0] : plan, ...(days && { days }), title, updatedAt: now, versions: keepVersion(p.versions, { at: now, title: p.title, plan: p.plan, ...(p.days && { days: p.days }) }, o.ai) };
+      }) })),
+      patchSavedPlan: (id, patch) => set((s) => ({ savedPlans: s.savedPlans.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p)) })),
+      setPlanStatus: (id, status, dates) => set((s) => ({ savedPlans: withStatus(s.savedPlans, id, status, dates) })),
       removeSavedPlan: (id) => set((s) => ({ savedPlans: s.savedPlans.filter((m) => m.id !== id), deleted: { ...s.deleted, [id]: Date.now() } })),
       workoutPlan: null,
-      setWorkoutPlan: (plan) => set({ workoutPlan: plan ? { plan, createdAt: Date.now() } : null }),
+      setWorkoutPlan: (plan) => {
+        if (plan) { get().saveWorkoutPlan(plan, { status: 'active' }); return; }
+        const id = get().workoutPlan?.id; if (id) get().setWorkoutStatus(id, 'saved'); else set({ workoutPlan: null });
+      },
+      placePlanMeals: (planId, rows) => {
+        const today = todayKey(), kept = get().entries.filter((e) => !(e.fromPlan === planId && e.planned && !e.cooked && !e.skipped && e.date >= today));
+        const had = new Set(kept.filter((e) => e.fromPlan === planId).map((e) => `${e.date}:${e.meal}`)), now = Date.now();
+        const added: LogEntry[] = rows.filter((r) => !had.has(`${r.date}:${r.meal}`)).map((r) => ({
+          id: crypto.randomUUID(), date: r.date, loggedAt: now, meal: r.meal, fromPlan: planId, foodId: r.food.id, grams: safeGrams(r.grams), planned: true,
+          food: { name: r.food.name, state: r.food.state, per100: { ...r.food.per100 }, source: r.food.source, fdcId: r.food.fdcId, ref: r.food.ref, sourceNote: r.food.sourceNote },
+        }));
+        const stay = new Set(kept.map((e) => e.id));
+        set((s) => ({ entries: [...kept, ...added], deleted: { ...s.deleted, ...Object.fromEntries(s.entries.filter((e) => !stay.has(e.id)).map((e) => [e.id, now])) } }));
+        return new Set(added.map((e) => `${e.date}:${e.meal}`)).size;
+      },
+      placePlanWorkouts: (p, rows) => {
+        const today = todayKey(), now = Date.now(), gone = get().scheduledWorkouts.filter((w) => w.planId === p.id && isOpen(w) && w.date >= today);
+        const out = new Set(gone.map((w) => w.id)), kept = get().scheduledWorkouts.filter((w) => !out.has(w.id));
+        const had = new Set(kept.filter((w) => w.planId === p.id).map((w) => `${w.date}:${w.planDay}`));
+        const added = rows.filter((r) => !had.has(`${r.date}:${r.day}`)).map(({ date, day }) => {
+          const d = p.plan.days[day];
+          return { id: crypto.randomUUID(), date, name: d.name, minutes: d.minutes, activity: 'weights' as const, planId: p.id, planDay: day, createdAt: now, updatedAt: now,
+            exercises: d.exercises.map((e) => ({ name: e.name, sets: e.sets || 3, ...(parseInt(String(e.reps), 10) ? { reps: parseInt(String(e.reps), 10) } : {}), ...(e.restSeconds ? { rest: e.restSeconds } : {}) })) };
+        });
+        set((s) => ({ scheduledWorkouts: [...kept, ...added], deleted: { ...s.deleted, ...Object.fromEntries([...out].map((id) => [id, now])) } }));
+        return added.length;
+      },
+      wellnessPlans: [],
+      saveWellness: (p) => {
+        const now = Date.now(), old = get().wellnessPlans.find((x) => x.id === p.id);
+        const next: WellnessPlan = { ...old, ...p, id: old?.id ?? crypto.randomUUID(), createdAt: old?.createdAt ?? now, updatedAt: now };
+        set((s) => ({ wellnessPlans: old ? s.wellnessPlans.map((x) => (x.id === old.id ? next : x)) : [next, ...s.wellnessPlans].slice(0, 300) }));
+        return next;
+      },
+      setWellnessStatus: (id, status) => set((s) => ({ wellnessPlans: withStatus(s.wellnessPlans, id, status, {}, Date.now(), false) })),
+      removeWellness: (id) => set((s) => ({ wellnessPlans: s.wellnessPlans.filter((x) => x.id !== id), deleted: { ...s.deleted, [id]: Date.now() } })),
+      workoutPlans: [],
+      saveWorkoutPlan: (plan, o = {}) => {
+        const now = Date.now(), made: SavedWorkout = { id: crypto.randomUUID(), title: o.title || plan.title || 'Workout plan', createdAt: now, updatedAt: now, plan, status: 'saved', statusAt: now };
+        set((s) => shelf(withStatus([made, ...s.workoutPlans].slice(0, 300), made.id, o.status ?? 'saved', {}, now)));
+        return made;
+      },
+      updateWorkoutPlan: (id, plan, o = {}) => set((s) => shelf(s.workoutPlans.map((p) => {
+        if (p.id !== id) return p;
+        const now = Date.now();
+        return { ...p, plan, title: p.title === p.plan.title ? plan.title || p.title : p.title, updatedAt: now, versions: keepVersion(p.versions, { at: now, title: p.title, plan: p.plan }, o.ai) };
+      }))),
+      patchWorkoutPlan: (id, patch) => set((s) => shelf(s.workoutPlans.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p)))),
+      setWorkoutStatus: (id, status, dates) => set((s) => shelf(withStatus(s.workoutPlans, id, status, dates))),
+      // Workouts already done are a separate history and stay.
+      removeWorkoutPlan: (id) => set((s) => ({ ...shelf(s.workoutPlans.filter((p) => p.id !== id)), deleted: { ...s.deleted, [id]: Date.now() } })),
       savedRecipes: [],
       savedCooks: [],
       toggleSavedCook: (c) => set((s) => (s.savedCooks.some((x) => x.id === c.id)
@@ -467,13 +554,14 @@ export const useStore = create<State>()(
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch, updatedAt: Date.now() } })),
 
       // A day still to come can't have been eaten yet: food put there is a plan unless the caller says otherwise.
-      addEntry: ({ date, meal, food, grams, photoId, note, planned = date > todayKey(), time, plate, measure }) => {
+      addEntry: ({ date, meal, food, grams, photoId, note, planned = date > todayKey(), time, plate, measure, fromPlan }) => {
         const entry: LogEntry = {
           id: crypto.randomUUID(),
           date,
           loggedAt: Date.now(),
           meal,
           ...(time ? { time } : {}),
+          ...(fromPlan ? { fromPlan } : {}),
           foodId: food.id,
           food: {
             name: food.name,
@@ -562,7 +650,8 @@ export const useStore = create<State>()(
           remoteFoods: d.remoteFoods ?? {},
           savedMeals: d.savedMeals ?? [],
           savedPlans: d.savedPlans ?? [],
-          workoutPlan: d.workoutPlan ?? null,
+          ...shelf(fileWorkout((d as { workoutPlans?: SavedWorkout[] }).workoutPlans, d.workoutPlan, (d as { deleted?: Record<string, number> }).deleted, d.settings?.coachCreations?.['workout-plan']?.name)),
+          wellnessPlans: (d as { wellnessPlans?: WellnessPlan[] }).wellnessPlans ?? [],
           savedRecipes: d.savedRecipes ?? [],
           savedCooks: (d as { savedCooks?: CookSave[] }).savedCooks ?? [],
           recipeCollections: (d as { recipeCollections?: RecipeCollection[] }).recipeCollections ?? [],
@@ -594,7 +683,7 @@ export const useStore = create<State>()(
       },
 
       resetAll: () =>
-        set({ profile: null, settings: defaultSettings, entries: [], customFoods: [], goalHistory: {}, recentFoodIds: [], favoriteFoodIds: [], remoteFoods: {}, savedMeals: [], savedPlans: [], workoutPlan: null, savedRecipes: [], savedCooks: [], recipeCollections: [], foodGroups: [], scheduledWorkouts: [], groceryLists: [], pantry: [], coachChats: [], weights: [], exercises: [], measurements: [], routines: [], savedExerciseIds: [], customExercises: [], workoutLogs: [], activeWorkout: null, progressPhotos: [], premium: null, perks: null, serverTier: null, picks: {}, water: {}, waterLog: {}, steps: {}, fasts: [], sleep: {}, dayNotes: {}, savedPosts: [], savedGuides: [], recentGuides: [], routineDays: [], favWorkouts: [], deleted: {} }),
+        set({ profile: null, settings: defaultSettings, entries: [], customFoods: [], goalHistory: {}, recentFoodIds: [], favoriteFoodIds: [], remoteFoods: {}, savedMeals: [], savedPlans: [], workoutPlan: null, workoutPlans: [], wellnessPlans: [], savedRecipes: [], savedCooks: [], recipeCollections: [], foodGroups: [], scheduledWorkouts: [], groceryLists: [], pantry: [], coachChats: [], weights: [], exercises: [], measurements: [], routines: [], savedExerciseIds: [], customExercises: [], workoutLogs: [], activeWorkout: null, progressPhotos: [], premium: null, perks: null, serverTier: null, picks: {}, water: {}, waterLog: {}, steps: {}, fasts: [], sleep: {}, dayNotes: {}, savedPosts: [], savedGuides: [], recentGuides: [], routineDays: [], favWorkouts: [], deleted: {} }),
     }),
     {
       name: 'protein-app',
@@ -610,7 +699,8 @@ export const useStore = create<State>()(
       merge: (persisted, current) => {
         const p = { ...((persisted ?? {}) as Partial<State>) } as Record<string, unknown>, base = current as unknown as Record<string, unknown>;
         for (const [k, v] of Object.entries(base)) if (Array.isArray(v) ? !Array.isArray(p[k]) : p[k] == null && v != null) delete p[k];
-        return { ...current, ...p, settings: { ...current.settings, ...(p.settings as Settings | undefined) } } as State;
+        const old = p as Partial<State>, plans = shelf(fileWorkout(old.workoutPlans, old.workoutPlan, old.deleted, old.settings?.coachCreations?.['workout-plan']?.name));
+        return { ...current, ...p, ...plans, settings: { ...current.settings, ...(p.settings as Settings | undefined) } } as State;
       },
     },
   ),
@@ -625,7 +715,7 @@ useStore.subscribe((s, prev) => {
   const changed =
     s.entries !== prev.entries || s.profile !== prev.profile || s.customFoods !== prev.customFoods ||
     s.goalHistory !== prev.goalHistory || s.favoriteFoodIds !== prev.favoriteFoodIds ||
-    s.savedMeals !== prev.savedMeals || s.savedPlans !== prev.savedPlans || s.workoutPlan !== prev.workoutPlan || s.savedRecipes !== prev.savedRecipes || s.savedCooks !== prev.savedCooks || s.recipeCollections !== prev.recipeCollections || s.foodGroups !== prev.foodGroups || s.scheduledWorkouts !== prev.scheduledWorkouts || s.groceryLists !== prev.groceryLists || s.pantry !== prev.pantry || s.coachChats !== prev.coachChats || s.measurements !== prev.measurements || s.routines !== prev.routines || s.savedExerciseIds !== prev.savedExerciseIds || s.customExercises !== prev.customExercises || s.workoutLogs !== prev.workoutLogs || s.weights !== prev.weights || s.exercises !== prev.exercises || s.water !== prev.water || s.waterLog !== prev.waterLog || s.steps !== prev.steps || s.fasts !== prev.fasts || s.sleep !== prev.sleep || s.dayNotes !== prev.dayNotes || s.savedPosts !== prev.savedPosts || s.savedGuides !== prev.savedGuides || s.recentGuides !== prev.recentGuides || s.routineDays !== prev.routineDays || s.favWorkouts !== prev.favWorkouts || s.deleted !== prev.deleted;
+    s.savedMeals !== prev.savedMeals || s.savedPlans !== prev.savedPlans || s.workoutPlan !== prev.workoutPlan || s.workoutPlans !== prev.workoutPlans || s.wellnessPlans !== prev.wellnessPlans || s.savedRecipes !== prev.savedRecipes || s.savedCooks !== prev.savedCooks || s.recipeCollections !== prev.recipeCollections || s.foodGroups !== prev.foodGroups || s.scheduledWorkouts !== prev.scheduledWorkouts || s.groceryLists !== prev.groceryLists || s.pantry !== prev.pantry || s.coachChats !== prev.coachChats || s.measurements !== prev.measurements || s.routines !== prev.routines || s.savedExerciseIds !== prev.savedExerciseIds || s.customExercises !== prev.customExercises || s.workoutLogs !== prev.workoutLogs || s.weights !== prev.weights || s.exercises !== prev.exercises || s.water !== prev.water || s.waterLog !== prev.waterLog || s.steps !== prev.steps || s.fasts !== prev.fasts || s.sleep !== prev.sleep || s.dayNotes !== prev.dayNotes || s.savedPosts !== prev.savedPosts || s.savedGuides !== prev.savedGuides || s.recentGuides !== prev.recentGuides || s.routineDays !== prev.routineDays || s.favWorkouts !== prev.favWorkouts || s.deleted !== prev.deleted;
   if (changed && s.lastModified === prev.lastModified) useStore.setState({ lastModified: Date.now() });
 });
 
@@ -643,14 +733,14 @@ setRecipeLookup((id) => useStore.getState().customFoods.find((f) => f.id === id)
 
 export function exportData() {
   // Premium passes and personal API keys are never written to backup files.
-  const { profile, settings, entries, customFoods, goalHistory, recentFoodIds, favoriteFoodIds, remoteFoods, savedMeals, savedPlans, workoutPlan, savedRecipes, savedCooks, recipeCollections, foodGroups, scheduledWorkouts, groceryLists, pantry, coachChats, weights, exercises, measurements, routines, savedExerciseIds, customExercises, workoutLogs, water, waterLog, steps, fasts, sleep, dayNotes, savedPosts, savedGuides, recentGuides, routineDays, favWorkouts, deleted } = useStore.getState();
+  const { profile, settings, entries, customFoods, goalHistory, recentFoodIds, favoriteFoodIds, remoteFoods, savedMeals, savedPlans, workoutPlan, workoutPlans, wellnessPlans, savedRecipes, savedCooks, recipeCollections, foodGroups, scheduledWorkouts, groceryLists, pantry, coachChats, weights, exercises, measurements, routines, savedExerciseIds, customExercises, workoutLogs, water, waterLog, steps, fasts, sleep, dayNotes, savedPosts, savedGuides, recentGuides, routineDays, favWorkouts, deleted } = useStore.getState();
   const safeSettings = settings;
-  return { app: 'protein-app', exportedAt: new Date().toISOString(), profile, settings: safeSettings, entries, customFoods, goalHistory, recentFoodIds, favoriteFoodIds, remoteFoods, savedMeals, savedPlans, workoutPlan, savedRecipes, savedCooks, recipeCollections, foodGroups, scheduledWorkouts, groceryLists, pantry, coachChats, weights, exercises, measurements, routines, savedExerciseIds, customExercises, workoutLogs, water, waterLog, steps, fasts, sleep, dayNotes, savedPosts, savedGuides, recentGuides, routineDays, favWorkouts, deleted };
+  return { app: 'protein-app', exportedAt: new Date().toISOString(), profile, settings: safeSettings, entries, customFoods, goalHistory, recentFoodIds, favoriteFoodIds, remoteFoods, savedMeals, savedPlans, workoutPlan, workoutPlans, wellnessPlans, savedRecipes, savedCooks, recipeCollections, foodGroups, scheduledWorkouts, groceryLists, pantry, coachChats, weights, exercises, measurements, routines, savedExerciseIds, customExercises, workoutLogs, water, waterLog, steps, fasts, sleep, dayNotes, savedPosts, savedGuides, recentGuides, routineDays, favWorkouts, deleted };
 }
 
 // Look-only mode (sign-up code not entered yet): saving is blocked and the code sheet opens.
 {
-  const WRITES = ['addEntry', 'updateEntry', 'removeEntry', 'restoreEntry', 'addExercise', 'updateExercise', 'logWeight', 'addMeasurement', 'saveMeal', 'updateSavedMeal', 'savePlan', 'saveRecipe', 'upsertCustomFood', 'addWater', 'saveRoutine', 'saveCustomExercise', 'addProgressPhoto', 'toggleFavorite', 'setActiveWorkout', 'logSleep', 'addNap', 'toggleFavWorkout', 'removeDrink', 'setSteps', 'startFast', 'endFast', 'toggleSavedCook', 'saveRecipeCollection'] as const;
+  const WRITES = ['addEntry', 'updateEntry', 'removeEntry', 'restoreEntry', 'addExercise', 'updateExercise', 'logWeight', 'addMeasurement', 'saveMeal', 'updateSavedMeal', 'savePlan', 'updateSavedPlan', 'setPlanStatus', 'saveWorkoutPlan', 'updateWorkoutPlan', 'setWorkoutStatus', 'saveWellness', 'setWellnessStatus', 'removeWellness', 'copySavedMeal', 'removeCoachSaved', 'placePlanMeals', 'placePlanWorkouts', 'saveRecipe', 'upsertCustomFood', 'addWater', 'saveRoutine', 'saveCustomExercise', 'addProgressPhoto', 'toggleFavorite', 'setActiveWorkout', 'logSleep', 'addNap', 'toggleFavWorkout', 'removeDrink', 'setSteps', 'startFast', 'endFast', 'toggleSavedCook', 'saveRecipeCollection'] as const;
   const s = useStore.getState() as unknown as Record<string, unknown>;
   const patch: Record<string, unknown> = {};
   for (const k of WRITES) {

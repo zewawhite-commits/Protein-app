@@ -326,9 +326,23 @@ async function doSync(userId: string, attempt = 0): Promise<void> {
   if (!written?.length) {
     // Another device saved in between: merge again with its copy.
     if (attempt < 3) return doSync(userId, attempt + 1);
-    return;
+    throw new Error('busy');
   }
   lastPushed = fingerprint(after);
+}
+
+/**
+ * Send what was just saved to the account and say where it really is. "account" only when the
+ * server has confirmed a copy that includes it; otherwise it's safe on this phone and goes up later.
+ */
+export async function confirmSaved(): Promise<'account' | 'phone' | 'guest'> {
+  const userId = signedIn?.user.id;
+  if (!accountsEnabled || !userId) return 'guest';
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'phone';
+  const there = () => lastPushed === fingerprint(exportData() as SyncSnapshot);
+  // A sync already under way may have started before this save, so look again after it.
+  for (let i = 0; i < 3 && !there(); i++) { try { await syncNow(userId); } catch { return 'phone'; } }
+  return there() ? 'account' : 'phone';
 }
 
 /** @deprecated name kept for callers: same as syncNow. */

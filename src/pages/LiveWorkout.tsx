@@ -1,3 +1,4 @@
+import type { WorkoutDay } from '@/lib/workout';
 import { NumField } from '@/components/NumField';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { loadOut, useUnits } from '@/lib/useUnits';
@@ -87,16 +88,18 @@ function Start() {
   const routines = useStore((s) => s.routines);
   const guide = useStore((s) => s.workoutPlan);
   const logs = useStore((s) => s.workoutLogs);
-  const start = (name: string, exercises: LiveExercise[], routineId?: string) => { haptic(); setActive({ name, startedAt: Date.now(), pausedMs: 0, rest: 90, exercises, ...(routineId ? { routineId } : {}) }); };
+  const start = (name: string, exercises: LiveExercise[], routineId?: string, from?: { planId?: string; planDay?: number }) => { haptic(); setActive({ name, startedAt: Date.now(), pausedMs: 0, rest: 90, exercises, ...(routineId ? { routineId } : {}), ...(from?.planId ? from : {}) }); };
+  const startDay = (planId: string | undefined, i: number, d: WorkoutDay) => start(d.name, d.exercises.map((e) => ({ ...newExercise(e.name, '', findExercise(e.name)?.kind ?? 'strength', e.sets || 3, parseInt(String(e.reps), 10) || undefined), ...(e.restSeconds ? { rest: e.restSeconds } : {}) })), undefined, { planId, planDay: i });
   // Started from somewhere else (a routine or the AI guide): ?routine=<id> or ?guideDay=<n>.
   useEffect(() => {
     const r = routines.find((x) => x.id === params.get('routine'));
     if (r) start(r.name, routineToLive(r), r.id);
     // A workout from the weekly plan, with the exercises planned for it.
     const p = useStore.getState().scheduledWorkouts.find((x) => x.id === params.get('planned'));
-    if (p?.exercises?.length) start(p.name, p.exercises.map((e) => ({ ...newExercise(e.name, '', findExercise(e.name)?.kind ?? 'strength', e.sets || 3, e.reps, e.kg), ...(e.rest ? { rest: e.rest } : {}) })), p.routineId);
-    const d = params.get('guideDay') != null ? guide?.plan.days[Number(params.get('guideDay'))] : undefined;
-    if (d) start(d.name, d.exercises.map((e) => newExercise(e.name, '', findExercise(e.name)?.kind ?? 'strength', e.sets || 3, parseInt(String(e.reps), 10) || undefined)));
+    if (p?.exercises?.length) start(p.name, p.exercises.map((e) => ({ ...newExercise(e.name, '', findExercise(e.name)?.kind ?? 'strength', e.sets || 3, e.reps, e.kg), ...(e.rest ? { rest: e.rest } : {}) })), p.routineId, { planId: p.planId, planDay: p.planDay });
+    const own = useStore.getState().workoutPlans.find((x) => x.id === params.get('plan')) ?? guide, i = Number(params.get('guideDay'));
+    const d = params.get('guideDay') != null ? own?.plan.days[i] : undefined;
+    if (d) startDay(own?.id, i, d);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const week = logs.filter((l) => Date.now() - l.startedAt < 7 * 864e5);
@@ -130,10 +133,10 @@ function Start() {
       )}
       {guide && (
         <section className="mt-6">
-          <p className="mb-2 px-1 font-semibold">From your AI guide</p>
+          <p className="mb-2 px-1 font-semibold">From your workout plan</p>
           <div className="card divide-y divide-line p-1">
             {guide.plan.days.map((d, i) => (
-              <button key={i} onClick={() => start(d.name, d.exercises.map((e) => newExercise(e.name, '', findExercise(e.name)?.kind ?? 'strength', e.sets || 3, parseInt(String(e.reps), 10) || undefined)))} className="flex w-full items-center gap-3 p-3 text-left">
+              <button key={i} onClick={() => startDay(guide.id, i, d)} className="flex w-full items-center gap-3 p-3 text-left">
                 <span className="grid h-10 w-10 place-items-center rounded-full bg-accent/10 text-accent"><Timer size={18} /></span>
                 <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{d.name}</span><span className="text-sm text-silver">{d.minutes} min · {d.exercises.length} exercises — change anything as you go</span></span>
                 <Play size={18} className="text-accent" />

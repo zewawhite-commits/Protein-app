@@ -44,9 +44,9 @@ export interface GuideStep { type: 'work' | 'set_rest' | 'transition_rest'; seco
 export interface ActiveWorkout {
   name: string; startedAt: number; pausedAt?: number; pausedMs: number; rest: number; exercises: LiveExercise[]; note?: string; feel?: Feel;
   /** Library workout id and its follow-along timer (optional). */
-  workoutId?: number; routineId?: string; guide?: { steps: GuideStep[]; index: number; stepStartedAt: number | null; stepSpent: number };
+  workoutId?: number; routineId?: string; /** The workout programme and which of its days this is. */ planId?: string; planDay?: number; guide?: { steps: GuideStep[]; index: number; stepStartedAt: number | null; stepSpent: number };
 }
-export interface WorkoutLog { id: string; date: string; name: string; startedAt: number; minutes: number; exercises: LiveExercise[]; note?: string; feel?: Feel; createdAt: number; updatedAt?: number }
+export interface WorkoutLog { id: string; date: string; name: string; startedAt: number; minutes: number; exercises: LiveExercise[]; note?: string; feel?: Feel; planId?: string; planDay?: number; createdAt: number; updatedAt?: number }
 
 /** Ticking a set off with its boxes empty saves the numbers shown in grey: last time's. */
 export const fillFrom = (s: LiveSet, prev?: LiveSet): LiveSet => (prev ? { ...s, ...(s.weightKg == null && prev.weightKg ? { weightKg: prev.weightKg } : {}), ...(s.reps == null && prev.reps ? { reps: prev.reps } : {}), ...(s.seconds == null && prev.seconds ? { seconds: prev.seconds } : {}) } : s);
@@ -137,4 +137,17 @@ export function guideAuto(w: ActiveWorkout, step: GuideStep): boolean {
   if (step.type !== 'work') return true;
   const e = w.exercises.find((x) => x.key === step.key);
   return !!e && (e.kind === 'time' || e.kind === 'cardio' || !step.reps);
+}
+
+/** "3 × 10 at 20 kg, 30 Dec": the latest finished workout with this exercise, or null. */
+export function lastDone(logs: WorkoutLog[], name: string, kg: (v: number) => string): string | null {
+  const n = name.trim().toLowerCase();
+  for (const l of [...logs].sort((a, b) => b.startedAt - a.startedAt)) {
+    const sets = l.exercises.find((e) => e.name.trim().toLowerCase() === n)?.sets.filter((x) => countsSet(x) && (x.reps || x.seconds));
+    if (!sets?.length) continue;
+    const reps = sets.map((x) => x.reps ?? 0), top = Math.max(...sets.map((x) => x.weightKg ?? 0));
+    const what = reps.some(Boolean) ? (new Set(reps).size === 1 ? `${sets.length} × ${reps[0]}` : `${reps.join(', ')} reps`) : `${sets.length} × ${Math.max(...sets.map((x) => x.seconds ?? 0))} s`;
+    return `${what}${top ? ` at ${kg(top)}` : ''}, ${new Date(l.startedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+  }
+  return null;
 }
