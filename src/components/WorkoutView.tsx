@@ -116,6 +116,7 @@ export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
           <div className="flex flex-wrap gap-2">
             {KIT.map(([v, l]) => { const on = req.equipment?.includes(v); return <button key={v} onClick={() => setReq({ ...req, equipment: on ? (req.equipment ?? []).filter((x) => x !== v) : [...(req.equipment ?? []), v] })} className={cx('chip !h-10', on && 'chip-on')}>{l}</button>; })}
           </div>
+          <input value={req.otherKit ?? ''} onChange={(e) => setReq({ ...req, otherKit: e.target.value })} maxLength={120} placeholder="Something else, e.g. sandbag" className="field mt-2" aria-label="Other equipment you have" />
           <input value={req.likes ?? ''} onChange={(e) => setReq({ ...req, likes: e.target.value })} maxLength={200} placeholder="Exercises you enjoy" className="field mt-4" aria-label="Exercises you enjoy" />
           <input value={req.dislikes ?? ''} onChange={(e) => setReq({ ...req, dislikes: e.target.value })} maxLength={200} placeholder="Exercises to leave out" className="field mt-2" aria-label="Exercises to leave out" />
           <input value={req.limits ?? ''} onChange={(e) => setReq({ ...req, limits: e.target.value })} maxLength={300} placeholder="Injuries or limits, e.g. ‘bad knee, no jumping’" className="field mt-2" aria-label="Injuries or limits" />

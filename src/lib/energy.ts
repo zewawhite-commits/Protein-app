@@ -177,3 +177,20 @@ export function targetWarnings(p: Profile, proteinGoal: number, kcal?: number | 
   if (p.pregnant && kcal && p.calorieMode === 'fixed') out.push('While pregnant or breastfeeding, follow the calorie advice from your midwife or doctor.');
   return out;
 }
+
+/**
+ * Has their weight stopped moving while they want it to? Three weeks or more of weigh-ins (at least six) with a trend
+ * under 0.1 kg a week, and still over 1 kg from the goal. Never for under-18s, in pregnancy, or without a goal weight.
+ */
+export function steadyWeight(weights: { date: string; kg: number }[], today: string, p: { goalWeightKg?: number; age?: number | null; pregnant?: boolean } | null | undefined): { weeks: number; kg: number; down: boolean } | null {
+  if (!p?.goalWeightKg || p.pregnant || (p.age != null && p.age < 18)) return null;
+  const at = (d: string) => new Date(`${d}T00:00:00`).getTime() / 864e5, now = Math.round(at(today));
+  const w = weights.filter((x) => now - at(x.date) <= 35 && now >= at(x.date)).sort((a, b) => a.date.localeCompare(b.date));
+  if (w.length < 6 || now - at(w[w.length - 1].date) > 7) return null;
+  const xs = w.map((x) => at(x.date)), span = xs[xs.length - 1] - xs[0];
+  if (span < 20.5) return null;
+  const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = w.reduce((a, b) => a + b.kg, 0) / w.length;
+  const slope = xs.reduce((a, x, i) => a + (x - mx) * (w[i].kg - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0);
+  if (Math.abs(slope * 7) >= 0.1 || Math.abs(my - p.goalWeightKg) <= 1) return null;
+  return { weeks: Math.round(span / 7), kg: my, down: p.goalWeightKg < my };
+}

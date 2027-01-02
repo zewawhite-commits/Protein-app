@@ -25,18 +25,21 @@ describe('phone alerts', () => {
   });
   it('sends each notice to that person’s phones only, and forgets phones that are gone', async () => {
     const phones = [{ endpoint: 'one', p256dh: 'k', auth: 'a', user_id: 'bo' }, { endpoint: 'two', p256dh: 'k', auth: 'a', user_id: 'bo' }, { endpoint: 'three', p256dh: 'k', auth: 'a', user_id: 'cy' }];
-    const gone: string[][] = [];
+    const gone: string[][] = []; let asleep: unknown;
     const db = { from: (t: string) => {
       const q: Record<string, unknown> = {}; let del = false;
       for (const m of ['update', 'eq', 'is', 'gt', 'select']) q[m] = () => q;
       q.delete = () => { del = true; return q; };
       q.in = (_: string, v: string[]) => { if (del) gone.push(v); return q; };
       q.maybeSingle = async () => ({ data: { display_name: 'Ama' } });
-      q.then = (ok: (x: unknown) => void) => ok({ data: t === 'notifications' ? [{ id: 1, user_id: 'bo', kind: 'message', ref: '5' }, { id: 2, user_id: 'bo', kind: 'like', ref: '5' }] : t === 'user_data' ? [{ user_id: 'bo', off: ['like'] }] : phones });
+      q.then = (ok: (x: unknown) => void) => ok({ data: t === 'notifications' ? [{ id: 1, user_id: 'bo', kind: 'message', ref: '5' }, { id: 2, user_id: 'bo', kind: 'like', ref: '5' }] : t === 'user_data' ? [{ user_id: 'bo', off: ['like'], quiet: asleep }] : phones });
       return q;
     } };
     const sent: string[] = [];
     const n = await passOn(db as never, 'ama', async (p, body) => { if (p.endpoint === 'two') throw Object.assign(new Error('gone'), { statusCode: 410 }); sent.push(`${p.endpoint} ${JSON.parse(body).title}`); });
     expect(n).toBe(1); expect(sent).toEqual(['one Ama sent you a message']); expect(gone).toEqual([['two']]);
+    asleep = { from: '22:00', to: '07:00', tz: 'Asia/Dubai' }; sent.length = 0;
+    expect(await passOn(db as never, 'ama', async (p) => { sent.push(p.endpoint); }, Date.parse('2027-01-02T20:00:00Z'))).toBe(0); expect(sent).toEqual([]);
+    expect(await passOn(db as never, 'ama', async (p) => { sent.push(p.endpoint); }, Date.parse('2027-01-02T08:00:00Z'))).toBe(2);
   });
 });

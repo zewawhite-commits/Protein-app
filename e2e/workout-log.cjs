@@ -46,6 +46,13 @@ run('workout-log', ({ check, seed, st, text, shot }) => [
     await p.route('**/api/foods?*', (r) => { const q = new URL(r.request().url()).searchParams.get('q'); return r.fulfill({ json: { hasMore: false, unavailable: [], foods: q === 'magerquark' ? [{ id: 'off:1', source: 'off', kind: 'branded', name: 'Magerquark', brand: 'Milram', per100: { kcal: 67, protein: 12, carbs: 4, fat: 0.2 }, portions: [] }] : [] } }); });
     await seed(p, {}); await p.goto(`${U}/add?q=rewe%20magerquark`); await p.getByTestId('near-words').waitFor(); const t = await text(p); check('an unknown shop in the search still finds the food, and says so', /Nothing matches every word\. Here’s magerquark\.[\s\S]*Magerquark/.test(t), t.slice(0, 300)); await shot(p, 'near');
   }],
+  ['late gaps', async (p) => {
+    const day = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    await seed(p, { weights: [24, 20, 16, 12, 8, 4, 0].map((n, i) => ({ date: day(n), kg: 80 + (i % 2 ? 0.3 : -0.3) })), profile: { goalWeightKg: 70 } });
+    await p.goto(`${U}/insights`); const s = p.getByTestId('steady-weight'); await s.scrollIntoViewIfNeeded(); await s.locator('summary').click(); check('a stalled weight is explained kindly', /Steady for about 3 weeks[\s\S]*isn’t failure/.test(await s.innerText())); await shot(p, 'steady');
+    await p.goto(`${U}/settings#notifications`); const q = p.getByTestId('quiet-hours'); await q.scrollIntoViewIfNeeded(); await q.getByRole('switch').click(); await q.getByLabel('Quiet hours to').fill('06:30'); await p.waitForTimeout(400);
+    const r = (await st(p)).settings.reminders?.quiet; check('quiet hours are kept with the phone’s own time zone', r?.from === '22:00' && r?.to === '06:30' && !!r?.tz, JSON.stringify(r)); await shot(p, 'quiet');
+  }],
   ['ask exercise', async (p) => {
     let sent = ''; await p.route('**/api/feedback', (r) => { sent = r.request().postData(); return r.fulfill({ json: { ok: true } }); });
     await seed(p, { activeWorkout: live() }); await p.route('**/api/workouts?*', (r) => r.fulfill({ json: { exercises: [], hasMore: false } })); await p.goto(`${U}/train?tab=exercises`); await p.getByPlaceholder('Search exercises').fill('zercher carry thing'); await p.getByTestId('ask-exercise').click(); await p.waitForTimeout(300);

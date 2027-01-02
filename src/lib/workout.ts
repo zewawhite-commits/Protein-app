@@ -14,7 +14,7 @@ export interface WorkoutPlan { title: string; daysPerWeek: number; days: Workout
 export type Goal = 'muscle' | 'strength' | 'fat_loss' | 'endurance' | 'general' | 'flexibility';
 export interface WorkoutRequest {
   daysPerWeek: number; minutes: number; place: 'gym' | 'home' | 'outdoors'; level: 'beginner' | 'intermediate' | 'advanced'; focus: string;
-  goal?: Goal; equipment?: string[]; weekdays?: string[]; likes?: string; dislikes?: string; limits?: string; /** Exercises marked "don't suggest". */ avoid?: string[];
+  goal?: Goal; equipment?: string[]; /** Anything not on our list, in their own words. */ otherKit?: string; weekdays?: string[]; likes?: string; dislikes?: string; limits?: string; /** Exercises marked "don't suggest". */ avoid?: string[];
   /** What they actually did recently (filled in by the app): "Mon 17 Nov: Push day (chest, shoulders) — felt hard". */
   recent?: string[];
 }
@@ -101,6 +101,7 @@ export function workoutPrompt(req: WorkoutRequest): string {
     req.goal ? `Main goal: ${GOALS[req.goal]}.` : '',
     req.weekdays?.length ? `Days I can train: ${req.weekdays.join(', ')}.` : '',
     `Equipment I have: ${[...have].map((e) => EQUIP_NAMES[e as keyof typeof EQUIP_NAMES] ?? e).join(', ')}.`,
+    req.otherKit ? `I also have: ${req.otherKit}. Where it can safely stand in for a library exercise’s equipment, say how in "how". Keep the library name.` : '',
     req.likes ? `Exercises I enjoy: ${req.likes}.` : '',
     req.avoid?.length ? `Never include: ${req.avoid.join(', ')}.` : '',
     req.dislikes ? `Exercises I don't want: ${req.dislikes}.` : '',
@@ -152,7 +153,7 @@ export function cleanWorkoutRequest(raw: unknown): WorkoutRequest {
     goal: pick(r.goal, ['muscle', 'strength', 'fat_loss', 'endurance', 'general', 'flexibility'] as const, 'general'),
     equipment: Array.isArray(r.equipment) ? r.equipment.filter((e): e is string => typeof e === 'string' && e in EQUIP_NAMES).slice(0, 20) : undefined,
     weekdays: Array.isArray(r.weekdays) ? r.weekdays.filter((d): d is string => typeof d === 'string' && /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(d)).slice(0, 7) : undefined,
-    likes: str(r.likes, 200), dislikes: str(r.dislikes, 200), limits: str(r.limits, 300),
+    otherKit: str(r.otherKit, 120), likes: str(r.likes, 200), dislikes: str(r.dislikes, 200), limits: str(r.limits, 300),
     avoid: Array.isArray(r.avoid) ? r.avoid.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 60)).slice(0, 60) : undefined,
     recent: Array.isArray(r.recent) ? r.recent.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 200)).slice(0, 14) : undefined,
   };

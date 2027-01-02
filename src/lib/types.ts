@@ -256,6 +256,8 @@ export interface Reminders {
   tipsOn?: boolean;
   /** Kinds of account notices switched off (messages, likes, comments, followers). */
   socialOff?: import('./alertKinds.js').AlertKind[];
+  /** No phone alerts from other people between these times. */
+  quiet?: import('./alertKinds.js').QuietHours;
 }
 
 export interface Settings {

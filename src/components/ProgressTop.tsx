@@ -4,7 +4,7 @@ import { ArrowRight, Flag, Flame, Minus, Plus } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { addDays, formatDay, fromKey, lastNDays, todayKey, weekOf } from '@/lib/dates';
 import { fromKg, round1, sumEntries, toKg } from '@/lib/nutrition';
-import { calorieGoal, maintenanceKcal, measuredBurn, targetFromBurn } from '@/lib/energy';
+import { calorieGoal, maintenanceKcal, measuredBurn, steadyWeight, targetFromBurn } from '@/lib/energy';
 import { Segmented, Sheet, cx, fmt } from './ui';
 import { CountUp, haptic, toast } from './fx';
 
@@ -158,7 +158,9 @@ export function WeightChart() {
   const x = (d: string) => P + (pts.length < 2 ? (W - 2 * P) / 2 : ((fromKey(d).getTime() - t0) / (t1 - t0 || 1)) * (W - 2 * P));
   const y = (v: number) => P + (1 - (v - lo) / (hi - lo || 1)) * (H - 2 * P);
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${y(vals[i]).toFixed(1)}`).join(' ');
-  const startKg = useStore((s) => s.profile?.startWeightKg);
+  const profile = useStore((s) => s.profile), gentle = useStore((s) => !!s.settings.gentle);
+  const steady = useMemo(() => (gentle ? null : steadyWeight(weights, todayKey(), profile)), [gentle, weights, profile]);
+  const startKg = profile?.startWeightKg;
   const first = startKg ?? weights[0]?.kg, last = weights[weights.length - 1]?.kg;
   const pct = goalKg && first != null && last != null && first !== goalKg ? Math.round(Math.max(0, Math.min(1, (first - last) / (first - goalKg))) * 100) : null;
   const a = active != null ? pts[active] : null;
@@ -217,6 +219,19 @@ export function WeightChart() {
         </div>
       )}
       {weights.length >= 2 && <p className="mt-2 text-xs leading-relaxed text-dim">Weight naturally moves 1–2 kg day to day with water, salt and meals. The average is your real trend — one higher day isn’t a setback.</p>}
+      {steady && (
+        <details className="mt-3 border-t border-line/60 pt-3 text-[15px]" data-testid="steady-weight">
+          <summary className="cursor-pointer font-semibold">Steady for about {steady.weeks} weeks</summary>
+          <p className="mt-2 text-silver">This is common, and it isn’t failure. Your body needs {steady.down ? 'less' : 'more'} energy as your weight changes, so the same meals can end up matching what you burn.</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-silver">
+            <li>Check oils, drinks, sauces and bites are logged for a week.</li>
+            <li>Salt, hard training, poor sleep and periods can hide changes with water.</li>
+            <li>{steady.down ? 'Building muscle can hold the scale still while your waist gets smaller. Measure it too.' : 'Add a snack or a larger portion before changing everything.'}</li>
+            <li>Keep any change small: 100–200 kcal a day.</li>
+          </ul>
+          <p className="mt-2 text-silver">If it’s unexpected or you feel unwell, speak to a doctor.</p>
+        </details>
+      )}
       <div className="mt-3"><Segmented full value={range} onChange={setRange} options={[{ value: '90', label: '90D' }, { value: '182', label: '6M' }, { value: '365', label: '1Y' }, { value: 'all', label: 'All' }]} /></div>
       {weights.length >= 2 && (
         <p className="mt-3 rounded-2xl bg-accent/10 px-3 py-2 text-center text-sm font-semibold text-accent">

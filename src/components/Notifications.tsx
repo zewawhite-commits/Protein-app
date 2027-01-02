@@ -1,7 +1,7 @@
 import { NATIVE } from '@/lib/web';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, Bell, BellRing, Droplet, Dumbbell, Flame, Heart, Lightbulb, MessageCircle, MessagesSquare, Scale, UserPlus } from 'lucide-react';
+import { CalendarClock, Bell, BellRing, Droplet, Dumbbell, Flame, Heart, Lightbulb, Moon, MessageCircle, MessagesSquare, Scale, UserPlus } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { alertsOff, alertsOn, alertState, type AlertState } from '@/lib/phoneAlerts';
 import { useSession } from '@/lib/account';
@@ -237,6 +237,17 @@ export function ReminderSettings() {
           </div>
         );
       })}
+      <div className="mt-4" data-testid="quiet-hours">
+        <div className="flex items-center gap-3">
+          <p className="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-semibold"><Moon size={16} className="text-accent" /> Quiet hours</p>
+          <Switch on={!!reminders.quiet} onClick={() => { haptic(); set({ quiet: reminders.quiet ? undefined : { from: '22:00', to: '07:00', tz: Intl.DateTimeFormat().resolvedOptions().timeZone } }); }} label="Quiet hours" />
+        </div>
+        {reminders.quiet && <div className="mt-2 flex items-center gap-2 text-[15px]">
+          {(['from', 'to'] as const).map((k) => <label key={k} className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-raised px-3 py-2"><span className="text-silver">{k === 'from' ? 'From' : 'To'}</span>
+            <input type="time" value={reminders.quiet![k]} onChange={(e) => e.target.value && set({ quiet: { ...reminders.quiet!, [k]: e.target.value, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } })} className="bg-transparent text-right font-semibold outline-none" aria-label={`Quiet hours ${k}`} /></label>)}
+        </div>}
+        {reminders.quiet && <p className="mt-2 text-sm text-silver">No phone alerts from other people then. They’ll wait in the bell.</p>}
+      </div>
     </section>
   );
 }
