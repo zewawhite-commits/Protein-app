@@ -74,10 +74,10 @@ export function ScanTest() {
           </div>
         : <button onClick={() => void go()} disabled={over} className="btn-primary mt-4 w-full disabled:opacity-50">{s.done.length || (checks.length > 0 && checks.length < CHECKS.length) ? 'Carry on' : 'Start the third test'}</button>)}
       {msg && <p role="status" className="mt-3 text-sm text-silver">{msg}</p>}
-      {saved && !busy && (over
-        ? <p role="status" className="mt-3 text-sm font-semibold">Test finished. Results saved.</p>
-        : <p role="status" className="mt-3 text-sm font-semibold">Not finished yet: {left} left. Press the button to go on.</p>)}
-      {(checks.length > 0 || s.done.length > 0) && !busy && !saved && <button onClick={copy} className="btn-ghost mt-3 w-full">Copy the results</button>}
+      {over && !busy && saved !== false && <p role="status" className="mt-3 text-sm font-semibold">Test finished. The results are saved: nothing to copy or send.</p>}
+      {!over && saved && !busy && (
+        <p role="status" className="mt-3 text-sm font-semibold">Not finished yet: {left} left. Press the button to go on.</p>)}
+      {(checks.length > 0 || s.done.length > 0) && !busy && (saved === false || (!over && !saved)) && <button onClick={copy} className="btn-ghost mt-3 w-full">Copy the results</button>}
       {checks.length > 0 && (
         <ul className="mt-4 divide-y divide-ink/5" data-testid="ai-checks">
           {checks.map((c) => (

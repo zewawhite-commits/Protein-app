@@ -298,6 +298,7 @@ const COOKED: [RegExp, string][] = [
   [/^(jalape[nñ]os?( peppers?)?)$/, "=Peppers, jalapeno, raw"],
   [/^(((boiled|cooked) )?butter ?beans?)$/, "=Beans, butter, dried, boiled in unsalted water"],
   [/^((pickled )?gherkins?)$/, "=Gherkins, pickled, drained"],
+  [/^pickled cucumbers?$/, "=Pickles, NFS"], [/^pickled (red |white |pink )?onions?$/, "=Onions, pickled, drained"],
   [/^(((boiled|cooked) )?wild rice)$/, "=Wild rice, cooked"],
   [/^(((boiled|cooked) )?rice noodles?)$/, "=Rice noodles, cooked"],
   [/^(garlic bread)$/, "=Garlic bread, NFS"],

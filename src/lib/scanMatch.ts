@@ -27,6 +27,15 @@ const ALSO: Record<string, string> = {
   // Eggs scrambled into a tomato and pepper base: an egg dish, not a sauce.
   'egg sauce': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'nigerian egg sauce': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'egg stew': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'nigerian egg stew': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'tomato egg sauce': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'tomato egg stew': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'egg and tomato sauce': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'fried egg sauce': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'scrambled egg and tomato': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'scrambled egg with tomato and pepper': 'Egg omelet or scrambled egg, with tomatoes, fat added',
   'hash brown': 'Potatoes, hash brown, refrigerated, prepared, pan-fried in canola oil',
+  // Potatoes cut up and fried in a pan. French fries are deep-fried, another record.
+  ...Object.fromEntries(['home fries', 'pan-fried potatoes', 'pan-fried potato', 'pan fried potatoes', 'pan fried potato', 'skillet potatoes', 'breakfast potatoes'].map((n) => [n, 'Potato, home fries, NFS'])),
+  ...Object.fromEntries(['ham and pineapple pizza', 'pizza with ham and pineapple'].map((n) => [n, 'Hawaiian pizza'])),
+  ...Object.fromEntries(['zucchini and yellow squash', 'yellow squash and zucchini'].map((n) => [n, 'Summer squash, yellow or green, fresh, cooked, fat added, NS as to fat type'])),
+  'pickled cucumber': 'Pickles, NFS', 'pickled onion': 'Onions, pickled, drained', 'pickled red onion': 'Onions, pickled, drained',
+  // Vegetables fried in a little oil: the plain kind, not a red, Chinese or pickled one nobody saw.
+  ...Object.fromEntries(['stir-fried broccoli', 'sautéed broccoli'].map((n) => [n, 'Broccoli, fresh, cooked, fat added, NS as to fat type'])),
+  ...Object.fromEntries(['stir-fried cabbage', 'sautéed cabbage', 'fried cabbage'].map((n) => [n, 'Cabbage, green, cooked with oil'])),
+  ...Object.fromEntries(['stir-fried green beans', 'sautéed green beans'].map((n) => [n, 'Green beans, fresh, cooked, fat added, NS as to fat type'])),
 };
 const key = (s: string) => words(s.replace(/\([^)]*\)/g, ' ')).join(' ');
 let plain: Map<string, string> | null = null;
@@ -44,7 +53,7 @@ function everyday(name: string): Food | undefined {
   return found.get(k);
 }
 
-const VERSION = /\b(light|lite|diet|low[- ]?fat|reduced[- ]?fat|fat[- ]free|nonfat|low[- ]calorie|sugar[- ]free|imitation|substitute|meatless|lard|dripping|school|babyfood|infant|dehydrated|powder|flour|concentrate|as ingredient|for use on|creamed|stuffed|breaded|battered|candied|canned in syrup|in syrup|unprepared|gluten[- ]free|whole wheat|from pre-cooked|takeaway|duchesse|country fried)\b/g;
+const VERSION = /\b(pickled|salted|light|lite|diet|low[- ]?fat|reduced[- ]?fat|fat[- ]free|nonfat|low[- ]calorie|sugar[- ]free|imitation|substitute|meatless|lard|dripping|school|babyfood|infant|dehydrated|powder|flour|concentrate|as ingredient|for use on|creamed|stuffed|breaded|battered|candied|canned in syrup|in syrup|unprepared|gluten[- ]free|whole wheat|from pre-cooked|takeaway|duchesse|country fried)\b/g;
 /** Something made from the food rather than the food: only when it was named. */
 const MADE = /\b(dressing|sauce|soup|juice|gravy|dip|spread|sandwich|burger|pie|cake|pudding|bread|chips|crisps|crackers?|snacks?|cereal|bars?|candy|candies|ice cream|syrup|jam|oil|paste|roll|wrap|salad|casserole|balls?|eel|roe|skin only|separable fat|no cheese|gelatin|baby food|separable lean|instant|flavou?red)\b/g;
 const DRY = /\b(raw|dry|uncooked)\b/i;
@@ -55,7 +64,7 @@ const LIKE: Record<CookingMethod, string[]> = {
 };
 
 /** Words for how a food was cut, not which food it is. */
-const CUT = /\b(pieces?|cubes?|chunks?|slices?|sliced|diced|chopped|florets?|strips?|shredded|fillets?|halves|bites?|portions?|assorted|fresh|style)\b/gi;
+const CUT = /\b(pieces?|cubes?|chunks?|slices?|sliced|diced|chopped|florets?|strips?|shredded|fillets?|halves|bites?|portions?|assorted|fresh|style|seasoned)\b/gi;
 /** The food itself: the words before "with", a comma or a bracket, without how it was cut. */
 export const mainFood = (said: string): string => {
   const m = said.replace(/-style\b/gi, '').split(/\s+(?:with|topped with|served with|in|on)\s+|[(,]/i)[0];
@@ -92,6 +101,8 @@ export function misfit(seen: Seen, f: Food): number {
     if ((seen.state === 'raw' || seen.state === 'dry') && f.state === 'cooked') n += 6;
   }
   if (/\b(meatless|imitation|plant-based)\b/.test(name) && !/\b(meatless|imitation|vegan|vegetarian|plant)\b/.test(said)) n += 6;
+  // Pickling adds a lot of salt: a pickled food needs a pickled record.
+  if (/\bpickle[ds]?\b/.test(said) && !/\bpickle[ds]?\b|\bgherkin|\bkimchi\b|\bsauerkraut\b/.test(name)) n += 6;
   // A crumb coating that was seen has to be in the record, and a brand only when it was named ("DIGIORNO Pizza").
   if (/\bbreaded\b/.test(said) && !/\b(breaded|coated|crumbed|battered|nuggets?|tenders?|cutlet|schnitzel|katsu)\b/.test(name)) n += 5;
   if (f.source !== 'custom') for (const w of f.name.match(/\b[A-Z][A-Z']{3,}\b/g) ?? []) if (!said.includes(w.toLowerCase())) n += 4;
@@ -124,10 +135,11 @@ export function rankForScan(seen: Seen, queries: string[], custom: CustomFood[],
   const at = new Map<string, { f: Food; s: number }>();
   const add = (f: Food, s: number) => { const x = at.get(f.id); if (!x || s < x.s) at.set(f.id, { f, s }); };
   // Everyday names already mapped by hand to the right record ("bacon", "french fries") are used here too.
-  const usual = everyday(seen.name) ?? everyday(mainFood(seen.name)) ?? everyday(mainFood(seen.name).replace(/\bsaut[ée]ed\b/gi, ' ').trim()) ?? (isCurated(seen.name) ? searchFoods(seen.name, { limit: 1 })[0] : undefined);
+  const aka = /\(([^)]+)\)/.exec(seen.name)?.[1]; // "diced potatoes (home fries)"
+  const usual = everyday(seen.name) ?? (aka ? everyday(aka) : undefined) ?? everyday(mainFood(seen.name)) ?? everyday(mainFood(seen.name).replace(/\bsaut[ée]ed\b/gi, ' ').trim()) ?? (isCurated(seen.name) ? searchFoods(seen.name, { limit: 1 })[0] : undefined);
   if (usual) add(usual, misfit(seen, usual) - addsMore(seen.name, usual) - 3);
   // Each search takes a moment on a phone: stop once there's a record that really is this food, with others to choose from.
-  for (const [qi, q] of [...new Set(queries)].entries()) {
+  for (const [qi, q] of [...new Set([...queries, mainFood(seen.name)])].entries()) {
     searchFoods(q, { custom, limit: 40 }).forEach((f, i) => add(f, misfit(seen, f) + Math.min(i, 30) * 0.12 + qi * 0.8));
     if (at.size >= max && [...at.values()].some((x) => x.s <= 1.5)) break;
   }

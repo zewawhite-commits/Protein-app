@@ -90,3 +90,17 @@ it('a dish named for its egg, chicken or shrimp never becomes a plain sauce, or 
   expect(top('Garden egg sauce', ['garden egg sauce']).name).toMatch(/garden egg/i);
   expect(top('Chicken stew', ['chicken stew']).name).toMatch(/chicken/i);
 });
+
+it('seasoning, a name in brackets and the way it was fried all lead to the plain food', () => {
+  const got = (name: string, method: CookingMethod) => matchItem(see(name, 'cooked', method), []).candidates[0]?.name ?? 'nothing';
+  expect(got('Roasted seasoned potato chunks', 'roasted')).toBe('Potato, roasted, NFS');
+  for (const n of ['Pan-fried diced potatoes (home fries)', 'Pan-fried potato chunks', 'Home fries']) expect(got(n, 'fried'), n).toMatch(/home fries/);
+  expect(got('Stir-fried broccoli', 'stir-fried')).toMatch(/^Broccoli, fresh, cooked/);
+  expect(got('Chinese broccoli, stir-fried', 'stir-fried')).toMatch(/Broccoli, Chinese/i);
+  expect(got('Stir-fried cabbage with tomato', 'stir-fried')).toMatch(/^Cabbage, green/);
+  expect(got('Sautéed zucchini and yellow squash', 'fried')).toMatch(/^Summer squash/);
+  expect(got('Ham and pineapple pizza, thick crust', 'baked')).toMatch(/Hawaiian pizza/);
+  for (const n of ['Pickled cucumber', 'Pickles', 'Pickled beetroot', 'Pickled red onion']) expect(matchItem(see(n, 'na'), []).candidates[0]?.name ?? 'nothing', n).toMatch(/pickle|gherkin/i);
+  for (const n of ['pickled cucumber', 'pickled onion', 'pickled red onions']) expect(searchFoods(n, { limit: 3 })[0]?.name ?? 'nothing', n).toMatch(/pickle/i);
+  expect(got('French fries', 'deep-fried')).toMatch(/french fries/i);
+});
