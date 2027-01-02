@@ -41,6 +41,8 @@ export interface ExerciseEntry {
   updatedAt?: number;
   /** Optional detail for strength or timed work: any exercise, with sets, reps, weight and/or hold time. */
   detail?: { name: string; sets?: number; reps?: number; weightKg?: number; seconds?: number };
+  /** The finished workout this came from: editing or deleting that workout changes this too. */
+  logId?: string;
   /** Distance in km (runs, walks, rides, swims). */
   km?: number;
   /** Steps during this activity, when the person knows them. */

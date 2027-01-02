@@ -1,3 +1,4 @@
+import { MILE_KM, useUnits } from '@/lib/useUnits';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarDays, Play, TrendingUp, X } from 'lucide-react';
@@ -128,10 +129,11 @@ function Line({ pts, label, invert = false }: { pts: { date: string; v: number }
   );
 }
 
-const paceText = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')} /km`;
+const paceIn = (d: string) => (secPerKm: number) => { const s = Math.round(d === 'mi' ? secPerKm * MILE_KM : secPerKm); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} /${d}`; };
 
 /** Progress from history: strength (estimated 1-rep max) or cardio pace per exercise, sets per muscle group, weekly consistency. */
 export function ExerciseProgress() {
+  const { w, d, load, dist } = useUnits(), paceText = paceIn(d);
   const logs = useStore((s) => s.workoutLogs);
   const options = useMemo(() => chartable(logs), [logs]);
   const [pick, setPick] = useState('');
@@ -152,11 +154,11 @@ export function ExerciseProgress() {
             <select value={cur.name} onChange={(e) => setPick(e.target.value)} className="field" aria-label="Exercise to chart">{options.map((o) => <option key={o.name} value={o.name}>{o.name} ({o.count})</option>)}</select>
             {cur.kind === 'strength' && strength.length > 0 && (
               <div className="mt-3">
-                <Line pts={strength.map((p) => ({ date: p.date, v: p.e1rm }))} label={(v) => `~${fmt(v, 1)} kg 1RM`} />
+                <Line pts={strength.map((p) => ({ date: p.date, v: load(p.e1rm)! }))} label={(v) => `~${fmt(v, 1)} ${w} 1RM`} />
                 <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-2xl bg-raised py-2"><p className="num font-extrabold">{fmt(Math.max(...strength.map((p) => p.e1rm)), 1)} kg</p><p className="text-[12px] text-silver">best est. 1RM</p></div>
-                  <div className="rounded-2xl bg-raised py-2"><p className="num font-extrabold">{strength.at(-1)!.kg} × {strength.at(-1)!.reps}</p><p className="text-[12px] text-silver">last best set</p></div>
-                  <div className="rounded-2xl bg-raised py-2"><p className="num font-extrabold">{fmt(strength.at(-1)!.volume)} kg</p><p className="text-[12px] text-silver">last volume</p></div>
+                  <div className="rounded-2xl bg-raised py-2"><p className="num font-extrabold">{fmt(load(Math.max(...strength.map((p) => p.e1rm)))!, 1)} {w}</p><p className="text-[12px] text-silver">best est. 1RM</p></div>
+                  <div className="rounded-2xl bg-raised py-2"><p className="num font-extrabold">{load(strength.at(-1)!.kg)} {w} × {strength.at(-1)!.reps}</p><p className="text-[12px] text-silver">last best set</p></div>
+                  <div className="rounded-2xl bg-raised py-2"><p className="num font-extrabold">{fmt(load(strength.at(-1)!.volume)!)} {w}</p><p className="text-[12px] text-silver">last volume</p></div>
                 </div>
                 <p className="mt-2 text-xs text-dim">1RM is estimated from your best set each time (Epley formula). Warm-up and assisted sets aren’t counted.</p>
               </div>
@@ -164,7 +166,7 @@ export function ExerciseProgress() {
             {cur.kind === 'cardio' && cardio.length > 0 && (
               <div className="mt-3">
                 <Line pts={cardio.map((p) => ({ date: p.date, v: p.secPerKm }))} label={paceText} invert />
-                <p className="mt-1 text-[13px] text-silver">Pace per km — higher on the chart is faster. Last: {paceText(cardio.at(-1)!.secPerKm)} over {fmt(cardio.at(-1)!.km, 1)} km.</p>
+                <p className="mt-1 text-[13px] text-silver">Pace per {d === 'mi' ? 'mile' : 'km'} — higher on the chart is faster. Last: {paceText(cardio.at(-1)!.secPerKm)} over {fmt(dist(cardio.at(-1)!.km)!, 1)} {d}.</p>
               </div>
             )}
           </div>

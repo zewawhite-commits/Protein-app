@@ -1,3 +1,4 @@
+import { typed } from '@/lib/typed';
 import { PickProduct } from '@/components/grocery/PickProduct';
 import { MealPrepSheet } from '@/components/MealPrep';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -648,7 +649,7 @@ function PantrySheet({ open, onClose }: { open: boolean; onClose: () => void }) 
         <p className="text-[13px] text-silver">Things you already have. They’re marked “In pantry” on your lists. Add an amount and we’ll only list what’s missing.</p>
         <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
           <input value={v} onChange={(e) => setV(e.target.value)} placeholder="e.g. Rice, olive oil" className="field min-w-0 flex-1" aria-label="Add to pantry" />
-          <input inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d.]/g, ''))} placeholder="Amount" className="field !w-20 text-center" aria-label="Amount at home" />
+          <input inputMode="decimal" value={qty} onChange={(e) => setQty(typed(e.target.value))} placeholder="Amount" className="field !w-20 text-center" aria-label="Amount at home" />
           <select value={unit} onChange={(e) => setUnit(e.target.value as GroceryUnit)} className="field !w-auto !px-2" aria-label="Unit">{UNITS.map((u) => <option key={u} value={u}>{UNIT_PICK[u]}</option>)}</select>
           <button className="btn-primary !h-14 !px-4">Add</button>
         </form>

@@ -1,3 +1,4 @@
+import { haptic, toast } from './fx';
 import { useMemo, useState} from 'react';
 import { ChevronRight, Search } from 'lucide-react';
 import { useStore } from '@/store/useStore';
@@ -21,10 +22,11 @@ export function GuideSheet({ name, onClose, onUse }: { name: string | null; onCl
   const ex = findExercise(current);
   const custom = useStore((s) => s.customExercises.find((c) => c.name.toLowerCase() === (current ?? '').toLowerCase()));
   const prefs = usePrefs();
+  const avoid = useStore((s) => s.settings.avoidExercises);
   const close = () => { setShown(null); onClose(); };
   return (
     <Sheet open={!!name} onClose={close} title={ex?.name ?? current ?? ''}>
-      {ex ? <GuideBody ex={ex} alts={alternativesFor(ex, prefs)} onAlt={(a) => setShown(a.name)} onUse={onUse && ((a) => { setShown(null); onUse(a); })} isAlt={!!shown && shown !== name} onBack={() => setShown(null)} />
+      {ex ? <GuideBody ex={ex} alts={alternativesFor(ex, { ...prefs, avoid })} onAlt={(a) => setShown(a.name)} onUse={onUse && ((a) => { setShown(null); onUse(a); })} isAlt={!!shown && shown !== name} onBack={() => setShown(null)} />
         : (
           <div className="space-y-3 text-[15px] text-silver">
             {custom && <p>{`Your own exercise · ${custom.muscle || 'muscles not set'}${custom.equipment ? ` · ${custom.equipment}` : ''}.`}</p>}
@@ -74,9 +76,16 @@ function GuideBody({ ex, alts, onAlt, onUse, isAlt, onBack }: { ex: LibExercise;
           </div>
         </Section>
       )}
+      <AvoidToggle name={ex.name} />
       <p className="rounded-2xl bg-raised px-4 py-3 text-xs leading-snug text-silver">General fitness guidance, not medical advice — we can’t see your technique. If something hurts, stop that exercise and get it checked by a doctor or physiotherapist.</p>
     </div>
   );
+}
+
+/** Leave an exercise out of new plans and swaps, or let it back in. */
+function AvoidToggle({ name }: { name: string }) {
+  const list = useStore((s) => s.settings.avoidExercises) ?? [], updateSettings = useStore((s) => s.updateSettings), on = list.includes(name);
+  return <button role="switch" aria-checked={on} onClick={() => { haptic(); updateSettings({ avoidExercises: on ? list.filter((x) => x !== name) : [...list, name] }); toast(on ? `${name} can be suggested again` : `${name} won’t be suggested`); }} className={cx('chip !h-11', on && 'chip-on')} data-testid="avoid-exercise">{on ? 'Not suggested · tap to allow' : 'Don’t suggest this exercise'}</button>;
 }
 
 const Fact = ({ label, value, sub }: { label: string; value: string; sub?: string }) => (

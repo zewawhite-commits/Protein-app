@@ -1,3 +1,5 @@
+import { NumField } from '@/components/NumField';
+import { typed } from '@/lib/typed';
 import { NATIVE } from '@/lib/web';
 import type { RecognitionResult } from '@/lib/recognition';
 import { plainError } from '@/lib/plainError';
@@ -564,7 +566,7 @@ export default function Snap() {
               {([['kcal', 'Calories', 'kcal'], ['protein', 'Protein', 'g'], ['carbs', 'Carbs', 'g'], ['sugar', 'of which sugars', 'g'], ['addedSugar', 'incl. added sugars', 'g'], ['fat', 'Fat', 'g'], ['satFat', 'of which saturates', 'g'], ['fiber', 'Fibre', 'g'], ['sodium', 'Sodium', 'mg']] as const).map(([k, l, u]) => (
                 <label key={k} className="rounded-2xl bg-raised px-3 py-2">
                   <span className="block text-xs font-semibold text-silver">{l} ({u})</span>
-                  <input inputMode="decimal" aria-label={l} className="num mt-0.5 w-full bg-transparent text-[17px] font-bold outline-none" placeholder="not on label" value={label.per100[k] ?? ''} onChange={(e) => { const v = e.target.value.replace(/[^\d.]/g, ''); setLabel({ ...label, per100: { ...label.per100, [k]: v === '' ? (k === 'protein' ? 0 : null) : Number(v) } }); }} />
+                  <NumField aria-label={l} className="num mt-0.5 w-full bg-transparent text-[17px] font-bold outline-none" placeholder="not on label" value={label.per100[k]} onValue={(v) => setLabel({ ...label, per100: { ...label.per100, [k]: v ?? (k === 'protein' ? 0 : null) } })} />
                 </label>
               ))}
             </div>
@@ -963,7 +965,7 @@ function IngredientList({ match, onLog }: { match: MatchedItem; onLog: (rows: { 
               <input type="checkbox" checked={r.on} onChange={(e) => update(i, { on: e.target.checked })} className="h-5 w-5 shrink-0 accent-[rgb(var(--accent))]" aria-label={`Include ${r.ing.name}`} />
               <p className="flex-1 text-sm font-semibold">{r.ing.name}{!r.ing.visible && <span className="ml-1.5 rounded-full bg-warn/15 px-1.5 py-0.5 text-[13px] font-semibold text-warn">often hidden</span>}</p>
               <div className="relative w-24">
-                <input inputMode="decimal" value={r.grams} onChange={(e) => update(i, { grams: e.target.value.replace(/[^\d.]/g, '') })} placeholder="0" disabled={!r.on} className="field !h-10 pr-7 text-right font-semibold" aria-label={`${r.ing.name} grams`} />
+                <input inputMode="decimal" value={r.grams} onChange={(e) => update(i, { grams: typed(e.target.value) })} placeholder="0" disabled={!r.on} className="field !h-10 pr-7 text-right font-semibold" aria-label={`${r.ing.name} grams`} />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-silver">g</span>
               </div>
             </div>
@@ -1053,7 +1055,7 @@ function PlateSummary({ matches, logged, date, onLogAll, onAddExtra }: { matches
               <>
                 <label className={cx('flex shrink-0 items-center rounded-xl px-2 py-1', r.confirmed ? 'bg-accent/10 text-accent' : 'border border-dashed border-silver/50 text-silver')} title={r.confirmed ? 'Weight you entered' : 'AI estimate — tap to enter the real weight'}>
                   {!r.confirmed && <span className="mr-0.5">~</span>}
-                  <input inputMode="numeric" aria-label={`Grams of ${r.name}`} disabled={logged.has(r.index)} value={r.grams || ''} onChange={(e) => { const g = Number(e.target.value.replace(/\D/g, '').slice(0, 4)); setSet((s) => ({ ...s, [r.index]: g })); setSuggested((x) => { const n = new Set(x); n.delete(r.index); return n; }); }} className="num w-11 bg-transparent text-right font-semibold outline-none" />
+                  <NumField max={6} aria-label={`Grams of ${r.name}`} disabled={logged.has(r.index)} value={r.grams || undefined} onValue={(v) => { const g = v ?? 0; setSet((s) => ({ ...s, [r.index]: g })); setSuggested((x) => { const n = new Set(x); n.delete(r.index); return n; }); }} className="num w-11 bg-transparent text-right font-semibold outline-none" />
                   <span className="ml-0.5">g</span>
                 </label>
                 <span className="num w-[70px] shrink-0 text-right text-silver">{fmt(((r.food.per100.kcal ?? 0) * r.grams) / 100)} kcal</span>
@@ -1203,7 +1205,7 @@ function PlateWeight({ matches, onApply, onLeftovers }: { matches: MatchedItem[]
           <p className="font-semibold">Total weight of the food (without the plate)</p>
           <p className="mt-0.5 text-silver">The AI estimated about {Math.round(est)} g in total. We’ll keep its split between the foods.</p>
           <div className="mt-2 flex gap-2">
-            <div className="relative flex-1"><input inputMode="numeric" className="field pr-10" value={g} onChange={(e) => setG(e.target.value.replace(/\D/g, '').slice(0, 5))} aria-label="Total food weight in grams" /><span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-silver">g</span></div>
+            <div className="relative flex-1"><input inputMode="decimal" className="field pr-10" value={g} onChange={(e) => setG(typed(e.target.value).slice(0, 6))} aria-label="Total food weight in grams" /><span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-silver">g</span></div>
             <button disabled={!(n >= 10 && n <= 5000)} onClick={() => { onApply(n / est); setOpen(false); setG(''); }} className="btn-primary !px-5">Apply</button>
           </div>
         </>

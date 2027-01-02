@@ -1,3 +1,4 @@
+import { typed } from '@/lib/typed';
 import { isNigerian } from '@/lib/tastes';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -369,7 +370,7 @@ function PantryStep({ have, setHave, onNext }: { have: Record<string, { on: bool
               <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{n}</span>
               {v.on && (
                 <span className="flex items-center gap-1">
-                  <input inputMode="decimal" value={v.qty} onChange={(e) => setHave((h) => ({ ...h, [n]: { ...v, qty: e.target.value.replace(/[^\d.]/g, '') } }))} placeholder="Amount" className="field !h-9 !w-[4.5rem] !px-2 !py-0 text-center text-[13px]" aria-label={`How much ${n}`} />
+                  <input inputMode="decimal" value={v.qty} onChange={(e) => setHave((h) => ({ ...h, [n]: { ...v, qty: typed(e.target.value) } }))} placeholder="Amount" className="field !h-9 !w-[4.5rem] !px-2 !py-0 text-center text-[13px]" aria-label={`How much ${n}`} />
                   <select value={v.unit} onChange={(e) => setHave((h) => ({ ...h, [n]: { ...v, unit: e.target.value as GroceryUnit } }))} className="field !h-9 !w-auto !px-2 !py-0 text-[13px]" aria-label={`Unit for ${n}`}><option value="g">g</option><option value="ml">ml</option><option value="pcs">pcs</option></select>
                 </span>
               )}

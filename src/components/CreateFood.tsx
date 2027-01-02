@@ -1,3 +1,4 @@
+import { typed } from '@/lib/typed';
 import { useMemo, useState } from 'react';
 import { Calculator, ChevronDown, PenLine, Plus, ScanText, Search, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -158,7 +159,7 @@ function FromIngredients({ initialName, onDone }: { initialName?: string; onDone
         </div>
       )}
       {items.length > 1 && (
-        <label className="flex items-center justify-between gap-2 text-sm"><span className="font-semibold">Weight after cooking <span className="font-normal text-silver">(optional)</span></span><span className="relative"><input inputMode="numeric" className="field !h-10 !w-28 pr-8 text-right" placeholder={String(Math.round(total))} value={cooked} onChange={(e) => setCooked(e.target.value.replace(/\D/g, '').slice(0, 5))} aria-label="Weight after cooking" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-silver">g</span></span></label>
+        <label className="flex items-center justify-between gap-2 text-sm"><span className="font-semibold">Weight after cooking <span className="font-normal text-silver">(optional)</span></span><span className="relative"><input inputMode="decimal" className="field !h-10 !w-28 pr-8 text-right" placeholder={String(Math.round(total))} value={cooked} onChange={(e) => setCooked(typed(e.target.value).slice(0, 7))} aria-label="Weight after cooking" /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-silver">g</span></span></label>
       )}
       {items.length > 0 && (
         <div className="flex items-center justify-between gap-2 text-sm"><span className="font-semibold">Number of servings</span>

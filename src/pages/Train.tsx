@@ -1,3 +1,4 @@
+import { loadOut, useUnits } from '@/lib/useUnits';
 import { ExercisePhoto } from '@/components/ExercisePhotos';
 import { WorkoutView } from '@/components/WorkoutView';
 import { useEffect, useMemo, useState } from 'react';
@@ -342,6 +343,7 @@ const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 
 /** A month calendar of workouts, and one day's full activity: meals, workouts, weight, water and sleep. */
 function HistoryTab() {
+  const { lb } = useUnits();
   const logs = useStore((s) => s.workoutLogs);
   const exercises = useStore((s) => s.exercises);
   const entries = useStore((s) => s.entries);
@@ -395,14 +397,14 @@ function HistoryTab() {
         <p className="text-[17px] font-bold">{new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         <ul className="mt-2 space-y-3 text-[14px]">
           {dayLogs.map((l) => (
-            <li key={l.id} className="flex gap-3"><Dumbbell size={18} className="mt-0.5 shrink-0 text-accent" /><span><b>{l.name}</b> · {l.minutes} min{l.startedAt ? ` · ${new Date(l.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}<span className="block text-silver">{l.exercises.filter((e) => !e.skipped).map((e) => { const done = e.sets.filter((s) => s.done); return `${e.name}${done.length ? ` ${done.length}×${done.map((s) => (s.seconds ? `${s.seconds}s` : `${s.weightKg ? `${s.weightKg}kg×` : ''}${s.reps ?? ''}`)).join(', ')}` : e.minutes ? ` ${e.minutes} min` : ''}`; }).join(' · ')}{l.exercises.some((e) => e.skipped) ? ` · skipped: ${l.exercises.filter((e) => e.skipped).map((e) => e.name).join(', ')}` : ''}</span>{l.note && <span className="block text-silver">“{l.note}”</span>}</span></li>
+            <li key={l.id} className="flex gap-3"><Dumbbell size={18} className="mt-0.5 shrink-0 text-accent" /><span><b>{l.name}</b> · {l.minutes} min{l.startedAt ? ` · ${new Date(l.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}<span className="block text-silver">{l.exercises.filter((e) => !e.skipped).map((e) => { const done = e.sets.filter((s) => s.done); return `${e.name}${done.length ? ` ${done.length}×${done.map((s) => (s.seconds ? `${s.seconds}s` : `${s.weightKg ? `${loadOut(s.weightKg, lb)}${lb ? 'lb' : 'kg'}×` : ''}${s.reps ?? ''}`)).join(', ')}` : e.minutes ? ` ${e.minutes} min` : ''}`; }).join(' · ')}{l.exercises.some((e) => e.skipped) ? ` · skipped: ${l.exercises.filter((e) => e.skipped).map((e) => e.name).join(', ')}` : ''}</span>{l.note && <span className="block text-silver">“{l.note}”</span>}</span></li>
           ))}
           {dayEx.map((e) => <li key={e.id} className="flex gap-3"><Dumbbell size={18} className="mt-0.5 shrink-0 text-accent" /><span><b>{e.detail?.name ?? (e.type.charAt(0).toUpperCase() + e.type.slice(1))}</b> · {e.minutes} min{e.kcal ? ` · ${fmt(e.kcal)} kcal` : ''}</span></li>)}
           {meals.map(({ m, items }) => {
             const t = items.reduce((a, x) => { const n = nutrientsFor(x.food.per100, x.grams); return { kcal: a.kcal + (n.kcal ?? 0), protein: a.protein + (n.protein ?? 0) }; }, { kcal: 0, protein: 0 });
             return <li key={m} className="flex gap-3"><Utensils size={18} className="mt-0.5 shrink-0 text-silver" /><span><b>{mealLabel(m)}</b> · {fmt(t.kcal)} kcal · {fmt(t.protein)} g protein<span className="block text-silver">{items.map((x) => x.food.name.split(',')[0]).join(', ')}</span></span></li>;
           })}
-          {w && <li className="flex gap-3"><Scale size={18} className="mt-0.5 shrink-0 text-silver" /><span><b>Weight</b> · {w.kg} kg</span></li>}
+          {w && <li className="flex gap-3"><Scale size={18} className="mt-0.5 shrink-0 text-silver" /><span><b>Weight</b> · {loadOut(w.kg, lb)} {lb ? 'lb' : 'kg'}</span></li>}
           {!!water?.[day] && <li className="flex gap-3"><Droplet size={18} className="mt-0.5 shrink-0 text-silver" /><span><b>Water</b> · {fmt(water[day] / 1000, 2)} L</span></li>}
           {sleepH > 0 && <li className="flex gap-3"><Moon size={18} className="mt-0.5 shrink-0 text-silver" /><span><b>Sleep</b> · {fmt(sleepH, 1)} h</span></li>}
           {!dayLogs.length && !dayEx.length && !meals.length && !w && !water?.[day] && !sleepH && <li className="text-silver">Nothing logged this day.</li>}

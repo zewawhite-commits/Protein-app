@@ -1,3 +1,4 @@
+import { typed } from '@/lib/typed';
 import { mayOffer } from '@/lib/tastes';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -453,7 +454,7 @@ export default function MealBuilder() {
             <details className="group">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[15px] font-semibold">Cooked it all together? <ChevronDown size={17} className="text-dim transition group-open:rotate-180" /></summary>
               <label className="label" htmlFor="meal-cooked">Weight after cooking (g)</label>
-              <input id="meal-cooked" inputMode="decimal" className="field" value={cooked} onChange={(e) => patch({ cooked: e.target.value.replace(/[^\d.]/g, '') })} placeholder={`${fmt(weight)} g before cooking`} />
+              <input id="meal-cooked" inputMode="decimal" className="field" value={cooked} onChange={(e) => patch({ cooked: typed(e.target.value) })} placeholder={`${fmt(weight)} g before cooking`} />
               {(() => { const w = Number(cooked) > 0 ? Number(cooked) : weight; return w > 0 && (
                 <p className="num mt-2 rounded-2xl bg-raised px-4 py-3 text-[14px]" data-testid="meal-per100">Per 100 g of the finished meal: <b>{fmt((totals.kcal * 100) / w)} kcal</b> · {fmt((totals.protein * 100) / w, 1)} g protein</p>
               ); })()}

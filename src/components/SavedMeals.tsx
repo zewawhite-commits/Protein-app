@@ -1,3 +1,4 @@
+import { NumField } from './NumField';
 import { allMeals, mealLabel, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
 import { DiaryOrPlan, planDay } from './DiaryOrPlan';
@@ -115,7 +116,7 @@ export function SavedMealsList({ date: startDate, meal: preMeal, plan: startPlan
                 {m.items.map((i, k) => (
                   <li key={k} className="flex items-center gap-2 text-[14px]">
                     <span className="min-w-0 flex-1 truncate">{splitName(i.food.name).title}</span>
-                    <label className="flex items-center rounded-xl bg-raised px-2"><input inputMode="numeric" value={gramsOf(m, k)} onChange={(e) => setEdit((x) => ({ ...x, [m.id]: m.items.map((_, j) => (j === k ? Number(e.target.value.replace(/\D/g, '')) || 0 : gramsOf(m, j))) }))} className="num w-14 bg-transparent py-1 text-center font-bold outline-none" aria-label={`Grams of ${i.food.name}`} /><span className="text-[13px] text-silver">g</span></label>
+                    <label className="flex items-center rounded-xl bg-raised px-2"><NumField value={gramsOf(m, k)} onValue={(v) => setEdit((x) => ({ ...x, [m.id]: m.items.map((_, j) => (j === k ? v ?? 0 : gramsOf(m, j))) }))} className="num w-14 bg-transparent py-1 text-center font-bold outline-none" aria-label={`Grams of ${i.food.name}`} /><span className="text-[13px] text-silver">g</span></label>
                   </li>
                 ))}
                 <li className="text-[13px] text-dim">Only for this time: your saved meal stays as it is.</li>

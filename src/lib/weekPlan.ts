@@ -51,12 +51,13 @@ export function statusOf(w: ScheduledWorkout, rec: { exercises: ExerciseEntry[];
   return w.status ?? (w.doneLogId ? 'done' : 'open');
 }
 /** "45 min · 5 km · 4 exercises" */
-export function planDetail(w: ScheduledWorkout): string {
+export function planDetail(w: ScheduledWorkout, lb = false): string {
   const x = w.actual && w.status !== 'skipped' ? { ...w, ...w.actual } : w;
   const same = !w.actual?.minutes || w.actual.minutes === w.minutes;
-  return [w.time, x.minutes ? `${x.minutes}${same || !w.minutes ? '' : ` of ${w.minutes}`} min` : '', x.km ? `${x.km} km` : '', w.actual?.kg ? `${w.actual.kg} kg` : '', x.exercises?.length ? `${x.exercises.length} exercise${x.exercises.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+  return [w.time, x.minutes ? `${x.minutes}${same || !w.minutes ? '' : ` of ${w.minutes}`} min` : '', x.km ? `${lb ? Math.round(x.km / 1.609344 * 10) / 10 : x.km} ${lb ? 'mi' : 'km'}` : '', w.actual?.kg ? load(w.actual.kg, lb) : '', x.exercises?.length ? `${x.exercises.length} exercise${x.exercises.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
 }
-export const exerciseText = (e: PlannedExercise) => [e.sets && e.reps ? `${e.sets} × ${e.reps}` : e.sets ? `${e.sets} sets` : e.reps ? `${e.reps} reps` : '', e.kg ? `${e.kg} kg` : '', e.rest ? `${e.rest} s rest` : ''].filter(Boolean).join(' · ');
+const load = (kg: number, lb: boolean) => (lb ? `${Math.round(kg / 0.45359237 * 10) / 10} lb` : `${Math.round(kg * 10) / 10} kg`);
+export const exerciseText = (e: PlannedExercise, lb = false) => [e.sets && e.reps ? `${e.sets} × ${e.reps}` : e.sets ? `${e.sets} sets` : e.reps ? `${e.reps} reps` : '', e.kg ? load(e.kg, lb) : '', e.rest ? `${e.rest} s rest` : ''].filter(Boolean).join(' · ');
 
 /** An activity already in the Diary that is probably this planned workout, so it isn't added a second time. */
 export function alreadyLogged(w: ScheduledWorkout, exercises: ExerciseEntry[], plans: ScheduledWorkout[]): ExerciseEntry | undefined {

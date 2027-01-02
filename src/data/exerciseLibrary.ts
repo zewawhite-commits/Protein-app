@@ -206,13 +206,13 @@ export function findExercise(nameOrId: string | null | undefined): LibExercise |
 }
 
 /** Alternatives that suit the person's equipment and level (falls back to any alternative). */
-export function alternativesFor(ex: LibExercise, opts: { equipment?: Equip[]; maxLevel?: Level } = {}): LibExercise[] {
+export function alternativesFor(ex: LibExercise, opts: { equipment?: Equip[]; maxLevel?: Level; /** Names the person asked not to be suggested. */ avoid?: string[] } = {}): LibExercise[] {
   const fits = (e: LibExercise) => (!opts.equipment || e.equipment.every((q) => q === 'none' || q === 'mat' || opts.equipment!.includes(q))) && (!opts.maxLevel || e.level <= opts.maxLevel);
   const direct = ex.alternatives.map((id) => BY_ID.get(id)).filter((e): e is LibExercise => !!e);
   const same = LIBRARY.filter((e) => e.id !== ex.id && e.category === ex.category && !direct.includes(e));
-  const ordered = [...direct, ...same];
+  const ordered = [...direct, ...same].filter((e) => !opts.avoid?.includes(e.name));
   const good = ordered.filter(fits);
-  return (good.length ? good : direct).slice(0, 4);
+  return (good.length ? good : ordered.slice(0, direct.length || 4)).slice(0, 4);
 }
 
 /** Photo key for an exercise (shown only once a person has checked the photo). */

@@ -288,6 +288,8 @@ export interface Settings {
   /** Text size inside the app: default, larger or largest (scales the whole app evenly). */
   textSize?: 'md' | 'lg' | 'xl';
   bodyUnit: BodyUnit;
+  /** Exercises never to suggest again (names). */
+  avoidExercises?: string[];
   adminMode: boolean;
   reminders?: Reminders;
   /** Wellness routines with a reminder: the time, and the day of the week for a weekly one (0 = Sunday). */

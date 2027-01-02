@@ -1,3 +1,5 @@
+import { useUnits } from '@/lib/useUnits';
+import { typed } from '@/lib/typed';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Apple, Bell, Check, ChevronLeft, ChevronRight, Copy, Droplet, Dumbbell, Footprints, Leaf, Moon, MoreHorizontal, Pencil, Pill, Play, Plus, Repeat, Ruler, ShoppingBasket, SlidersHorizontal, Sofa, CalendarClock, RotateCcw, Trash2, XCircle } from 'lucide-react';
@@ -42,6 +44,7 @@ export function WeekView({ date, setDate, onEdit }: { date: string; setDate: (d:
   const order = useMealOptions();
   const [tab, setTab] = useState<Tab>('plan');
   const [adding, setAdding] = useState<PlanKind | null>(null);
+  const { lb } = useUnits();
   const [editing, setEditing] = useState<ScheduledWorkout | null>(null);
   const [doneFor, setDoneFor] = useState<ScheduledWorkout | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
@@ -75,7 +78,7 @@ export function WeekView({ date, setDate, onEdit }: { date: string; setDate: (d:
   };
 
   const itemRow = (w: ScheduledWorkout) => {
-    const st = statusOf(w, rec), detail = planDetail(w);
+    const st = statusOf(w, rec), detail = planDetail(w, lb);
     const extra = st === 'partial' ? 'Partly done' : st === 'skipped' ? 'Skipped' : w.movedFrom && st === 'open' ? `Moved from ${formatDay(w.movedFrom, { weekday: 'long' })}` : '';
     return (
       <li key={w.id} className="flex items-center gap-1" data-testid="week-item" data-status={st}>
@@ -186,8 +189,8 @@ export function WeekView({ date, setDate, onEdit }: { date: string; setDate: (d:
       <Sheet open={!!menu} onClose={() => setMenuId(null)} title={menu?.name}>
         {menu && (() => { const st = statusOf(menu, rec), live = trackedLive(menu), later = laterInSeries(menu); return (
           <div className="pb-2" data-testid="week-item-menu">
-            {[planDetail(menu), menu.actual?.note ?? menu.note].filter(Boolean).map((t) => <p key={t} className="num text-[14px] text-silver">{t}</p>)}
-            {(menu.actual?.exercises ?? menu.exercises)?.map((e, k) => <p key={k} className="num mt-1 text-[14px]"><b>{e.name}</b> <span className="text-silver">{exerciseText(e)}</span></p>)}
+            {[planDetail(menu, lb), menu.actual?.note ?? menu.note].filter(Boolean).map((t) => <p key={t} className="num text-[14px] text-silver">{t}</p>)}
+            {(menu.actual?.exercises ?? menu.exercises)?.map((e, k) => <p key={k} className="num mt-1 text-[14px]"><b>{e.name}</b> <span className="text-silver">{exerciseText(e, lb)}</span></p>)}
             <div className="mt-2 divide-y divide-line">
               {st === 'open' && isWorkout(menu) && menu.date === today && act(Play, 'Start now', () => start(menu), 'item-start')}
               {st === 'open' && act(Check, isWorkout(menu) || menu.kind === 'body' ? 'I did it' : 'Done', () => (isWorkout(menu) || menu.kind === 'body' ? setDoneFor(menu) : tick(menu)), 'item-done')}
@@ -241,7 +244,7 @@ export function WeekView({ date, setDate, onEdit }: { date: string; setDate: (d:
 
 function Goal({ label, value, max, onSave }: { label: string; value?: number; max: number; onSave: (v: number) => void }) {
   const [t, setT] = useState(String(value ?? ''));
-  return <label className="block"><span className="block text-[13px] text-silver">{label}</span><input inputMode="decimal" value={t} onChange={(e) => { const v = e.target.value.replace(/[^\d.]/g, '').slice(0, 6); setT(v); const x = Number(v); if (x > 0 && x <= max) onSave(x); }} className="field num mt-1" aria-label={label} /></label>;
+  return <label className="block"><span className="block text-[13px] text-silver">{label}</span><input inputMode="decimal" value={t} onChange={(e) => { const v = typed(e.target.value).slice(0, 6); setT(v); const x = Number(v); if (x > 0 && x <= max) onSave(x); }} className="field num mt-1" aria-label={label} /></label>;
 }
 
 /** The next two weeks as buttons, or any date. */

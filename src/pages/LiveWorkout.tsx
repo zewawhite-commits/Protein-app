@@ -1,3 +1,6 @@
+import { NumField } from '@/components/NumField';
+import { useWakeLock } from '@/lib/useWakeLock';
+import { loadOut, useUnits } from '@/lib/useUnits';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
@@ -7,10 +10,10 @@ import { useStore } from '@/store/useStore';
 import { CATEGORY_NAMES, LIBRARY, findExercise } from '@/data/exerciseLibrary';
 import { GuideBrowser, GuideSheet } from '@/components/ExerciseGuide';
 import { HowToByName } from '@/components/HowTo';
-import { CATEGORY_LABEL, SET_TYPES, clock, countsSet, elapsed, est1rm, guideAuto, guideClock, guideMove, guideToggle, nextSetType, paceOf, volumeOf, withSides, type ActiveWorkout, type ExerciseKind, type LiveExercise, type WorkoutLog } from '@/lib/liveWorkout';
+import { CATEGORY_LABEL, SET_TYPES, clock, countsSet, elapsed, est1rm, fillFrom, guideAuto, guideClock, guideMove, guideToggle, nextSetType, paceOf, volumeOf, withSides, type ActiveWorkout, type ExerciseKind, type LiveExercise, type WorkoutLog } from '@/lib/liveWorkout';
 import type { Routine } from '@/lib/exercise';
 import { WorkoutPlanner, ExerciseProgress } from '@/components/WorkoutPlanner';
-import { fromKey } from '@/lib/dates';
+import { fromKey, todayKey } from '@/lib/dates';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import { seconds as timedSeconds } from '@/lib/exerciseDb';
@@ -53,19 +56,20 @@ export function routineToLive(r: Routine): LiveExercise[] {
  * A gentle next-step suggestion from last time (simple double progression): if every set reached
  * the top of the rep range, try a little more weight; if sets fell short, stay at that weight.
  */
-function progression(e: LiveExercise, prev: LiveExercise | null): string | null {
+function progression(e: LiveExercise, prev: LiveExercise | null, lb = false): string | null {
   if (e.kind !== 'strength' || !prev) return null;
   const done = prev.sets.filter((s) => countsSet(s) && s.reps);
   if (!done.length) return null;
-  const kg = Math.max(...done.map((s) => s.weightKg ?? 0));
+  const kg = loadOut(Math.max(...done.map((s) => s.weightKg ?? 0)), lb), u = lb ? 'lb' : 'kg';
+  const up = lb ? (kg >= 90 ? 5 : 2.5) : kg >= 40 ? 2.5 : 1;
   const lib = findExercise(e.name);
   const top = Number(lib?.rx.reps.match(/(\d+)\D*$/)?.[1] ?? lib?.rx.reps.match(/(\d+)/)?.[1] ?? 12);
   const allTop = done.length >= Math.min(prev.sets.length, 3) && done.every((s) => (s.reps ?? 0) >= top);
   const fell = done.some((s) => (s.reps ?? 0) < Math.max(1, top - 4));
-  if (kg > 0 && allTop) return `Last time you did all sets at ${kg} kg × ${top}+. If it felt comfortable, try ${Math.round((kg + (kg >= 40 ? 2.5 : 1)) * 2) / 2} kg today.`;
+  if (kg > 0 && allTop) return `Last time you did all sets at ${kg} ${u} × ${top}+. If it felt comfortable, try ${Math.round((kg + up) * 2) / 2} ${u} today.`;
   if (kg === 0 && allTop) return `Last time you hit ${top}+ reps on every set — try a harder version or slower reps.`;
-  if (fell) return `Last time some sets fell short${kg ? ` at ${kg} kg` : ''} — stay there today and aim for clean reps.`;
-  return kg ? `Last time: ${kg} kg. Aim to match or beat your reps.` : null;
+  if (fell) return `Last time some sets fell short${kg ? ` at ${kg} ${u}` : ''} — stay there today and aim for clean reps.`;
+  return kg ? `Last time: ${kg} ${u}. Aim to match or beat your reps.` : null;
 }
 
 /** Live workout: start, track, finish — plus history and personal records. */
@@ -96,6 +100,7 @@ function Start() {
 
   const week = logs.filter((l) => Date.now() - l.startedAt < 7 * 864e5);
   const prs = usePRs();
+  const { w: wu, load } = useUnits();
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">
       <header className="pt-safe flex items-center gap-3 pb-4">
@@ -148,7 +153,7 @@ function Start() {
         {prs.length > 0 && (
           <div className="card mb-3 p-4">
             <p className="flex items-center gap-2 font-semibold"><Trophy size={16} className="text-accent" /> Personal records</p>
-            <ul className="mt-2 space-y-1 text-sm">{prs.slice(0, 8).map((p) => <li key={p.name} className="flex justify-between gap-2"><span>{p.name}</span><span className="num text-silver">{fmt(p.kg, 1)} kg × {p.reps} <span className="text-dim">(~{fmt(p.e1rm)} kg 1RM est.)</span></span></li>)}</ul>
+            <ul className="mt-2 space-y-1 text-sm">{prs.slice(0, 8).map((p) => <li key={p.name} className="flex justify-between gap-2"><span>{p.name}</span><span className="num text-silver">{fmt(load(p.kg)!, 1)} {wu} × {p.reps} <span className="text-dim">(~{fmt(load(p.e1rm)!)} {wu} 1RM est.)</span></span></li>)}</ul>
           </div>
         )}
         {logs.length > 0 && <ExerciseProgress />}
@@ -177,28 +182,87 @@ function usePRs() {
 
 function LogCard({ log }: { log: WorkoutLog }) {
   const [open, setOpen] = useState(false);
+  const [edit, setEdit] = useState(false);
+  const { lb, w: wu, d: du, load, dist } = useUnits();
   const remove = useStore((s) => s.removeWorkoutLog);
   const sets = log.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
   const volume = log.exercises.reduce((a, e) => a + volumeOf(e), 0);
   return (
     <div className="card p-4">
       <button onClick={() => setOpen((v) => !v)} className="flex w-full items-start justify-between gap-2 text-left">
-        <span><span className="block font-semibold">{log.name}</span><span className="num text-sm text-silver">{fromKey(log.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · {log.minutes} min · {log.exercises.length} exercises · {sets} sets{volume ? ` · ${fmt(volume)} kg lifted` : ''}</span></span>
+        <span><span className="block font-semibold">{log.name}</span><span className="num text-sm text-silver">{fromKey(log.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · {log.minutes} min · {log.exercises.length} exercises · {sets} sets{volume ? ` · ${fmt(load(volume)!)} ${wu} lifted` : ''}</span></span>
       </button>
       {open && (
         <div className="mt-2 space-y-1.5 text-sm">
           {log.exercises.map((e) => (
-            <p key={e.key}><b>{e.name}</b> <span className="num text-silver">{e.kind === 'cardio' ? `${e.minutes ?? '–'} min${e.km ? ` · ${e.km} km` : ''}${paceOf(e.minutes, e.km) ? ` · ${paceOf(e.minutes, e.km)!.pace} /km` : ''}${e.heartRate ? ` · ${e.heartRate} bpm` : ''}` : e.sets.filter((s) => s.done).map((s) => `${s.type && s.type !== 'working' ? `${SET_TYPES[s.type].short} ` : ''}${s.side ? `${s.side[0].toUpperCase()} ` : ''}${s.seconds ? `${s.weightKg ? `${s.weightKg}kg ` : ''}${s.seconds}s` : `${s.assistKg ? `−${s.assistKg}kg assist ` : ''}${s.weightKg ? `${s.weightKg}kg×` : ''}${s.reps ?? ''}`}${s.rpe ? ` @${s.rpe}` : ''}`).join(', ')}</span></p>
+            <p key={e.key}><b>{e.name}</b> <span className="num text-silver">{e.kind === 'cardio' ? `${e.minutes ?? '–'} min${e.km ? ` · ${dist(e.km)} ${du}` : ''}${paceOf(e.minutes, dist(e.km)) ? ` · ${paceOf(e.minutes, dist(e.km))!.pace} /${du}` : ''}${e.heartRate ? ` · ${e.heartRate} bpm` : ''}` : e.sets.filter((s) => s.done).map((s) => `${s.type && s.type !== 'working' ? `${SET_TYPES[s.type].short} ` : ''}${s.side ? `${s.side[0].toUpperCase()} ` : ''}${s.seconds ? `${s.weightKg ? `${loadOut(s.weightKg, lb)}${wu} ` : ''}${s.seconds}s` : `${s.assistKg ? `−${loadOut(s.assistKg, lb)}${wu} assist ` : ''}${s.weightKg ? `${loadOut(s.weightKg, lb)}${wu}×` : ''}${s.reps ?? ''}`}${s.rpe ? ` @${s.rpe}` : ''}`).join(', ')}</span></p>
           ))}
           {log.note && <p className="text-silver">“{log.note}”</p>}
-          <button onClick={() => { if (confirm('Delete this workout from history?')) remove(log.id); }} className="mt-1 text-xs font-semibold text-danger">Delete</button>
+          <div className="flex gap-5">
+            <button onClick={() => setEdit(true)} className="min-h-11 text-[14px] font-semibold text-accent" data-testid="edit-workout">Edit</button>
+            <button onClick={() => { if (confirm('Delete this workout? It comes off your Diary too.')) remove(log.id); }} className="min-h-11 text-[14px] font-semibold text-danger">Delete</button>
+          </div>
         </div>
       )}
+      {edit && <EditLog log={log} onClose={() => setEdit(false)} />}
     </div>
   );
 }
 
+/** Correct a finished workout: name, day, length, and every set. Records, charts and the day's activity follow. */
+function EditLog({ log, onClose }: { log: WorkoutLog; onClose: () => void }) {
+  const save = useStore((s) => s.updateWorkoutLog);
+  const { w: wu, d: du, load, toKg, dist, toKm } = useUnits();
+  const [name, setName] = useState(log.name), [date, setDate] = useState(log.date), [minutes, setMinutes] = useState<number | undefined>(log.minutes);
+  const [list, setList] = useState<LiveExercise[]>(() => structuredClone(log.exercises));
+  const ex = (k: string, f: (e: LiveExercise) => LiveExercise) => setList((l) => l.map((e) => (e.key === k ? f(e) : e)));
+  const setAt = (k: string, j: number, patch: Partial<LiveExercise['sets'][number]>) => ex(k, (e) => ({ ...e, sets: e.sets.map((x, i) => (i === j ? { ...x, ...patch } : x)) }));
+  const box = 'field num !h-11 !px-2 text-center';
+  const ok = !!name.trim() && !!minutes && minutes > 0 && date <= todayKey() && list.length > 0;
+  return (
+    <Sheet open onClose={onClose} title="Edit workout">
+      <div className="space-y-5 pb-2" data-testid="edit-log">
+        <input value={name} onChange={(e) => setName(e.target.value.slice(0, 50))} className="field" aria-label="Workout name" />
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block"><span className="label">Day</span><input type="date" value={date} max={todayKey()} onChange={(e) => e.target.value && setDate(e.target.value)} className="field" /></label>
+          <label className="block"><span className="label">Minutes</span><NumField value={minutes} onValue={setMinutes} max={4} className="field num" aria-label="Minutes" /></label>
+        </div>
+        {list.map((e) => (
+          <section key={e.key}>
+            <div className="flex items-center gap-2"><h3 className="min-w-0 flex-1 truncate text-[16px] font-bold">{e.name}</h3>
+              <button onClick={() => setList((l) => l.filter((x) => x.key !== e.key))} className="grid h-11 w-11 place-items-center text-dim" aria-label={`Remove ${e.name}`}><Trash2 size={16} /></button></div>
+            {e.kind === 'cardio' ? (
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block"><span className="label">Minutes</span><NumField value={e.minutes} onValue={(v) => ex(e.key, (y) => ({ ...y, minutes: v || undefined }))} className={box} /></label>
+                <label className="block"><span className="label">Distance ({du})</span><NumField value={dist(e.km)} onValue={(v) => ex(e.key, (y) => ({ ...y, km: toKm(v) || undefined }))} className={box} /></label>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-[2rem_1fr_1fr_2.75rem] gap-2 text-center text-[12px] font-semibold text-dim"><span>Set</span><span>{wu === 'lb' ? 'Lb' : 'Kg'}</span><span>{e.kind === 'time' ? 'Secs' : 'Reps'}</span><span /></div>
+                {e.sets.map((x, j) => (x.done ? (
+                  <div key={j} className="mt-1.5 grid grid-cols-[2rem_1fr_1fr_2.75rem] items-center gap-2">
+                    <span className="num text-center text-sm font-bold">{x.type && x.type !== 'working' ? SET_TYPES[x.type].short : j + 1}</span>
+                    <NumField value={load(x.weightKg)} onValue={(v) => setAt(e.key, j, { weightKg: toKg(v) || undefined })} className={box} aria-label={`${e.name} set ${j + 1} ${wu}`} />
+                    {e.kind === 'time' ? <NumField value={x.seconds} onValue={(v) => setAt(e.key, j, { seconds: v || undefined })} className={box} aria-label={`${e.name} set ${j + 1} seconds`} />
+                      : <NumField value={x.reps} onValue={(v) => setAt(e.key, j, { reps: v ? Math.round(v) : undefined })} className={box} aria-label={`${e.name} set ${j + 1} reps`} />}
+                    <button onClick={() => ex(e.key, (y) => ({ ...y, sets: y.sets.filter((_, i) => i !== j) }))} className="grid h-11 w-11 place-items-center text-dim" aria-label={`Remove set ${j + 1}`}><X size={15} /></button>
+                  </div>
+                ) : null))}
+                <button onClick={() => ex(e.key, (y) => { const last = [...y.sets].reverse().find((z) => z.done); return { ...y, sets: [...y.sets, { ...(last ?? {}), done: true }] }; })} className="mt-1 min-h-11 text-[14px] font-semibold text-accent">+ Add a set</button>
+              </>
+            )}
+          </section>
+        ))}
+        <button disabled={!ok} onClick={() => { save(log.id, { name: name.trim(), date, minutes: Math.round(minutes!), exercises: list.filter((e) => e.kind === 'cardio' || e.sets.some((x) => x.done)) }); haptic(); toast('Workout updated'); onClose(); }} className="btn-primary w-full" data-testid="save-log">Save</button>
+      </div>
+    </Sheet>
+  );
+}
+
 function Active({ w }: { w: ActiveWorkout }) {
+  useWakeLock();
+  const { lb, w: wu, d: du, load, toKg, dist, toKm } = useUnits();
+  const avoid = useStore((s) => s.settings.avoidExercises) ?? [], updateSettings = useStore((s) => s.updateSettings);
   const nav = useNavigate();
   const set = useStore((s) => s.setActiveWorkout);
   const finish = useStore((s) => s.finishWorkout);
@@ -224,6 +288,8 @@ function Active({ w }: { w: ActiveWorkout }) {
   function tickSet(e: LiveExercise, i: number) {
     const was = e.sets[i].done;
     const step = w.guide?.steps[w.guide.index];
+    const prev = was ? undefined : previous(e.name)?.sets[i];
+    if (prev) update(e.key, (x) => ({ ...x, sets: x.sets.map((s, j) => (j === i ? fillFrom(s, prev) : s)) }));
     // Ticking the set the follow-along timer is on moves the timer on too.
     if (!was && step?.type === 'work' && step.key === e.key && step.set === i + 1) { haptic(); set((c) => guideMove(c, 1, true)); return; }
     update(e.key, (x) => ({ ...x, sets: x.sets.map((s, j) => (j === i ? { ...s, done: !s.done } : s)) }));
@@ -249,7 +315,7 @@ function Active({ w }: { w: ActiveWorkout }) {
   function card(e: LiveExercise, i: number) {
     const prev = previous(e.name);
     const lib = findExercise(e.name);
-    const hint = progression(e, prev);
+    const hint = progression(e, prev, lb);
     return (
             <section key={e.key} className={cx('card p-4', e.skipped && 'opacity-50')}>
               <div className="flex items-start gap-2">
@@ -274,17 +340,17 @@ function Active({ w }: { w: ActiveWorkout }) {
               </details>
               {e.kind === 'cardio' ? (
                 <div className="mt-3 grid grid-cols-2 gap-2">
-                  {(() => { const pc = paceOf(e.minutes, e.km); return pc ? <p className="col-span-2 num text-[13px] font-semibold text-accent">Pace {pc.pace} /km · {fmt(pc.speed, 1)} km/h</p> : null; })()}
-                  <label className="rounded-2xl bg-raised px-3 py-2"><span className="block text-xs font-semibold text-silver">Minutes</span><input inputMode="decimal" aria-label={`${e.name} minutes`} value={e.minutes ?? ''} onChange={(x) => update(e.key, (y) => ({ ...y, minutes: Number(x.target.value) || undefined }))} className="num w-full bg-transparent text-lg font-bold outline-none" /></label>
-                  <label className="rounded-2xl bg-raised px-3 py-2"><span className="block text-xs font-semibold text-silver">Distance (km)</span><input inputMode="decimal" aria-label={`${e.name} distance`} value={e.km ?? ''} onChange={(x) => update(e.key, (y) => ({ ...y, km: Number(x.target.value.replace(',', '.')) || undefined }))} className="num w-full bg-transparent text-lg font-bold outline-none" /></label>
+                  {(() => { const pc = paceOf(e.minutes, dist(e.km)); return pc ? <p className="col-span-2 num text-[13px] font-semibold text-accent">Pace {pc.pace} /{du} · {fmt(pc.speed, 1)} {lb ? 'mph' : 'km/h'}</p> : null; })()}
+                  <label className="rounded-2xl bg-raised px-3 py-2"><span className="block text-xs font-semibold text-silver">Minutes</span><NumField aria-label={`${e.name} minutes`} value={e.minutes} onValue={(v) => update(e.key, (y) => ({ ...y, minutes: v || undefined }))} className="num w-full bg-transparent text-lg font-bold outline-none" /></label>
+                  <label className="rounded-2xl bg-raised px-3 py-2"><span className="block text-xs font-semibold text-silver">Distance ({du})</span><NumField aria-label={`${e.name} distance`} value={dist(e.km)} onValue={(v) => update(e.key, (y) => ({ ...y, km: toKm(v) || undefined }))} className="num w-full bg-transparent text-lg font-bold outline-none" /></label>
                   {([['incline', 'Incline (%)'], ['resistance', 'Resistance level'], ['heartRate', 'Avg heart rate (bpm)']] as const).map(([f, l]) => (
-                    <label key={f} className="rounded-2xl bg-raised px-3 py-2"><span className="block text-xs font-semibold text-silver">{l}</span><input inputMode="decimal" aria-label={`${e.name} ${l}`} value={e[f] ?? ''} placeholder="optional" onChange={(x) => update(e.key, (y) => ({ ...y, [f]: Number(x.target.value.replace(',', '.')) || undefined }))} className="num w-full bg-transparent text-lg font-bold outline-none placeholder:text-[14px] placeholder:font-normal placeholder:text-dim" /></label>
+                    <label key={f} className="rounded-2xl bg-raised px-3 py-2"><span className="block text-xs font-semibold text-silver">{l}</span><NumField aria-label={`${e.name} ${l}`} value={e[f]} placeholder="optional" onValue={(v) => update(e.key, (y) => ({ ...y, [f]: v || undefined }))} className="num w-full bg-transparent text-lg font-bold outline-none placeholder:text-[14px] placeholder:font-normal placeholder:text-dim" /></label>
                   ))}
                 </div>
               ) : (
                 <div className="mt-3">
                   <div className="grid grid-cols-[2rem_1fr_4.2rem_4.2rem_2.5rem] gap-2 px-1 text-[12px] font-bold uppercase tracking-wide text-dim">
-                    <span>Set</span><span>Previous</span><span>{e.kind === 'time' ? 'Kg' : 'Kg'}</span><span>{e.kind === 'time' ? 'Secs' : 'Reps'}</span><span />
+                    <span>Set</span><span>Previous</span><span>{lb ? 'Lb' : 'Kg'}</span><span>{e.kind === 'time' ? 'Secs' : 'Reps'}</span><span />
                   </div>
                   {e.sets.map((s, j) => {
                     const p = prev?.sets[j];
@@ -296,11 +362,11 @@ function Active({ w }: { w: ActiveWorkout }) {
                       <div className={cx('mt-1.5 grid grid-cols-[2rem_1fr_4.2rem_4.2rem_2.5rem] items-center gap-2 rounded-xl px-1 py-1', s.done && 'bg-accent/10', on && !s.done && 'ring-2 ring-accent')}>
                         <button onClick={() => { haptic(); setFor({ type: nextSetType(s.type) }); }} aria-label={`Set ${j + 1} type: ${SET_TYPES[s.type ?? 'working'].label}. Tap to change`} title="Tap: warm-up, drop set, to failure"
                           className={cx('num h-8 rounded-lg text-sm font-bold', s.type && s.type !== 'working' ? 'bg-accent/15 text-accent' : '')}>{s.type && s.type !== 'working' ? SET_TYPES[s.type].short : n}{s.side ? <span className="text-[12px]">{s.side === 'left' ? 'L' : 'R'}</span> : null}</button>
-                        <span className="num truncate text-xs text-silver">{p ? (p.seconds ? `${p.seconds}s` : `${p.weightKg ? `${p.weightKg}×` : ''}${p.reps ?? '–'}`) : '—'}</span>
-                        <input inputMode="decimal" aria-label={`Set ${j + 1} kg`} value={s.weightKg ?? ''} placeholder={p?.weightKg ? String(p.weightKg) : '–'} onChange={(x) => update(e.key, (y) => ({ ...y, sets: y.sets.map((z, k) => (k === j ? { ...z, weightKg: Number(x.target.value.replace(',', '.')) || undefined } : z)) }))} className="field !h-9 !px-2 text-center" />
+                        <span className="num truncate text-xs text-silver">{p ? (p.seconds ? `${p.seconds}s` : `${p.weightKg ? `${load(p.weightKg)}×` : ''}${p.reps ?? '–'}`) : '—'}</span>
+                        <NumField aria-label={`Set ${j + 1} ${wu}`} value={load(s.weightKg)} placeholder={p?.weightKg ? String(load(p.weightKg)) : '–'} onValue={(v) => setFor({ weightKg: toKg(v) || undefined })} className="field !h-9 !px-2 text-center" />
                         {e.kind === 'time'
-                          ? <input inputMode="numeric" aria-label={`Set ${j + 1} seconds`} value={s.seconds ?? ''} placeholder={p?.seconds ? String(p.seconds) : '–'} onChange={(x) => update(e.key, (y) => ({ ...y, sets: y.sets.map((z, k) => (k === j ? { ...z, seconds: Number(x.target.value) || undefined } : z)) }))} className="field !h-9 !px-2 text-center" />
-                          : <input inputMode="numeric" aria-label={`Set ${j + 1} reps`} value={s.reps ?? ''} placeholder={p?.reps ? String(p.reps) : '–'} onChange={(x) => update(e.key, (y) => ({ ...y, sets: y.sets.map((z, k) => (k === j ? { ...z, reps: Number(x.target.value) || undefined } : z)) }))} className="field !h-9 !px-2 text-center" />}
+                          ? <NumField inputMode="numeric" aria-label={`Set ${j + 1} seconds`} value={s.seconds} placeholder={p?.seconds ? String(p.seconds) : '–'} onValue={(v) => setFor({ seconds: v ? Math.round(v) : undefined })} className="field !h-9 !px-2 text-center" />
+                          : <NumField inputMode="numeric" aria-label={`Set ${j + 1} reps`} value={s.reps} placeholder={p?.reps ? String(p.reps) : '–'} onValue={(v) => setFor({ reps: v ? Math.round(v) : undefined })} className="field !h-9 !px-2 text-center" />}
                         <button onClick={() => tickSet(e, j)} className={cx('grid h-9 w-9 place-items-center rounded-xl', s.done ? 'bg-accent text-white' : 'bg-raised text-dim')} aria-label={`Set ${j + 1} done`} aria-pressed={s.done}><Check size={17} strokeWidth={3} /></button>
                       </div>
                       {details[e.key] && (
@@ -311,8 +377,8 @@ function Active({ w }: { w: ActiveWorkout }) {
                           <label className="rounded-lg bg-raised px-2 py-1 text-[12px] font-semibold text-silver">Reps left
                             <select value={s.rir ?? ''} onChange={(x) => setFor({ rir: x.target.value === '' ? undefined : Number(x.target.value) })} aria-label={`Set ${j + 1} reps in reserve`} className="block w-full bg-transparent text-[14px] font-bold text-ink outline-none"><option value="">–</option>{[0, 1, 2, 3, 4, 5].map((v) => <option key={v} value={v}>{v}</option>)}</select>
                           </label>
-                          <label className="rounded-lg bg-raised px-2 py-1 text-[12px] font-semibold text-silver">Assist kg
-                            <input inputMode="decimal" value={s.assistKg ?? ''} placeholder="–" onChange={(x) => setFor({ assistKg: Number(x.target.value.replace(',', '.')) || undefined })} aria-label={`Set ${j + 1} assistance kg`} className="block w-full bg-transparent text-[14px] font-bold text-ink outline-none" />
+                          <label className="rounded-lg bg-raised px-2 py-1 text-[12px] font-semibold text-silver">Assist {wu}
+                            <NumField value={load(s.assistKg)} placeholder="–" onValue={(v) => setFor({ assistKg: toKg(v) || undefined })} aria-label={`Set ${j + 1} assistance ${wu}`} className="block w-full bg-transparent text-[14px] font-bold text-ink outline-none" />
                           </label>
                           <input value={s.note ?? ''} onChange={(x) => setFor({ note: x.target.value.slice(0, 100) || undefined })} placeholder="Set note" aria-label={`Set ${j + 1} note`} className="col-span-3 rounded-lg bg-raised px-2 py-1.5 text-[13px] outline-none" />
                         </div>
@@ -387,6 +453,7 @@ function Active({ w }: { w: ActiveWorkout }) {
           <p>Pain is a signal to stop — don’t push through it. We can’t tell what’s causing it, so if it’s sharp, doesn’t ease with rest, or you notice swelling, numbness or dizziness, get it checked by a doctor or physiotherapist before training it again.</p>
           <button onClick={() => { if (hurt) { update(hurt.key, (y) => ({ ...y, skipped: true, note: [y.note, 'Stopped: hurt'].filter(Boolean).join(' · ') })); setGuideFor(hurt); } setHurt(null); }} className="btn-primary w-full">Skip it and see gentler alternatives</button>
           <button onClick={() => { if (hurt) update(hurt.key, (y) => ({ ...y, skipped: true, note: [y.note, 'Stopped: hurt'].filter(Boolean).join(' · ') })); setHurt(null); }} className="btn-ghost w-full">Just skip it</button>
+          <button onClick={() => { if (hurt) { update(hurt.key, (y) => ({ ...y, skipped: true, note: [y.note, 'Stopped: hurt'].filter(Boolean).join(' · ') })); if (!avoid.includes(hurt.name)) updateSettings({ avoidExercises: [...avoid, hurt.name] }); toast(`${hurt.name} won’t be suggested again`); } setHurt(null); }} className="min-h-11 w-full text-[15px] font-semibold text-danger" data-testid="hurt-avoid">Skip it and don’t suggest it again</button>
         </div>
       </Sheet>
       <GuideSheet name={guideFor?.name ?? null} onClose={() => setGuideFor(null)} onUse={guideFor ? (alt) => { const k = guideFor.key; set((c) => ({ ...c, exercises: c.exercises.map((x) => (x.key === k ? { ...newExercise(alt.name, CATEGORY_NAMES[alt.category], alt.kind, x.sets.length || alt.rx.sets), key: x.key } : x)) })); setGuideFor(null); toast(`Swapped for ${alt.name}`); } : undefined} />

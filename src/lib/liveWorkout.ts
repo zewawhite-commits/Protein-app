@@ -46,7 +46,10 @@ export interface ActiveWorkout {
   /** Library workout id and its follow-along timer (optional). */
   workoutId?: number; routineId?: string; guide?: { steps: GuideStep[]; index: number; stepStartedAt: number | null; stepSpent: number };
 }
-export interface WorkoutLog { id: string; date: string; name: string; startedAt: number; minutes: number; exercises: LiveExercise[]; note?: string; feel?: Feel; createdAt: number }
+export interface WorkoutLog { id: string; date: string; name: string; startedAt: number; minutes: number; exercises: LiveExercise[]; note?: string; feel?: Feel; createdAt: number; updatedAt?: number }
+
+/** Ticking a set off with its boxes empty saves the numbers shown in grey: last time's. */
+export const fillFrom = (s: LiveSet, prev?: LiveSet): LiveSet => (prev ? { ...s, ...(s.weightKg == null && prev.weightKg ? { weightKg: prev.weightKg } : {}), ...(s.reps == null && prev.reps ? { reps: prev.reps } : {}), ...(s.seconds == null && prev.seconds ? { seconds: prev.seconds } : {}) } : s);
 
 /** Seconds the workout has been running (pauses don't count). */
 export function elapsed(w: ActiveWorkout, now = Date.now()): number {
@@ -83,8 +86,8 @@ export function parseRoutineText(text: string): { name: string; sets: number; re
     const kg = /(\d+(?:[.,]\d+)?)\s*(kg|kgs|lb|lbs)\b/i.exec(l);
     const name = l.split(/\s+[-–]\s+|\s*[–:@(]\s*|\s+\d/)[0].trim();
     if (!name || !sxr) return null;
-    const w = kg ? Number(kg[1].replace(',', '.')) * (/lb/i.test(kg[2]) ? 0.4536 : 1) : undefined;
-    return { name: name.slice(0, 40), sets: Math.min(20, Number(sxr[1])), reps: `${sxr[2].replace(/\s/g, '')}${sxr[3] && /^s/i.test(sxr[3]) ? 's' : ''}`, ...(w ? { weightKg: Math.round(w * 10) / 10 } : {}) };
+    const w = kg ? Number(kg[1].replace(',', '.')) * (/lb/i.test(kg[2]) ? 0.45359237 : 1) : undefined;
+    return { name: name.slice(0, 40), sets: Math.min(20, Number(sxr[1])), reps: `${sxr[2].replace(/\s/g, '')}${sxr[3] && /^s/i.test(sxr[3]) ? 's' : ''}`, ...(w ? { weightKg: Math.round(w * 1000) / 1000 } : {}) };
   }).filter((x): x is NonNullable<typeof x> => !!x);
 }
 

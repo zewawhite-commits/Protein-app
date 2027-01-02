@@ -1,3 +1,4 @@
+import { useWakeLock } from '@/lib/useWakeLock';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Pause, Play, RotateCcw, Thermometer, X } from 'lucide-react';
@@ -8,19 +9,6 @@ import { HEAT } from '@/lib/heat';
 export interface CookModeStep { text: string; minutes?: number; heat?: string; oven_c?: number }
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
-
-/** Keeps the screen on while cooking (where the browser allows it). */
-function useWakeLock() {
-  useEffect(() => {
-    let lock: { release: () => Promise<void> } | null = null;
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
-    const get = () => { nav.wakeLock?.request('screen').then((l) => { lock = l; }, () => undefined); };
-    get();
-    const again = () => { if (document.visibilityState === 'visible') get(); };
-    document.addEventListener('visibilitychange', again);
-    return () => { document.removeEventListener('visibilitychange', again); void lock?.release().catch(() => undefined); };
-  }, []);
-}
 
 /** A countdown for one step. Starts when tapped; buzzes and shows a message at zero. */
 function StepTimer({ minutes, label }: { minutes: number; label: string }) {

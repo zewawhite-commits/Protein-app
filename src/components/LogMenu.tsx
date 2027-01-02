@@ -1,3 +1,4 @@
+import { typed } from '@/lib/typed';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowDown, ArrowUp, BarChart3, Barcode, Camera, CalendarPlus, Bookmark, Droplet, Mic, ChefHat, Dumbbell, PenLine, Search, Trash2, BookOpen, Layers, CalendarDays, ShoppingCart, CalendarHeart, ScanText, SquarePen, Timer, Flower2 } from 'lucide-react';
@@ -198,7 +199,7 @@ export function ExerciseSheet({ open, onClose, date }: { open: boolean; onClose:
           {([['Sets', sets, setSets, 2], ['Reps', reps, setReps, 3], [unit, load, setLoad, 5], ['Secs', secs, setSecs, 4]] as const).map(([l, v, set, max]) => (
             <label key={l} className="rounded-2xl bg-raised p-2 text-center">
               <span className="block text-xs font-semibold text-silver">{l}</span>
-              <input inputMode="decimal" value={v} onChange={(e) => set(e.target.value.replace(/[^\d.]/g, '').slice(0, max))} className="num mt-0.5 w-full bg-transparent text-center text-[17px] font-bold outline-none" placeholder="–" aria-label={l} />
+              <input inputMode="decimal" value={v} onChange={(e) => set(typed(e.target.value).slice(0, max))} className="num mt-0.5 w-full bg-transparent text-center text-[17px] font-bold outline-none" placeholder="–" aria-label={l} />
             </label>
           ))}
         </div>

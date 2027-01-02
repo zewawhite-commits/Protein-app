@@ -1,3 +1,4 @@
+import { typed } from '@/lib/typed';
 import { scanHistory } from '@/lib/scanHistory';
 import { startMeasure } from '@/lib/units';
 import { IngredientAmount } from '@/components/IngredientAmount';
@@ -322,7 +323,7 @@ export default function RecipeBuilder() {
         <div>
           <label className="label" htmlFor="rb-cooked">Cooked weight</label>
           <div className="relative">
-            <input id="rb-cooked" inputMode="numeric" className="field pr-10" placeholder={rawTotal ? String(Math.round(rawTotal)) : '0'} value={cooked} onChange={(e) => setCooked(e.target.value.replace(/\D/g, '').slice(0, 5))} />
+            <input id="rb-cooked" inputMode="decimal" className="field pr-10" placeholder={rawTotal ? String(Math.round(rawTotal)) : '0'} value={cooked} onChange={(e) => setCooked(typed(e.target.value).slice(0, 7))} />
             <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-silver">g</span>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { loadIn, loadOut, useUnits } from '@/lib/useUnits';
 import { parseRoutineText } from '@/lib/liveWorkout';
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
@@ -10,7 +11,6 @@ import { todayKey } from '@/lib/dates';
 import { cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 
-const LB = 2.20462;
 
 /** Build workout routines (exercises × sets × reps × weight), reuse them, and log a session in one tap. */
 export default function Routines() {
@@ -19,6 +19,7 @@ export default function Routines() {
   const remove = useStore((s) => s.removeRoutine);
   const [editing, setEditing] = useState<Routine | 'new' | null>(null);
   const [logging, setLogging] = useState<Routine | null>(null);
+  const { lb } = useUnits();
 
   if (editing) return <Editor initial={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />;
   if (logging) return <LogSession routine={logging} onDone={() => setLogging(null)} />;
@@ -37,11 +38,11 @@ export default function Routines() {
             <div className="flex items-start gap-2">
               <p className="flex-1 text-lg font-bold">{r.name}</p>
               <button onClick={() => setEditing(r)} className="grid h-9 w-9 place-items-center rounded-full text-silver" aria-label={`Edit ${r.name}`}><Pencil size={16} /></button>
-              <button onClick={() => share(r)} className="grid h-9 w-9 place-items-center rounded-full text-silver" aria-label={`Share ${r.name}`}><Share2 size={16} /></button>
+              <button onClick={() => share(r, lb)} className="grid h-9 w-9 place-items-center rounded-full text-silver" aria-label={`Share ${r.name}`}><Share2 size={16} /></button>
               <button onClick={() => { if (confirm(`Delete ${r.name}?`)) { remove(r.id); toast('Routine deleted'); } }} className="grid h-9 w-9 place-items-center rounded-full text-dim" aria-label={`Delete ${r.name}`}><Trash2 size={16} /></button>
             </div>
             <ul className="mt-2 space-y-1 text-sm text-silver">
-              {r.exercises.map((e, i) => <li key={i}>{e.name} · {e.sets} × {e.reps}{e.weightKg ? ` · ${fmt(e.weightKg, 1)} kg` : ''}</li>)}
+              {r.exercises.map((e, i) => <li key={i}>{e.name} · {e.sets} × {e.reps}{e.weightKg ? ` · ${fmt(loadOut(e.weightKg, lb), 1)} ${lb ? 'lb' : 'kg'}` : ''}</li>)}
             </ul>
             <button onClick={() => setLogging(r)} className="btn mt-3 w-full bg-accent/10 text-accent">Log this workout</button>
           </section>
@@ -51,8 +52,8 @@ export default function Routines() {
   );
 }
 
-function share(r: Routine) {
-  const text = `${r.name} (Nutivili AI routine)\n${r.exercises.map((e) => `- ${e.name}: ${e.sets} × ${e.reps}${e.weightKg ? ` @ ${fmt(e.weightKg, 1)} kg` : ''}`).join('\n')}`;
+function share(r: Routine, lb: boolean) {
+  const text = `${r.name} (Nutivili AI routine)\n${r.exercises.map((e) => `- ${e.name}: ${e.sets} × ${e.reps}${e.weightKg ? ` @ ${fmt(loadOut(e.weightKg, lb), 1)} ${lb ? 'lb' : 'kg'}` : ''}`).join('\n')}`;
   if (navigator.share) void navigator.share({ title: r.name, text }).catch(() => undefined);
   else void navigator.clipboard.writeText(text).then(() => toast('Routine copied'), () => toast('Couldn’t copy on this device'));
 }
@@ -61,7 +62,7 @@ function Editor({ initial, onDone }: { initial: Routine | null; onDone: () => vo
   const save = useStore((s) => s.saveRoutine);
   const lb = useStore((s) => s.settings.bodyUnit === 'lb');
   const [name, setName] = useState(initial?.name ?? '');
-  const [list, setList] = useState<(RoutineExercise & { w: string })[]>((initial?.exercises ?? []).map((e) => ({ ...e, w: e.weightKg ? fmt(lb ? e.weightKg * LB : e.weightKg, 1) : '' })));
+  const [list, setList] = useState<(RoutineExercise & { w: string })[]>((initial?.exercises ?? []).map((e) => ({ ...e, w: e.weightKg ? String(loadOut(e.weightKg, lb)) : '' })));
   const [custom, setCustom] = useState('');
   const [paste, setPaste] = useState('');
   const add = (n: string, muscle?: string) => { if (!n.trim()) return; haptic(); setList((l) => [...l, { name: n.trim().slice(0, 40), muscle, sets: 3, reps: '10', w: '' }]); setCustom(''); };
@@ -78,7 +79,7 @@ function Editor({ initial, onDone }: { initial: Routine | null; onDone: () => vo
           <summary className="cursor-pointer font-semibold">Import a workout plan</summary>
           <p className="mt-1 text-sm text-silver">Paste it from anywhere — one exercise per line, like “Squat 3x8 60kg” or “Bench press – 4 sets of 10 @ 50 kg”. Check it before saving.</p>
           <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} className="field mt-2 !h-auto py-3 text-[15px]" aria-label="Workout plan text" placeholder={'Squat 3x8 60kg\nBench press 4x10 50kg\nPlank 3 x 45s'} />
-          <button disabled={!paste.trim()} onClick={() => { const got = parseRoutineText(paste); if (!got.length) { toast('Couldn’t find exercises — use lines like “Squat 3x8 60kg”'); return; } setList((l) => [...l, ...got.map((g) => ({ ...g, w: g.weightKg ? fmt(lb ? g.weightKg * LB : g.weightKg, 1) : '' }))]); toast(`${got.length} exercise${got.length > 1 ? 's' : ''} added`); setPaste(''); }} className="btn-primary mt-2 w-full">Read plan</button>
+          <button disabled={!paste.trim()} onClick={() => { const got = parseRoutineText(paste); if (!got.length) { toast('Couldn’t find exercises — use lines like “Squat 3x8 60kg”'); return; } setList((l) => [...l, ...got.map((g) => ({ ...g, w: g.weightKg ? String(loadOut(g.weightKg, lb)) : '' }))]); toast(`${got.length} exercise${got.length > 1 ? 's' : ''} added`); setPaste(''); }} className="btn-primary mt-2 w-full">Read plan</button>
         </details>
       )}
       <label className="label" htmlFor="rt-name">Name</label>
@@ -107,7 +108,7 @@ function Editor({ initial, onDone }: { initial: Routine | null; onDone: () => vo
         {EXERCISE_LIBRARY.map((x) => <button key={x.name} onClick={() => add(x.name, x.muscle)} className="chip !h-9">{x.name}</button>)}
       </div>
       <button disabled={!ok} onClick={() => {
-        save({ id: initial?.id, name: name.trim(), exercises: list.filter((e) => e.sets > 0).map(({ w, ...e }) => { const n = Number(w.replace(',', '.')); return { ...e, ...(n > 0 ? { weightKg: Math.round((lb ? n / LB : n) * 10) / 10 } : {}) }; }) });
+        save({ id: initial?.id, name: name.trim(), exercises: list.filter((e) => e.sets > 0).map(({ w, ...e }) => { const n = Number(w.replace(',', '.')); return { ...e, ...(n > 0 ? { weightKg: loadIn(n, lb) } : {}) }; }) });
         toast('Routine saved'); onDone();
       }} className="btn-primary mt-6 w-full">Save routine</button>
     </div>
@@ -116,6 +117,7 @@ function Editor({ initial, onDone }: { initial: Routine | null; onDone: () => vo
 
 /** Tick off what you did (adjust any numbers), then log it as today's workout. */
 function LogSession({ routine, onDone }: { routine: Routine; onDone: () => void }) {
+  const { lb } = useUnits();
   const addExercise = useStore((s) => s.addExercise);
   const kg = useStore((s) => s.profile?.bodyWeightKg ?? 0);
   const [done, setDone] = useState(routine.exercises.map(() => true));
@@ -133,7 +135,7 @@ function LogSession({ routine, onDone }: { routine: Routine; onDone: () => void 
           <button key={i} onClick={() => setDone((d) => d.map((x, k) => (k === i ? !x : x)))} className="flex w-full items-center gap-3 px-3 py-3 text-left">
             <span className={cx('grid h-7 w-7 place-items-center rounded-full border-2', done[i] ? 'border-accent bg-accent text-white' : 'border-line')}>{done[i] && <Check size={15} strokeWidth={3} />}</span>
             <span className="flex-1 font-semibold">{e.name}</span>
-            <span className="num text-sm text-silver">{e.sets} × {e.reps}{e.weightKg ? ` · ${fmt(e.weightKg, 1)} kg` : ''}</span>
+            <span className="num text-sm text-silver">{e.sets} × {e.reps}{e.weightKg ? ` · ${fmt(loadOut(e.weightKg, lb), 1)} ${lb ? 'lb' : 'kg'}` : ''}</span>
           </button>
         ))}
       </div>

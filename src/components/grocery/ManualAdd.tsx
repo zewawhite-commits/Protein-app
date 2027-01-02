@@ -1,3 +1,4 @@
+import { typed } from '@/lib/typed';
 import { useMemo, useRef, useState } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
 import { useStore } from '@/store/useStore';
@@ -129,7 +130,7 @@ export function ManualAdd({ list, draft, onList, onView }: {
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
             <span className="text-[17px] font-semibold text-silver">Quantity</span>
-            <input inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d.]/g, '').slice(0, 7))} className="field mt-2" aria-label="Quantity" data-testid="manual-qty" />
+            <input inputMode="decimal" value={qty} onChange={(e) => setQty(typed(e.target.value).slice(0, 7))} className="field mt-2" aria-label="Quantity" data-testid="manual-qty" />
           </label>
           <label className="block">
             <span className="text-[17px] font-semibold text-silver">Unit</span>

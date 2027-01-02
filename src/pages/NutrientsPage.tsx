@@ -6,7 +6,7 @@ import { useStore } from '@/store/useStore';
 import { NUTRIENTS } from '@/lib/nutrients';
 import type { HomeNutrient } from '@/lib/types';
 import { cx } from '@/components/ui';
-import { GROUP_TITLE, keysIn, usePriorityNutrients } from '@/components/Nutrients';
+import { DEFAULT_HOME, GROUP_TITLE, keysIn, usePriorityNutrients } from '@/components/Nutrients';
 import { haptic, toast } from '@/components/fx';
 
 const BASE: Record<'protein' | 'carbs' | 'netCarbs' | 'fat' | 'fiber' | 'water', string> = { protein: 'Protein', carbs: 'Carbs', netCarbs: 'Net carbs', fat: 'Fat', fiber: 'Fibre', water: 'Water' };
@@ -58,7 +58,10 @@ export default function NutrientsPage() {
         ))}
       </div>
 
-      <h2 className="mb-2 mt-6 px-1 section-title">Your priorities · {list.length}</h2>
+      <div className="mb-2 mt-6 flex items-baseline justify-between px-1">
+        <h2 className="section-title">Your priorities · {list.length}</h2>
+        {list.join() !== DEFAULT_HOME.join() && <button onClick={() => { const was = list; haptic(); save([...DEFAULT_HOME]); toast('Back to protein, carbs, iron and fibre', { action: { label: 'Undo', run: () => save(was) } }); }} className="min-h-11 text-[14px] font-semibold text-accent" data-testid="nutrients-reset">Reset</button>}
+      </div>
       {list.length === 0 ? (
         <p className="rounded-3xl bg-surface p-4 text-sm text-silver">Nothing chosen yet. Pick a profile above or tap nutrients below.</p>
       ) : (

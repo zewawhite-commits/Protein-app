@@ -1,3 +1,4 @@
+import { NumField } from './NumField';
 import { useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
 import { useStore } from '@/store/useStore';
@@ -88,7 +89,7 @@ export function CoachLogCard({ text }: { text: string }) {
         {list.map((r, i) => (
           <li key={i} className="flex items-center gap-2 text-[14px]">
             <span className="min-w-0 flex-1"><span className="block truncate">{r.food ? `${splitName(r.food.name).title}${eaten(r).length > 1 ? `, no ${r.without!.join(' or ')}` : ''}` : <span className="text-warn">“{r.said}” not found</span>}</span>{r.food && r.without && <span className="block text-[13px] text-silver">{withoutNote(r.food, r.grams, r.without)}</span>}</span>
-            {r.food && <label className="flex items-center rounded-xl bg-raised px-2"><input inputMode="numeric" value={r.grams} onChange={(e) => setRows(list.map((x, k) => (k === i ? { ...x, grams: Number(e.target.value.replace(/\D/g, '')) || 0 } : x)))} className="num w-12 bg-transparent py-1 text-center font-bold outline-none" aria-label={`Grams of ${r.said}`} /><span className="text-[13px] text-silver">g</span></label>}
+            {r.food && <label className="flex items-center rounded-xl bg-raised px-2"><NumField value={r.grams} onValue={(v) => setRows(list.map((x, k) => (k === i ? { ...x, grams: v ?? 0 } : x)))} className="num w-12 bg-transparent py-1 text-center font-bold outline-none" aria-label={`Grams of ${r.said}`} /><span className="text-[13px] text-silver">g</span></label>}
           </li>
         ))}
       </ul>

@@ -51,6 +51,8 @@ interface State {
   /** Finished live workouts (history, personal records). */
   workoutLogs: WorkoutLog[];
   removeWorkoutLog: (id: string) => void;
+  /** Correct a finished workout; its activity lines follow. */
+  updateWorkoutLog: (id: string, patch: Partial<Pick<WorkoutLog, 'name' | 'date' | 'minutes' | 'exercises' | 'note'>>) => void;
   /** The workout in progress (kept if the app is closed). */
   activeWorkout: ActiveWorkout | null;
   setActiveWorkout: (w: ActiveWorkout | null | ((w: ActiveWorkout) => ActiveWorkout)) => void;
@@ -178,6 +180,20 @@ interface State {
 
 const defaultSettings: Settings = { theme: 'system', bodyUnit: 'kg', adminMode: false };
 
+/** What a finished workout adds to the day's activity: one line per exercise (calories are an estimate). */
+function activityOfLog(log: WorkoutLog, kg: number): ExerciseEntry[] {
+  const share = Math.max(1, Math.round(log.minutes / Math.max(1, log.exercises.length)));
+  return log.exercises.map((e) => {
+    const type: ExerciseType = e.kind === 'cardio' ? (/run/i.test(e.name) ? 'run' : /walk/i.test(e.name) ? 'walk' : /cycl|bike/i.test(e.name) ? 'cycle' : /swim/i.test(e.name) ? 'swim' : 'hiit') : /yoga|stretch|pilates/i.test(e.name) ? 'yoga' : 'weights';
+    const mins = e.minutes ?? share;
+    const sets = e.sets.filter((x) => x.done);
+    const best = sets.reduce<LiveSet | null>((b, x) => (!b || (x.weightKg ?? 0) * (x.reps ?? 0) > (b.weightKg ?? 0) * (b.reps ?? 0) ? x : b), null);
+    // Library exercises carry their own MET value (Compendium 2011): kcal = MET × 3.5 × kg / 200 × minutes.
+    const kcal = e.met && kg ? Math.round(metKcal(e.met, kg, mins)) : burnedKcal(type, 'medium', mins, kg);
+    return { id: crypto.randomUUID(), date: log.date, type, intensity: 'medium', logId: log.id, minutes: mins, kcal, ...(e.km ? { km: e.km } : {}), ...(sets.length ? { detail: { name: e.name, sets: sets.length, ...(best?.reps ? { reps: best.reps } : {}), ...(best?.weightKg ? { weightKg: best.weightKg } : {}), ...(best?.seconds ? { seconds: best.seconds } : {}) } } : {}), note: log.name };
+  });
+}
+
 export const useStore = create<State>()(
   persist(
     (set, get) => ({
@@ -202,7 +218,24 @@ export const useStore = create<State>()(
         return next;
       },
       workoutLogs: [],
-      removeWorkoutLog: (id) => set((s) => ({ workoutLogs: s.workoutLogs.filter((x) => x.id !== id), deleted: { ...s.deleted, [id]: Date.now() } })),
+      // The day's activity follows the workout it came from.
+      removeWorkoutLog: (id) => set((s) => {
+        const gone = s.exercises.filter((x) => x.logId === id), now = Date.now();
+        return { workoutLogs: s.workoutLogs.filter((x) => x.id !== id), exercises: s.exercises.filter((x) => x.logId !== id), deleted: { ...s.deleted, [id]: now, ...Object.fromEntries(gone.map((x) => [x.id, now])) } };
+      }),
+      updateWorkoutLog: (id, patch) => set((s) => {
+        const was = s.workoutLogs.find((x) => x.id === id); if (!was) return {};
+        const now = Date.now(), log: WorkoutLog = { ...was, ...patch, updatedAt: now };
+        // Workouts saved before this link existed: their lines carry the workout's name on its day.
+        const twins = s.workoutLogs.filter((x) => x.date === was.date && x.name === was.name).length;
+        const mine = s.exercises.filter((x) => x.logId === id || (!x.logId && twins === 1 && x.date === was.date && x.note === was.name && !x.externalId));
+        const ids = new Set(mine.map((x) => x.id));
+        return {
+          workoutLogs: s.workoutLogs.map((x) => (x.id === id ? log : x)),
+          exercises: mine.length ? [...s.exercises.filter((x) => !ids.has(x.id)), ...activityOfLog(log, s.profile?.bodyWeightKg ?? 0)] : s.exercises,
+          deleted: { ...s.deleted, ...Object.fromEntries([...ids].map((x) => [x, now])) },
+        };
+      }),
       activeWorkout: null,
       setActiveWorkout: (w) => set((s) => ({ activeWorkout: typeof w === 'function' ? (s.activeWorkout ? w(s.activeWorkout) : null) : w })),
       finishWorkout: () => {
@@ -211,18 +244,7 @@ export const useStore = create<State>()(
         const minutes = Math.max(1, Math.round(elapsed(w) / 60));
         const done = w.exercises.filter((e) => !e.skipped && (e.sets.some((x) => x.done) || e.minutes || e.km));
         const log: WorkoutLog = { id: crypto.randomUUID(), date: todayKey(), name: w.name, startedAt: w.startedAt, minutes, exercises: done, note: w.note, ...(w.feel ? { feel: w.feel } : {}), createdAt: Date.now() };
-        const kg = get().profile?.bodyWeightKg ?? 0;
-        // Each exercise also goes in the day's activity (calories are an estimate).
-        const share = Math.max(1, Math.round(minutes / Math.max(1, done.length)));
-        const entries: ExerciseEntry[] = done.map((e) => {
-          const type: ExerciseType = e.kind === 'cardio' ? (/run/i.test(e.name) ? 'run' : /walk/i.test(e.name) ? 'walk' : /cycl|bike/i.test(e.name) ? 'cycle' : /swim/i.test(e.name) ? 'swim' : 'hiit') : /yoga|stretch|pilates/i.test(e.name) ? 'yoga' : 'weights';
-          const mins = e.minutes ?? share;
-          const sets = e.sets.filter((x) => x.done);
-          const best = sets.reduce<LiveSet | null>((b, x) => (!b || (x.weightKg ?? 0) * (x.reps ?? 0) > (b.weightKg ?? 0) * (b.reps ?? 0) ? x : b), null);
-          // Library exercises carry their own MET value (Compendium 2011): kcal = MET × 3.5 × kg / 200 × minutes.
-          const kcal = e.met && kg ? Math.round(metKcal(e.met, kg, mins)) : burnedKcal(type, 'medium', mins, kg);
-          return { id: crypto.randomUUID(), date: log.date, type, intensity: 'medium', minutes: mins, kcal, ...(e.km ? { km: e.km } : {}), ...(sets.length ? { detail: { name: e.name, sets: sets.length, ...(best?.reps ? { reps: best.reps } : {}), ...(best?.weightKg ? { weightKg: best.weightKg } : {}), ...(best?.seconds ? { seconds: best.seconds } : {}) } } : {}), note: w.name };
-        });
+        const entries = activityOfLog(log, get().profile?.bodyWeightKg ?? 0);
         // A workout planned for today counts as done (matched by library workout, routine or name).
         const plan = get().scheduledWorkouts.find((x) => x.date === log.date && isWorkout(x) && isOpen(x)
           && ((w.workoutId && x.workoutId === w.workoutId) || (w.routineId && x.routineId === w.routineId) || x.name === w.name));

@@ -1,3 +1,5 @@
+import { typedNumber } from '@/lib/typed';
+import { distIn, distOut, loadIn, loadOut, useUnits } from '@/lib/useUnits';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '@/store/useStore';
@@ -14,6 +16,7 @@ const undo = (id: string) => ({ action: { label: 'Undo', run: () => reopen(id) }
 /** What really happened: the numbers here go in the Diary, not the planned ones. */
 export function DoneSheet({ item, onClose }: { item: ScheduledWorkout | null; onClose: () => void }) {
   const nav = useNavigate();
+  const { lb, w: wu, d: du } = useUnits();
   const exercises = useStore((s) => s.exercises);
   const plans = useStore((s) => s.scheduledWorkouts);
   const [minutes, setMinutes] = useState('');
@@ -26,18 +29,19 @@ export function DoneSheet({ item, onClose }: { item: ScheduledWorkout | null; on
   useEffect(() => {
     if (!item) return;
     const a = item.actual ?? {};
-    setMinutes(String(a.minutes ?? item.minutes ?? '')); setKm(String(a.km ?? item.km ?? '')); setKg(String(a.kg ?? '')); setNote(a.note ?? ''); setRows((a.exercises ?? item.exercises ?? []).map(toRow)); setHow(item.status === 'partial' ? 'partial' : 'done'); setChosen(false);
-  }, [item]);
+    setMinutes(String(a.minutes ?? item.minutes ?? '')); setKm((a.km ?? item.km) ? String(distOut((a.km ?? item.km)!, lb)) : ''); setKg(a.kg ? String(loadOut(a.kg, lb)) : ''); setNote(a.note ?? ''); setRows((a.exercises ?? item.exercises ?? []).map((e) => toRow(e, lb))); setHow(item.status === 'partial' ? 'partial' : 'done'); setChosen(false);
+  }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!item) return <Sheet open={false} onClose={onClose}>{null}</Sheet>;
   const workout = kindOf(item) === 'workout', weigh = item.kind === 'body' && /weigh/i.test(item.name);
-  const n = (v: string) => { const x = Number(v.replace(',', '.')); return Number.isFinite(x) && x > 0 ? x : undefined; };
+  const n = (v: string) => { const x = typedNumber(v); return x && x > 0 ? x : undefined; };
+  const weight = n(kg) && loadIn(n(kg)!, lb);
   const changeMinutes = (v: string) => { setMinutes(v); if (!chosen && item.minutes) setHow((n(v) ?? 0) < item.minutes * 0.9 ? 'partial' : 'done'); };
   const same = !item.status ? alreadyLogged(item, exercises, plans) : undefined;
   const dist = workout && HAS_DISTANCE.includes(activityOf(item));
-  const missing = (workout && !n(minutes)) || (weigh && !(n(kg)! >= 20 && n(kg)! <= 400));
+  const missing = (workout && !n(minutes)) || (weigh && !(weight! >= 20 && weight! <= 400));
   const save = () => {
     if (missing || tappedTwice('done-save')) return;
-    complete(item.id, { minutes: n(minutes), km: dist ? n(km) : undefined, kg: weigh ? n(kg) : undefined, note: note.trim() || undefined, exercises: workout && rows.length ? rows.map(fromRow).filter((e) => e.name) : undefined }, how);
+    complete(item.id, { minutes: n(minutes), km: dist && n(km) ? distIn(n(km)!, lb) : undefined, kg: weigh ? weight : undefined, note: note.trim() || undefined, exercises: workout && rows.length ? rows.map((r) => fromRow(r, lb)).filter((e) => e.name) : undefined }, how);
     haptic([10, 30, 10]); toast(workout ? 'Added to your Diary' : 'Done', undo(item.id)); onClose();
   };
   return (
@@ -52,9 +56,9 @@ export function DoneSheet({ item, onClose }: { item: ScheduledWorkout | null; on
         <Segmented full value={how} onChange={(v) => { setChosen(true); setHow(v); }} options={[{ value: 'done', label: 'All of it' }, { value: 'partial', label: 'Part of it' }]} />
         {(workout || item.minutes) && <div className="grid grid-cols-2 gap-3">
           <label className="block"><span className="label">Minutes{item.minutes ? ` (planned ${item.minutes})` : ''}</span><input inputMode="numeric" value={minutes} onChange={(e) => changeMinutes(e.target.value.replace(/\D/g, '').slice(0, 3))} className="field num" data-testid="done-minutes" /></label>
-          {dist && <label className="block"><span className="label">Distance (km)</span><input inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value.replace(/[^\d.,]/g, '').slice(0, 6))} className="field num" /></label>}
+          {dist && <label className="block"><span className="label">Distance ({du})</span><input inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value.replace(/[^\d.,]/g, '').slice(0, 6))} className="field num" /></label>}
         </div>}
-        {weigh && <label className="block"><span className="label">Weight (kg)</span><input inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value.replace(/[^\d.,]/g, '').slice(0, 5))} className="field num" data-testid="done-kg" /></label>}
+        {weigh && <label className="block"><span className="label">Weight ({wu})</span><input inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value.replace(/[^\d.,]/g, '').slice(0, 5))} className="field num" data-testid="done-kg" /></label>}
         {workout && rows.length > 0 && <div><p className="label">What you did</p><ExerciseRows rows={rows} onChange={setRows} /></div>}
         {item.kind === 'body' && /measure|photo/i.test(item.name) && <button onClick={() => { onClose(); nav('/insights'); }} className="btn-ghost w-full">Open Progress to add {/photo/i.test(item.name) ? 'the photo' : 'your measurements'}</button>}
         <label className="block"><span className="label">{/review/i.test(item.name) ? 'How did the week go?' : 'Note'}</span><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} className="field" placeholder="Optional" /></label>

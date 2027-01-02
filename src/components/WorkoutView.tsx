@@ -62,7 +62,7 @@ export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
     haptic();
     setState({ busy: true });
     try {
-      const res = await fetch('/api/workout', { method: 'POST', headers: await aiHeaders(), body: JSON.stringify({ context, request: { ...r, recent: recentTraining() } }) });
+      const res = await fetch('/api/workout', { method: 'POST', headers: await aiHeaders(), body: JSON.stringify({ context, request: { ...r, recent: recentTraining(), avoid: useStore.getState().settings.avoidExercises } }) });
       const isJson = res.headers.get('content-type')?.includes('application/json');
       if (!isJson || res.status === 404 || res.status === 501) throw new Error('Workout guides aren’t switched on yet. They work once the AI key is added on the server.');
       const data = (await res.json()) as WorkoutPlan & { error?: string };

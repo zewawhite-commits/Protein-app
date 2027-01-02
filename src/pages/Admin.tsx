@@ -1,3 +1,4 @@
+import { typed } from '@/lib/typed';
 import { useEffect, useMemo, useState } from 'react';
 import { fetchUsage } from '@/lib/premium';
 import { Navigate } from 'react-router-dom';
@@ -212,7 +213,7 @@ function CustomFoodForm({ initial, categories, onDone }: { initial?: CustomFood;
           {portions.map((p, i) => (
             <div key={i} className="flex gap-2">
               <input className="field flex-1" placeholder="1 pot" value={p.label} onChange={(e) => setPortions(portions.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
-              <input className="field w-24" placeholder="g" inputMode="decimal" value={p.grams} onChange={(e) => setPortions(portions.map((x, j) => (j === i ? { ...x, grams: e.target.value.replace(/[^\d.]/g, '') } : x)))} />
+              <input className="field w-24" placeholder="g" inputMode="decimal" value={p.grams} onChange={(e) => setPortions(portions.map((x, j) => (j === i ? { ...x, grams: typed(e.target.value) } : x)))} />
               <button onClick={() => setPortions(portions.filter((_, j) => j !== i))} className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-raised text-silver" aria-label="Remove portion"><Trash2 size={16} /></button>
             </div>
           ))}

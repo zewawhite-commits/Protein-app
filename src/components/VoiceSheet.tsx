@@ -1,3 +1,4 @@
+import { NumField } from './NumField';
 import { wantsNigerian } from '@/lib/tastes';
 import { utter } from '@/lib/voice';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -386,7 +387,7 @@ function Fix({ line: l, onChange, custom }: { line: VoiceLine; onChange: (to: (l
         <p className="text-[13px] font-semibold text-silver">Serving</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           {servings.map((s) => <button key={s.name} onClick={() => { haptic(); onChange((x) => setCount({ ...x, serving: null }, x.serving && x.serving.name !== 'g' && x.count ? x.count : 1, { name: tidy(s.name), per: s.per })); }} aria-pressed={l.serving?.name === tidy(s.name)} className={cx(chip, l.serving?.name === tidy(s.name) ? 'bg-primary text-on-primary' : 'bg-surface')}>{tidy(s.name)}</button>)}
-          <label className="flex h-9 items-center gap-1 rounded-full bg-surface px-3 text-[13px] font-semibold"><input inputMode="decimal" className="num w-12 bg-transparent text-right !text-[17px] outline-none" value={l.grams ?? ''} onChange={(e) => { const v = Number(e.target.value.replace(',', '.')); onChange((x) => (e.target.value === '' || !(v > 0) ? { ...x, grams: null, count: null, serving: null } : setCount({ ...x, serving: null }, v, { name: 'g', per: 1 }))); }} aria-label={`Grams of ${l.said.text}`} /> g</label>
+          <label className="flex h-9 items-center gap-1 rounded-full bg-surface px-3 text-[13px] font-semibold"><NumField className="num w-12 bg-transparent text-right !text-[17px] outline-none" value={l.grams} onValue={(v) => { onChange((x) => (!v ? { ...x, grams: null, count: null, serving: null } : setCount({ ...x, serving: null }, v, { name: 'g', per: 1 }))); }} aria-label={`Grams of ${l.said.text}`} /> g</label>
         </div>
       </>}
       <p className="mt-3 text-[13px] font-semibold text-silver">Not right? Choose another food</p>
