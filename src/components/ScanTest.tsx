@@ -55,11 +55,11 @@ export function ScanTest() {
     void navigator.clipboard.writeText(lines.join('\n\n')).then(() => toast('Copied. Paste it to Claude.'), () => toast('Couldn’t copy. Take a screenshot instead.'));
   };
   return (
-    <section className="card mt-4 p-5" aria-label="Real AI test" data-testid="scan-test">
+    <section className="card p-5" aria-label="Real AI test" data-testid="scan-test">
       <p className="font-bold">Real AI test, third round</p>
       <p className="mt-1 text-sm text-silver">{PLATES.length} photos of weighed meals, to check the new portion fixes. Uses your Claude credit. All rounds together stop before ${LIMIT_USD.toFixed(2)}.</p>
       <p className="mt-1 text-sm text-silver">Second round: 106 kcal average miss, 25% weight miss, 12 of 20 within 25%.</p>
-      <p className="num mt-3 text-sm"><b>{did}</b> of {all} done · <b>${s.spent.toFixed(2)}</b> of ${LIMIT_USD.toFixed(2)} used</p>
+      <p className="num mt-3 text-sm"><b>{s.done.length}</b> of {PLATES.length} photos done · <b>${s.spent.toFixed(2)}</b> of ${LIMIT_USD.toFixed(2)} used</p>
       {r.n > 0 && (
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           {([[`${fmt(r.kcalOff)} kcal`, 'average miss'], [`${fmt(r.gramsPct)}%`, 'weight miss'], [`${r.within25} of ${r.n}`, 'within 25%']] as const).map(([v, l]) => <div key={l} className="rounded-2xl bg-raised p-3"><p className="num font-bold">{v}</p><p className="text-xs text-silver">{l}</p></div>)}
@@ -72,11 +72,11 @@ export function ScanTest() {
             {/* Small and away from where Start was, so a second tap can't end the test. */}
             <p className="mt-2 text-right"><button onClick={() => { stop.current = true; setMsg('Stopping after this one.'); }} className="px-2 py-2 text-sm text-silver underline">Stop</button></p>
           </div>
-        : <button onClick={() => void go()} disabled={over} className="btn-primary mt-4 w-full disabled:opacity-50">{s.done.length || checks.length ? 'Carry on' : 'Start the test'}</button>)}
+        : <button onClick={() => void go()} disabled={over} className="btn-primary mt-4 w-full disabled:opacity-50">{s.done.length || (checks.length > 0 && checks.length < CHECKS.length) ? 'Carry on' : 'Start the third test'}</button>)}
       {msg && <p role="status" className="mt-3 text-sm text-silver">{msg}</p>}
       {saved && !busy && (over
         ? <p role="status" className="mt-3 text-sm font-semibold">Test finished. Results saved.</p>
-        : <p role="status" className="mt-3 text-sm font-semibold">Not finished yet: {left} left. Press Carry on.</p>)}
+        : <p role="status" className="mt-3 text-sm font-semibold">Not finished yet: {left} left. Press the button to go on.</p>)}
       {(checks.length > 0 || s.done.length > 0) && !busy && !saved && <button onClick={copy} className="btn-ghost mt-3 w-full">Copy the results</button>}
       {checks.length > 0 && (
         <ul className="mt-4 divide-y divide-ink/5" data-testid="ai-checks">

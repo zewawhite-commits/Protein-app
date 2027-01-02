@@ -8,7 +8,7 @@ const good = {
 const rice = { name: 'white rice', localName: '', cuisine: '', state: 'cooked', estimatedGrams: 180, method: 'boiled', size: 'usual', hidden: [], ingredients: [], kcalCheck: 234, searchQueries: ['white rice'], confidence: 'high' };
 const meal = (t, i) => ({ meal: t.toLowerCase(), title: i === 2 ? 'Prawn curry' : 'Oats', items: [{ name: i === 2 ? 'Prawns' : 'Oats', localName: '', grams: 100, searchQueries: [] }] });
 
-run('owner', ({ U, check, text, seed }) => [
+run('owner', ({ U, check, text, seed, shot }) => [
   ['owner', async (p) => {
     await seed(p, { serverTier: 'pro' });
     let dropped = false, chat = 0, scans = 0, spent = 0, saved;
@@ -29,7 +29,7 @@ run('owner', ({ U, check, text, seed }) => [
     });
     await p.goto(`${U}/owner`);
     const box = p.getByTestId('scan-test');
-    await box.getByRole('button', { name: 'Start the test' }).dblclick();
+    await box.getByRole('button', { name: 'Start the third test' }).dblclick();
     await box.getByText('Too busy right now.').waitFor();
     check('a double tap on Start does not stop it, and an early stop never says finished', chat === 2 && await box.getByText('Not finished yet: 15 left').isVisible() && !(await box.getByText('Test finished').count()), await text(p));
     check('an error stops it and says why, with no photos sent', chat === 2 && scans === 0, `${chat} ${scans}`);
@@ -47,6 +47,15 @@ run('owner', ({ U, check, text, seed }) => [
     check('fits the screen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     console.log(`     ${scans} scans, $${spent.toFixed(2)}`);
     if (process.env.SHOT) await box.screenshot({ path: `${process.env.SHOT}/owner-test.png` });
+  }],
+  ['ready for the next round', async (p) => {
+    // The owner's own phone: the Coach answers are saved already and only the photos are left.
+    await seed(p); await p.evaluate(() => localStorage.setItem('nutivili-ai-check-v1', JSON.stringify(['dinner', 'satay', 'low', 'plan'].map((id) => ({ id, ok: true, why: 'x', answer: 'y' })))));
+    let asked = 0;
+    await p.route('**/api/**', (r) => { const u = r.request().url(); if (/chat|plan/.test(u)) asked++; return r.fulfill({ json: u.includes('/usage') ? { tier: 'pro', admin: true, used: {}, limits: {} } : u.includes('/recognize') ? { isFood: true, photoQuality: 'good', note: '', costUsd: 0.02, items: [rice] } : {} }); });
+    await p.goto(`${U}/owner`); const go = p.getByRole('button', { name: 'Start the third test' }); await go.waitFor(); const b = await go.boundingBox();
+    check('Start is on the first screen, and says what is left', b.y + b.height < 760 && /0 of 12 photos done/.test(await p.getByTestId('scan-test').innerText()), JSON.stringify(b)); await shot(p, 'start');
+    await go.click(); await p.getByText('1 of 12 photos done').waitFor({ timeout: 15000 }); check('goes straight to the photos, with no Coach question paid for twice', asked === 0, String(asked));
   }],
   ['not owner', async (p) => {
     await seed(p);
