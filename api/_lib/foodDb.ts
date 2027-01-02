@@ -118,6 +118,10 @@ const MISFIT = `(source IN ('off', 'usda_branded') AND kcal_100g <= 905 AND kcal
 /** An oil saved with one spoonful's calories: any other copy of it is better. */
 const SPOONFUL = `(search_name ~ '\\m(oil|huile|aceite|olio)\\M' AND kcal_100g < 500)`;
 
+/** Exactly the words searched, in any order: a shop's "Milk" before its "Milk chocolate" when both are typed with the shop's name. */
+const wordSet = (x: string) => `(SELECT array_agg(DISTINCT w ORDER BY w) FROM unnest(string_to_array(${x}, ' ')) w)`;
+const sameWords = (word: string) => `(${wordSet('search_name')} = ${wordSet(word)})`;
+
 /** How many "starts with" and "contains" matches are ranked. Fixed, so every page ranks the same set. */
 const PREFIX_POOL = 300;
 const CONTAINS_POOL = 600;
@@ -141,7 +145,8 @@ const CONTAINS_POOL = 600;
 async function matches(key: string, offset: number, limit: number, run: Query, packaged: boolean): Promise<Record<string, string | null>[]> {
   const words = key.split(' ').filter((w) => w.length > 1).slice(0, 5);
   if (!words.length) return [];
-  const where = words.map((_, i) => `search_name LIKE $${i + 1}`).join(' AND ');
+  // A two-letter word among others has to start a word: "al ain dates" is not "raisins and dates, cereal".
+  const where = words.map((w, i) => `search_name LIKE $${i + 1}${words.length > 1 && w.length < 3 ? ` AND ' ' || search_name LIKE '% ' || substr($${i + 1}, 2)` : ''}`).join(' AND ');
   const params: unknown[] = words.map((w) => `%${w}%`);
   const n = params.length;
   const only = packaged ? PACKAGED : ONLY;
@@ -161,7 +166,7 @@ async function matches(key: string, offset: number, limit: number, run: Query, p
        FROM pool JOIN usual USING (search_name)
      )
      SELECT ${COLS} FROM ranked WHERE copy = 1
-     ORDER BY ${packaged ? `(${BRAND} = ${word}) DESC, ` : ''}(search_name = ${word}) DESC, (search_name LIKE $${n + 1}) DESC, ${odd(word)}, is_verified DESC, (search_name || ' ' LIKE ${word} || ' %') DESC, ${packaged ? '(brand IS NULL), (serving_size_g IS NULL), ' : ''}length(search_name), id
+     ORDER BY ${packaged ? `(${BRAND} = ${word}) DESC, ` : ''}(search_name = ${word}) DESC, ${sameWords(word)} DESC, (search_name LIKE $${n + 1}) DESC, ${odd(word)}, is_verified DESC, (search_name || ' ' LIKE ${word} || ' %') DESC, (string_to_array(search_name, ' ') @> string_to_array(${word}, ' ')) DESC,${packaged ? '(brand IS NULL), (serving_size_g IS NULL), ' : ''}length(search_name), id
      LIMIT $${n + 2} OFFSET $${n + 3}`,
     [...params, `${key}%`, limit, offset],
   );

@@ -50,6 +50,17 @@ describe('food database search', () => {
     expect(r!.foods[1]).toMatchObject({ kind: 'generic', source: 'usda-sr', fdcId: 171477 });
   });
 
+  it('puts a product with exactly the words searched first, and never finds a short word inside a longer one', async () => {
+    const seen: string[] = [];
+    const run = async (q: string) => { seen.push(q); return []; };
+    await searchFoodDb('al ain dates', 1, 20, run);
+    await searchFoodDb('egg', 1, 20, run);
+    expect(seen[0]).toMatch(/search_name = left.*array_agg.*LIKE \$\d+\) DESC/s);
+    expect(seen[0].match(/substr\(\$1, 2\)/g)?.length).toBeGreaterThan(0);
+    expect(seen[0]).not.toContain('substr($3, 2)');
+    expect(seen.at(-1)).not.toContain('substr($1, 2)');
+  });
+
   it('searches packaged products only when asked', async () => {
     const seen: string[] = [];
     await searchFoodDb('milk', 1, 20, async (q) => { seen.push(q); return []; }, true);
