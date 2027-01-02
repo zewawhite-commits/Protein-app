@@ -33,7 +33,7 @@ export function repeats(days: DayPlan[]): { title: string; days: number[] }[] {
 }
 
 /** Plans weigh food as eaten, shops sell it raw and dry. Yields from USDA food records: rice 2.6×, pasta 2.2×, pulses 2.4×; meat and fish lose about a quarter. */
-function asBought(name: string, grams: number): number {
+export function asBought(name: string, grams: number): number {
   if (/\brice\b/i.test(name)) return grams / 2.6;
   if (/\b(pasta|spaghetti|macaroni|penne|noodles?)\b/i.test(name)) return grams / 2.2;
   if (/\b(beans?|lentils?|chickpeas?)\b/i.test(name) && !/\b(green|canned|tinned)\b/i.test(name)) return grams / 2.4;

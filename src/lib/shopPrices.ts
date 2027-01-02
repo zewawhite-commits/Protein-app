@@ -16,7 +16,10 @@ const PUBLISHER: Record<string, string> = { US: 'U.S. Bureau of Labor Statistics
 const YEAR = 366 * 864e5;
 /** A kind the published average doesn't cover: brown sugar isn't white sugar, and frozen isn't fresh. */
 const OTHER_KIND: [RegExp, RegExp][] = [
-  [/./, /\b(organic|frozen|smoked|cooked|roasted)\b/], [/^(?!canned)/, /\b(tin(ned)?|can(ned)?)\b/], [/^rices/, /\b(red|black|wild|sticky|sushi|risotto|arborio)\b/],
+  [/./, /\b(organic|frozen|smoked|cooked|roasted)\b/], [/^(?!canned)/, /\b(tin(ned)?|can(ned)?)\b/], [/^rices/, /\b(red|black|wild|sticky|sushi|risotto|arborio|paper|noodles?|vermicelli|flour|flakes|cakes?|crackers?|vinegar|wine|bran|cauliflower)\b/],
+  [/^breads$/, /\b(chapatt?i|roti|naan|nan|pitt?a|tortillas?|flatbread|lavash|injera|paratha|crumbs|french|baguette|brioche|garlic|banana|corn)\b/],
+  [/^wheat-flours$/, /\b(cassava|sorghum|millet|rice|corn|maize|almond|coconut|oats?|spelt|buckwheat|semolina|plantain|yam|teff|chickpea|gram|tapioca|potato|soya?|fonio|barley|quinoa|banana|bean|lentil)\b/],
+  [/^tomatoes$/, /\b(cherry|sun.?dried|dried|pur[eé]e|paste|sauce|ketchup|juice)\b/], [/^(chicken-eggs)$/, /\b(quail|duck|goose|powder(ed)?|whites?|yolks?)\b/],
   [/^(breads|wheat-flours|dry-pastas|spaghetti)$/, /\b(whole|wholemeal|wholewheat|brown|multigrain|granary|rye|sourdough|gluten)\b/], [/^sugars$/, /\b(brown|icing|powdered|coconut|cane|demerara|palm)\b/],
 ];
 /** The government's average for this food in this country. Null when it isn't published, isn't quite this food, or is over a year old. */

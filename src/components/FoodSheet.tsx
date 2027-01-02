@@ -25,6 +25,7 @@ import { useDetails, valueOf } from '@/lib/nutrientDetails';
 import { GroupedNutrientList, MACRO_COLOR, PriorityGlance, usePriorityNutrients, RefNote } from './Nutrients';
 import { useFullProduct } from '@/lib/productDetails';
 import { cookingChoices, tinChoices } from '@/lib/prepChoices';
+import { AddToGroup } from './FoodGroups';
 import { ProductCompare } from './ProductCompare';
 import { boneInFood, counterparts, dataQuality, recipeText, similarFoods, splitName } from '@/lib/foods';
 import { fitsDiet } from '@/lib/goals';
@@ -516,6 +517,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           <button onClick={() => camRef.current?.click()} disabled={busy} className="chip h-12 justify-center !bg-surface !text-ink"><Camera size={18} /> Camera</button>
           <button onClick={() => galRef.current?.click()} disabled={busy} className="chip h-12 justify-center !bg-surface !text-ink"><ImagePlus size={18} /> Gallery</button>
         </div>
+      <AddToGroup food={food} />
       {!entry && (
         <button onClick={() => { haptic(); toGrocery([makeItem(splitName(food.name).title, g > 0 ? g : 100, 'g', { manual: true, via: 'db' })], splitName(food.name).title); }} className="flex items-center gap-1.5 self-start text-[14px] font-semibold text-accent" data-testid="food-to-grocery"><ShoppingBasket size={15} /> Add to grocery list</button>
       )}
@@ -595,6 +597,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
       <input ref={galRef} type="file" accept="image/*" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
 
       {quality.level !== 'measured' && <p className="text-center text-[13px] text-silver" data-testid="estimate-note">{quality.text}</p>}
+        {food.gone && <p className="mb-2 rounded-xl bg-raised px-3 py-2 text-[13px] leading-snug" data-testid="no-longer-sold">This product is marked as no longer sold. You can still log it.</p>}
         {food.source === 'off' && labelAge(food.sourceNote) && (
           <p className="mb-2 rounded-xl bg-[#B7791F]/10 px-3 py-2 text-xs leading-snug text-[#8a5a12] dark:text-[#E9B44C]">This product’s label data was last updated {labelAge(food.sourceNote)}. Recipes and packs change, so check the numbers against your pack.</p>
         )}

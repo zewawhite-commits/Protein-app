@@ -20,7 +20,7 @@ import type { Food, FoodSource, PrepState } from './types';
 interface ExtFood {
   id: string; fdcId?: number; ref?: string; name: string; brand?: string; barcode?: string; category: string;
   state: PrepState; method?: string; kind: 'generic' | 'branded' | 'restaurant' | 'meal';
-  per100: Food['per100']; portions: Food['portions']; source: FoodSource; sourceNote?: string; label?: Food['label']; image?: string; asOf?: string;
+  per100: Food['per100']; portions: Food['portions']; source: FoodSource; sourceNote?: string; label?: Food['label']; image?: string; asOf?: string; gone?: boolean;
 }
 export interface ExternalPage { /** Nothing matched every word, so these are for these words only. */ near?: string; foods: Food[]; page: number; hasMore: boolean; unavailable: string[]; via: 'server' | 'direct' }
 
@@ -29,7 +29,7 @@ export const KIND_LABEL: Record<ExtFood['kind'], string> = { generic: 'Ingredien
 const toFood = (x: ExtFood): Food => mended<Food>({
   id: x.id, ...(x.fdcId && { fdcId: x.fdcId }), ...((x.ref ?? x.barcode) && { ref: x.ref ?? x.barcode }), name: x.name,
   category: x.kind === 'restaurant' ? 'Restaurant food' : x.category, state: x.state, per100: x.per100, portions: saneServings(x), source: x.source,
-  ...(x.sourceNote && { sourceNote: x.sourceNote }), ...(x.asOf && { asOf: x.asOf }),
+  ...(x.sourceNote && { sourceNote: x.sourceNote }), ...(x.asOf && { asOf: x.asOf }), ...(x.gone && { gone: true }),
   ...(x.label && { label: x.label }),
   ...(x.brand && { brand: x.brand }),
   ...(x.image && { image: x.image }),

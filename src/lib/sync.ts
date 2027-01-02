@@ -27,6 +27,7 @@ export interface SyncSnapshot {
   savedRecipes?: (Stamped & { createdAt?: number })[];
   savedCooks?: (Stamped & { createdAt?: number })[];
   recipeCollections?: (Stamped & { createdAt?: number; updatedAt?: number })[];
+  foodGroups?: (Stamped & { createdAt?: number; updatedAt?: number })[];
   scheduledWorkouts?: (Stamped & { createdAt?: number; updatedAt?: number })[];
   groceryLists?: (Stamped & { createdAt?: number; updatedAt?: number })[];
   pantry?: (Stamped & { updatedAt?: number })[];
@@ -108,6 +109,7 @@ export function mergeSnapshots(local: SyncSnapshot, remote: SyncSnapshot, localT
     savedRecipes: mergeList(local.savedRecipes, remote.savedRecipes, deleted),
     savedCooks: mergeList(local.savedCooks, remote.savedCooks, deleted),
     recipeCollections: mergeList(local.recipeCollections, remote.recipeCollections, deleted),
+    foodGroups: mergeList(local.foodGroups, remote.foodGroups, deleted),
     scheduledWorkouts: mergeList(local.scheduledWorkouts, remote.scheduledWorkouts, deleted),
     groceryLists: mergeList(local.groceryLists, remote.groceryLists, deleted),
     pantry: mergeList(local.pantry, remote.pantry, deleted),

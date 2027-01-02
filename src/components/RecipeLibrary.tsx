@@ -1,3 +1,4 @@
+import { RecipeCost } from './RecipeCost';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChefHat, Clock, Heart, Lock, MessageCircle, Minus, Plus, Search, Users } from 'lucide-react';
@@ -181,6 +182,7 @@ export function RecipeSheet({ recipe, onClose }: { recipe: LibraryRecipe | null;
             <li key={i} className="flex justify-between gap-3 py-2 text-[15px]"><span>{name}</span><span className="num shrink-0 font-semibold">{fmt(g * scale)} g</span></li>
           ))}
         </ul>
+        <RecipeCost ingredients={recipe.ingredients.map(([name, g]) => ({ name, grams: g * scale }))} servings={servings} />
 
         <p className="mt-6 text-[17px] font-bold">Method</p>
         <ol className="mt-2 space-y-3">

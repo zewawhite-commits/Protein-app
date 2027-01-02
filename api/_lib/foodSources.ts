@@ -26,6 +26,8 @@ export interface ExtFood {
   label?: { ingredients?: string; tags?: string[] };
   /** The front of the pack. */
   image?: string;
+  /** Marked as no longer sold. */
+  gone?: boolean;
   /** The day our copy of the record was taken. */
   asOf?: string;
   fdcId?: number;
@@ -147,8 +149,8 @@ const OFF = 'https://world.openfoodfacts.org';
 const OFF_SEARCH = 'https://search.openfoodfacts.org';
 /** First brand, without the language tag some entries carry ("xx:Arnott's"). */
 export const cleanBrand = packBrand;
-const OFF_FIELDS = 'code,product_name,generic_name,brands,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,image_front_small_url';
-interface OffProduct { image_front_small_url?: string; ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[]; code: string; last_modified_t?: number; product_name?: string; generic_name?: string; brands?: string; serving_size?: string; serving_quantity?: number | string; categories_tags?: string[]; nutriments?: Record<string, number | string | undefined> }
+const OFF_FIELDS = 'code,product_name,generic_name,brands,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,image_front_small_url,obsolete';
+interface OffProduct { /** "on" when no longer sold. */ obsolete?: string; image_front_small_url?: string; ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[]; code: string; last_modified_t?: number; product_name?: string; generic_name?: string; brands?: string; serving_size?: string; serving_quantity?: number | string; categories_tags?: string[]; nutriments?: Record<string, number | string | undefined> }
 const ALCOHOL_TAG = /alcoholic-beverages|beers|wines|spirits|ciders|liqueurs/;
 const isDrinkWithAlcohol = (p: OffProduct) => (p.categories_tags ?? []).some((t) => ALCOHOL_TAG.test(t) && !/non-alcoholic|alcohol-free/.test(t));
 
@@ -184,6 +186,7 @@ export function offToFood(p: OffProduct): ExtFood | null {
     },
     portions: serving ? [{ label: p.serving_size ? `1 serving (${p.serving_size})` : '1 serving', grams: serving }] : [],
     source: 'off',
+    ...(p.obsolete === 'on' && { gone: true }),
     ...(lbl(p) && { label: lbl(p) }),
     ...(p.image_front_small_url?.startsWith('https://images.openfoodfacts.org/') && { image: p.image_front_small_url }),
     ...(p.last_modified_t ? { sourceNote: `label data ${new Date(p.last_modified_t * 1000).toISOString().slice(0, 7)}` } : {}),

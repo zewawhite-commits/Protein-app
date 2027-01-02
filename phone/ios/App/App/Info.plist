@@ -70,7 +70,7 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Nutivili turns what you say into a food log or a question for Coach.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Nutivili reads your steps, distance and active calories to show your activity. It never changes your health data.</string>
+	<string>Nutivili reads your steps, distance, active calories, workouts and sleep to fill in your diary. It never changes your health data.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Nutivili does not write to Apple Health.</string>
 </dict>

@@ -1,4 +1,5 @@
-import type { ExerciseEntry } from './exercise';
+import { HAS_STEPS, type ExerciseEntry } from './exercise';
+import type { PhoneWorkout, SleepSpan } from './healthImport';
 
 /**
  * Steps and movement for one day. Typed in by hand on the web today; the same shape is what a
@@ -45,13 +46,15 @@ export function dayActivity(date: string, day: StepDay | undefined, exercises: E
   const ex = exercises.filter((e) => e.date === date);
   const exKcal = ex.reduce((a, e) => a + (e.kcal || 0), 0);
   const exSteps = ex.reduce((a, e) => a + (e.steps ?? 0), 0);
+  // A walk or run from the phone comes with its distance, not its steps: those steps are already in the day's count.
+  const covered = exSteps + ex.reduce((a, e) => a + (e.steps == null && e.externalId && e.km && HAS_STEPS.includes(e.type) ? e.km / 0.00075 : 0), 0);
   const exKm = ex.reduce((a, e) => a + (e.km ?? 0), 0);
   const minutes = ex.reduce((a, e) => a + (e.minutes || 0), 0);
   if (day?.activeKcal != null) {
     // The watch's number already includes workouts it saw.
     return { steps: day.steps, km: day.km ?? kmFromSteps(day.steps), activeKcal: day.activeKcal, estimated: false, minutes, sessions: ex.length };
   }
-  const extraSteps = day ? Math.max(0, day.steps - exSteps) : 0;
+  const extraSteps = day ? Math.max(0, Math.round(day.steps - covered)) : 0;
   const stepKcal = kcalFromSteps(extraSteps, kg);
   const km = day ? (day.km ?? kmFromSteps(day.steps)) : exKm;
   return {
@@ -74,7 +77,8 @@ export interface HealthAdapter {
   available: () => Promise<boolean>;
   requestPermission: () => Promise<boolean>;
   readDays: (from: string, to: string) => Promise<{ date: string; steps: number; km?: number; activeKcal?: number }[]>;
-  readWorkouts?: (from: string, to: string) => Promise<Omit<ExerciseEntry, 'id'>[]>;
+  readWorkouts?: (from: string, to: string) => Promise<PhoneWorkout[]>;
+  readSleep?: (from: string, to: string) => Promise<SleepSpan[]>;
 }
 
 /** Set by a native shell (Capacitor or similar) at start-up; stays null in the browser. */

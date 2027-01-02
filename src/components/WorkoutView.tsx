@@ -26,7 +26,7 @@ const ADJUST: [string, Partial<WorkoutRequest>][] = [
 ];
 const GOALS: [Goal, string][] = [['muscle', 'Build muscle'], ['strength', 'Get stronger'], ['fat_loss', 'Lose fat'], ['endurance', 'Endurance'], ['general', 'General fitness'], ['flexibility', 'Flexibility']];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const KIT: [string, string][] = [['dumbbells', 'Dumbbells'], ['barbell', 'Barbell'], ['bench', 'Bench'], ['kettlebell', 'Kettlebell'], ['band', 'Bands'], ['bar', 'Pull-up bar'], ['cable', 'Cable machine'], ['machine', 'Gym machines'], ['bike', 'Bike'], ['rower', 'Rower'], ['rope', 'Skipping rope']];
+const KIT: [string, string][] = [['dumbbells', 'Dumbbells'], ['barbell', 'Barbell'], ['rack', 'Squat rack'], ['bench', 'Bench'], ['kettlebell', 'Kettlebell'], ['band', 'Bands'], ['bar', 'Pull-up bar'], ['cable', 'Cable machine'], ['machine', 'Gym machines'], ['bike', 'Bike'], ['rower', 'Rower'], ['rope', 'Skipping rope']];
 const LEVELS: [WorkoutRequest['level'], string][] = [['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']];
 
 /** The last two weeks of training, briefly, so the plan avoids tired muscles and repeats. */

@@ -1,7 +1,8 @@
-/** Copies steps from the phone's health app into Nutivili. Only in the phone app, and only on a phone where it was switched on. */
+/** Copies steps, workouts and sleep from the phone's health app into Nutivili. Only in the phone app, and only on a phone where it was switched on. */
 import { useStore } from '@/store/useStore';
 import { healthAdapter, type StepDay } from './activity';
 import { addDays, todayKey } from './dates';
+import { nightsFrom, nightsToSave, workoutsToAdd } from './healthImport';
 
 const KEY = 'nutivili-health';
 export const healthOn = () => { try { return localStorage.getItem(KEY) === 'on'; } catch { return false; } };
@@ -25,6 +26,11 @@ export async function syncHealth(days = 7): Promise<number> {
     const today = todayKey(), read = await healthAdapter.readDays(addDays(today, 1 - days), today), st = useStore.getState();
     const save = daysToSave(read, st.steps ?? {}, healthAdapter.name === 'Apple Health' ? 'healthkit' : 'healthconnect');
     for (const [date, day] of save) st.setSteps(date, day as StepDay);
+    const from = addDays(today, 1 - days), source = healthAdapter.name === 'Apple Health' ? 'healthkit' as const : 'healthconnect' as const;
+    const [workouts, spans] = await Promise.all([healthAdapter.readWorkouts?.(from, today).catch(() => []) ?? [], healthAdapter.readSleep?.(addDays(from, -1), today).catch(() => []) ?? []]);
+    const now = useStore.getState();
+    for (const e of workoutsToAdd(workouts, { exercises: now.exercises, logs: now.workoutLogs, deleted: now.deleted ?? {} }, now.weights.at(-1)?.kg ?? now.profile?.bodyWeightKg ?? 70, source)) now.addExercise(e);
+    for (const [date, n] of nightsToSave(nightsFrom(spans), now.sleep ?? {})) if (date >= from) now.logSleep(date, n.hours, undefined, n, 'phone');
     return read.length;
   } finally { busy = false; }
 }

@@ -5,10 +5,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowDown, ArrowUp, BookOpen, Check, ChevronLeft, ChevronRight, Dumbbell, History, Pause, Play, Plus, RefreshCw, Search, SkipForward, SlidersHorizontal, Timer, Trash2, Trophy, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronLeft, ChevronRight, Dumbbell, History, Mic, Pause, Play, Plus, RefreshCw, Search, SkipForward, SlidersHorizontal, Timer, Trash2, Trophy, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { CATEGORY_NAMES, LIBRARY, findExercise } from '@/data/exerciseLibrary';
 import { GuideSheet } from '@/components/ExerciseGuide';
+import { SaySets } from '@/components/SaySets';
 import { HowToByName } from '@/components/HowTo';
 import { CATEGORY_LABEL, SET_TYPES, clock, countsSet, elapsed, est1rm, fillFrom, guideAuto, guideClock, guideMove, guideToggle, nextSetType, paceOf, volumeOf, withSides, type ActiveWorkout, type ExerciseKind, type LiveExercise, type WorkoutLog } from '@/lib/liveWorkout';
 import type { Routine } from '@/lib/exercise';
@@ -268,6 +269,8 @@ function Active({ w }: { w: ActiveWorkout }) {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
   const [adding, setAdding] = useState<{ replace?: string } | null>(null);
+  const [saying, setSaying] = useState(false);
+  const catalogue = useCatalogue();
   const [guideFor, setGuideFor] = useState<{ name: string; key: string } | null>(null);
   const [rest, setRest] = useState<{ until: number; total: number } | null>(null);
   // List of all exercises, or one at a time — the person chooses; remembered for next time.
@@ -433,7 +436,10 @@ function Active({ w }: { w: ActiveWorkout }) {
           <button disabled={focusIdx >= w.exercises.length - 1} onClick={() => { haptic(); setFocusIdx((x) => Math.min(w.exercises.length - 1, x + 1)); }} className="btn-primary flex-1 disabled:opacity-40">Next exercise</button>
         </div>
       )}
-      <button onClick={() => setAdding({})} className="btn-ghost mt-4 w-full"><Plus size={18} /> Add exercise</button>
+      <div className="mt-4 flex gap-2">
+        <button onClick={() => setAdding({})} className="btn-ghost min-w-0 flex-1 !px-3"><Plus size={18} /> Add exercise</button>
+        <button onClick={() => setSaying(true)} className="btn-ghost min-w-0 flex-1 !px-3" data-testid="say-sets-open"><Mic size={18} /> Say your sets</button>
+      </div>
       <div className="mt-4"><p className="mb-1.5 px-1 text-sm font-semibold">How did it feel? <span className="font-normal text-silver">(optional — helps your next plan)</span></p>
         <Segmented<string> full value={w.feel ?? ''} onChange={(v) => set((c) => ({ ...c, feel: (v || undefined) as ActiveWorkout['feel'] }))} options={[{ value: 'easy', label: 'Too easy' }, { value: 'right', label: 'About right' }, { value: 'hard', label: 'Too hard' }]} />
       </div>
@@ -441,6 +447,7 @@ function Active({ w }: { w: ActiveWorkout }) {
       <button onClick={() => { if (confirm('Discard this workout? Nothing will be saved.')) set(null); }} className="mt-3 w-full text-sm font-semibold text-danger">Discard workout</button>
 
       {w.guide && w.guide.index < w.guide.steps.length ? <GuidePlayer w={w} /> : <RestBar rest={rest} restLength={w.rest} onLength={(v) => set((c) => ({ ...c, rest: v }))} onAdjust={(d) => setRest((r) => (r ? { until: r.until + d * 1000, total: r.total + d } : r))} onSkip={() => setRest(null)} />}
+      <SaySets open={saying} onClose={() => setSaying(false)} now={w.exercises} known={catalogue} make={(r) => newExercise(r.name, r.muscle, r.kind)} onSave={(next) => set((c) => ({ ...c, exercises: next(c.exercises) }))} />
       <AddExercise open={!!adding} onClose={() => setAdding(null)} onPick={(x) => {
         const ex = newExercise(x.name, x.muscle, x.kind);
         set((c) => ({ ...c, exercises: adding?.replace ? c.exercises.map((e) => (e.key === adding.replace ? ex : e)) : [...c.exercises, ex] }));

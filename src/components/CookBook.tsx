@@ -1,3 +1,4 @@
+import { RecipeCost } from './RecipeCost';
 import { ResultBar, SearchAndFilter } from '@/components/FilterMenu';
 import { AllergyGuard, useAvoid } from './Allergy';
 import { useStore } from '@/store/useStore';
@@ -318,6 +319,7 @@ export function CookSheet({ card, locked, onClose, logTo }: { card: CookCard | n
               </li>
             ))}
           </ul>
+          {!r.whole && r.ingredients.every((i) => i.grams) && <RecipeCost ingredients={r.ingredients.map((i) => ({ name: `${groceryName(i.text)}${/\bcooked\b/i.test(i.text) ? ' (cooked weight)' : ''}`, grams: i.grams! * k }))} servings={servings} />}
           {r.ingredients.some((i) => swapsFor(i.text, diet, avoid).length > 0) && <button onClick={() => { haptic(); setSwaps((v) => !v); }} aria-expanded={swaps} className="mt-1 h-10 text-[14px] font-semibold text-accent" data-testid="cook-swaps">{swaps ? 'Hide swaps' : 'Missing something? See swaps'}</button>}
           {swaps && <p className="text-[13px] text-silver">A swap changes the taste and the numbers. The nutrition above is for the recipe as written.</p>}
 

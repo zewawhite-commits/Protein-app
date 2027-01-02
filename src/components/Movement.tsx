@@ -65,13 +65,13 @@ function AutoSteps() {
     setBusy(true);
     try {
       const r = await healthStart();
-      if (r === 'on') { setOn(true); toast('Steps will fill in by themselves'); }
+      if (r === 'on') { setOn(true); toast('Your activity and sleep will fill in by themselves'); }
       else toast(r === 'missing' ? `${name} isn’t on this phone` : `Allow steps in ${name} to switch this on`);
     } catch { toast(`Couldn’t reach ${name}. Try again.`); } finally { setBusy(false); }
   };
   return (
     <div className="mt-5 flex items-center gap-3" data-testid="auto-steps">
-      <div className="min-w-0 flex-1"><p className="text-[15px] font-semibold">Fill in automatically</p><p className="text-sm text-silver">Steps, distance and active calories from {name}. We only read them.</p></div>
+      <div className="min-w-0 flex-1"><p className="text-[15px] font-semibold">Fill in automatically</p><p className="text-sm text-silver">Steps, active calories, workouts and sleep from {name}. We only read them. Anything you typed stays.</p></div>
       <button onClick={() => void flip()} disabled={busy} role="switch" aria-checked={on} aria-label={`Steps from ${name}`} className={cx('relative h-8 w-14 shrink-0 rounded-full transition', on ? 'bg-accent' : 'bg-line', busy && 'opacity-60')}>
         <span className={cx('absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all', on ? 'left-7' : 'left-1')} />
       </button>

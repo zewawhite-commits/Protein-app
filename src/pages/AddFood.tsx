@@ -6,7 +6,7 @@ import { AllergyTag, useAvoid } from '@/components/Allergy';
 import { foodAllergens } from '@/lib/allergens';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
-import { Bookmark, BookOpen, Camera, ChevronDown, Heart, Loader2, Mic, Pencil, ScanBarcode, ScanText, Search, Share2, X, Plus } from 'lucide-react';
+import { Bookmark, BookOpen, Camera, ChevronDown, Folder, Heart, Loader2, Mic, Pencil, ScanBarcode, ScanText, Search, Share2, X, Plus } from 'lucide-react';
 import { ShareRecipeSheet } from '@/components/ShareRecipe';
 import { haptic, tappedTwice, toast } from '@/components/fx';
 import { useAllFoods, useFoodDb, useFoodLookup, usePhotoUrl } from '@/lib/hooks';
@@ -33,11 +33,12 @@ import { WebLookup } from '@/components/WebLookup';
 import { QuickCalories } from '@/components/QuickCalories';
 import { Segmented, Sheet, StateBadge, cx, fmt } from '@/components/ui';
 import { CookBook } from '@/components/CookBook';
+import { GroupBar, GroupName } from '@/components/FoodGroups';
 import { FilterBar, NO_FILTERS, applyFilters, applySort, filterCount, type Filters, type SortBy } from '@/components/SearchFilters';
 
 type Sort = 'recent' | 'az' | 'used';
 
-type Tab = 'picks' | 'recent' | 'favs' | 'saved' | 'myfoods' | 'custom';
+type Tab = 'picks' | 'recent' | 'favs' | 'saved' | 'myfoods' | 'custom' | `g:${string}`;
 const TABS: [Tab, string][] = [['recent', 'Recent'], ['favs', 'Favourites'], ['myfoods', 'My foods'], ['custom', 'My recipes'], ['saved', 'Saved meals'], ['picks', 'Popular']];
 
 export default function AddFood() {
@@ -110,15 +111,19 @@ export default function AddFood() {
     const typed = plain ?? (r[0] && r[0].name.toLowerCase() === sq.trim().toLowerCase() ? r[0] : undefined);
     return [...new Map([...(typed ? [typed] : []), ...mine, ...r].map((f) => [f.id, f])).values()];
   }, [db, all, sq, searching, sections, custom, favIds, recentIds, lookup, filters, kind, plain]); // eslint-disable-line react-hooks/exhaustive-deps
+  const foodGroups = useStore((s) => s.foodGroups);
+  const group = tab.startsWith('g:') ? foodGroups.find((g) => `g:${g.id}` === tab) : undefined;
+  const saveGroup = useStore((s) => s.saveFoodGroup);
+  const [naming, setNaming] = useState(false);
   const browse = useMemo(() => {
-    const ids = tab === 'recent' ? recentIds : tab === 'favs' ? favIds : [];
+    const ids = tab === 'recent' ? recentIds : tab === 'favs' ? favIds : group?.foodIds ?? [];
     const list =
       tab === 'picks' ? (db?.quickPicks ?? []).filter((f) => fitsDiet(f, diet) && !foodAllergens(f, avoid).length)
       : tab === 'custom' ? sortCustom(custom.filter((c) => !c.archived && c.recipe), sort, entries)
       : tab === 'myfoods' ? sortCustom(custom.filter((c) => !c.archived && !c.recipe), sort, entries)
       : (ids.map(lookup).filter(Boolean) as Food[]);
     return list;
-  }, [tab, db, custom, recentIds, favIds, lookup, diet, sort, entries, avoid]);
+  }, [tab, db, custom, recentIds, favIds, lookup, diet, sort, entries, avoid, group]);
 
   // Vegetarian / vegan filter: starts from the person's own diet, can be switched off any time.
   const [plantOnly, setPlantOnly] = useState<'all' | 'vegetarian' | 'vegan'>(() => plantLevel(diet) ?? 'all');
@@ -227,9 +232,13 @@ export default function AddFood() {
           {TABS.map(([v, l]) => (
             <button key={v} onClick={() => setTab(v)} aria-pressed={tab === v} className={cx('chip', tab === v && 'chip-on')}>{l}</button>
           ))}
+          {foodGroups.map((g) => (
+            <button key={g.id} onClick={() => setTab(`g:${g.id}`)} aria-pressed={group?.id === g.id} className={cx('chip max-w-[200px]', group?.id === g.id && 'chip-on')} data-testid="food-group-tab"><Folder size={15} className="shrink-0" /> <span className="truncate">{g.name}</span></button>
+          ))}
         </div>
       )}
 
+      {!searching && !kind && group && <GroupBar group={group} onGone={() => setTab('myfoods')} />}
       {!searching && !kind && !photoId && tab === 'recent' && <Usuals date={date} onDone={back} />}
 
       {!searching && kind === 'simple' && db && <SimpleFoods row={(f, label) => <FoodRow food={f} label={label} onClick={() => setSelected(f)} />} />}
@@ -250,6 +259,7 @@ export default function AddFood() {
       {!searching && !kind && tab === 'myfoods' && (
         <div className="mb-3 mt-1 flex flex-wrap gap-2" data-testid="library-actions-row">
           <button onClick={() => setCreating(true)} className="chip" data-testid="create-food-card"><Plus size={15} /> Create a food</button>
+          <button onClick={() => setNaming(true)} className="chip" data-testid="new-food-group"><Folder size={15} /> New category</button>
         </div>
       )}
       {searching && !packaged && plantOnly !== 'all' && (
@@ -339,6 +349,9 @@ export default function AddFood() {
           </div>
         </div>
       )}
+      <Sheet open={naming} onClose={() => setNaming(false)} title="New category">
+        <GroupName onDone={(name) => { const g = saveGroup({ name, foodIds: [] }); setNaming(false); setTab(`g:${g.id}`); }} />
+      </Sheet>
       <Sheet open={choosingRecipe} onClose={() => setChoosingRecipe(false)} title="Choose recipe">
         {choosingRecipe && <div className="-mt-4"><CookBook logTo={{ date, meal: (params.get('meal') as Meal | null) ?? undefined, plan: params.get('plan') === '1' }} /></div>}
       </Sheet>

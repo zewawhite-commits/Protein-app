@@ -28,6 +28,7 @@ export const DETAIL_KEYS = [
   ...AMINO_KEYS,
   'choline', 'betaine', 'alphaCarotene', 'cryptoxanthin', 'lycopene', 'lutein', 'phytosterols', 'caffeine', 'theobromine', 'oxalate', 'phytate', 'foodWater',
   'flavonoids', 'isoflavones', 'anthocyanins',
+  'niacinEq', 'otherTocopherols', 'tocotrienols', 'hydroxyproline', 'sulphur', 'purines',
 ] as const;
 export type DetailKey = (typeof DETAIL_KEYS)[number];
 export type ExtraKey = (typeof EXTRA_KEYS)[number] | DetailKey;
@@ -107,6 +108,10 @@ export const NUTRIENTS: Record<ExtraKey, NutrientInfo> = {
   vitD3: { label: 'Vitamin D3', unit: 'µg', dv: null, group: 'vitamins' },
   vitK2: { label: 'Vitamin K2 (MK-4)', unit: 'µg', dv: null, group: 'vitamins', note: 'The only K2 form food tables measure' },
   folicAcid: { label: 'Folic acid', unit: 'µg', dv: null, group: 'vitamins', note: 'The added form, already part of folate' },
+  niacinEq: { label: 'Niacin equivalents', unit: 'mg', dv: null, group: 'vitamins', note: 'Niacin plus what your body makes from tryptophan. Worked out, not measured' },
+  otherTocopherols: { label: 'Other tocopherols', unit: 'mg', dv: null, group: 'vitamins', note: 'Beta, gamma and delta vitamin E. Not counted in vitamin E' },
+  tocotrienols: { label: 'Tocotrienols', unit: 'mg', dv: null, group: 'vitamins', note: 'Vitamin E relatives, mostly in grains and palm oil' },
+  sulphur: { label: 'Sulphur', unit: 'mg', dv: null, group: 'minerals' },
   chloride: { label: 'Chloride', unit: 'mg', dv: 2300, group: 'minerals' },
   chromium: { label: 'Chromium', unit: 'µg', dv: 35, group: 'minerals' },
   molybdenum: { label: 'Molybdenum', unit: 'µg', dv: 45, group: 'minerals' },
@@ -129,6 +134,7 @@ export const NUTRIENTS: Record<ExtraKey, NutrientInfo> = {
   proline: { label: 'Proline', unit: 'mg', dv: null, group: 'amino' },
   serine: { label: 'Serine', unit: 'mg', dv: null, group: 'amino' },
   tyrosine: { label: 'Tyrosine', unit: 'mg', dv: null, group: 'amino' },
+  hydroxyproline: { label: 'Hydroxyproline', unit: 'mg', dv: null, group: 'amino', note: 'From collagen, in meat and fish' },
   choline: { label: 'Choline', unit: 'mg', dv: 550, group: 'other' },
   betaine: { label: 'Betaine', unit: 'mg', dv: null, group: 'other' },
   lutein: { label: 'Lutein + zeaxanthin', unit: 'µg', dv: null, group: 'other', note: 'Food tables measure the two together' },
@@ -143,11 +149,12 @@ export const NUTRIENTS: Record<ExtraKey, NutrientInfo> = {
   theobromine: { label: 'Theobromine', unit: 'mg', dv: null, group: 'other' },
   oxalate: { label: 'Oxalates', unit: 'mg', dv: null, group: 'other' },
   phytate: { label: 'Phytates', unit: 'mg', dv: null, group: 'other' },
+  purines: { label: 'Purines', unit: 'mg', dv: null, group: 'other', note: 'The body turns these into uric acid. Measured for a few hundred foods, mostly raw' },
   foodWater: { label: 'Water in food', unit: 'g', dv: null, group: 'other', note: 'Separate from the water you log' },
 };
 
 /** Asked for, but no official food table we can use measures them, so the app doesn't show a number for them. */
-export const NOT_MEASURED = ['Creatine', 'Total polyphenols', 'Prebiotics'] as const;
+export const NOT_MEASURED = ['Creatine', 'Taurine', 'Total polyphenols', 'Prebiotics'] as const;
 
 /**
  * Added sugar, when it can honestly be known without a label: plain, single-ingredient foods

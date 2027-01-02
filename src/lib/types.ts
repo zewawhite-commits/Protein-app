@@ -86,6 +86,8 @@ export interface Food {
   image?: string;
   /** Packaged products: the day our copy of the pack's record was taken (YYYY-MM-DD). */
   asOf?: string;
+  /** Packaged products: the product database marks it as no longer made or sold. */
+  gone?: boolean;
   /** A reviewed caveat about this food's published values. */
   checkNote?: string;
   /** Other names and spellings (searchable, e.g. "egushi" for egusi soup). */
@@ -389,7 +391,7 @@ export type GoalSettings = Partial<Record<GoalKind, GoalSetting>>;
 /** A night's sleep, logged for the day you woke up. */
 /** A note about a whole day or one of its meals. */
 export interface DayNote { text: string; updatedAt: number }
-export interface SleepEntry { hours: number; quality?: 'poor' | 'ok' | 'good'; /** Bed and wake times (HH:MM) when entered that way. */ bed?: string; wake?: string; /** Daytime naps, on top of the night. `start` is HH:MM. */ naps?: { id: string; minutes: number; start?: string }[]; updatedAt: number }
+export interface SleepEntry { hours: number; /** 'phone' = read from Apple Health or Health Connect; 'typed' = entered or removed by the person. */ source?: 'phone' | 'typed'; quality?: 'poor' | 'ok' | 'good'; /** Bed and wake times (HH:MM) when entered that way. */ bed?: string; wake?: string; /** Daytime naps, on top of the night. `start` is HH:MM. */ naps?: { id: string; minutes: number; start?: string }[]; updatedAt: number }
 
 /** A ready-made workout the person marked with a heart. `id` is "lib-<number>" (online library) or "quick-<name>" (on the phone). */
 export interface FavWorkout { id: string; name: string; detail: string; createdAt: number }
@@ -397,3 +399,6 @@ export interface FavWorkout { id: string; name: string; detail: string; createdA
 /** Nutrients that can show on Home. Protein and carbs always show; the rest are picked. */
 /** netCarbs = carbs minus fibre, worked out from the two (for low-carb eating). */
 export type HomeNutrient = 'protein' | 'carbs' | 'netCarbs' | 'fat' | 'fiber' | 'water' | import('./nutrients.js').ExtraKey;
+
+/** The person's own category of foods, like "Work snacks". */
+export interface FoodGroup { id: string; name: string; foodIds: string[]; createdAt: number; updatedAt: number }
