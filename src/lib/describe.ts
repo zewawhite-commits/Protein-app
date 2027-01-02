@@ -11,9 +11,10 @@ import type { Food } from './types';
 import { measuresFor } from './units';
 import { usualServing } from './usualServing';
 import type { RecognitionResult } from './recognition';
+import type { ShellId } from './shells';
 import { OPEN, VAGUE, heardRight, keepDishes, numbers, openDishes } from './spokenText';
 
-export interface SaidFood { text: string; qty: number | null; unit: string | null; size?: Size | null; /** Set when it is an ingredient of a blended drink (smoothie). */ partOf?: string; /** Left out of it ("pasta without cheese"). */ without?: string[]; /** Said about a dish, not as a food of its own ("the soup had palm oil"). */ inDish?: string }
+export interface SaidFood { text: string; qty: number | null; unit: string | null; size?: Size | null; /** Set when it is an ingredient of a blended drink (smoothie) or of a mixed meal people put together themselves (seafood boil). */ partOf?: string; /** Said to be weighed with or without its shell. */ shell?: ShellId; /** Left out of it ("pasta without cheese"). */ without?: string[]; /** Said about a dish, not as a food of its own ("the soup had palm oil"). */ inDish?: string }
 export type Size = 'small' | 'medium' | 'large';
 
 /** "big", "normal" → the size words our servings use. */
@@ -43,6 +44,28 @@ const DID = /\bi (?:just |also )?(fried|grilled|roasted|baked|boiled|steamed|ste
 const HAD = /[\s,;]*\b(?:and |but )?(?:the|my|that|it|there was)\s?(soup|stew|sauce|rice|beans|chicken|fish|beef|meat|eggs?|food|meal|salad|porridge|oatmeal|tea|coffee|plantain|yam)?\s?(?:also )?(?:had|has|contained|contains|included|came with|(?:was|were) (?:made|cooked|fried|prepared|done) (?:with|in))\s+([^;]+)/;
 const FRIED_IN = /\b(fried|deep fried|cooked|roasted|scrambled|sauteed) (?:in|with) (?:some |a little |a bit of )?((?:palm|olive|vegetable|groundnut|coconut|sunflower|peanut|red|canola)? ?(?:oil|butter|margarine|ghee|lard))\b/g;
 
+/** Meals with no fixed recipe: what was listed is the meal, so the standard dish is never counted on top of it. */
+const BOIL = /^(?:(?:my|a|an|the|own|homemade|home made|restaurant|takeaway|cajun|spicy|southern|louisiana|garlic butter|mixed|small|large|big) )*(?:(?:seafood|shrimp|prawn|crab|crawfish|crayfish|lobster|cajun|low ?country|frogmore) )+(?:boil|boil bag)$|^(?:low ?country|frogmore) (?:boil|stew)$/;
+const OWN_BOWL = /^(?:(?:my|a|the|own|homemade|mixed|big|large|small) )*(?:(?:burrito|poke|buddha|grain|power|protein|rice|noodle|salad|smoothie|breakfast|lunch|mixed) bowl|hot ?pot|stir[- ]?fry|mixed grill|platter|mezze|grazing board|charcuterie board)$/;
+export const isBoil = (text: string): boolean => BOIL.test(text.trim().toLowerCase());
+function ownMix(foods: SaidFood[]): SaidFood[] {
+  const at = foods.findIndex((f) => !f.inDish && !f.without && (f.qty == null || f.qty === 1) && (isBoil(f.text) || OWN_BOWL.test(f.text)));
+  if (at < 0) return foods;
+  const rest = foods.slice(at + 1).filter((f) => !f.inDish);
+  if (isBoil(foods[at].text) ? !rest.length : rest.filter((f) => f.qty != null).length < 3) return foods;
+  const name = foods[at].text.replace(/^(?:(?:my|a|an|the|own) )+/, '');
+  return foods.flatMap((f, i) => (i === at ? [] : [i > at || f.inDish ? { ...f, partOf: name, inDish: undefined } : f]));
+}
+const SHELLED = '(?:shrimps?|prawns?|crabs?|legs?|claws?|clusters?|lobsters?|tails?|crawfish|crayfish|mussels?|clams?)';
+const SHELL_WORDS: [RegExp, string][] = [
+  [new RegExp(`\\b(${SHELLED})(?: meat)?,? \\(?(?:weighed )?(?:without|no|out of)(?: the| their| its)? shells?\\)?`, 'g'), ' $1 shelloff '],
+  [new RegExp(`\\b(${SHELLED}),? \\(?(?:(?:still |weighed )?(?:in|with|including)(?: the| their| its)? shells?(?: on)?|shells?[- ]on|unpeeled)\\)?`, 'g'), ' $1 shellon '],
+  [new RegExp(`\\b(?:shell[- ]on|unpeeled|in[- ]shell) (?=(?:[a-z]+ ){0,2}${SHELLED}\\b)`, 'g'), ' shellon '],
+  [new RegExp(`\\b(?:peeled|shelled) (?=(?:[a-z]+ ){0,2}${SHELLED}\\b)`, 'g'), ' shelloff '],
+  [new RegExp(`\\b(?:head[- ]on|with heads?(?: and shells?)?) (?=(?:[a-z]+ )?(?:shrimps?|prawns?)\\b)`, 'g'), ' headon '],
+  [/\b(shrimps?|prawns?),? (?:with|in)(?: the| their)? heads?(?: and shells?)?(?: on)?\b/g, ' $1 headon '],
+];
+
 export function parseSaid(raw: string): SaidFood[] {
   const text = numbers(heardRight(raw).replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(\d),(\d)/g, '$1.$2'));
   const blend = BLENDED.exec(text.replace(/[!?]|\.(?!\d)/g, ' ').trim());
@@ -55,6 +78,9 @@ export function parseSaid(raw: string): SaidFood[] {
   }
   const inside: SaidFood[] = [];
   let t = ` ${text} `.replace(/[!?]|\.(?!\d)/g, ' ; ');
+  // "A seafood boil containing…", "my bowl: …" list what's in it, the same as "with".
+  t = t.replace(/\b(boil|bowl|hot ?pot|stir[- ]?fry|grill|platter|mezze|board)\s*(?::|-(?=\s)|,? (?:containing|contains|contained|that (?:had|has|contained)|which (?:had|has)|had|has|including|consisting of|made (?:up )?(?:of|with)|made from))\s+/g, '$1 with ');
+  for (const [re, to] of SHELL_WORDS) t = t.replace(re, to);
   // "two eggs, no wait, three eggs": the correction replaces what came just before it.
   t = t.replace(/(?:^|[,;]|\band\b)(?:(?!,|;|\band\b).)*?[\s,]+(?:no wait|no sorry|sorry i mean|i mean|make that|scratch that)[\s,]+/g, ' , ');
   t = t.replace(HAD, (_, dish: string | undefined, what: string) => { inside.push(...parseSaid(what).map((f) => ({ ...f, inDish: dish ?? 'meal' }))); return ' '; });
@@ -93,6 +119,13 @@ export function parseSaid(raw: string): SaidFood[] {
       if (own && !open) return { text: own[2], qty: Number.isFinite(qty as number) ? qty : 1, unit: null, size: toSize(own[1]) };
       return { text: foodText || p, qty: Number.isFinite(qty as number) ? qty : open ? null : one, unit: u, ...(size && { size }) };
     })
+    .map((f): SaidFood => {
+      const shell: ShellId | undefined = /\bheadon\b/.test(f.text) ? 'whole' : /\bshellon\b/.test(f.text) ? 'shell' : /\bshelloff\b/.test(f.text) ? 'meat' : undefined;
+      const text = shell ? f.text.replace(/\b(headon|shellon|shelloff)\b/g, ' ').replace(/\s+/g, ' ').trim() : f.text;
+      // "2 crab legs", "1 lobster tail": counted by that piece, not by the whole animal.
+      const piece = !f.unit && f.qty != null ? /\b(?:crab|lobster) (leg|claw|tail)s?$/.exec(text)?.[1] : undefined;
+      return { ...f, text, ...(piece && { unit: piece }), ...(shell && { shell }) };
+    })
     .filter((x) => x.text.length > 1 && !NOT_FOOD.test(x.text));
   // It belongs to the last food named before it, or to the only one there is.
   for (const l of left) {
@@ -100,7 +133,7 @@ export function parseSaid(raw: string): SaidFood[] {
     const f = said[said.length - 1] ?? (foods.length === 1 ? foods[0] : undefined);
     if (f) f.without = [...(f.without ?? []), ...l.what];
   }
-  return [...foods, ...inside];
+  return ownMix([...foods, ...inside]);
 }
 /** What's left when a phrase had no food in it. */
 const NOT_FOOD = /^(?:it|them|that|this|my|the|and|too|as well|was|were|had|today|yesterday|now|there|food|meal|something|nothing|everything|stuff|on top|in it|really|very|nice|good|delicious|home|work|the side|me|one|yes|yeah|thanks|thank you|log|add|i|we)$/;
@@ -162,7 +195,7 @@ export function gramsFor(food: Pick<Food, 'portions' | 'name'>, qty: number | nu
   else if (/tin$/.test(u)) p = find(/\btin\b/);
   // A named unit ("2 slices", "a stick") only uses that unit's own size: never another serving (a slice isn't a wrap).
   else if (/^(piece|pc)/.test(u)) p = find(/\bpiece\b/) ?? find(CUT_UP.test(food.name.toLowerCase()) ? /\bslice\b/ : /\b(medium|whole|1 (?!cup|tbsp|tsp|oz|plate|bowl|wrap|ladle)\w+)\b/);
-  else if (PIECE.test(u) || /^(stick|skewer|ladle)/.test(u)) p = (u === 'slice' ? find(/\b(medium|regular)\b.*\bslice/) : undefined) ?? find(new RegExp(`\\b${u}`)) ?? SAME_AS[u]?.map((x) => find(new RegExp(`\\b${x}`))).find(Boolean);
+  else if (PIECE.test(u) || /^(stick|skewer|ladle|claw|tail)/.test(u)) p = (u === 'slice' ? find(/\b(medium|regular)\b.*\bslice/) : undefined) ?? find(new RegExp(`\\b${u}`)) ?? SAME_AS[u]?.map((x) => find(new RegExp(`\\b${x}`))).find(Boolean);
   // A named piece comes in its medium size ("2" thighs → 2 medium thighs); plain sizes keep the record's own order (eggs: large).
   // Servings that say how many they hold ("1 serving (2)" of boiled eggs): count items, not servings.
   else if (!u && qty != null && portions.some((x) => /\(\d+\)/.test(x.label))) p = portions.find((x) => /\(\d+\)/.test(x.label) && !/small|large/i.test(x.label)) ?? portions.find((x) => /\(\d+\)/.test(x.label));

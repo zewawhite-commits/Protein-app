@@ -35,3 +35,14 @@ describe('exercise how-to', () => {
     expect(general.length / all.length).toBeLessThan(0.15);
   });
 });
+
+import { inSteps, sentences } from './exerciseHowTo';
+describe('every action is its own step', () => {
+  it('a one-paragraph exercise becomes a set-up and separate steps, with no words lost', () => {
+    const raw = ['Lie flat on the floor with your arms next to your sides. Bend your knees and lift your feet. Bring your knees in towards you. Pause at the top. Lower slowly until your feet almost touch the floor.'];
+    const s = inSteps(raw);
+    expect(s.steps.length).toBeGreaterThan(1);
+    expect([s.start, ...s.steps].join(' ')).toBe(raw[0]);
+  });
+  it('doesn’t cut at "e.g." or decimals', () => expect(sentences(['Use a weight, e.g. 2.5 kg plates. Lift it.'])).toEqual(['Use a weight, e.g. 2.5 kg plates.', 'Lift it.']));
+});

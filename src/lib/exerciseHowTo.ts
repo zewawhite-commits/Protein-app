@@ -127,20 +127,47 @@ export function patternOf(name: string): Pattern {
   return RULES.find(([re]) => re.test(name))?.[1] ?? 'general';
 }
 
-/** Splits the database steps into a starting position and the movement steps. */
-function splitStart(steps: string[]): { start: string; steps: string[] } {
-  const clean = steps.map((s) => s.trim()).filter(Boolean);
-  const i = clean.findIndex((s) => /starting position|start position|begin/i.test(s));
-  if (i >= 0 && i < clean.length - 1) {
-    const start = clean.slice(0, i + 1).join(' ').replace(/\s*This will be your starting position\.?/i, '').trim();
-    return { start: start || clean[0], steps: clean.slice(i + 1) };
+/** Words that open a sentence about getting ready, and ones that open the movement itself. */
+const SET_UP = /^(to (begin|start|deadlift)|begin (seated|standing|with|on|in|lying|facing|this)|start (off|by (kneeling|lying|sitting|standing)|with|in)|lie|lay|lying|sit|seat|stand|kneel|get (on|in|into|down)|assume|take (a|hold|the|your)|place|position|set|adjust|load|attach|connect|secure|loop|clip|grab|grasp|hold (a|an|the|one|two)|using a|using your|wearing|with (your|a|the|both)|while (lying|seated|sitting|standing)|from a|for this|in a|in the|either|initiate|approach|center|bend (down|over|at the)|you (will need|can|feet)|your (feet|arms?|back|hands?|knees?|legs?|elbows?|upper|palms?|thumbs?|body|torso|head|other)|the (kettlebell|feet|leg|bar|upper|barbell|dumbbells?|weight)|there should|this (is|event|exercise|corrective|movement|will)|make sure|keep|look|tip|note|typically|most|at the proper|we recommend|by the side|put|select|choose|step (onto|into|up to|under)|hang|rest|cross|interlock|support|and|don.t|do not|maintain|face|extend your (arms|legs) (in front|straight|out|overhead|at)|straighten your (arms|legs) (in front|overhead))\b/i;
+/** Belongs with the step before it: a tip, how to breathe, or a short hold. */
+const WITH_LAST = /^(tip|note|caution|hint|this (should|will|helps|is)|don.t|do not|avoid|your \w+ should|only|remember|make sure|keep|(breathe|inhale|exhale|hold (for|this|the|that|it))\b.{0,45}$)/i;
+export const sentences = (steps: string[]) => steps.flatMap((s) => s.trim().split(/(?<=[a-z0-9)”"%][.!?])\s+(?=[A-Z“(])/)).map((s) => s.trim()).filter(Boolean);
+
+/** The database gives some exercises as one long paragraph. Each action becomes its own step, after the starting position; no words are added or lost. */
+export function inSteps(raw: string[]): { start: string; steps: string[] } {
+  const all = sentences(raw);
+  let at = all.findIndex((s) => /(starting|start) position/i.test(s) && !/\b(return|back|until|reverse|lower|come|bring)\b/i.test(s)) + 1;
+  // "…This is your starting position." ends the set-up; otherwise it ends at the first sentence that moves.
+  if (!at || at >= all.length || at > 9) { at = 1; while (at < all.length - 1 && at < 5 && SET_UP.test(all[at])) at++; }
+  if (at >= all.length) at = Math.max(0, all.length - 1);
+  const start = all.slice(0, at).join(' ').replace(/\s*This (will be|is) (your|the) start(ing)? position\.?/i, '').trim();
+  const steps: string[] = [];
+  const moves = all.slice(at);
+  for (const s of moves) {
+    const last = steps[steps.length - 1];
+    if (last && moves.length > 2 && WITH_LAST.test(s) && last.length + s.length < 260) steps[steps.length - 1] = `${last} ${s}`;
+    else steps.push(s.replace(/^\p{Ll}/u, (c) => c.toUpperCase()));
   }
-  if (clean.length > 1) return { start: clean[0], steps: clean.slice(1) };
-  return { start: 'Set up in a comfortable, stable position with good posture.', steps: clean };
+  // More than eight is hard to follow: the shortest neighbours go together.
+  while (steps.length > 8) {
+    let k = 0;
+    for (let i = 1; i < steps.length - 1; i++) if (steps[i].length + steps[i + 1].length < steps[k].length + steps[k + 1].length) k = i;
+    steps.splice(k, 2, `${steps[k]} ${steps[k + 1]}`);
+  }
+  return { start: start || 'Set up in a comfortable, stable position with good posture.', steps };
 }
 
 /** Steps that just say "repeat" become a clearer final step. */
 const tidy = (steps: string[]) => steps.map((s) => (/^repeat( for)? the recommended/i.test(s) ? 'Repeat for the suggested number of reps (below).' : s));
+
+/** The database has a single line for these, so the steps are written out here. */
+const WRITTEN: Record<string, string[]> = {
+  bicycling: ['Set the seat so your knee stays slightly bent at the bottom of each turn.', 'Sit tall, hold the handlebars lightly and put the ball of each foot on the pedal.', 'Pedal slowly for 3 to 5 minutes to warm up.', 'Speed up until you breathe harder but can still talk in short sentences.', 'Slow down for the last few minutes before you stop.'],
+  'shoulder raise': ['Stand tall with your arms relaxed by your sides.', 'Raise both shoulders up toward your ears.', 'Pause for a second at the top.', 'Lower them slowly until they are fully relaxed.'],
+  'shoulder stretch': ['Stand or sit tall with your shoulders relaxed.', 'Reach your left arm straight across your chest.', 'Use your right hand to hold it just above the elbow and bring it gently closer.', 'Hold until you feel a mild stretch at the back of the shoulder, never pain.', 'Let go slowly and change arms.'],
+  'triceps stretch': ['Stand or sit tall.', 'Lift one arm and bend it so your hand reaches down behind your head.', 'With your other hand, hold the raised elbow and pull it gently.', 'Hold for 10 to 20 seconds.', 'Lower your arm and change sides.'],
+  'upper back stretch': ['Stand or sit tall.', 'Clasp your fingers together in front of you with your thumbs pointing down.', 'Reach your hands forward and round your shoulders.', 'Hold until you feel a mild stretch between your shoulder blades.', 'Relax and bring your arms back.'],
+};
 
 export function howTo(e: Exercise): HowTo {
   const g = e.guide;
@@ -149,7 +176,7 @@ export function howTo(e: Exercise): HowTo {
     return { start: g.start, steps: g.steps, breathing: g.breathing, dose: suggested(e), mistakes: g.mistakes.length ? g.mistakes : MISTAKES[p], tips: [g.easier && `Easier version: ${g.easier.replace(/\.$/, '')}.`, ...TIPS[p]].filter(Boolean).slice(0, 3) as string[] };
   }
   const kindPattern: Pattern = e.kind === 'cardio' ? 'cardio' : e.category === 'flexibility' ? 'stretch' : p;
-  const s = splitStart(e.steps);
+  const s = inSteps(WRITTEN[e.name.toLowerCase()] ?? e.steps);
   const tips = [...TIPS[kindPattern]];
   if (e.level === 3) tips.unshift('This is an advanced exercise: master an easier version first.');
   return { start: s.start, steps: tidy(s.steps), breathing: BREATH[kindPattern], dose: suggested(e), mistakes: MISTAKES[kindPattern], tips };

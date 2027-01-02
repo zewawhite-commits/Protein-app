@@ -337,7 +337,7 @@ function Active({ w }: { w: ActiveWorkout }) {
               {hint && <p className="mt-1.5 rounded-xl bg-accent/10 px-3 py-2 text-[13px] font-medium text-accent">{hint}</p>}
               <details className="mt-2 rounded-2xl bg-raised px-3 py-2" open={view === 'focus'}>
                 <summary className="cursor-pointer text-[14px] font-semibold">How to do it</summary>
-                <HowToByName name={e.name} compact />
+                <HowToByName name={e.name} id={e.exerciseId} compact />
                 <button onClick={() => setGuideFor({ name: e.name, key: e.key })} className="mt-2 text-[13px] font-semibold text-accent">Alternatives and safety →</button>
               </details>
               {e.kind === 'cardio' ? (

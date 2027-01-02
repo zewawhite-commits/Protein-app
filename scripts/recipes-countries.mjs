@@ -9877,6 +9877,16 @@ console.log(`everyday dishes left to real measured records: ${preferred.length}`
 if (process.env.SHOW_PREFERRED) console.log(preferred.join('\n'));
 // ---- write out ----
 const LATER = new Set(NEW.slice(LATER_FROM).map((r) => r.name));
+// Sauces for seafood boils, counted apart from the seafood. Measured by the spoon, like the spice pastes.
+for (const [name, aliases, spec] of [
+  ['Garlic butter sauce', ['garlic butter', 'garlic butter dip', 'lemon garlic butter sauce'], 'butter:80 garlic:12 lemon:5 parsley:3'],
+  ['Cajun butter sauce', ['cajun butter', 'cajun garlic butter', 'seafood boil sauce', 'boil sauce'], 'butter:78 garlic:10 lemon:4 sp_paprika:3 sp_garlic:1.5 sp_onion:1.5 sp_cayenne:1 sp_oregano:1'],
+  ['Spicy garlic butter sauce', ['spicy garlic sauce', 'spicy garlic butter', 'hot garlic butter sauce'], 'butter:74 garlic:14 chili:6 lemon:4 sp_cayenne:2'],
+  ['Garlic chilli oil sauce', ['garlic oil sauce', 'spicy garlic oil', 'seafood boil oil sauce'], 'olive_oil:78 garlic:14 chili:6 sp_paprika:2'],
+]) {
+  const ingredients = spec.split(' ').map((t) => { const [k, g] = t.split(':'); if (!K[k]) throw new Error(`${name}: unknown key ${k}`); return [K[k], Number(g)]; });
+  NEW.push({ name, cuisine: 'Spice blend', aliases, yield: 100, ingredients, portions: PASTE_PORTIONS });
+}
 RECIPES.push(...NEW);
 const total = Object.keys(coverage).length;
 const out = Object.fromEntries(Object.entries(coverage).map(([c, v]) => [c, { demonym: v.demonym, region: v.region, dishes: [...new Set(v.dishes)] }]));

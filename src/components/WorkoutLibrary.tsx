@@ -1,3 +1,4 @@
+import { StepsOnly } from '@/components/HowTo';
 import { sendMessage } from '@/lib/feedback';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ExercisePhoto } from './ExercisePhotos';
@@ -314,7 +315,7 @@ export function ExerciseInfoSheet({ id, onClose }: { id: number | null; onClose:
           <p className="text-silver">{[cap(e.level === 'expert' ? 'advanced' : e.level), e.equipment ? cap(e.equipment) : 'No equipment', e.mechanic && cap(e.mechanic), movementPattern(e)].filter(Boolean).join(' · ')}</p>
           <p><b>Main muscles:</b> {e.primary_muscles.map(cap).join(', ') || '—'}{e.secondary_muscles.length ? <><br /><b>Also works:</b> {e.secondary_muscles.map(cap).join(', ')}</> : null}</p>
           {e.variation && <p className="rounded-2xl bg-raised p-3 text-[14px]"><b>This version:</b> {e.variation}{e.tempo ? ` — tempo ${e.tempo} (seconds down, pause, up, pause)` : ''}</p>}
-          <ol className="list-decimal space-y-1.5 pl-5">{e.instructions.map((s, i) => <li key={i}>{s}</li>)}</ol>
+          {e.locked ? <p>{e.instructions[0]}</p> : <StepsOnly raw={e.instructions} />}
           {e.locked && <div className="rounded-2xl bg-accent/10 p-3"><p className="font-semibold">{e.message}</p><button onClick={() => { onClose(); nav('/premium'); }} className="btn-primary mt-2 w-full">See Plus</button></div>}
           {e.versions.length > 0 && (
             <div><p className="font-semibold">Other versions</p>

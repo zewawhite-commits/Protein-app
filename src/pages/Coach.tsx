@@ -18,6 +18,7 @@ import { SR, type Recognizer } from '@/components/VoiceSheet';
 import { useFreePro } from '@/lib/perks';
 import { blobToBase64, resizeImage } from '@/lib/photos';
 import { aiHeaders, isPremiumActive } from '@/lib/premium';
+import { listsMeal } from '@/lib/coachMeal';
 import { CoachCookedCard, CoachLogCard, greetingReply, remainingAnswer, saysCooked, wantsToLog } from '@/components/CoachLog';
 import { SignInButtons } from '@/components/SignIn';
 import { accountsEnabled, useSession } from '@/lib/account';
@@ -295,7 +296,7 @@ function Chat({ header }: { header: HTMLElement | null }) {
     // Earlier photos aren't re-sent; the text notes that one was there.
     const history = [...msgs.filter((m) => !m.error).map((m) => (m.thumb ? { ...m, content: `[photo] ${m.content}` } : m)), { role: 'user' as const, content: q }];
     const did = completedActivities(q);
-    setMsgs([...msgs, { role: 'user', content: q, thumb: photo?.thumb, ...(did.length ? { activities: did } : {}), ...(!photo && saysCooked(q) ? { cookedText: q } : !photo && wantsToLog(q) && !did.length ? { logText: q } : {}) }]);
+    setMsgs([...msgs, { role: 'user', content: q, thumb: photo?.thumb, ...(did.length ? { activities: did } : {}), ...(!photo && saysCooked(q) ? { cookedText: q } : !photo && (wantsToLog(q) || listsMeal(q)) && !did.length ? { logText: q } : {}) }]);
     setText('');
     setPending(null);
     // Safety first, even offline or without coach access: a fixed reply with real helplines.

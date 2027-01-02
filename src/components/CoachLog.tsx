@@ -1,20 +1,21 @@
 import { NumField } from './NumField';
 import { useMemo, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useAllFoods, useFoodDb } from '@/lib/hooks';
-import { confidentMatch, searchFoods, splitName } from '@/lib/foods';
-import { gramsFor, parseSaid } from '@/lib/describe';
-import { servingOf } from '@/lib/plantProtein';
+import { splitName } from '@/lib/foods';
+import { isBoil } from '@/lib/describe';
+import { BOIL_DISH, boilParts, counts, eatenGrams, foodsOf, mealNotes, mealSums, partRow, pickFood, readMeal, rowName, shellInfo, type CoachMeal, type MealRow } from '@/lib/coachMeal';
 import { addDays, todayKey } from '@/lib/dates';
 import { MEAL_LABELS, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
-import type { Food, Meal } from '@/lib/types';
+import type { LogEntry, Meal } from '@/lib/types';
 import { Link, useNavigate } from 'react-router-dom';
-import { withoutParts } from '@/lib/plates';
+import { partFood } from '@/lib/plates';
 import { handOver } from '@/lib/plateDraft';
-import { dishForWithout, withoutNote } from '@/lib/without';
-import { fmt } from './ui';
+import { withoutNote } from '@/lib/without';
+import { AllergyMention } from './Allergy';
+import { cx, fmt } from './ui';
 import { haptic, tappedTwice, toast } from './fx';
 
 /** "I ate two eggs and toast", "log 200 g rice for lunch", "add chicken to tomorrow's dinner". */
@@ -29,20 +30,7 @@ const strip = (t: string) => t
   .replace(/\b(today|tonight|this (morning|afternoon|evening)|yesterday|tomorrow|to my diary|to my (meal )?plan|in my diary)\b/gi, ' ')
   .replace(/\s+/g, ' ').trim();
 
-/** Weight of one of something people count ("two eggs"): a "serving (2)" is two items; else a medium/whole piece. */
-function perItem(food: Food): number {
-  const ps = food.portions ?? [];
-  const counted = ps.find((p) => /\((\d+)\)/.test(p.label) && !/small|large/i.test(p.label)) ?? ps.find((p) => /\((\d+)\)/.test(p.label));
-  if (counted) return counted.grams / Number(/\((\d+)\)/.exec(counted.label)![1]);
-  const one = ps.find((p) => /^1 (medium|large|whole|piece|egg|slice|fruit|item)\b/i.test(p.label)) ?? ps.find((p) => /^1 [a-z]/i.test(p.label) && !/cup|tbsp|tsp|oz|serving|portion|plate|bowl/i.test(p.label));
-  return one?.grams ?? servingOf(food).grams;
-}
-
-interface Row { said: string; food: Food | undefined; grams: number; without?: string[] }
-/** "Pasta without cheese" counts as that dish's other ingredients. */
-const eaten = (r: Row) => (r.without && r.food && withoutParts(r.food, r.grams, r.without)) || [{ food: r.food!, grams: r.grams, name: splitName(r.food!.name).title, unit: 'g' }];
-
-/** The coach's "Log these?" card: foods read from what you wrote, matched to the database, amounts you can change. */
+/** The coach's "Log these?" card: foods read from what you wrote, matched to the database. Anything can be changed, added or taken out. */
 export function CoachLogCard({ text }: { text: string }) {
   const nav = useNavigate();
   const { db } = useFoodDb();
@@ -53,54 +41,110 @@ export function CoachLogCard({ text }: { text: string }) {
   const [meal, setMeal] = useState<Meal | undefined>(() => MEAL_WORD.find(([re]) => re.test(text))?.[1]);
   const meals = useMealOptions(meal);
   const all = useAllFoods(); // more dishes arrive just after the app opens: match again then
-  const initial = useMemo<Row[]>(() => {
-    if (!db) return [];
-    return parseSaid(strip(text)).slice(0, 8).map((p) => {
-      const food = dishForWithout(p.text, confidentMatch([p.text], { custom }) ?? searchFoods(p.text, { custom, limit: 1 })[0], p.without);
-      const grams = food ? gramsFor(food, p.qty, p.unit, p.size)?.grams ?? (p.qty && !p.unit ? perItem(food) * p.qty : servingOf(food).grams) : 0;
-      return { said: p.text, food, grams: Math.round(grams), without: p.without };
-    });
-  }, [db, all, text, custom]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [rows, setRows] = useState<Row[] | null>(null);
-  const list = rows ?? initial;
+  const read = useMemo<CoachMeal>(() => (db ? readMeal(strip(text), custom) : { rows: [] }), [db, all, text, custom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [rows, setRows] = useState<MealRow[] | null>(null);
+  const list = rows ?? read.rows;
+  const boil = !!read.name && isBoil(read.name);
+  const [adding, setAdding] = useState(false);
+  const [keep, setKeep] = useState(false);
   const [done, setDone] = useState<'plan' | 'diary' | null>(null);
-  if (!db || !list.length) return null;
-  const ok = list.filter((r) => r.food && r.grams > 0);
-  const foods = ok.flatMap(eaten);
-  const kcal = foods.reduce((t, r) => t + ((r.food.per100.kcal ?? 0) * r.grams) / 100, 0);
-  const protein = foods.reduce((t, r) => t + ((r.food.per100.protein ?? 0) * r.grams) / 100, 0);
+  if (!db || (!list.length && !read.name && !rows)) return null;
+  const put = (key: string, next: Partial<MealRow> | null) => setRows(next ? list.map((r) => (r.key === key ? { ...r, ...next } : r)) : list.filter((r) => r.key !== key));
+  const ok = list.filter(counts), sums = mealSums(list), notes = mealNotes(list), waiting = list.length - ok.length;
+  const ahead = plan || date > todayKey();
   const log = (asPlan: boolean) => {
     if (!meal || tappedTwice('coach')) return;
     haptic(15);
     // "I ate it now" on tomorrow's food means today.
     const day = !asPlan && date > todayKey() ? todayKey() : date;
+    const whole = read.name || keep ? { id: crypto.randomUUID(), name: read.name ?? 'My meal', ...(boil && { dish: BOIL_DISH }) } : undefined;
+    const made: LogEntry[] = [];
     for (const r of ok) {
-      const parts = eaten(r), plate = parts.length > 1 ? { id: crypto.randomUUID(), name: `${splitName(r.food!.name).title}, no ${r.without!.join(' or ')}`, dish: r.food!.id } : undefined;
-      for (const p of parts) addEntry({ date: day, meal, food: plate ? { ...p.food, name: p.name } : p.food, grams: p.grams, planned: asPlan, ...(plate && { plate: { ...plate, unit: p.unit } }) });
+      const parts = foodsOf(r), plate = whole ?? (parts.length > 1 ? { id: crypto.randomUUID(), name: `${splitName(r.food!.name).title}, no ${r.without!.join(' or ')}`, dish: r.food!.id } : undefined);
+      for (const p of parts) made.push(addEntry({ date: day, meal, food: plate ? { ...p.food, name: p.name } : p.food, grams: p.grams, planned: asPlan, ...(plate && { plate: { ...plate, unit: p.unit } }) }));
     }
+    if (keep) useStore.getState().saveMeal(whole!.name, made, { dish: boil ? BOIL_DISH : undefined });
     setDone(asPlan ? 'plan' : 'diary');
-    toast(asPlan ? `Planned for ${MEAL_LABELS[meal].toLowerCase()}` : `Logged to ${MEAL_LABELS[meal].toLowerCase()} · ${fmt(kcal)} kcal`);
+    toast(asPlan ? `Planned for ${MEAL_LABELS[meal].toLowerCase()}` : `Logged to ${MEAL_LABELS[meal].toLowerCase()} · ${fmt(sums.kcal)} kcal`);
   };
-  if (done) return <p className="flex items-center gap-1.5 text-[13px] font-semibold text-good"><Check size={15} /> {done === 'plan' ? 'Added to your plan. It isn’t counted as eaten.' : 'Logged to your diary. Your totals are updated.'}</p>;
+  if (done) return <p className="flex items-center gap-1.5 text-[13px] font-semibold text-good"><Check size={15} /> {done === 'plan' ? 'Added to your plan. It isn’t counted as eaten.' : 'Logged to your diary. Your totals are updated.'}{keep && ' Saved in your meals.'}</p>;
+  const more = boil ? boilParts().filter((p) => !list.some((r) => r.food?.id === p.foodId)) : [];
   return (
-    <div className="card w-full p-3 text-left text-ink" data-testid="coach-log">
-      <p className="text-[14px] font-bold">{plan || date > todayKey() ? 'Add these to your meal plan?' : 'Log these to your diary?'}</p>
-      <ul className="mt-2 space-y-1.5">
-        {list.map((r, i) => (
-          <li key={i} className="flex items-center gap-2 text-[14px]">
-            <span className="min-w-0 flex-1"><span className="block truncate">{r.food ? `${splitName(r.food.name).title}${eaten(r).length > 1 ? `, no ${r.without!.join(' or ')}` : ''}` : <span className="text-warn">“{r.said}” not found</span>}</span>{r.food && r.without && <span className="block text-[13px] text-silver">{withoutNote(r.food, r.grams, r.without)}</span>}</span>
-            {r.food && <label className="flex items-center rounded-xl bg-raised px-2"><NumField value={r.grams} onValue={(v) => setRows(list.map((x, k) => (k === i ? { ...x, grams: v ?? 0 } : x)))} className="num w-12 bg-transparent py-1 text-center font-bold outline-none" aria-label={`Grams of ${r.said}`} /><span className="text-[13px] text-silver">g</span></label>}
-          </li>
-        ))}
+    <div className="card w-full p-4 text-left text-ink" data-testid="coach-log">
+      <p className="text-[15px] font-bold">{!list.length ? `What was in your ${read.name!.toLowerCase()}?` : read.name ?? (ahead ? 'Add these to your meal plan?' : 'Log these to your diary?')}</p>
+      {!list.length && <p className="mt-0.5 text-[13px] text-silver">Everyone’s is different. Tap what you had, then set the amounts.</p>}
+      <ul className="divide-y divide-line">
+        {list.map((r) => <Row key={r.key} r={r} onChange={(n) => put(r.key, n)} />)}
       </ul>
-      <div className="mt-2"><MealPicker value={meal} onChange={(m) => setMeal(m)} options={meals} /></div>
-      <p className="num mt-2 text-[13px] text-silver">{fmt(kcal)} kcal · {fmt(protein)} g protein · numbers from the food database</p>
-      {ok.length > 0 && <Link to="/meal" onClick={(e) => { e.preventDefault(); nav(handOver(foods, { date: !plan && date > todayKey() ? todayKey() : date, meal, plan })); }} className="mt-1 flex min-h-11 items-center text-[14px] font-semibold text-accent" data-testid="coach-plate">Change what’s in it</Link>}
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <button onClick={() => log(plan)} disabled={!ok.length || !meal} className="btn-primary !h-10 text-[14px]">{!meal ? 'Choose a meal' : plan || date > todayKey() ? 'Add to plan' : 'Log'}</button>
-        <button onClick={() => log(!plan)} disabled={!ok.length || !meal} className="btn-ghost !h-10 text-[14px]">{plan || date > todayKey() ? 'I ate it now' : 'Plan instead'}</button>
-      </div>
+      {(adding || !list.length) && more.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1.5" data-testid="coach-parts">
+          {more.map((p) => <button key={p.foodId} onClick={() => { const n = partRow(p); if (n) { haptic(); setRows([...list, n]); setAdding(true); } }} className="chip !h-9 !px-3 text-[13px]"><Plus size={13} /> {p.name}</button>)}
+        </div>
+      )}
+      {!list.length && (
+        <div className="mt-3 flex flex-wrap gap-x-4">
+          <button onClick={() => { const f = partFood(BOIL_DISH); if (f) { haptic(); setRows([{ key: 'usual', said: read.name!, food: f, grams: 450, usual: true }]); } }} className="min-h-11 text-[14px] font-semibold text-accent" data-testid="coach-usual">Not sure: use a usual plate</button>
+          <Link to="/barcode" className="flex min-h-11 items-center text-[14px] font-semibold text-accent">It came in a packet</Link>
+        </div>
+      )}
+      {list.length > 0 && (
+        <>
+          <AllergyMention text={list.map(rowName).join(', ')} />
+          <div className="mt-1 flex flex-wrap items-center gap-x-4">
+            {boil && !adding && more.length > 0 && <button onClick={() => { haptic(); setAdding(true); }} className="flex min-h-11 items-center gap-1 text-[14px] font-semibold text-accent" data-testid="coach-add"><Plus size={15} /> Add something</button>}
+            {ok.length > 0 && <Link to="/meal" onClick={(e) => { e.preventDefault(); nav(handOver(sums.foods, { name: read.name, date: !plan && date > todayKey() ? todayKey() : date, meal, plan })); }} className="flex min-h-11 items-center text-[14px] font-semibold text-accent" data-testid="coach-plate">{read.name ? 'Change how it was cooked' : 'Change what’s in it'}</Link>}
+          </div>
+          <div className="num border-t border-line pt-3" data-testid="coach-total">
+            <p className="flex items-baseline justify-between"><span className="text-[15px] font-bold">Total</span><span className="text-[20px] font-bold">{fmt(sums.kcal)} <span className="text-[13px] font-semibold text-silver">kcal</span></span></p>
+            <p className="text-[13px] text-silver">{fmt(sums.protein)} g protein · {fmt(sums.carbs)} g carbs · {fmt(sums.fat)} g fat · {fmt(sums.fiber)} g fibre</p>
+            {waiting > 0 && <p className="mt-1 text-[13px] font-semibold text-warn">{waiting} {waiting === 1 ? 'food isn’t' : 'foods aren’t'} counted yet. Answer above, or take {waiting === 1 ? 'it' : 'them'} out.</p>}
+            {notes.length > 0 && <div className="mt-1.5 space-y-0.5 text-[13px] text-silver" data-testid="coach-notes">{notes.map((n) => <p key={n}>{n}</p>)}</div>}
+          </div>
+          <div className="mt-3"><MealPicker value={meal} onChange={(m) => setMeal(m)} options={meals} /></div>
+          {ok.length > 1 && <label className="mt-1 flex min-h-11 items-center gap-2.5 text-[14px] font-semibold"><input type="checkbox" checked={keep} onChange={(e) => { haptic(); setKeep(e.target.checked); }} className="h-5 w-5 accent-[rgb(var(--accent))]" data-testid="coach-keep" /> Save to log again</label>}
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button onClick={() => log(plan)} disabled={!ok.length || !meal} className="btn-primary !h-11 text-[14px]">{!meal ? 'Choose a meal' : ahead ? 'Add to plan' : 'Log'}</button>
+            <button onClick={() => log(!plan)} disabled={!ok.length || !meal} className="btn-ghost !h-11 text-[14px]">{ahead ? 'I ate it now' : 'Plan instead'}</button>
+          </div>
+        </>
+      )}
     </div>
+  );
+}
+
+/** One food: its amount, what that adds, and a question only when the answer changes the numbers. */
+function Row({ r, onChange }: { r: MealRow; onChange: (next: Partial<MealRow> | null) => void }) {
+  const [asked, setAsked] = useState(false);
+  const can = r.food && !r.usual ? shellInfo(r.food) : null, info = r.askShell || r.shell || asked ? can : null;
+  const g = eatenGrams(r), per = r.food?.per100, ready = counts(r);
+  const noShare = !!r.food && !!r.shell && r.shell !== 'meat' && !g;
+  return (
+    <li className="py-2.5" data-testid="coach-row">
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold leading-snug">{rowName(r)}{r.food && r.without && `, no ${r.without.join(' or ')}`}</span>
+          {ready && <span className="num block text-[13px] text-silver">{fmt(((per!.kcal ?? 0) * g) / 100)} kcal · {fmt(((per!.protein ?? 0) * g) / 100)} g protein{g !== r.grams && ` · ${fmt(g)} g eaten`}</span>}
+          {r.food && r.without && <span className="block text-[13px] text-silver">{withoutNote(r.food, r.grams, r.without)}</span>}
+          {!r.food && !r.options && <span className="block text-[13px] text-warn">Not found. Take it out, or add it from food search.</span>}
+        </span>
+        {r.food && <label className="flex h-10 items-center rounded-xl bg-raised px-2"><NumField value={r.grams} onValue={(v) => onChange({ grams: v ?? 0, usual: false })} className="num w-12 bg-transparent text-center text-[16px] font-bold outline-none" aria-label={`Grams of ${rowName(r)}`} /><span className="text-[13px] text-silver">g</span></label>}
+        <button onClick={() => { haptic(); onChange(null); }} className="grid h-10 w-9 shrink-0 place-items-center rounded-full text-dim active:bg-raised" aria-label={`Take out ${rowName(r)}`}><X size={17} /></button>
+      </div>
+      {r.options && (
+        <div className="mt-1.5" data-testid="coach-which">
+          <p className="text-[13px] text-silver">Which one is it?</p>
+          <div className="mt-1 flex flex-wrap gap-1.5">{r.options.map((f) => <button key={f.id} onClick={() => { haptic(); onChange(pickFood(r, f)); }} className="chip !h-9 !px-3 text-[13px]">{splitName(f.name).title}</button>)}</div>
+        </div>
+      )}
+      {can && !info && <button onClick={() => { haptic(); setAsked(true); }} className="-mb-1 min-h-9 text-[13px] font-semibold text-accent">{/cob/i.test(can.choices[1].label) ? 'Weighed with the cob?' : 'Weighed with shells?'}</button>}
+      {info && (
+        <div className="mt-1.5" data-testid="coach-shells">
+          {r.askShell && !r.shell && <p className="mb-1 text-[13px] text-silver">How was it weighed?</p>}
+          <div className="flex flex-wrap gap-1.5">{info.choices.map((c) => <button key={c.id} onClick={() => { haptic(); onChange({ shell: c.id }); }} aria-pressed={(r.shell ?? (r.askShell ? undefined : 'meat')) === c.id} className={cx('chip !h-9 !px-3 text-[13px]', (r.shell ?? (r.askShell ? undefined : 'meat')) === c.id && 'chip-on')}>{c.label}</button>)}</div>
+          {noShare && <p className="mt-1 text-[13px] text-warn">There’s no published shell weight for this one. Enter the meat only, or how many you had.</p>}
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -118,11 +162,10 @@ export function CoachCookedCard({ text }: { text: string }) {
   if (answer === 'later') return <p className="flex items-center gap-1.5 text-[13px] font-semibold text-good"><Check size={15} /> Saved as cooked in your plan. Not counted until you eat it.</p>;
   const later = (meal: Meal) => {
     if (tappedTwice('coach-later')) return;
-    if (db) for (const p of parseSaid(strip(ateText)).slice(0, 8)) {
-      const food = dishForWithout(p.text, confidentMatch([p.text], { custom }) ?? searchFoods(p.text, { custom, limit: 1 })[0], p.without);
-      if (!food) continue;
-      const r: Row = { said: p.text, food, without: p.without, grams: Math.round(gramsFor(food, p.qty, p.unit, p.size)?.grams ?? servingOf(food).grams) };
-      const parts = eaten(r), plate = parts.length > 1 ? { id: crypto.randomUUID(), name: `${splitName(food.name).title}, no ${p.without!.join(' or ')}`, dish: food.id } : undefined;
+    const read = db ? readMeal(strip(ateText), custom) : { rows: [] as MealRow[] };
+    const whole = 'name' in read && read.name ? { id: crypto.randomUUID(), name: read.name } : undefined;
+    for (const r of read.rows.filter((x) => x.food && x.grams > 0)) {
+      const parts = foodsOf(r), plate = whole ?? (parts.length > 1 ? { id: crypto.randomUUID(), name: `${splitName(r.food!.name).title}, no ${r.without!.join(' or ')}`, dish: r.food!.id } : undefined);
       const ids = parts.map((x) => addEntry({ date: todayKey(), meal, food: plate ? { ...x.food, name: x.name } : x.food, grams: x.grams, planned: true, ...(plate && { plate: { ...plate, unit: x.unit } }) }).id);
       useStore.setState((st) => ({ entries: st.entries.map((x) => (ids.includes(x.id) ? { ...x, cooked: true } : x)) }));
     }

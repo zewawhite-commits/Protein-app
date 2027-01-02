@@ -84,6 +84,7 @@ const CABBAGE = x('usda:2709891', 'Cabbage', 77.5, '1 cup');
 const PICKLED = x('usda:2710101', 'Pickled vegetables', 40, '1 cup');
 const TORTILLAS = x('usda:2707823', 'Corn tortillas', 56, '1 medium');
 const CORN = x('usda:2709910', 'Sweetcorn', 82.5, '1 cup');
+const CORN_COB = x('usda:2709910', 'Corn on the cob', 105, '1 regular ear');
 const PITA = x('usda:2707616', 'Pita bread (wheat)', 57, '1 medium pita');
 const HUMMUS = x('usda:2707402', 'Hummus', 60, '1 tablespoon');
 const TZATZIKI = x('cofid:12-547', 'Tzatziki', 45, '1 tbsp');
@@ -94,6 +95,12 @@ const SIZES = { small: 0.7, regular: 1, large: 1.35 };
 const typical = { basis: 'typical', sizes: SIZES, version: 'Usual plate' } as const;
 
 export const PLATES: PlateProfile[] = [
+  // Nobody's seafood boil is the same: the plate opens with the usual things on it, every one of them can go, and the sauce is its own part.
+  { basis: 'typical', dish: 'recipe:r198', family: 'seafood-boil', name: 'Seafood boil', version: 'Usual plate', sizes: SIZES, meats: false,
+    parts: [x('usda:175180', 'Shrimp, peeled', 120), x('usda:2706344', 'Crab meat', 90), CORN_COB, x('usda:2709388', 'Boiled potatoes', 150), x('usda:172954', 'Smoked pork and beef sausage', 75), x('recipe:r14722', 'Garlic butter sauce', 30, '1 tablespoon')],
+    sides: [EGG, x('usda:172008', 'Snow crab meat', 90), x('usda:174202', 'King crab meat', 90), x('usda:2706349', 'Lobster tail', 100, '1 tail'), x('usda:2706348', 'Crawfish tail meat', 60), x('usda:2706350', 'Mussels', 90, '1 mussel'), x('usda:2706342', 'Clams', 90, '1 clam'), x('afcd:F008825', 'Squid', 85), x('usda:2706358', 'Scallops', 75, '1 scallop'),
+      x('usda:2709645', 'Broccoli', 80), x('usda:2709937', 'Mushrooms', 65, '1 whole'), x('usda:2709944', 'Okra', 50, '1 pod'), x('usda:170001', 'Onions', 64), x('usda:2709702', 'Sweet potato', 150, '1 medium'), RICE(158),
+      x('recipe:r14723', 'Cajun butter sauce', 30, '1 tablespoon'), x('usda:2710170', 'Lemon butter sauce', 32, '1 tablespoon'), x('recipe:r14724', 'Spicy garlic butter sauce', 30, '1 tablespoon'), x('recipe:r14725', 'Garlic chilli oil sauce', 30, '1 tablespoon'), x('recipe:r6166', 'Seafood seasoning', 5, '1 teaspoon')] },
   // The two grills open with the amounts of their own stored recipe, under the names people order them by.
   { basis: 'recipe', dish: 'recipe:r14304', family: 'turkish-grill', name: 'Turkish mixed grill', version: 'Turkish mixed grill', meats: false,
     parts: [x('usda:171477', 'Chicken shish', 80), x('usda:172544', 'Adana kebab (minced lamb)', 90), x('cofid:18-149', 'Lamb chops', 70), x('usda:169457', 'Grilled beef', 70), x('usda:170287', 'Bulgur', 150), x('usda:170110', 'Red peppers', 40), x('cofid:13-518', 'Grilled tomato', 50), x('usda:172454', 'Hummus', 40), x('usda:174915', 'Pita bread (wheat)', 50), x('usda:2710169', 'Garlic sauce', 20)],
