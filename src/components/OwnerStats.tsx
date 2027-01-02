@@ -117,7 +117,7 @@ export function OwnerStats() {
             <p className="text-[14px] font-semibold">Most-logged foods (30 days)</p>
             <ol className="mt-1.5 space-y-1 text-[14px]">
               {s.topFoods.map((f, i) => (
-                <li key={f.name} className="flex justify-between gap-3"><span className="truncate">{i + 1}. {f.name}</span><span className="num shrink-0 text-silver">{f.people} people · {f.entries}×</span></li>
+                <li key={f.name} className="flex justify-between gap-3"><span className="truncate">{i + 1}. {f.name}</span><span className="num shrink-0 text-silver">{f.people} {f.people === 1 ? 'person' : 'people'} · {f.entries}×</span></li>
               ))}
             </ol>
           </div>

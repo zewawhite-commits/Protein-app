@@ -71,7 +71,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
-        globIgnores: ['notify.js'],
+        globIgnores: ['notify.js', 'app-signin-update.*'], // the update page must always come from the internet
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         navigateFallback: `${base}index.html`,
         navigateFallbackDenylist: [/^\/app-signin/], // must reach the real page, with its one-time code

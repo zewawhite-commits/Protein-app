@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { haptic, toast } from '@/components/fx';
 
-type Updater = { apply: () => void; check: () => Promise<boolean> };
+type Updater = { apply: () => void; check: () => Promise<'new' | 'latest' | 'failed'> };
 const updater = () => (window as unknown as { nutiviliUpdate?: Updater }).nutiviliUpdate;
 
 /** "A new version is ready" — shown when an update downloads while the app is open. One tap switches to it. */
@@ -37,15 +37,15 @@ export function VersionLine() {
         disabled={busy}
         onClick={async () => {
           haptic(); setBusy(true);
-          const found = await (updater()?.check() ?? Promise.resolve(false));
+          const found = await (updater()?.check() ?? Promise.resolve('failed' as const));
           setBusy(false);
-          if (found) { toast('Updating to the latest version…'); updater()?.apply(); }
-          else toast('You have the latest version');
+          if (found === 'new') { toast('Updating to the latest version…'); updater()?.apply(); }
+          else toast(found === 'latest' ? 'You have the latest version' : 'Couldn’t get the update. Check your connection and try again.');
         }}
         className="hit mt-1 inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent disabled:opacity-50"
         data-testid="check-updates"
       >
-        <RefreshCw size={13} className={busy ? 'animate-spin' : ''} /> {busy ? 'Checking…' : 'Check for updates'}
+        <RefreshCw size={13} className={busy ? 'animate-spin' : ''} /> {busy ? 'Getting the newest version…' : 'Check for updates'}
       </button>}
     </div>
   );

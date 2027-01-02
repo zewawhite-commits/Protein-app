@@ -47,13 +47,29 @@ const updateSW = registerSW({
   },
 });
 /** Used by the Update banner and "Check for updates" under Profile. */
-(window as unknown as { nutiviliUpdate: { apply: () => void; check: () => Promise<boolean> } }).nutiviliUpdate = {
-  apply: () => { if (waiting) void updateSW(true); else location.reload(); },
+(window as unknown as { nutiviliUpdate: { apply: () => void; check: () => Promise<'new' | 'latest' | 'failed'> } }).nutiviliUpdate = {
+  apply: () => {
+    const next = registration?.waiting;
+    if (!next) { location.reload(); return; }
+    // Our own switch: the library only reloads the page when it noticed the update first.
+    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+    next.postMessage({ type: 'SKIP_WAITING' });
+  },
   check: async () => {
-    if (!registration) return false;
-    await registration.update().catch(() => undefined);
-    await new Promise((r) => setTimeout(r, 1500));
-    return waiting || !!registration.waiting;
+    const reg = registration;
+    if (!reg) return 'failed';
+    try { await reg.update(); } catch { return 'failed'; }
+    // A new version has to finish downloading first. Saying "you have the latest" before that would be wrong.
+    const next = reg.installing;
+    if (next) {
+      const ok = await new Promise<boolean>((done) => {
+        const look = () => { if (next.state === 'installed' || next.state === 'activated') done(true); else if (next.state === 'redundant') done(false); };
+        next.addEventListener('statechange', look); look(); setTimeout(() => done(false), 180_000);
+      });
+      if (!ok) return 'failed';
+    }
+    waiting ||= !!reg.waiting;
+    return waiting || next ? 'new' : 'latest';
   },
 };
 

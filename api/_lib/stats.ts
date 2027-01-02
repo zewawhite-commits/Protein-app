@@ -29,7 +29,9 @@ export function summarize(rows: Row[], now = Date.now()) {
     const mine = new Set<string>();
     for (const e of d.entries ?? []) {
       if (e.date <= ago(30) || e.date > today) continue;
-      const name = String(e.food?.name ?? '').split(',')[0].split(' (')[0].trim();
+      const said = String(e.food?.name ?? '').split(',')[0].split(' (')[0].trim();
+      // Saved with only its barcode, because nobody had its name yet.
+      const name = /^\d{6,}$/.test(said) ? `Product with no name (${said})` : said;
       if (!name) continue;
       const f = foods.get(name) ?? { entries: 0, people: 0 };
       f.entries++;
