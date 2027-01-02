@@ -1,6 +1,7 @@
 import { brandInName } from './brands.js';
 import { packBrand, plainText } from './packText';
-import { isAlcoholic } from './alcohol';
+import { alcoholTags, isAlcoholic } from './alcohol';
+import { countryNames } from './soldIn';
 import { barcodeForms, labelEnergy } from './barcodes';
 /**
  * Open Food Facts — open, worldwide database of packaged products (label data,
@@ -11,7 +12,7 @@ import { labelDetails } from './labelNutrients';
 import type { Food } from './types';
 
 const BASE = 'https://world.openfoodfacts.org';
-const FIELDS = 'code,product_name,generic_name,brands,quantity,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags,image_front_small_url,obsolete';
+const FIELDS = 'code,product_name,generic_name,brands,quantity,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags,countries_tags,image_front_small_url,obsolete';
 
 interface OffProduct {
   /** "on" when no longer sold. */
@@ -20,6 +21,7 @@ interface OffProduct {
   ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[];
   /** Declared allergens and "may contain" (cross-contact) traces, as taxonomy tags like "en:milk". */
   allergens_tags?: string[]; traces_tags?: string[];
+  countries_tags?: string[];
   code: string;
   /** When the product's data was last changed (unix seconds). */
   last_modified_t?: number;
@@ -56,7 +58,7 @@ export function offToFood(p: OffProduct): Food | null {
   const name = plainText(p.product_name || p.generic_name);
   if (protein == null || protein > 100 || !name) return null;
   // No alcohol at all in Nutivili: alcoholic drinks, drinks that imitate them, and anything with alcohol listed.
-  if ((p.categories_tags ?? []).some((t) => /alcoholic-beverages|beers|wines|spirits|ciders|liqueurs|cocktails|kombuchas|mocktails|imitating-alcohol/.test(t)) || (n(nu.alcohol_100g) ?? 0) > 0 || isAlcoholic(name)) return null;
+  if (alcoholTags(p.categories_tags) || (n(nu.alcohol_100g) ?? 0) > 0 || isAlcoholic(name)) return null;
   const brand = packBrand(p.brands) || brandInName(name);
   const serving = n(p.serving_quantity);
   return {
@@ -81,6 +83,7 @@ export function offToFood(p: OffProduct): Food | null {
     portions: serving ? [{ label: p.serving_size ? `1 serving (${p.serving_size})` : '1 serving', grams: serving }] : [],
     source: 'off',
     ...(p.obsolete === 'on' && { gone: true }),
+    ...(countryNames(p.countries_tags).length && { soldIn: countryNames(p.countries_tags) }),
     ...(lbl(p) && { label: lbl(p) }),
     ...(p.image_front_small_url?.startsWith('https://images.openfoodfacts.org/') && { image: p.image_front_small_url }),
     ...(p.last_modified_t ? { sourceNote: `label data ${new Date(p.last_modified_t * 1000).toISOString().slice(0, 7)}` } : {}),

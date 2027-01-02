@@ -1,3 +1,5 @@
+import { addDays, formatDay, todayKey } from '@/lib/dates';
+import { avoidedExercises, restExercise, restedUntil } from '@/lib/avoidExercises';
 import { haptic, toast } from './fx';
 import { useState } from 'react';
 import { useStore } from '@/store/useStore';
@@ -21,7 +23,7 @@ export function GuideSheet({ name, onClose, onUse }: { name: string | null; onCl
   const ex = findExercise(current);
   const custom = useStore((s) => s.customExercises.find((c) => c.name.toLowerCase() === (current ?? '').toLowerCase()));
   const prefs = usePrefs();
-  const avoid = useStore((s) => s.settings.avoidExercises);
+  const settings = useStore((s) => s.settings), avoid = avoidedExercises(settings, todayKey());
   const close = () => { setShown(null); onClose(); };
   return (
     <Sheet open={!!name} onClose={close} title={ex?.name ?? current ?? ''}>
@@ -83,8 +85,12 @@ function GuideBody({ ex, alts, onAlt, onUse, isAlt, onBack }: { ex: LibExercise;
 
 /** Leave an exercise out of new plans and swaps, or let it back in. */
 function AvoidToggle({ name }: { name: string }) {
-  const list = useStore((s) => s.settings.avoidExercises) ?? [], updateSettings = useStore((s) => s.updateSettings), on = list.includes(name);
-  return <button role="switch" aria-checked={on} onClick={() => { haptic(); updateSettings({ avoidExercises: on ? list.filter((x) => x !== name) : [...list, name] }); toast(on ? `${name} can be suggested again` : `${name} won’t be suggested`); }} className={cx('chip !h-11', on && 'chip-on')} data-testid="avoid-exercise">{on ? 'Not suggested · tap to allow' : 'Don’t suggest this exercise'}</button>;
+  const settings = useStore((s) => s.settings), list = settings.avoidExercises ?? [], updateSettings = useStore((s) => s.updateSettings), on = list.includes(name);
+  const today = todayKey(), until = restedUntil(settings, name, today);
+  const rest = (day: string | null) => { haptic(); updateSettings({ restExercises: restExercise(settings, name, day, today) }); toast(day ? `${name} is resting for 2 weeks` : `${name} can be suggested again`); };
+  return <div className="flex flex-wrap gap-2"><button role="switch" aria-checked={on} onClick={() => { haptic(); updateSettings({ avoidExercises: on ? list.filter((x) => x !== name) : [...list, name] }); toast(on ? `${name} can be suggested again` : `${name} won’t be suggested`); }} className={cx('chip !h-11', on && 'chip-on')} data-testid="avoid-exercise">{on ? 'Not suggested · tap to allow' : 'Don’t suggest this exercise'}</button>
+    {!on && <button role="switch" aria-checked={!!until} onClick={() => rest(until ? null : addDays(today, 14))} className={cx('chip !h-11', until && 'chip-on')} data-testid="rest-exercise">{until ? `Resting until ${formatDay(until, { day: 'numeric', month: 'short' })}` : 'Rest it for 2 weeks'}</button>}
+  </div>;
 }
 
 const Fact = ({ label, value, sub }: { label: string; value: string; sub?: string }) => (

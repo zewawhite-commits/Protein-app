@@ -14,7 +14,8 @@ import { HowToByName } from '@/components/HowTo';
 import { CATEGORY_LABEL, SET_TYPES, clock, countsSet, elapsed, est1rm, fillFrom, guideAuto, guideClock, guideMove, guideToggle, nextSetType, paceOf, volumeOf, withSides, type ActiveWorkout, type ExerciseKind, type LiveExercise, type WorkoutLog } from '@/lib/liveWorkout';
 import type { Routine } from '@/lib/exercise';
 import { WorkoutPlanner, ExerciseProgress } from '@/components/WorkoutPlanner';
-import { fromKey, todayKey } from '@/lib/dates';
+import { addDays, fromKey, todayKey } from '@/lib/dates';
+import { restExercise } from '@/lib/avoidExercises';
 import { Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
 import { seconds as timedSeconds } from '@/lib/exerciseDb';
@@ -459,6 +460,7 @@ function Active({ w }: { w: ActiveWorkout }) {
           <button onClick={() => { if (hurt) { update(hurt.key, (y) => ({ ...y, skipped: true, note: [y.note, 'Stopped: hurt'].filter(Boolean).join(' · ') })); setGuideFor(hurt); } setHurt(null); }} className="btn-primary w-full">Skip it and see gentler alternatives</button>
           <button onClick={() => { if (hurt) update(hurt.key, (y) => ({ ...y, skipped: true, note: [y.note, 'Stopped: hurt'].filter(Boolean).join(' · ') })); setHurt(null); }} className="btn-ghost w-full">Just skip it</button>
           <button onClick={() => { if (hurt) { update(hurt.key, (y) => ({ ...y, skipped: true, note: [y.note, 'Stopped: hurt'].filter(Boolean).join(' · ') })); if (!avoid.includes(hurt.name)) updateSettings({ avoidExercises: [...avoid, hurt.name] }); toast(`${hurt.name} won’t be suggested again`); } setHurt(null); }} className="min-h-11 w-full text-[15px] font-semibold text-danger" data-testid="hurt-avoid">Skip it and don’t suggest it again</button>
+          <button onClick={() => { if (hurt) { update(hurt.key, (y) => ({ ...y, skipped: true, note: [y.note, 'Stopped: hurt'].filter(Boolean).join(' · ') })); updateSettings({ restExercises: restExercise(useStore.getState().settings, hurt.name, addDays(todayKey(), 14), todayKey()) }); toast(`${hurt.name} is resting for 2 weeks`); } setHurt(null); }} className="min-h-11 w-full text-[15px] font-semibold text-accent" data-testid="hurt-rest">Skip it and rest it for 2 weeks</button>
         </div>
       </Sheet>
       <GuideSheet name={guideFor?.name ?? null} onClose={() => setGuideFor(null)} onUse={guideFor ? (alt) => { const k = guideFor.key; set((c) => ({ ...c, exercises: c.exercises.map((x) => (x.key === k ? { ...newExercise(alt.name, CATEGORY_NAMES[alt.category], alt.kind, x.sets.length || alt.rx.sets), key: x.key } : x)) })); setGuideFor(null); toast(`Swapped for ${alt.name}`); } : undefined} />

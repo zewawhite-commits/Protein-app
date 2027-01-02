@@ -159,7 +159,7 @@ export function PlantNutrients() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 rounded-2xl bg-raised p-3 text-[13px] leading-relaxed text-silver"><b className="text-ink">Not tracked here:</b> iodine (iodised salt, seaweed) and omega-3 (flax, chia, hemp seeds, walnuts), because most food tables don’t list them reliably. A food log can’t show a deficiency; for tests or supplements, talk to a doctor or dietitian.</p>
+          <p className="mt-4 rounded-2xl bg-raised p-3 text-[13px] leading-relaxed text-silver"><b className="text-ink">Often missing from food tables:</b> iodine (iodised salt, seaweed) and omega-3 (flax, chia, hemp seeds, walnuts). You may be getting more than shown in All nutrients. A food log can’t show a deficiency; for tests or supplements, talk to a doctor or dietitian.</p>
         </>
       )}
     </section>

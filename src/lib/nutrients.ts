@@ -56,7 +56,7 @@ export const NUTRIENTS: Record<ExtraKey, NutrientInfo> = {
   sodium: { label: 'Sodium', unit: 'mg', dv: 2300, limit: true, group: 'minerals' },
   potassium: { label: 'Potassium', unit: 'mg', dv: 4700, group: 'minerals' },
   calcium: { label: 'Calcium', unit: 'mg', dv: 1300, group: 'minerals' },
-  iron: { label: 'Iron', unit: 'mg', dv: 18, group: 'minerals' },
+  iron: { label: 'Iron', unit: 'mg', dv: 18, group: 'minerals', note: 'The body takes in iron from meat and fish more easily than from plants. Vitamin C in the same meal helps.' },
   magnesium: { label: 'Magnesium', unit: 'mg', dv: 420, group: 'minerals' },
   zinc: { label: 'Zinc', unit: 'mg', dv: 11, group: 'minerals' },
   vitA: { label: 'Vitamin A', unit: 'µg', dv: 900, group: 'vitamins' },

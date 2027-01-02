@@ -1,3 +1,5 @@
+import { alcoholTags } from '../../src/lib/alcohol.js';
+import { countryNames } from '../../src/lib/soldIn.js';
 import { labelDetails } from '../../src/lib/labelNutrients.js';
 import { packBrand, plainText } from '../../src/lib/packText.js';
 import { barcodeForms, labelEnergy } from '../../src/lib/barcodes.js';
@@ -23,7 +25,11 @@ export type Kind = 'generic' | 'branded' | 'restaurant' | 'meal';
 export interface ExtFood {
   id: string;
   /** Ingredient list and vegan/vegetarian labels from the pack. */
-  label?: { ingredients?: string; tags?: string[] };
+  label?: { ingredients?: string; tags?: string[]; allergens?: string[]; traces?: string[] };
+  /** Countries it is sold in, by name. */
+  soldIn?: string[];
+  /** Which version of our label reading made this copy. */
+  v?: number;
   /** The front of the pack. */
   image?: string;
   /** Marked as no longer sold. */
@@ -149,16 +155,23 @@ const OFF = 'https://world.openfoodfacts.org';
 const OFF_SEARCH = 'https://search.openfoodfacts.org';
 /** First brand, without the language tag some entries carry ("xx:Arnott's"). */
 export const cleanBrand = packBrand;
-const OFF_FIELDS = 'code,product_name,generic_name,brands,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,image_front_small_url,obsolete';
-interface OffProduct { /** "on" when no longer sold. */ obsolete?: string; image_front_small_url?: string; ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[]; code: string; last_modified_t?: number; product_name?: string; generic_name?: string; brands?: string; serving_size?: string; serving_quantity?: number | string; categories_tags?: string[]; nutriments?: Record<string, number | string | undefined> }
-const ALCOHOL_TAG = /alcoholic-beverages|beers|wines|spirits|ciders|liqueurs/;
-const isDrinkWithAlcohol = (p: OffProduct) => (p.categories_tags ?? []).some((t) => ALCOHOL_TAG.test(t) && !/non-alcoholic|alcohol-free/.test(t));
+const OFF_FIELDS = 'code,product_name,generic_name,brands,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags,countries_tags,image_front_small_url,obsolete';
+/** The search service keeps the same lists without "_tags" in the name. */
+const OFF_LISTS = ['categories', 'labels', 'allergens', 'traces', 'countries'] as const;
+/** Saved copies from before allergens were kept (no `v`) are asked for again. */
+export const LABEL_VERSION = 2;
+interface OffProduct { /** "on" (or true from the search service) when no longer sold. */ obsolete?: string | boolean; /** Declared allergens, "may contain" traces and where it is sold, as tags like "en:milk". */ allergens_tags?: string[]; traces_tags?: string[]; countries_tags?: string[]; image_front_small_url?: string; ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[]; code: string; last_modified_t?: number; product_name?: string; generic_name?: string; brands?: string; serving_size?: string; serving_quantity?: number | string; categories_tags?: string[]; nutriments?: Record<string, number | string | undefined> }
+const isDrinkWithAlcohol = (p: OffProduct) => alcoholTags(p.categories_tags) || Number(p.nutriments?.alcohol_100g ?? 0) > 0;
 
 /** Ingredient list and diet labels from the pack, for the "Is this vegan?" check. */
-const lbl = (p: { ingredients_text_en?: string; ingredients_text?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[] }) => {
+const tagNames = (t?: string[]) => (t ?? []).map((x) => x.replace(/^[a-z]{2}:/, '')).filter(Boolean).slice(0, 20);
+const lbl = (p: Pick<OffProduct, 'ingredients_text_en' | 'ingredients_text' | 'labels_tags' | 'ingredients_analysis_tags' | 'allergens_tags' | 'traces_tags'>) => {
   const ingredients = (p.ingredients_text_en || p.ingredients_text || '').slice(0, 2000) || undefined;
   const tags = [...(p.labels_tags ?? []), ...(p.ingredients_analysis_tags ?? [])].filter((t) => /vegan|vegetarian/.test(t)).slice(0, 10);
-  return ingredients || tags.length ? { ...(ingredients && { ingredients }), ...(tags.length && { tags }) } : undefined;
+  const allergens = tagNames(p.allergens_tags), traces = tagNames(p.traces_tags);
+  return ingredients || tags.length || allergens.length || traces.length
+    ? { ...(ingredients && { ingredients }), ...(tags.length && { tags }), ...(allergens.length && { allergens }), ...(traces.length && { traces }) }
+    : undefined;
 };
 export function offToFood(p: OffProduct): ExtFood | null {
   const nu = p.nutriments ?? {};
@@ -185,8 +198,9 @@ export function offToFood(p: OffProduct): ExtFood | null {
       ...labelDetails(nu),
     },
     portions: serving ? [{ label: p.serving_size ? `1 serving (${p.serving_size})` : '1 serving', grams: serving }] : [],
-    source: 'off',
-    ...(p.obsolete === 'on' && { gone: true }),
+    source: 'off', v: LABEL_VERSION,
+    ...((p.obsolete === 'on' || p.obsolete === true) && { gone: true }),
+    ...(countryNames(p.countries_tags).length && { soldIn: countryNames(p.countries_tags) }),
     ...(lbl(p) && { label: lbl(p) }),
     ...(p.image_front_small_url?.startsWith('https://images.openfoodfacts.org/') && { image: p.image_front_small_url }),
     ...(p.last_modified_t ? { sourceNote: `label data ${new Date(p.last_modified_t * 1000).toISOString().slice(0, 7)}` } : {}),
@@ -198,10 +212,10 @@ export async function offSearch(query: string, page: number, pageSize: number, f
   const ask = async (url: string) => {
     const res = await f(url, { headers: { 'user-agent': USER_AGENT } });
     if (!res.ok) throw new Error(`Open Food Facts ${res.status}`);
-    return (await res.json()) as { products?: OffProduct[]; hits?: (Omit<OffProduct, 'brands'> & { brands?: string | string[] })[]; count?: number };
+    return (await res.json()) as { products?: OffProduct[]; hits?: (Omit<OffProduct, 'brands'> & { brands?: string | string[] } & Partial<Record<(typeof OFF_LISTS)[number], unknown>>)[]; count?: number };
   };
-  const d = await ask(`${OFF_SEARCH}/search?q=${encodeURIComponent(query)}&page=${page}&page_size=${pageSize}&fields=${OFF_FIELDS}`)
-    .then((r) => { if (!Array.isArray(r.hits)) throw new Error('Open Food Facts search'); return { count: r.count, products: r.hits.map((h) => ({ ...h, brands: Array.isArray(h.brands) ? h.brands.join(',') : h.brands })) as OffProduct[] }; })
+  const d = await ask(`${OFF_SEARCH}/search?q=${encodeURIComponent(query)}&page=${page}&page_size=${pageSize}&fields=${OFF_FIELDS},${OFF_LISTS.join(',')}`)
+    .then((r) => { if (!Array.isArray(r.hits)) throw new Error('Open Food Facts search'); return { count: r.count, products: r.hits.map((h) => ({ ...h, ...Object.fromEntries(OFF_LISTS.filter((k) => Array.isArray(h[k])).map((k) => [`${k}_tags`, h[k]])), brands: Array.isArray(h.brands) ? h.brands.join(',') : h.brands })) as OffProduct[] }; })
     .catch(() => ask(`${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page=${page}&page_size=${pageSize}&fields=${OFF_FIELDS}`));
   return { foods: (d.products ?? []).map(offToFood).filter((x): x is ExtFood => !!x), total: d.count ?? 0 };
 }

@@ -148,12 +148,15 @@ export default function AddFood() {
   const look = (v: string) => { setQ(v); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   // Foods beyond the phone's own, less anything already listed, the wrong category, or on the avoid list.
   const listed = new Set(results.map((f) => f.id));
-  const extra = distinct(more.foods).filter((f) => !listed.has(f.id) && (!kind || foodKind(f) === kind) && (showAllergens || !hitsAvoid(f)) && (plantOnly === 'all' || showHidden || fitsDiet(f, plantOnly)));
+  const offered = distinct(more.foods).filter((f) => !listed.has(f.id) && (!kind || foodKind(f) === kind) && (plantOnly === 'all' || showHidden || fitsDiet(f, plantOnly)));
+  const extra = offered.filter((f) => showAllergens || !hitsAvoid(f));
+  // Everything the allergy guard holds back, products included, so the page never says "no match" for a food it hid.
+  const guarded = searching ? [...(packaged ? [] : hiddenByAllergy), ...offered.filter(hitsAvoid)] : [];
   // A food the app knows by any spelling ("nan", "pop") opens on its own basics and kinds, never on packets.
   // Nothing on the phone is really what was typed ("oreo", a dish in its own language): the better matches go first.
   const found = !isProductName(sq) && (!!sections?.length || closeMatch(sq, results.filter((f) => foodKind(f) !== 'brand' && !/^Mc|restaurant|fast food/i.test(`${f.name} ${f.category}`)).slice(0, 12).map((f) => f.name)));
   const moreFirst = searching && !found && (more.loading || closeMatch(dq, extra.map((f) => f.name)));
-  const moreList = searching && <MoreResults foods={extra} state={more} kind={kind} empty={!list.length} onPick={setSelected} />;
+  const moreList = searching && <MoreResults foods={extra} state={more} kind={kind} empty={!list.length && !guarded.length} onPick={setSelected} />;
   const snapUrl = `/snap${date !== todayKey() ? `?date=${date}` : ''}`;
 
   const toMeal = (params.get('meal') as Meal | null) ?? undefined;
@@ -271,11 +274,11 @@ export default function AddFood() {
             : <>Showing {plantOnly} foods only. <Link to="/settings?s=diet" className="font-semibold text-accent">Change your dietary preference in Settings.</Link></>}
         </p>
       )}
-      {searching && !packaged && hiddenByAllergy.length > 0 && (
+      {guarded.length > 0 && (
         <p className={cx('mb-2 rounded-2xl px-3.5 py-2.5 text-[13px]', showAllergens ? 'bg-danger/10 text-danger' : 'bg-raised text-silver')} data-testid="allergy-hidden">
           {showAllergens
-            ? <>Showing {hiddenByAllergy.length} {hiddenByAllergy.length === 1 ? 'match' : 'matches'} that may contain {[...new Set(hiddenByAllergy.flatMap((f) => foodAllergens(f, avoid)))].join(', ').toLowerCase()}, on your avoid list. <button onClick={() => setShowAllergens(false)} className="font-semibold underline">Hide them</button></>
-            : <><b className="text-ink">Allergy guard:</b> {hiddenByAllergy.length} {hiddenByAllergy.length === 1 ? 'match' : 'matches'} may contain {[...new Set(hiddenByAllergy.flatMap((f) => foodAllergens(f, avoid)))].join(', ').toLowerCase()}, on your avoid list, so {hiddenByAllergy.length === 1 ? 'it’s' : 'they’re'} hidden. <button onClick={() => setShowAllergens(true)} className="font-semibold text-accent" data-testid="show-allergens">Show anyway</button></>}
+            ? <>Showing {guarded.length} {guarded.length === 1 ? 'match' : 'matches'} that may contain {[...new Set(guarded.flatMap((f) => foodAllergens(f, avoid)))].join(', ').toLowerCase()}, on your avoid list. <button onClick={() => setShowAllergens(false)} className="font-semibold underline">Hide them</button></>
+            : <><b className="text-ink">Allergy guard:</b> {guarded.length} {guarded.length === 1 ? 'match' : 'matches'} may contain {[...new Set(guarded.flatMap((f) => foodAllergens(f, avoid)))].join(', ').toLowerCase()}, on your avoid list, so {guarded.length === 1 ? 'it’s' : 'they’re'} hidden. <button onClick={() => setShowAllergens(true)} className="font-semibold text-accent" data-testid="show-allergens">Show anyway</button></>}
         </p>
       )}
       {!packaged && savedHits.length > 0 && (

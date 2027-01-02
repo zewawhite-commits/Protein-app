@@ -88,6 +88,8 @@ export interface Food {
   asOf?: string;
   /** Packaged products: the product database marks it as no longer made or sold. */
   gone?: boolean;
+  /** Packaged products: the countries it is listed as sold in. */
+  soldIn?: string[];
   /** A reviewed caveat about this food's published values. */
   checkNote?: string;
   /** Other names and spellings (searchable, e.g. "egushi" for egusi soup). */
@@ -294,6 +296,8 @@ export interface Settings {
   bodyUnit: BodyUnit;
   /** Exercises never to suggest again (names). */
   avoidExercises?: string[];
+  /** Exercises to leave out for a while: name → the day they can be suggested again (YYYY-MM-DD). */
+  restExercises?: Record<string, string>;
   adminMode: boolean;
   reminders?: Reminders;
   /** Wellness routines with a reminder: the time, and the day of the week for a weekly one (0 = Sunday). */

@@ -24,3 +24,6 @@ export function isAlcoholic(name: string, category?: string): boolean {
   if (ALWAYS.test(name) && !/vinegar/i.test(name)) return true;
   return DRINK.test(name) && !ALCOHOL_FREE.test(name);
 }
+
+/** Product database categories for alcoholic drinks and drinks that imitate them. "Non-alcoholic beverages" (juice, water, cola) are fine. */
+export const alcoholTags = (tags: string[] | undefined): boolean => (tags ?? []).some((t) => /(?<!non-)alcoholic-beverages|beers|wines|spirits|ciders|liqueurs|cocktails|kombuchas|mocktails|imitating-alcohol/.test(t) && !/ginger-beers|root-beers|vinegar/.test(t));

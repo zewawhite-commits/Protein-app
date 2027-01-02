@@ -5,6 +5,7 @@ import { Check, ChevronDown, Dumbbell, Lightbulb, Loader2, RotateCcw, Timer } fr
 import { useStore } from '@/store/useStore';
 import { aiHeaders } from '@/lib/premium';
 import { todayKey } from '@/lib/dates';
+import { avoidedExercises } from '@/lib/avoidExercises';
 import { burnedKcal } from '@/lib/exercise';
 import type { Goal, WorkoutDay, WorkoutPlan, WorkoutRequest } from '@/lib/workout';
 import { findExercise, CATEGORY_NAMES } from '@/data/exerciseLibrary';
@@ -62,7 +63,7 @@ export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
     haptic();
     setState({ busy: true });
     try {
-      const res = await fetch('/api/workout', { method: 'POST', headers: await aiHeaders(), body: JSON.stringify({ context, request: { ...r, recent: recentTraining(), avoid: useStore.getState().settings.avoidExercises } }) });
+      const res = await fetch('/api/workout', { method: 'POST', headers: await aiHeaders(), body: JSON.stringify({ context, request: { ...r, recent: recentTraining(), avoid: avoidedExercises(useStore.getState().settings, todayKey()) } }) });
       const isJson = res.headers.get('content-type')?.includes('application/json');
       if (!isJson || res.status === 404 || res.status === 501) throw new Error('Workout guides aren’t switched on yet. They work once the AI key is added on the server.');
       const data = (await res.json()) as WorkoutPlan & { error?: string };

@@ -18,7 +18,7 @@ import { barcodeForms } from '../../src/lib/barcodes.js';
 import { admin } from './accounts.js';
 import { barcodeFoodDb, otherPacksDb, foodDb, searchFoodDb } from './foodDb.js';
 import { priceHandler } from './shopPrices.js';
-import { TooBusy, dedupe, interleave, offByBarcode, offSearch, usdaByBarcode, usdaKeyCheck, usdaSearch, type ExtFood } from './foodSources.js';
+import { LABEL_VERSION, TooBusy, dedupe, interleave, offByBarcode, offSearch, usdaByBarcode, usdaKeyCheck, usdaSearch, type ExtFood } from './foodSources.js';
 
 const DAY = 86400;
 const reply = (d: unknown, status = 200, cache = `public, max-age=3600, s-maxage=${DAY}, stale-while-revalidate=${7 * DAY}`) =>
@@ -78,7 +78,7 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
       const foods = await otherPacksDb(barcode, foodDb(f)).catch(() => null);
       return reply({ foods: foods ?? [] }, 200, foods ? 'public, s-maxage=86400' : 'no-store');
     }
-    const key = `barcode3:${barcode}`;
+    const key = `barcode4:${barcode}`;
     const hit = await cached(db, key).catch(() => null);
     if (hit) return reply(hit);
     // Our own copy and the live label are asked together, so one slow source can't hold up the scan.
@@ -89,7 +89,7 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
     // A label somebody scanned in the last months is kept: no need to ask for it again.
     const stored = async () => (db ? (((await db.from('external_foods').select('data, updated_at').in('barcode', barcodeForms(barcode)).limit(1)).data ?? [])[0] as { data: ExtFood; updated_at?: string } | undefined) ?? null : null);
     const kept = await stored().catch(() => null);
-    const fresh = !!kept?.updated_at && Date.now() - Date.parse(kept.updated_at) < KEEP_LABEL * DAY * 1000;
+    const fresh = !!kept?.updated_at && (kept.data.source !== 'off' || (kept.data.v ?? 0) >= LABEL_VERSION) && Date.now() - Date.parse(kept.updated_at) < KEEP_LABEL * DAY * 1000;
     // It is often busy for a moment, so it's asked twice, but never again straight after "too many requests".
     const live = fresh ? Promise.resolve({ food: kept!.data, known: undefined }) : tried('Open Food Facts', offByBarcode(barcode, within(4500)).catch(async (e: unknown) => { if (e instanceof TooBusy) throw e; await new Promise((r) => setTimeout(r, 350)); return offByBarcode(barcode, within(5500)); }));
     const mine = await tried('Nutivili food database', ourDb().catch(ourDb));
@@ -114,7 +114,7 @@ export async function foodsHandler(request: Request, f: typeof fetch = fetch): P
   const size = Math.max(5, Math.min(50, Number(params.get('size')) || 20));
   const want = new Set((params.get('sources') ?? 'usda,off').split(','));
   const packaged = params.get('kind') === 'packaged';
-  const key = `q8:${q.toLowerCase()}|${page}|${size}|${[...want].sort().join(',')}${packaged ? '|packaged' : ''}`;
+  const key = `q9:${q.toLowerCase()}|${page}|${size}|${[...want].sort().join(',')}${packaged ? '|packaged' : ''}`;
   const hit = await cached(db, key).catch(() => null);
   if (hit) return reply(hit);
 

@@ -27,6 +27,28 @@ run('new-tools', ({ check, seed, st, text, shot }) => [
     await p.route('**/api/foods**', (r) => r.fulfill({ json: { foods: [old] } })); await seed(p); await p.goto(`${U}/add?date=${key()}`); await p.getByRole('textbox').first().fill('old oat bar'); await p.getByText('Old oat bar').first().click(); await p.getByTestId('no-longer-sold').waitFor({ state: 'attached' });
     check('it says so, and can still be logged', /no longer sold/.test(await p.getByTestId('no-longer-sold').innerText()));
   }],
+  ['pack allergens', async (p) => {
+    const bar = (x) => ({ ...old, gone: undefined, name: 'Barre croquante', soldIn: ['France', 'Ghana'], ...x }), avoid = { profile: { avoid: ['Peanuts'], country: 'Ghana' } };
+    let sent = bar({ label: { ingredients: 'sucre, arachides', allergens: ['peanuts'] } });
+    await p.route('**/api/foods**', (r) => r.fulfill({ json: { foods: [sent], food: sent } })); await seed(p, avoid);
+    const open = async () => { await p.goto(`${U}/add?date=${key()}`); await p.getByRole('textbox').first().fill('barre croquante'); await p.waitForTimeout(1500); const held = p.getByTestId('allergy-hidden'); if (await held.count()) { const t = await text(p); check('held back, and it says why instead of "no match"', /1 match may contain peanuts/.test(t) && !/No match/.test(t), t.slice(0, 260)); await held.getByRole('button').click(); } await p.getByText('Barre croquante').first().click(); await p.getByText('Customise portion').waitFor(); };
+    await open(); await shot(p, 'allergen'); check('a pack that only says so in French still warns about peanuts', /May contain peanuts/.test(await text(p)), (await text(p)).slice(0, 300));
+    const src = p.getByRole('button', { name: 'Values per 100 g' }); if (!(await src.isVisible())) for (const d of await p.locator('[role=dialog] summary, [role=dialog] button[aria-expanded=false]').all()) if (!(await src.isVisible())) await d.click().catch(() => {}); await src.click(); await p.waitForTimeout(200);
+    check('sold in, own country first', /Sold in Ghana and France/.test(await p.getByTestId('sold-in').textContent()));
+    sent = bar({ id: 'off:8', ref: '8', barcode: '8' }); await p.evaluate(() => localStorage.removeItem('nutivili-ext-search-10')); await open(); await shot(p, 'unknown');
+    check('no ingredient list: it says it cannot check, never that it is safe', /can’t check it for peanuts/.test(await p.getByTestId('allergy-unknown').innerText()));
+  }],
+  ['rest an exercise', async (p) => {
+    await seed(p, { activeWorkout: live }); await p.goto(`${U}/workout`); await p.getByRole('button', { name: /Goblet squat/ }).first().click(); await p.getByTestId('rest-exercise').click(); await p.waitForTimeout(300); await shot(p, 'rest');
+    check('it rests for two weeks', Object.keys((await st(p)).settings.restExercises ?? {})[0] === 'Goblet squat' && /Resting until/.test(await p.getByTestId('rest-exercise').innerText()));
+    await p.getByTestId('rest-exercise').click(); await p.waitForTimeout(300); check('and can come back early', !Object.keys((await st(p)).settings.restExercises).length);
+  }],
+  ['home nutrients reset', async (p) => {
+    const s0 = (await seed(p, { entries: [SALMON] }), await st(p)); await p.goto(`${U}/`); await p.getByTestId('choose-nutrients').click(); check('no reset while nothing changed', !(await p.getByTestId('nutrients-reset').count()), JSON.stringify(s0?.settings?.homeNutrients));
+    await p.getByTestId('pick-sodium').click(); await p.getByTestId('nutrients-reset').click(); await p.waitForTimeout(300); await shot(p, 'reset'); check('back to the usual four', (await st(p)).settings.homeNutrients.join() === 'protein,carbs,iron,fiber');
+    await p.goto(`${U}/all-nutrients`); await p.getByLabel('Find a nutrient').fill('Iron'); await p.waitForTimeout(250); check('iron says how it is taken in', /from meat and fish more easily/.test(await text(p)));
+    await p.goto(`${U}/all-nutrients`); await p.getByLabel('Find a nutrient').fill('Sodium'); await p.waitForTimeout(250); await shot(p, 'salt'); check('sodium has its salt next to it, or says no data', /g of salt|no data/.test(await text(p)));
+  }],
   ['nutrients', async (p) => {
     await seed(p, { entries: [SALMON] }); await p.goto(`${U}/all-nutrients`); const q = p.getByLabel('Find a nutrient');
     for (const n of ['Purines', 'Niacin equivalents', 'Tocotrienols', 'Sulphur']) { await q.fill(n); await p.waitForTimeout(250); check(`${n} can be found`, new RegExp(n).test(await text(p))); }

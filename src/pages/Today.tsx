@@ -433,6 +433,7 @@ function MacroCards({ totals, goal, targets, simple, date }: { totals: Totals; g
         <>
           <Sheet open={picking} onClose={() => { setPicking(false); setSearch(''); }} title="Nutrients on Home">
             <div data-testid="nutrient-picker">
+              {saved.join() !== DEFAULT_HOME.join() && <button onClick={() => { haptic(); const pri = useStore.getState().settings.priorityNutrients; updateSettings({ homeNutrients: DEFAULT_HOME, ...(pri?.length ? { priorityNutrients: [...DEFAULT_HOME, ...pri.filter((x) => !DEFAULT_HOME.includes(x as HomeNutrient))] } : {}) }); toast('Back to protein, carbs, iron and fibre'); }} className="hit float-right ml-3 text-[13px] font-semibold text-accent" data-testid="nutrients-reset">Reset</button>}
               <p className="text-sm text-silver">Calories always show. Pick any <b className="text-ink">four</b> nutrients ({Math.min(saved.length, HOME_MAX)} of 4). Everything stays in the Diary under Nutrients.</p>
               <label className="mt-3 flex h-11 items-center gap-2 rounded-2xl bg-raised px-3">
                 <SearchIcon size={16} className="text-silver" />

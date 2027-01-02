@@ -85,6 +85,7 @@ export function NutrientList({ values, incomplete, keys = ALL_KEYS, compact, hig
             )}
             {about && <p className="mt-1 text-[13px] text-silver">{about}</p>}
             {!compact && tooMuch && <p className="mt-1 text-[13px] font-semibold text-warn">Above the upper limit of {fmtAmount(r.upper!, info.unit)} a day.</p>}
+            {k === 'sodium' && v != null && <p className="text-[13px] text-dim" data-testid="as-salt">The same as {Math.round(v / 40) / 10} g of salt.</p>}
             {!compact && info.note && <p className="text-[13px] text-dim">{info.note}</p>}
           </li>
         );

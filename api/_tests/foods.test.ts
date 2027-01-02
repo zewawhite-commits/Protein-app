@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dedupe, interleave, offRest, offResting, offToFood, offWake, preparation, usdaToFood, type ExtFood } from '../_lib/foodSources';
+import { dedupe, interleave, offRest, offResting, offSearch, offToFood, offWake, preparation, usdaToFood, type ExtFood } from '../_lib/foodSources';
 import { foodsHandler } from '../_lib/foodSearch';
 
 const usdaBranded = {
@@ -29,6 +29,23 @@ describe('normalising external sources', () => {
   it('skips records with no protein value and alcoholic drinks', () => {
     expect(usdaToFood({ ...usdaBranded, foodNutrients: [] })).toBeNull();
     expect(offToFood({ ...offProduct, categories_tags: ['en:beers'] })).toBeNull();
+  });
+
+  it('keeps the allergens, traces and countries a pack declares', () => {
+    const f = offToFood({ ...offProduct, allergens_tags: ['en:milk', 'en:nuts'], traces_tags: ['en:peanuts'], countries_tags: ['en:france', 'en:united-kingdom', 'fr:monde'] })!;
+    expect(f.label).toMatchObject({ allergens: ['milk', 'nuts'], traces: ['peanuts'] });
+    expect(f.soldIn).toEqual(['France', 'United Kingdom']);
+  });
+
+  it('reads the search service, whose lists have other names: allergens stay, beer goes, cola stays', async () => {
+    const hit = (x: object) => ({ ...offProduct, brands: ['xx:brand-x'], ...x });
+    const hits = [hit({ code: '1', allergens: ['en:peanuts'], countries: ['en:ghana'], obsolete: true }), hit({ code: '2', product_name: 'Golden lager style', categories: ['en:beverages', 'en:alcoholic-beverages', 'en:beers'] }), hit({ code: '3', product_name: 'Cola', categories: ['en:non-alcoholic-beverages', 'en:colas'], obsolete: false })];
+    const asked: string[] = [];
+    const r = await offSearch('x', 1, 10, (async (u: string) => { asked.push(u); return new Response(JSON.stringify({ hits, count: 3 })); }) as unknown as typeof fetch);
+    expect(asked[0]).toMatch(/allergens_tags.*,allergens,traces,countries/);
+    expect(r.foods.map((f) => f.ref)).toEqual(['1', '3']);
+    expect(r.foods[0]).toMatchObject({ label: { allergens: ['peanuts'] }, soldIn: ['Ghana'], gone: true });
+    expect(r.foods[1].gone).toBeUndefined();
   });
 
   it('marks restaurant foods', () => {

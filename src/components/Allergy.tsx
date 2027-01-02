@@ -21,7 +21,7 @@ export function useAllergens(food: Named | null | undefined): string[] {
 }
 
 /** Warning on a food's detail sheet. Never blocks logging — people know their own needs. */
-export function AllergyBanner({ food, className }: { food: Named; className?: string }) {
+export function AllergyBanner({ food, className, product }: { food: Named; className?: string; /** A packaged product: say so when its ingredients aren't known. */ product?: boolean }) {
   const hits = useAllergens(food);
   const avoid = useAvoid();
   const traces = useMemo(() => foodTraces(food, avoid), [food, avoid]);
@@ -34,13 +34,19 @@ export function AllergyBanner({ food, className }: { food: Named; className?: st
       </p>
     </div>
   );
+  if (!hits.length && product && avoid.length && !food.label?.ingredients && !food.label?.allergens?.length) return (
+    <p className={cx('flex items-start gap-3 rounded-3xl bg-raised px-4 py-3 text-[14px] leading-snug', className)} data-testid="allergy-unknown">
+      <TriangleAlert size={18} className="mt-0.5 shrink-0 text-warn" />
+      <span>We don’t have this product’s ingredients, so we can’t check it for {avoid.join(', ').toLowerCase()}. Read the pack first.</span>
+    </p>
+  );
   if (!hits.length) return null;
   return (
     <div role="alert" className={cx('flex items-start gap-3 rounded-3xl bg-danger/10 px-4 py-3 text-danger', className)}>
       <TriangleAlert size={18} className="mt-0.5 shrink-0" />
       <p className="text-[14px] font-semibold leading-snug">
         May contain {hits.join(', ').toLowerCase()} — on your avoid list.
-        <span className="block font-normal opacity-90">Based on the name and recipe. Always check the label or ask how it was made.</span>
+        <span className="block font-normal opacity-90">Based on the name, recipe or pack. Always check the label or ask how it was made.</span>
       </p>
     </div>
   );

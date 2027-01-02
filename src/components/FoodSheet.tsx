@@ -32,6 +32,7 @@ import { fitsDiet } from '@/lib/goals';
 import { ingredientParts, plateFor } from '@/lib/plates';
 import { handOver } from '@/lib/plateDraft';
 import { foodAllergens } from '@/lib/allergens';
+import { soldInText } from '@/lib/soldIn';
 import { useAvoid } from './Allergy';
 import { deletePhoto, savePhoto } from '@/lib/photos';
 import { useFoodDb, usePhotoUrl, useDay, useDayTargets } from '@/lib/hooks';
@@ -403,7 +404,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         </div>
       </div>
 
-      <AllergyBanner food={food} className="mb-3" />
+      <AllergyBanner food={food} product={!entry && (food.source === 'off' || food.source === 'usda-branded')} className="mb-3" />
       <IronNote food={food} />
       {/* Photo */}
       {photoUrl && (
@@ -484,6 +485,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
             {((food.source === 'recipe' && recipeText(food.sourceNote)) || (food.source === 'custom' && food.sourceNote) || entry) && (
               <p className="mt-3 text-xs leading-relaxed text-silver">{[food.source === 'recipe' ? recipeText(food.sourceNote) : food.source === 'custom' ? food.sourceNote : '', entry && 'Values as logged'].filter(Boolean).join(' · ')}</p>
             )}
+            {!!food.soldIn?.length && <p className="mt-3 text-xs text-silver" data-testid="sold-in">Sold in {soldInText(food.soldIn, useStore.getState().profile?.country)}. The same name can have another recipe elsewhere.</p>}
             {food.asOf && !entry && <p className="mt-3 text-xs text-silver" data-testid="as-of">From the pack’s record as of {new Date(`${food.asOf}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. Makers change recipes, so your pack comes first.</p>}
             {reported ? (
               <p className="mt-2 text-xs font-semibold text-accent">Thanks — we’ll check this food.</p>
