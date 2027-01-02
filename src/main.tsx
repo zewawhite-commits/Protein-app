@@ -54,11 +54,12 @@ const updateSW = registerSW({
     // Our own switch: the library only reloads the page when it noticed the update first.
     navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
     next.postMessage({ type: 'SKIP_WAITING' });
+    setTimeout(() => location.reload(), 8000); // some phones never report the switch
   },
   check: async () => {
     const reg = registration;
     if (!reg) return 'failed';
-    try { await reg.update(); } catch { return 'failed'; }
+    try { await Promise.race([reg.update(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 20_000))]); } catch { return 'failed'; }
     // A new version has to finish downloading first. Saying "you have the latest" before that would be wrong.
     const next = reg.installing;
     if (next) {

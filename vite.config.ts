@@ -39,6 +39,14 @@ export default defineConfig({
   plugins: [
     react(),
     native && { name: 'phone-app-start', transformIndexHtml: { order: 'pre' as const, handler: (html: string) => html.replace('/src/main.tsx', '/src/native/main.ts').replace(/\s*<link rel="manifest"[^>]*>/, '') } },
+    // The newest app at an address every installed version lets through to the internet (see public/app-signin-update.js).
+    !native && { name: 'open-newest', enforce: 'post' as const, generateBundle(this: { emitFile: (f: object) => void }, _o: unknown, bundle: Record<string, { source?: unknown }>) {
+      const html = String(bundle['index.html']?.source ?? '');
+      if (!html.includes('<head>')) throw new Error('open-newest: no index.html to copy');
+      // Go to the page asked for, and take the food files from the internet too: the saved ones belong to the old version.
+      const first = `<script>(function(){var h=location.hash.slice(1);history.replaceState(null,'',/^[a-z-]{1,30}$/.test(h)?'/'+h:'/');var f=window.fetch;window.fetch=function(u,o){if(typeof u==='string'&&/^\\/data\\/[^?]+$/.test(u))u+='?newest=1';return f.call(window,u,o)}})()</script>`;
+      this.emitFile({ type: 'asset', fileName: 'app-signin-open.html', source: html.replace('<head>', () => `<head>${first}`).replace(/((?:src|href)=")\/assets\//g, '$1/newest/assets/') }); // own address (vercel.json): a browser makes the same file wait behind a hung download
+    } },
     VitePWA({
       disable: native, // the phone app's files are already on the phone
       registerType: 'prompt',
@@ -71,7 +79,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
-        globIgnores: ['notify.js', 'app-signin-update.*'], // the update page must always come from the internet
+        globIgnores: ['notify.js', 'app-signin-update.*', 'app-signin-open.html'], // the update page must always come from the internet
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         navigateFallback: `${base}index.html`,
         navigateFallbackDenylist: [/^\/app-signin/], // must reach the real page, with its one-time code

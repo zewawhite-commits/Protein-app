@@ -3,6 +3,7 @@
   "framework": "vite",
   "ignoreCommand": "bash scripts/vercel-ignore.sh",
   "rewrites": [
+    { "source": "/newest/assets/(.*)", "destination": "/assets/$1" },
     {
       "source": "/api/foods",
       "destination": "/api/photos?route=foods"
