@@ -22,7 +22,7 @@ interface ExtFood {
   state: PrepState; method?: string; kind: 'generic' | 'branded' | 'restaurant' | 'meal';
   per100: Food['per100']; portions: Food['portions']; source: FoodSource; sourceNote?: string; label?: Food['label']; image?: string; asOf?: string;
 }
-export interface ExternalPage { foods: Food[]; page: number; hasMore: boolean; unavailable: string[]; via: 'server' | 'direct' }
+export interface ExternalPage { /** Nothing matched every word, so these are for these words only. */ near?: string; foods: Food[]; page: number; hasMore: boolean; unavailable: string[]; via: 'server' | 'direct' }
 
 export const KIND_LABEL: Record<ExtFood['kind'], string> = { generic: 'Ingredient', branded: 'Product', restaurant: 'Restaurant', meal: 'Meal' };
 
@@ -72,7 +72,9 @@ async function viaServer(path: string, signal?: AbortSignal): Promise<unknown | 
 }
 
 /** One page of external results for a query. Page 1 is cached on the phone for 3 days. */
-export async function searchExternal(query: string, page = 1, signal?: AbortSignal, packaged = false): Promise<ExternalPage> {
+/** The same search without its first word, then without its last, when enough is left to mean something. */
+export const lessWords = (q: string): string[] => { const w = q.trim().split(/\s+/); return w.length < 2 ? [] : [w.slice(1).join(' '), w.slice(0, -1).join(' ')].filter((x) => x.length > 3); };
+export async function searchExternal(query: string, page = 1, signal?: AbortSignal, packaged = false, near = false): Promise<ExternalPage> {
   const q = query.trim().replace(/\s+/g, ' ');
   const key = `${q.toLowerCase()}|${page}${packaged ? '|packaged' : ''}`;
   const hit = getCached(key);
@@ -88,6 +90,11 @@ export async function searchExternal(query: string, page = 1, signal?: AbortSign
     // Server not reachable: ask Open Food Facts directly (first page only, products only).
     const foods = page === 1 ? (await searchProducts(q, signal)).map((f) => mended(f)) : [];
     out = { foods: foods.filter(notLocal), page, hasMore: false, unavailable: ['USDA'], via: 'direct' };
+  }
+  // Nothing at all for two or more words: one of them may be a shop or a country ("rewe magerquark", "weetabix kenya").
+  if (!out.foods.length && page === 1 && !out.unavailable.length && !near) for (const less of lessWords(q)) {
+    const r = await searchExternal(less, 1, signal, packaged, true).catch((e: Error) => { if (e.name === 'AbortError') throw e; return null; });
+    if (r?.foods.length) return { ...r, hasMore: false, near: less };
   }
   // A page with a source missing isn't kept, so the next search can get the full results.
   if (out.foods.length && !out.unavailable.length) putCached(key, out);

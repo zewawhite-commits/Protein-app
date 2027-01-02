@@ -104,6 +104,10 @@ const KNOWN: { what: string; low: number; high: number; is: RegExp }[] = [
   { what: 'Salt', low: 0, high: 5, is: new RegExp(`^${any('iodized|sea|table|himalayan|pink|fine|kosher')}salt$|^sel(?: (?:de|mer|fin|gros))*$`) },
   { what: 'A sugar-free cola', low: 0, high: 10, is: /^(?:coke zero|diet coke|diet pepsi|pepsi max|diet cola|(?:coca cola|coke|pepsi|sprite|fanta) zero(?: sugar)?)$/ },
 ];
+/** Dry, crunchy things in English packs. Every real one has over 300 kcal per 100 g: 113 is one biscuit saved as if it were 100 g. */
+const DRY = /\b(biscuits?|cookies?|crackers?|rusks?|wafers?|potato chips|potato crisps|crisps|tortilla chips|chipsy|pretzels?|popcorn|granola|muesli|corn ?flakes)\b/;
+/** …unless the word is only a flavour, a dough or a side: "cookies and cream ice cream", "biscuits and gravy". */
+const NOT_DRY = /\b(ice|cream|creamer|milk|drinks?|shakes?|yog\w*|yaourt|skyr|pudding|dough|gravy|sauce|dip|soup|spread|batter|cake|cheesecake|mousse|dessert|smoothie|coffee|latte|tea|kefir|quark|overnight|porridge|apple|apples|fruit|vegetable|kale|frozen|oven|fish|prawn|shrimp|syrup|water|konjac)\b/;
 /** Things that really are about 0 kcal: water, tea, coffee, sweeteners, salt, spices, vinegar, supplements. */
 const NEAR_ZERO = /\b(water|wasser|mineralwasser|agua|acqua|aguas?|eaux?|perrier|sparkling|seltzer|club soda|soda|cola|tonic|teas?|the|thes|tees?|chai|yerba\w*|mate|infusions?|infusiones|tisanes?|rooibos|coffee|cafe|caffe|kaffee|espresso|lungo|ristretto|nespresso|zero|diet|light|lite|sugar ?free|sans sucres?|sin azucar|no sugar|salt|sel|sal|sale|salz|zout|sweeteners?|stevia|sucralose|erythritol|edulcorants?|edulcorante|sussstoff|vinegar|vinaigre|vinagre|aceto|essig|sauce|mustard|moutarde|spray|gum|chewing|spices?|seasoning|epices?|herbs?|herbes|pepper|poivre|cinnamon|cannelle|paprika|turmeric|cumin|oregano|basil|thyme|bay leaf|parsley|garlic powder|vanilla|extract|baking|bicarbonate|brine|yeast|creatine|vitamins?|minerals?|magnesium|zinc|omega|probiotic\w*|supplements?|capsules?|tablets?|comprimes|gouttes|electrolytes?|hydration|energy|pre ?workout|bcaa|drops|ice|glacons|pickles?|konjac|shirataki)\b/;
 
@@ -114,6 +118,7 @@ export function suspect(f: Pick<Food, 'name' | 'brand' | 'per100' | 'source'>): 
   if (kcal == null) return null;
   const name = bare(f), kind = KNOWN.find((k) => k.is.test(name));
   if (kind && (kcal < kind.low || kcal > kind.high)) return `${kind.what} normally has ${kind.low ? `${kind.low} to ${Math.min(kind.high, 900)}` : `under ${kind.high}`} kcal per 100 g. This record says ${Math.round(kcal)}. Please check the pack.`;
+  if (DRY.test(name) && !NOT_DRY.test(name) && !/activia|danone|yoplait|m[uü]ller/i.test(f.brand ?? '') && kcal < 240 && (protein ?? 0) + (carbs ?? 0) + (fat ?? 0) < 60) return `Dry snacks like this normally have over 300 kcal per 100 g. This record says ${Math.round(kcal)}, which may be for one piece or one serving. Please check the pack.`;
   if (doubtful(f)) return 'The calories on this record don’t fit its protein, carbs and fat. Please check the pack.';
   // US labels count fibre inside carbs, so it can never be the bigger number there.
   if (f.source === 'usda-branded' && carbs != null && (f.per100.fiber ?? 0) > carbs * 1.1 + 1.5) return 'This record lists more fibre than carbs, which can’t be right on a US label. Please check the pack.';

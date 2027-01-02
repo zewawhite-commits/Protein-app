@@ -42,6 +42,10 @@ run('workout-log', ({ check, seed, st, text, shot }) => [
     const t = await p.getByTestId('pantry').innerText(); check('the food to use first is on top, with its day', /Milk[\s\S]*Use by tomorrow[\s\S]*Rice[\s\S]*500 g/.test(t), t); await shot(p, 'pantry');
     await p.getByLabel('Remove Milk from pantry').click(); await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(300); check('removing can be undone', (await st(p)).pantry.length === 2);
   }],
+  ['fewer words', async (p) => {
+    await p.route('**/api/foods?*', (r) => { const q = new URL(r.request().url()).searchParams.get('q'); return r.fulfill({ json: { hasMore: false, unavailable: [], foods: q === 'magerquark' ? [{ id: 'off:1', source: 'off', kind: 'branded', name: 'Magerquark', brand: 'Milram', per100: { kcal: 67, protein: 12, carbs: 4, fat: 0.2 }, portions: [] }] : [] } }); });
+    await seed(p, {}); await p.goto(`${U}/add?q=rewe%20magerquark`); await p.getByTestId('near-words').waitFor(); const t = await text(p); check('an unknown shop in the search still finds the food, and says so', /Nothing matches every word\. Here’s magerquark\.[\s\S]*Magerquark/.test(t), t.slice(0, 300)); await shot(p, 'near');
+  }],
   ['ask exercise', async (p) => {
     let sent = ''; await p.route('**/api/feedback', (r) => { sent = r.request().postData(); return r.fulfill({ json: { ok: true } }); });
     await seed(p, { activeWorkout: live() }); await p.route('**/api/workouts?*', (r) => r.fulfill({ json: { exercises: [], hasMore: false } })); await p.goto(`${U}/train?tab=exercises`); await p.getByPlaceholder('Search exercises').fill('zercher carry thing'); await p.getByTestId('ask-exercise').click(); await p.waitForTimeout(300);

@@ -16,10 +16,10 @@ export function closeMatch(query: string, names: string[]): boolean {
 }
 
 /** Products whose own name also turns up in dishes: "nutella" means the jar, before Nutella toast. */
-const PRODUCT_NAME = /^(nutella|oreos?|pringles|doritos|cheetos|lay'?s|kit ?kats?|snickers|twix|bounty|toblerone|ferrero( rocher)?|kinder( bueno)?|milka|cadbury|lindt|skittles|haribo|m&m'?s|cheerios|weetabix|philadelphia|babybel|maggi|biscoff|lotus biscoff|quorn|huel|ritz|tuc|magnum|chobani|activia|yakult|coca[- ]?cola|coke|pepsi( max)?|fanta|sprite|red bull|monster( energy)?|dr\.? ?pepper|takis|up ?(&|and|n) ?go|choco ?pies?|tango|ting|laughing cow|indomie|skyr|ajvar|brunost|labneh|merguez( sausages?)?|horlicks|ovaltine|cr[eè]me br[uû]l[eé]e)$/i;
+const PRODUCT_NAME = /^(nutella|fan ?(ice|yogo)|alyonka|salo|gansito|oreos?|pringles|doritos|cheetos|lay'?s|kit ?kats?|snickers|twix|bounty|toblerone|ferrero( rocher)?|kinder( bueno)?|milka|cadbury|lindt|skittles|haribo|m&m'?s|cheerios|weetabix|philadelphia|babybel|maggi|biscoff|lotus biscoff|quorn|huel|ritz|tuc|magnum|chobani|activia|yakult|coca[- ]?cola|coke|pepsi( max)?|fanta|sprite|red bull|monster( energy)?|dr\.? ?pepper|takis|up ?(&|and|n) ?go|choco ?pies?|tango|ting|laughing cow|indomie|skyr|ajvar|brunost|labneh|merguez( sausages?)?|horlicks|ovaltine|cr[eè]me br[uû]l[eé]e)$/i;
 export const isProductName = (query: string): boolean => PRODUCT_NAME.test(query.trim().replace(/’/g, "'"));
 
-export interface MoreFoods { foods: Food[]; loading: boolean; error: boolean; offline: boolean; hasMore: boolean; more: () => void; retry: () => void }
+export interface MoreFoods { foods: Food[]; loading: boolean; error: boolean; offline: boolean; hasMore: boolean; more: () => void; retry: () => void; /** Nothing matched every word; these are for these words. */ near?: string }
 
 /**
  * The foods beyond the ones on the phone, for whatever is typed: our full database, and other approved
@@ -29,7 +29,7 @@ export function useMoreFoods(query: string, packaged = false): MoreFoods {
   const q = query.trim();
   const online = useOnline();
   const [tries, setTries] = useState(0);
-  const [state, setState] = useState<{ q: string; foods: Food[]; page: number; hasMore: boolean; error?: boolean; loading: boolean } | null>(null);
+  const [state, setState] = useState<{ q: string; foods: Food[]; page: number; hasMore: boolean; error?: boolean; loading: boolean; near?: string } | null>(null);
   const active = online && !tooShort(q);
   const id = `${q}|${packaged}`;
 
@@ -38,7 +38,7 @@ export function useMoreFoods(query: string, packaged = false): MoreFoods {
     const ctrl = new AbortController();
     const t = setTimeout(() => {
       searchExternal(q, 1, ctrl.signal, packaged)
-        .then((r) => setState({ q: id, foods: r.foods, page: 1, hasMore: r.hasMore, loading: false }))
+        .then((r) => setState({ q: id, foods: r.foods, page: 1, hasMore: r.hasMore, loading: false, near: r.near }))
         .catch((e: Error) => { if (e.name === 'AbortError') return; console.warn('food search failed', e); setState({ q: id, foods: [], page: 1, hasMore: false, loading: false, error: true }); });
     }, 450);
     return () => { clearTimeout(t); ctrl.abort(); };
@@ -56,5 +56,5 @@ export function useMoreFoods(query: string, packaged = false): MoreFoods {
       setState((s) => (s?.q === id ? { ...now, foods: [...now.foods, ...r.foods.filter((f) => !have.has(f.id))], page, hasMore: r.hasMore, loading: false } : s));
     } catch { setState((s) => (s?.q === id ? { ...now, loading: false, hasMore: false } : s)); }
   }
-  return { foods: now?.foods ?? [], loading: active && (!now || now.loading), error: !!now?.error, offline: !online && !tooShort(q), hasMore: !!now?.hasMore, more: () => void more(), retry: () => { setState(null); setTries((n) => n + 1); } };
+  return { foods: now?.foods ?? [], loading: active && (!now || now.loading), near: now?.near, error: !!now?.error, offline: !online && !tooShort(q), hasMore: !!now?.hasMore, more: () => void more(), retry: () => { setState(null); setTries((n) => n + 1); } };
 }

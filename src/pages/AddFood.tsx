@@ -376,6 +376,7 @@ function MoreResults({ foods, state, kind, empty, onPick }: { foods: Food[]; sta
   const groups = (['dish', 'simple', 'brand'] as const).map((k) => ({ k, rows: foods.filter((f) => foodKind(f) === k) })).filter((g) => g.rows.length);
   return (
     <section className="mt-4 space-y-4" data-testid="world-results">
+      {state.near && <p className="px-1 text-[15px] text-silver" data-testid="near-words">Nothing matches every word. Here’s <b className="text-ink">{state.near}</b>.</p>}
       {groups.map(({ k, rows }) => (
         <div key={k}>
           {!kind && <h2 className="mb-1.5 px-1 text-[15px] font-bold">{k === 'brand' ? KIND_NAME.brand : empty ? KIND_NAME[k] : k === 'dish' ? 'More dishes' : 'More foods'}</h2>}
