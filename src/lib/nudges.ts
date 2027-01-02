@@ -3,6 +3,7 @@
  * Each has a stable id per day so it can be marked read.
  */
 import type { LogEntry, Meal } from './types';
+import { firstDay } from './dates';
 import type { Totals } from './nutrition';
 import type { Targets } from './energy';
 import { mins, ramadanMeals, ramadanNow, type RamadanTimes } from './ramadan';
@@ -52,6 +53,8 @@ export function computeNudges(o: {
   /** What's still to do in today's plan. */
   plans?: { id: string; time?: string; title: string; detail: string; meal?: string; routine?: boolean; link: string }[];
   workedOut?: boolean; weighed?: boolean; gentle?: boolean;
+  /** Food at home that should be eaten in the next two days. */
+  useSoon?: string[];
   /** Protein so far this week (Monday to today) as a share of seven days' goals, and how many days have food. */
   week?: { share: number; days: number };
   /** Today's water against the goal; `tracks` = they log water (a goal set or water logged this week). */
@@ -92,7 +95,7 @@ export function computeNudges(o: {
     for (const d of (o.drafts ?? []).slice(0, 2)) out.push({ id: `draft:${d.id}`, kind: 'tip', update: true, title: 'A plan is waiting', body: `Look over “${d.title}” and start it when you’re ready.`, link: d.link });
     for (const e of o.ending ?? []) out.push({ id: `ending:${e.id}:${o.date}`, kind: 'tip', update: true, title: `“${e.title}” ends ${e.last}`, body: 'Use it again or make a new one.', link: e.link });
   }
-  if (o.times?.reviewOn !== false && o.now.getDay() === 1 && (o.loggedWeek ?? 0) >= 3) out.push({ id: `${o.date}:review`, kind: 'win', update: true, title: 'Your weekly review is ready', body: `You logged ${o.loggedWeek} of the last 7 days.`, link: '/coach?review=week' });
+  if (o.times?.reviewOn !== false && o.now.getDay() === firstDay() && (o.loggedWeek ?? 0) >= 3) out.push({ id: `${o.date}:review`, kind: 'win', update: true, title: 'Your weekly review is ready', body: `You logged ${o.loggedWeek} of the last 7 days.`, link: '/coach?review=week' });
   const p = o.totals.protein;
   // Each kind can be switched off on its own in Notifications & reminders.
   const tips = o.times?.tipsOn !== false; const waterOn = o.times?.waterOn !== false; const streakOn = o.times?.streakOn !== false;
@@ -110,6 +113,10 @@ export function computeNudges(o: {
   }
   if (tips && o.targets && nowMin >= 18 * 60 && o.entries.length >= 2 && o.totals.fiber < o.targets.fiber * 0.5) {
     out.push({ id: `${o.date}:tip:fiber`, kind: 'tip', update: true, title: 'Low on fibre', body: 'Beans, lentils, vegetables, fruit or whole grains would help.', link: '/add?q=beans cooked' });
+  }
+  if (tips && o.useSoon?.length) {
+    const [a, b, ...rest] = o.useSoon;
+    out.push({ id: `${o.date}:use-soon`, kind: 'tip', title: 'Use it soon', body: `${[a, b].filter(Boolean).join(rest.length ? ', ' : ' and ')}${rest.length ? ` and ${rest.length} more` : ''} at home should be eaten in the next two days.`, link: '/grocery?pantry=1' });
   }
   // Water: only for people who track it, mid-afternoon if under half, evening if under 80%.
   if (waterOn && !fastingNow && o.water?.tracks && o.water.goal > 0) {

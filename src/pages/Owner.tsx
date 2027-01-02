@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { BackButton } from '@/components/BackHeader';
+import { OwnerFoods } from '@/components/OwnerFoods';
 import { OwnerReports } from '@/components/OwnerReports';
 import { OwnerStats } from '@/components/OwnerStats';
 import { AiCosts } from '@/components/AiCosts';
@@ -21,7 +22,7 @@ export default function Owner() {
         <h1 className="page-title">Owner dashboard</h1>
       </header>
       {admin === false && <p className="card p-5 text-sm leading-relaxed text-silver">This page is only for the app owner. Sign in with the email you put in <b className="text-ink">ADMIN_EMAILS</b> in Vercel (Settings → Environment Variables), then open it again.</p>}
-      {admin && <><Link to="/library/manage" className="mb-5 flex h-14 items-center justify-between border-b border-line text-[16px] font-semibold" data-testid="edit-library">Edit the Wellness Library<ChevronRight size={18} className="text-dim" /></Link><OwnerReports /><OwnerStats /><AiCosts /><ScanTest /><DishCoverage /><PhotoReview /></>}
+      {admin && <><Link to="/library/manage" className="mb-5 flex h-14 items-center justify-between border-b border-line text-[16px] font-semibold" data-testid="edit-library">Edit the Wellness Library<ChevronRight size={18} className="text-dim" /></Link><OwnerReports /><OwnerFoods /><OwnerStats /><AiCosts /><ScanTest /><DishCoverage /><PhotoReview /></>}
       {admin === null && <p className="text-sm text-silver">Loading…</p>}
     </div>
   );

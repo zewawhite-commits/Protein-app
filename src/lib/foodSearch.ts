@@ -14,6 +14,7 @@ import { barcodeCountry } from './barcodeCountry';
 import { packCode } from './packPhotos';
 import { productByBarcode, searchProducts } from './openFoodFacts';
 import { isAlcoholic } from './alcohol';
+import { corrected } from './foodFixes';
 import { impossible, mended, saneServings, suspect } from './foodCheck';
 import type { Food, FoodSource, PrepState } from './types';
 
@@ -26,7 +27,8 @@ export interface ExternalPage { /** Nothing matched every word, so these are for
 
 export const KIND_LABEL: Record<ExtFood['kind'], string> = { generic: 'Ingredient', branded: 'Product', restaurant: 'Restaurant', meal: 'Meal' };
 
-const toFood = (x: ExtFood): Food => mended<Food>({
+const toFood = (x: ExtFood): Food => corrected(recordOf(x));
+const recordOf = (x: ExtFood): Food => mended<Food>({
   id: x.id, ...(x.fdcId && { fdcId: x.fdcId }), ...((x.ref ?? x.barcode) && { ref: x.ref ?? x.barcode }), name: x.name,
   category: x.kind === 'restaurant' ? 'Restaurant food' : x.category, state: x.state, per100: x.per100, portions: saneServings(x), source: x.source,
   ...(x.sourceNote && { sourceNote: x.sourceNote }), ...(x.asOf && { asOf: x.asOf }), ...(x.gone && { gone: true }), ...(x.soldIn?.length && { soldIn: x.soldIn }),
@@ -45,7 +47,7 @@ function readLs(): Record<string, { at: number; page: ExternalPage }> {
 }
 function getCached(key: string): ExternalPage | null {
   const hit = mem.get(key) ?? readLs()[key];
-  return hit && Date.now() - hit.at < TTL ? hit.page : null;
+  return hit && Date.now() - hit.at < TTL ? { ...hit.page, foods: hit.page.foods.map(corrected) } : null;
 }
 function putCached(key: string, page: ExternalPage) {
   const v = { at: Date.now(), page };

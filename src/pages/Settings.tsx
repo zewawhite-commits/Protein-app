@@ -10,7 +10,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
 import { useEffect } from 'react';
-import { Beef, UserRound, Bell, Type, CalendarHeart, Target, Utensils, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, GlassWater, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, XCircle, Plus } from 'lucide-react';
+import { Beef, UserRound, Bell, Type, CalendarHeart, Target, Utensils, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, GlassWater, HeartHandshake, ClipboardCheck, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, XCircle, Plus } from 'lucide-react';
 import { useStore, exportData } from '@/store/useStore';
 import { cancelSubscription, fetchBilling, isPremiumActive, manageSubscription, type Billing } from '@/lib/premium';
 import { SUPPORT_EMAIL } from '@/lib/support';
@@ -263,6 +263,7 @@ export default function SettingsPage() {
 
       {show('help') && <><Group title="Help and support">
         <Link to="/help" className="block"><Row icon={<LifeBuoy size={18} />} label="Help and support" chevron /></Link>
+        <Link to="/food-reports" className="block" data-testid="settings-food-reports"><Row icon={<ClipboardCheck size={18} />} label="Food corrections" chevron /></Link>
         {SUPPORT_EMAIL && <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Nutivili AI support')}`} className="block"><Row icon={<Mail size={18} />} label="Contact support" chevron /></a>}
         {!NATIVE && <InstallRow />}
       </Group>

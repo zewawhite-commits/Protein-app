@@ -3,7 +3,7 @@ import { Archive, ArchiveRestore, CheckCircle2, Copy, History, MoreHorizontal, P
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '@/store/useStore';
 import { useFoodDb } from '@/lib/hooks';
-import { addDays, formatDay, fromKey, todayKey } from '@/lib/dates';
+import { addDays, firstDay, formatDay, fromKey, todayKey } from '@/lib/dates';
 import { STATUS_LABEL, activeOf, daysOf, endOf, statusOf, type PlanStatus } from '@/lib/planShelf';
 import { AHEAD, placeMeals, placeWorkouts } from '@/lib/planPlaces';
 import { confirmSaved } from '@/lib/account';
@@ -119,7 +119,7 @@ export function PlanBar({ kind, id, onGone, onOpen }: { kind: PlanKind; id: stri
 /** When it starts, how long for, and whether it goes in the planner. */
 export function StartSheet({ kind, id, open, onClose }: { kind: PlanKind; id: string; open: boolean; onClose: () => void }) {
   const a = usePlanActions(kind, id), today = todayKey();
-  const monday = addDays(today, ((8 - fromKey(today).getDay()) % 7) || 7);
+  const first = addDays(today, ((firstDay() + 7 - fromKey(today).getDay()) % 7) || 7), firstName = ({ 0: 'Sunday', 6: 'Saturday' } as Record<number, string>)[firstDay()] ?? 'Monday';
   const [start, setStart] = useState(today), [times, setTimes] = useState<number | null>(null), [inPlanner, setInPlanner] = useState(true);
   const len = kind === 'workout' ? 7 : daysOf(a.item as SavedPlan ?? { plan: { title: '', meals: [], tips: [] } }).length;
   const spans: [number, string][] = kind === 'workout' ? [[1, '1 week'], [4, '4 weeks'], [8, '8 weeks'], [12, '12 weeks']] : len === 1 ? [[1, '1 day'], [3, '3 days'], [7, '7 days'], [14, '14 days']] : [[1, `${len} days`], [2, `${len * 2} days`], [4, `${len * 4} days`]];
@@ -130,7 +130,7 @@ export function StartSheet({ kind, id, open, onClose }: { kind: PlanKind; id: st
       <div data-testid="start-sheet">
         <p className="label">Start</p>
         <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Start">
-          {chip(start === today, 'Today', () => setStart(today))}{chip(start === addDays(today, 1), 'Tomorrow', () => setStart(addDays(today, 1)))}{chip(start === monday && monday !== addDays(today, 1), 'Next Monday', () => setStart(monday))}
+          {chip(start === today, 'Today', () => setStart(today))}{chip(start === addDays(today, 1), 'Tomorrow', () => setStart(addDays(today, 1)))}{chip(start === first && first !== addDays(today, 1), `Next ${firstName}`, () => setStart(first))}
           <input type="date" value={start} min={today} onChange={(e) => e.target.value >= today && setStart(e.target.value)} className="h-10 rounded-full bg-raised px-3 text-[14px]" aria-label="Start date" />
         </div>
         <p className="label mt-4">For</p>

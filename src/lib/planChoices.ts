@@ -14,12 +14,13 @@ const RICH: Partial<Record<FocusKey, string>> = {
   vitD: 'oily fish, eggs and fortified milk', vitB12: 'fish, meat, eggs, dairy or fortified foods', folate: 'leafy greens, beans, lentils and avocado',
 };
 /** The person's choices in words for the AI. */
-export function planAsk(ask: string, o: { budget?: string; focus?: FocusKey[]; minutes?: number; notAgain?: string[] }): string {
+export function planAsk(ask: string, o: { budget?: string; focus?: FocusKey[]; minutes?: number; notAgain?: string[]; pantry?: string[] }): string {
   return [
     ask.trim(),
     o.focus?.length ? `Make it rich in ${o.focus.map((k) => `${FOCUS.find(([x]) => x === k)?.[1].toLowerCase()} (${RICH[k]})`).join('; ')}, within my diet and avoid list` : '',
     o.minutes ? `No meal may take more than ${o.minutes} minutes to make` : '',
     o.budget?.trim() ? `My budget (in my own words): ${o.budget.trim()}. Keep the plan within it by choosing cheaper everyday staples; don't write prices or currencies` : '',
+    o.pantry?.length ? `I already have these at home, soonest to go off first, so build meals around them where they fit my diet and avoid list: ${o.pantry.slice(0, 15).map((n) => n.slice(0, 30)).join(', ')}` : '',
     o.notAgain?.length ? `I already have these meals on other days, so choose different dishes and different main ingredients: ${o.notAgain.slice(0, 16).join(', ')}` : '',
   ].filter(Boolean).join('. ').slice(0, 1100);
 }

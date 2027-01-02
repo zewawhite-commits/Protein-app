@@ -18,6 +18,7 @@ import { gramsFor } from '@/lib/describe';
 import { sumEntries } from '@/lib/nutrition';
 import { fitsDiet } from '@/lib/goals';
 import { addDays, todayKey } from '@/lib/dates';
+import { toCookWith } from '@/lib/leftovers';
 import { addToActiveList, makeItem } from '@/lib/grocery';
 import { eatenOf } from '@/lib/diary';
 import { clearSearchHistory, findPlaces, forgetSearch, parseSearch, rememberSearch, searchHistory, type ParsedSearch } from '@/lib/universalSearch';
@@ -141,12 +142,14 @@ export default function SearchPage() {
     const wants = p.recipe;
     const servingK = (r: IndexedRecipe) => ((r.food.per100.kcal ?? 0) * per(r.food)) / 100;
     const servingP = (r: IndexedRecipe) => (r.food.per100.protein * per(r.food)) / 100;
-    const have = p.action?.kind === 'have' ? p.action.items : p.action?.kind === 'pantry' ? pantry.map((x) => x.name) : null;
+    const have = p.action?.kind === 'have' ? p.action.items : p.action?.kind === 'pantry' ? toCookWith(pantry, todayKey()) : null;
     let lib: IndexedRecipe[];
     if (have) {
       const hs = have.map((h) => words(h)).filter((w) => w.length);
-      lib = index.map((r) => ({ r, hit: hs.filter((h) => r.ingredients.some((i) => h.every((w) => words(i.name).some((x) => x.startsWith(w.replace(/s$/, '')))))).length }))
-        .filter((x) => x.hit > 0).sort((a, b) => b.hit - a.hit || a.r.ingredients.length - b.r.ingredients.length).map((x) => x.r);
+      lib = index.map((r) => ({ r, hit: hs.filter((h) => r.ingredients.some((i) => h.every((w) => words(i.name).some((x) => x.startsWith(w.replace(/s$/, '')))))).length,
+        // Between recipes that use as much, the one with what's first to go off.
+        soon: p.action?.kind === 'pantry' && hs[0] && r.ingredients.some((i) => hs[0].every((w) => words(i.name).some((x) => x.startsWith(w.replace(/s$/, ''))))) ? 1 : 0 }))
+        .filter((x) => x.hit > 0).sort((a, b) => b.hit - a.hit || b.soon - a.soon || a.r.ingredients.length - b.r.ingredients.length).map((x) => x.r);
     } else if (p.query) {
       const ids = new Set(found.filter((f) => f.source === 'recipe').map((f) => f.id));
       lib = [...index.filter((r) => ids.has(r.food.id)), ...index.filter((r) => !ids.has(r.food.id) && nameHas(`${r.name} ${r.cuisine} ${r.country ?? ''}`, p.query))];

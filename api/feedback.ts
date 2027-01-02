@@ -4,6 +4,8 @@
  *    Which database entry a signed-in person chose for an AI-recognised food. Stored for
  *    review and used to put the right record first next time (api/_lib/popular.ts).
  *    Needs a signed-in account (x-user-token), so it can't be spammed anonymously.
+ *  - { type: 'food-report', foodId, name, what, now, should, note }
+ *    Something wrong with a food. Waits for the owner (api/_lib/foodReports.ts).
  *  - { type: 'error', message, stack?, path? }
  *    An app crash report. Written to the server log (Vercel → Logs), never stored with
  *    anything about the person.
@@ -11,7 +13,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { json } from './_lib/premium.js';
 import { logCrash } from './_lib/aiErrors.js';
-import { supabaseServiceKey, supabaseUrl, userFromToken } from './_lib/accounts.js';
+import { admin, supabaseServiceKey, supabaseUrl, userFromToken } from './_lib/accounts.js';
 
 interface Item { aiName: string; localName?: string; cuisine?: string; chosenFoodId: string; chosenName: string; rank: number; kind: 'item' | 'ingredient' }
 
@@ -27,8 +29,28 @@ function limited(request: Request): boolean {
   h.n++;
   return h.n > 30;
 }
+/** Food reports: 10 an hour from one address, so nobody can fill the owner's list on their own. */
+const reports = new Map<string, number[]>();
+function tooManyReports(request: Request, now = Date.now()): boolean {
+  const ip = (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown';
+  const recent = (reports.get(ip) ?? []).filter((t) => now - t < 3600e3);
+  if (recent.length >= 10) return true;
+  if (reports.size > 5000) reports.clear();
+  reports.set(ip, [...recent, now]);
+  return false;
+}
 
 export { OPTIONS } from './_lib/phoneApp.js';
+/** GET → the food corrections the owner has approved, for every app. Nothing about who reported them. */
+export async function GET(): Promise<Response> {
+  const db = admin();
+  if (!db) return json({ fixes: {} });
+  try {
+    const { fixes } = await import('./_lib/foodReports.js');
+    return new Response(JSON.stringify({ fixes: await fixes(db) }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, s-maxage=300, stale-while-revalidate=3600' } });
+  } catch { return json({ error: 'Not available right now.' }, 503); }
+}
+
 export async function POST(request: Request): Promise<Response> {
   if (limited(request)) return json({ error: 'Too many requests.' }, 429);
   const body = (await request.json().catch(() => null)) as { items?: Item[]; type?: string; message?: unknown; stack?: unknown; path?: unknown; topic?: unknown; text?: unknown } | null;
@@ -60,6 +82,17 @@ export async function POST(request: Request): Promise<Response> {
       await db.from('recognition_feedback').insert({ ai_name: 'ONBOARDING', chosen_food_id: step, chosen_name: user.id, candidate_rank: -1, kind: 'item' });
     }
     return json({ ok: true });
+  }
+
+  // A food with something wrong in it. No account needed: nothing changes until the owner has checked it.
+  if (body?.type === 'food-report') {
+    const { addReport, readReport } = await import('./_lib/foodReports.js');
+    const r = readReport(body as Record<string, unknown>), db = admin();
+    if (!r) return json({ error: 'Pick what’s wrong, and check the numbers are for 100 g.' }, 400);
+    if (!db) return json({ error: 'Reports can’t be sent right now.' }, 503);
+    if (tooManyReports(request)) return json({ error: 'That’s a lot of reports at once. Please try again in an hour.' }, 429);
+    const done = await addReport(db, r);
+    return done === 'ok' ? json({ ok: true }) : json({ error: done === 'busy' ? 'We have a lot of reports to check right now. Please try again in a few days.' : 'That didn’t send. Try again.' }, done === 'busy' ? 429 : 500);
   }
 
   if (body?.type === 'error') {

@@ -22,7 +22,7 @@ export function RecipeInside({ recipe, grams, onAdjust }: { recipe: RecipeDef; g
     if (!sum) return;
     // The portion's weight follows its ingredients (with the same cooking loss or gain as the recipe).
     const newG = Math.round(((sum * cooked) / raw) * 10) / 10;
-    const per100 = recipePer100(recipe.ingredients.map((ing, k) => ({ ...ing, grams: amounts[k] })), newG);
+    const per100 = recipePer100(recipe.ingredients.map((ing, k) => ({ ...ing, grams: amounts[k] })), newG, recipe.cook);
     setEdit({ amounts, gAt: newG });
     onAdjust(per100, newG);
   };

@@ -16,6 +16,7 @@ import { splitName } from '@/lib/foods';
 import { dailyTargets } from '@/lib/energy';
 import { nutrientsFor } from '@/lib/nutrition';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
+import { toCookWith } from '@/lib/leftovers';
 import { FOCUS, MINUTES, dailyBudget, planAsk, planCost, repeats, type FocusKey } from '@/lib/planChoices';
 import { useDetails, valueOf } from '@/lib/nutrientDetails';
 import { NUTRIENTS } from '@/lib/nutrients';
@@ -77,7 +78,9 @@ export function PlanView() {
   const [focus, setFocus] = useState<FocusKey[]>([]);
   const [minutes, setMinutes] = useState(0);
   /** Their choices and budget in words for the AI. No prices or currencies are written. */
-  const withBudget = (extra: string, notAgain?: string[]) => planAsk(extra, { budget, focus, minutes, notAgain });
+  const pantryAll = useStore((st) => st.pantry), atHome = useMemo(() => toCookWith(pantryAll, todayKey()), [pantryAll]);
+  const [useHome, setUseHome] = useState(true);
+  const withBudget = (extra: string, notAgain?: string[]) => planAsk(extra, { budget, focus, minutes, notAgain, pantry: useHome ? atHome : undefined });
   const [state, setState] = useState<{ busy: boolean; error?: string; premium?: boolean; signIn?: boolean }>({ busy: false });
   const [span, setSpanDays] = useState<number>(() => { const n = Number(url.get('days')); return [1, 3, 7, 14].includes(n) ? n : 1; });
   const todayIdx = (p: typeof kept) => { const n = p && activeOf(saved)?.id === p.id ? planDayOn(p, todayKey()) : null; return n ?? 0; };
@@ -189,13 +192,14 @@ export function PlanView() {
       {making && <section className="card p-5">
         <p className="flex items-center gap-2 text-[17px] font-semibold"><CalendarDays size={17} className="text-accent" /> Your eating plan</p>
         <p className="mt-1 text-sm text-silver">Meals built around your goals, targets, the cuisines you enjoy and anything you avoid.</p>
-        <div className="mt-3 flex items-center gap-2" role="radiogroup" aria-label="Plan for">
-          <span className="text-[14px] text-silver">Plan for</span>
+        <div className="mt-3 flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Plan for">
+          <span className="w-full text-[14px] text-silver">Plan for</span>
           {([[1, 'Today'], [3, '3 days'], [7, '7 days'], [14, '14 days']] as const).map(([v, l]) => <button key={v} role="radio" aria-checked={span === v} onClick={() => setSpanDays(v)} className={cx('chip !h-9 text-[14px]', span === v && 'chip-on')} data-testid={`plan-days-${v}`}>{l}</button>)}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {IDEAS.map((i) => <button key={i} onClick={() => setAsk((a) => (a === i ? '' : i))} className={cx('chip !h-9', ask === i && 'chip-on')}>{i}</button>)}
         </div>
+        {atHome.length > 0 && <button type="button" aria-pressed={useHome} onClick={() => { haptic(); setUseHome((x) => !x); }} className={cx('chip mt-3 !h-10', useHome && 'chip-on')} data-testid="plan-pantry">Use what I have at home ({atHome.length})</button>}
         <details className="mt-3" data-testid="plan-more">
           <summary className="cursor-pointer py-1 text-[14px] font-semibold text-accent">Nutrients and cooking time{focus.length || minutes ? ` (${focus.length + (minutes ? 1 : 0)})` : ''}</summary>
           <p className="mt-2 text-[14px] text-silver">Rich in (up to 3)</p>

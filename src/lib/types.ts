@@ -1,4 +1,7 @@
 import type { Shelved } from './planShelf.js';
+
+/** How a recipe is cooked, in the order of the cooking-loss table. */
+export type CookMethod = 'baked' | 'grilled' | 'fried' | 'stewed' | 'boiled' | 'steamed';
 /** Preparation state of a food record, as described by its source. */
 export type PrepState = 'raw' | 'cooked' | 'dry' | 'na';
 
@@ -93,6 +96,8 @@ export interface Food {
   soldIn?: string[];
   /** A reviewed caveat about this food's published values. */
   checkNote?: string;
+  /** When an approved correction replaced some of its numbers (ISO date). */
+  corrected?: string;
   /** Other names and spellings (searchable, e.g. "egushi" for egusi soup). */
   aliases?: string[];
 }
@@ -103,6 +108,8 @@ export interface RecipeDef {
   ingredients: { foodId: string; name: string; grams: number; per100: Per100; unit?: string; qty?: string }[];
   cookedGrams: number;
   servings: number;
+  /** How it's cooked: takes the vitamins and minerals lost in cooking off the raw ingredients. */
+  cook?: CookMethod;
   /** The method, as written (imported recipes) or typed by the person. */
   steps?: string[];
   /** A short description in the person's words. */

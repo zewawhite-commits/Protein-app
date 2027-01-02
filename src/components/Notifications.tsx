@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarClock, Bell, BellRing, Droplet, Dumbbell, Flame, Heart, Lightbulb, Moon, MessageCircle, MessagesSquare, Scale, UserPlus, ClipboardList, CalendarDays } from 'lucide-react';
 import { useStore } from '@/store/useStore';
+import { useSoon } from '@/lib/leftovers';
 import { alertsOff, alertsOn, alertState, type AlertState } from '@/lib/phoneAlerts';
 import { useSession } from '@/lib/account';
 import { notices, type Notice } from '@/lib/dm';
@@ -94,9 +95,10 @@ export function useNudges(): Nudge[] {
     const row = (x: (typeof live)[number]) => ({ id: x.p.id, title: x.p.title, link: x.link });
     return { drafts: live.filter((x) => x.p.status === 'draft').map(row), ending: live.filter((x) => x.on && (x.p.endDate === date || x.p.endDate === addDays(date, 1))).map((x) => ({ ...row(x), last: x.p.endDate === date ? ('today' as const) : ('tomorrow' as const) })) };
   }, [savedPlans, workoutPlans, marks, date]);
+  const pantry = useStore((s) => s.pantry), soonFood = useMemo(() => useSoon(pantry, date).soon.map((p) => p.name), [pantry, date]);
   const loggedWeek = useMemo(() => new Set(all.filter((e) => !e.planned && !e.skipped && e.date > addDays(date, -7) && e.date <= date).map((e) => e.date)).size, [all, date]);
   return useMemo(() => {
-    const list = computeNudges({ date, now, ramadan, ...planNews, loggedWeek, entries, totals, proteinGoal: goal, targets, streak, week, times: reminders, workedOut, weighed, gentle, plans, water: { ml: waterMl, goal: waterGoal(weightKg, waterGoalMl), tracks: tracksWater } });
+    const list = computeNudges({ date, now, useSoon: soonFood, ramadan, ...planNews, loggedWeek, entries, totals, proteinGoal: goal, targets, streak, week, times: reminders, workedOut, weighed, gentle, plans, water: { ml: waterMl, goal: waterGoal(weightKg, waterGoalMl), tracks: tracksWater } });
     // Free Plus time ending: say so a day ahead. Nothing is ever charged when it ends.
     const left = perks?.until ? perks.until - now.getTime() : 0;
     if (!paid && left > 0 && left < 36 * 3600e3) {
@@ -104,7 +106,7 @@ export function useNudges(): Nudge[] {
     }
     for (const l of lists) if (l.made === date && l.status === 'active') list.push({ id: `${date}:list:${l.id}`, kind: 'tip', title: `“${l.name}” is ready again`, body: `${l.items.length} item${l.items.length === 1 ? '' : 's'}, nothing ticked yet.`, link: `/grocery?list=${encodeURIComponent(l.id)}` });
     return [...social, ...list];
-  }, [date, now, entries, totals, goal, targets, streak, week, reminders, workedOut, weighed, gentle, perks, paid, social, waterMl, waterGoalMl, weightKg, tracksWater, plans, lists, planNews, loggedWeek]);
+  }, [date, now, entries, totals, goal, targets, streak, week, reminders, workedOut, weighed, gentle, perks, paid, social, waterMl, waterGoalMl, weightKg, tracksWater, plans, lists, planNews, loggedWeek, soonFood, ramadan]);
 }
 
 export const GONE_KEY = 'nutivili-dismissed';

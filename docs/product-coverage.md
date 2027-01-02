@@ -2,7 +2,7 @@
 
 Counted on 2 January 2027 from Open Food Facts (ODbL), the worldwide source the app uses for barcodes and packaged products. A product sold in several countries counts in each. Products our own database adds from USDA Branded are not included here.
 
-- 41 countries and territories have 10,000 or more products.
+- 40 countries and territories have 10,000 or more products.
 - 66 have 1,000 to 9,999.
 - 58 have 100 to 999.
 - 43 have fewer than 100, and 6 have none.
@@ -13,7 +13,6 @@ Counted on 2 January 2027 from Open Food Facts (ODbL), the worldwide source the 
 |---|---|---|---|---|---|
 | France | Europe | 1,308,182 | 76% | 90% | 29% |
 | United States | North America & Caribbean | 1,016,680 | 90% | 50% | 46% |
-| United States of America | North America & Caribbean | 1,016,680 | 90% | 50% | 46% |
 | Germany | Europe | 446,365 | 58% | 64% | 30% |
 | Spain | Europe | 364,432 | 77% | 95% | 15% |
 | Italy | Europe | 274,516 | 84% | 91% | 15% |

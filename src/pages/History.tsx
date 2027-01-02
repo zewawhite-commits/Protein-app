@@ -12,7 +12,8 @@ import { knownTotals, sumEntries, nutrientsFor } from '@/lib/nutrition';
 import { addDays, dayIndex, formatDay, fromFirst, fromKey, relativeDay, toKey, todayKey } from '@/lib/dates';
 import { splitName } from '@/lib/foods';
 import type { LogEntry, Meal, Per100 } from '@/lib/types';
-import { Empty, PageHeader, Ring, Segmented, Sheet, SubTabs, cx, fmt } from '@/components/ui';
+import { CopyRows, useCopyEdit } from '@/components/CopyPicker';
+import { Empty, Fold, PageHeader, Ring, Segmented, Sheet, SubTabs, cx, fmt } from '@/components/ui';
 import { ActivitySummary } from '@/components/Movement';
 import { ExerciseList } from '@/components/LogMenu';
 import { WaterCard } from '@/components/Water';
@@ -168,6 +169,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
   const future = date > today;
   useEffect(() => { if (future) setTab('planned'); }, [future]);
   const [target, setTarget] = useState<{ kind: 'copy' | 'move'; list: LogEntry[]; meal?: Meal } | null>(null);
+  const targetEdit = useCopyEdit(target?.kind === 'copy' ? target.list : undefined);
   // Copy a meal or the whole day to several dates at once (each food keeps its meal unless one is given).
   const [repeat, setRepeat] = useState<{ list: LogEntry[]; meal?: Meal; title: string } | null>(null);
   useEffect(() => { setPicked([]); setSelecting(false); }, [date]);
@@ -432,12 +434,13 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
           );
         })()}
       </Sheet>
-      <RepeatSheet open={!!repeat} title={repeat?.title ?? ''} from={date} count={repeat?.list.length ?? 0} onClose={() => setRepeat(null)}
-        onConfirm={(days) => { if (!repeat) return; for (const d of days) copyTo(repeat.list, d, repeat.meal); if (days.length > 1) toast(`Copied to ${days.length} days`); setRepeat(null); }} />
+      <RepeatSheet open={!!repeat} title={repeat?.title ?? ''} from={date} list={repeat?.list} onClose={() => setRepeat(null)}
+        onConfirm={(days, list) => { if (!repeat) return; for (const d of days) copyTo(list, d, repeat.meal); if (days.length > 1) toast(`Copied to ${days.length} days`); setRepeat(null); }} />
       <MealDateSheet open={!!target} onClose={() => setTarget(null)} anyDay date={target?.kind === 'copy' ? (date === today ? addDays(today, 1) : today) : date} meal={target?.meal}
         title={target?.kind === 'move' ? 'Move to' : 'Copy to'} cta={target?.kind === 'move' ? 'Move here' : 'Copy here'}
-        onConfirm={(meal, d) => { if (!target) return; if (target.kind === 'copy') copyTo(target.list, d, meal); else moveTo(target.list, d, meal); setTarget(null); setPicked([]); setSelecting(false); }}>
+        onConfirm={(meal, d) => { if (!target) return; if (target.kind === 'copy') { if (!targetEdit.result.length) { toast('Tick at least one food'); return; } copyTo(targetEdit.result, d, meal); } else moveTo(target.list, d, meal); setTarget(null); setPicked([]); setSelecting(false); }}>
         {target && <p className="mb-3 text-[14px] text-silver">{target.list.length} item{target.list.length === 1 ? '' : 's'}: {[...new Set(target.list.map((e) => splitName(e.food.name).title))].slice(0, 4).join(', ')}{target.kind === 'copy' ? '. Food copied to a future day is added as planned.' : ''}</p>}
+        {target?.kind === 'copy' && <div className="mb-3"><Fold title="Change what’s copied" testId="copy-change"><CopyRows list={target.list} edit={targetEdit} /></Fold></div>}
       </MealDateSheet>
       <FoodSheet food={editing ? entryAsFood(editing, lookup) : null} entry={editing ?? undefined} date={date} onClose={() => setEditing(null)} />
       <PlanCheckSheet entry={checking} onClose={() => setChecking(null)} />
@@ -821,7 +824,8 @@ const count = (n: number, word: string) => (n === 0 ? `No ${word}s yet` : `${n} 
 
 
 /** Pick several dates (this week and next) to copy a meal or a whole day to. Future days are added as planned. */
-function RepeatSheet({ open, onClose, title, from, count, onConfirm }: { open: boolean; onClose: () => void; title: string; from: string; count: number; onConfirm: (days: string[]) => void }) {
+function RepeatSheet({ open, onClose, title, from, list, onConfirm }: { open: boolean; onClose: () => void; title: string; from: string; list?: LogEntry[]; onConfirm: (days: string[], list: LogEntry[]) => void }) {
+  const edit = useCopyEdit(list), count = edit.result.length;
   const today = todayKey();
   const [picked, setPicked] = useState<string[]>([]);
   const [extra, setExtra] = useState<string[]>([]);
@@ -844,7 +848,8 @@ function RepeatSheet({ open, onClose, title, from, count, onConfirm }: { open: b
         <label className="mt-3 flex items-center gap-2 text-[14px]"><span className="text-silver">Another date</span>
           <input type="date" onChange={(e) => { const v = e.target.value; if (v && v !== from) { setExtra((x) => [...new Set([...x, v])]); setPicked((p) => [...new Set([...p, v])]); } }} className="field !h-10 !w-auto !py-0 text-[14px]" aria-label="Add another date" />
         </label>
-        <button disabled={!picked.length} onClick={() => { haptic([10, 30, 10]); onConfirm([...picked].sort()); }} className="btn-primary mt-5 w-full" data-testid="repeat-confirm">{picked.length ? `Copy to ${picked.length} day${picked.length === 1 ? '' : 's'}` : 'Pick at least one day'}</button>
+        {list && <div className="mt-3"><Fold title="Change what’s copied" testId="copy-change"><CopyRows list={list} edit={edit} /></Fold></div>}
+        <button disabled={!picked.length || !count} onClick={() => { haptic([10, 30, 10]); onConfirm([...picked].sort(), edit.result); }} className="btn-primary mt-5 w-full" data-testid="repeat-confirm">{picked.length ? `Copy to ${picked.length} day${picked.length === 1 ? '' : 's'}` : 'Pick at least one day'}</button>
       </div>
     </Sheet>
   );

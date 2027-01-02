@@ -19,6 +19,7 @@ import { Layout } from './components/Layout';
 import { VerifyGate } from './components/VerifyGate';
 import { NetStatus } from './components/NetStatus';
 import { watchTwice } from './lib/twice';
+import { loadFixes } from './lib/foodFixes';
 import { ResumeRoute } from './lib/resume';
 import { useActivitySync } from './lib/activitySync';
 import Today from './pages/Today';
@@ -61,6 +62,7 @@ const Credits = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Cre
 const Help = lazy(() => import('./pages/Help'));
 const Routines = lazy(() => import('./pages/Routines'));
 const Messages = lazy(() => import('./pages/Messages'));
+const FoodReports = lazy(() => import('./pages/FoodReports'));
 const PrivacySettings = lazy(() => import('./pages/PrivacySettings'));
 const LiveWorkout = lazy(() => import('./pages/LiveWorkout'));
 const Train = lazy(() => import('./pages/Train'));
@@ -98,6 +100,8 @@ export default function App() {
   const path = useLocation().pathname;
   const website = path === '/' && (profile ? websiteFirst() : showWebsite(session));
   // Once this tab shows the app (or sign-up), Home stays the app — signing in never bounces to the website.
+  // Approved food corrections, once the first screen is settled.
+  useEffect(() => { const t = setTimeout(() => void loadFixes(), 3000); return () => clearTimeout(t); }, []);
   useEffect(() => watchTwice((text, run) => toast(text, { action: { label: 'Undo', run } })), []);
   useEffect(() => { if (!website) try { sessionStorage.setItem(IN_APP, '1'); } catch { /* storage blocked */ } }, [website]);
   // Green is the main colour. The website and sign-up are always green; inside the app people can choose pink.
@@ -174,6 +178,7 @@ export default function App() {
         <Route path="post/:id/edit" element={<CreatePost />} />
         <Route path="people" element={<People />} />
         <Route path="u/:who" element={<Person />} />
+        <Route path="food-reports" element={<FoodReports />} />
         <Route path="privacy-settings" element={<PrivacySettings />} />
         <Route path="add" element={<div className="mx-auto max-w-lg px-5 pb-16"><AddFood /></div>} />
         <Route path="*" element={<Navigate to="/" replace />} />

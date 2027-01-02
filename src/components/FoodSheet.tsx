@@ -14,12 +14,16 @@ import { NO_MEAL, mealTime, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
 import { DiaryOrPlan, planDay } from './DiaryOrPlan';
 import { rememberMeal } from '@/lib/meals';
-import { aiHeaders } from '@/lib/premium';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Camera, ChevronDown, Heart, ImagePlus, Plus, Trash2, Copy, ArrowLeftRight, Mic, ShoppingBasket, Layers, ScanText } from 'lucide-react';
+import { Camera, ChevronDown, Heart, ImagePlus, Plus, Trash2, Copy, ArrowLeftRight, Mic, ShoppingBasket, Layers, Package, ScanText } from 'lucide-react';
 import type { CustomFood, Food, LogEntry, Meal, Per100 } from '@/lib/types';
 import { RecipeInside } from './RecipeInside';
+import { KnownBar } from './Known';
+import { ReportFood } from './ReportFood';
+import { corrected } from '@/lib/foodFixes';
+import { SaveLeftover } from './Leftovers';
+import { snapshot } from '@/lib/leftovers';
 import { nutrientsFor, round1, scale } from '@/lib/nutrition';
 import { ALL_KEYS } from '@/lib/nutrients';
 import { useDetails, valueOf } from '@/lib/nutrientDetails';
@@ -74,7 +78,7 @@ const NOVA: [string, string][] = [['Unprocessed', 'Whole or barely changed, like
 const packCodeOf = (f: Food) => (f.source === 'off' ? f.id.replace(/^off:/, '').replace(/\D/g, '') : '');
 
 export function FoodSheet({ food: opened, date, entry, onClose, onSaved, onSwitchFood, preset }: Props) {
-  const food = useFullProduct(opened, !!entry);
+  const full = useFullProduct(opened, !!entry), food = full && !entry ? corrected(full) : full;
   return (
     <Sheet open={!!food} onClose={onClose} title={entry ? 'Edit entry' : 'Add food'}>
       {food && <Body key={food.id + (entry?.id ?? '')} food={food} date={date} entry={entry} onClose={onClose} onSaved={onSaved} onSwitchFood={onSwitchFood} preset={preset} />}
@@ -90,7 +94,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   const addEntry = useStore((s) => s.addEntry);
   const updateEntry = useStore((s) => s.updateEntry);
   const removeEntry = useStore((s) => s.removeEntry);
-  const [reported, setReported] = useState(false);
+  const [reported, setReported] = useState(false), [reporting, setReporting] = useState(false), [left, setLeft] = useState(false);
   const [moveTo, setMoveTo] = useState('');
   const favs = useStore((s) => s.favoriteFoodIds);
   const toggleFavorite = useStore((s) => s.toggleFavorite);
@@ -462,18 +466,17 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         {food.source !== 'custom' && !entry && (
           <button onClick={() => setFixing(true)} className="mt-1 flex w-full items-center justify-center gap-1 text-xs font-semibold text-silver">{doubtful(food) ? 'These calories don’t fit the protein, carbs and fat. Check your pack.' : 'Numbers don’t match your pack?'} <span className="text-accent underline">Fix them</span></button>
         )}
+        <KnownBar food={{ ...food, per100 }} />
         {showMore && (
           <div className="mt-1 animate-fade">
             <GroupedNutrientList compact priority={priority} values={nutrientsOf} />
             <div className="mt-2"><RefNote /></div>
           </div>
         )}
-        {(() => { const q = dataQuality(food); return (
-          <p className={cx('mb-1 flex items-center justify-center gap-1.5 text-center text-[13px] font-semibold', q.level === 'measured' ? 'text-accent' : 'text-silver')}>
-            <span className={cx('h-2 w-2 rounded-full', q.level === 'measured' ? 'bg-accent' : q.level === 'calculated' ? 'bg-[#E9B949]' : 'bg-silver')} />
-            {q.text}{q.missing > 0 ? ` · ${q.missing} nutrient${q.missing > 1 ? 's' : ''} not listed` : ''}
-          </p>
-        ); })()}
+        {!/^(custom|once)/.test(food.id) && (reported
+          ? <p className="py-2 text-center text-[14px] font-semibold text-accent">Thank you. We’ll check this food.</p>
+          : <button onClick={() => { haptic(); setReporting(true); }} className="flex min-h-11 w-full items-center justify-center text-[14px] font-semibold text-silver" data-testid="report-open">Something wrong with this food?&nbsp;<span className="text-accent underline">Report it</span></button>)}
+        <ReportFood food={food} open={reporting} onClose={() => setReporting(false)} onSent={() => setReported(true)} />
         <button onClick={() => setShowSource((s) => !s)} className="flex w-full items-center justify-center gap-1 py-1 text-xs font-semibold text-silver">
           Values per 100 g
           <ChevronDown size={14} className={cx('transition', showSource && 'rotate-180')} />
@@ -492,21 +495,6 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
             )}
             {!!food.soldIn?.length && <p className="mt-3 text-xs text-silver" data-testid="sold-in">Sold in {soldInText(food.soldIn, useStore.getState().profile?.country)}. The same name can have another recipe elsewhere.</p>}
             {food.asOf && !entry && <p className="mt-3 text-xs text-silver" data-testid="as-of">From the pack’s record as of {new Date(`${food.asOf}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. Makers change recipes, so your pack comes first.</p>}
-            {reported ? (
-              <p className="mt-2 text-xs font-semibold text-accent">Thanks — we’ll check this food.</p>
-            ) : (
-              <button
-                onClick={() => {
-                  const why = prompt('What looks wrong with this food? (e.g. calories too high, wrong serving size)');
-                  if (!why?.trim()) return;
-                  void aiHeaders().then((headers) => fetch('/api/feedback', { method: 'POST', headers, body: JSON.stringify({ items: [{ aiName: `REPORT: ${why.trim()}`.slice(0, 80), chosenFoodId: food.id, chosenName: food.name, rank: -1, kind: 'item' }] }) })).catch(() => undefined);
-                  setReported(true);
-                }}
-                className="mt-2 text-xs font-semibold text-silver underline"
-              >
-                Something wrong with these numbers? Report it
-              </button>
-            )}
 
             {food.source === 'off' && (
               <Link to="/snap?mode=label" onClick={onClose} className="mt-2 block text-xs font-semibold text-accent">Numbers don’t match your pack? Scan its nutrition label to save the right ones</Link>
@@ -534,6 +522,10 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           <button onClick={() => galRef.current?.click()} disabled={busy} className="chip h-12 justify-center !bg-surface !text-ink"><ImagePlus size={18} /> Gallery</button>
         </div>
       <AddToGroup food={food} />
+      {entry && !entry.planned && food.state !== 'raw' && <>
+        <button onClick={() => { haptic(); setLeft(true); }} className="flex min-h-11 items-center gap-1.5 self-start text-[14px] font-semibold text-accent" data-testid="keep-leftovers"><Package size={16} /> Keep what’s left for later</button>
+        <SaveLeftover open={left} onClose={() => setLeft(false)} food={snapshot({ ...food, ...entry.food, id: entry.foodId })} grams={g || entry.grams} />
+      </>}
       {!entry && (
         <button onClick={() => { haptic(); toGrocery([makeItem(splitName(food.name).title, g > 0 ? g : 100, 'g', { manual: true, via: 'db' })], splitName(food.name).title); }} className="flex items-center gap-1.5 self-start text-[14px] font-semibold text-accent" data-testid="food-to-grocery"><ShoppingBasket size={15} /> Add to grocery list</button>
       )}

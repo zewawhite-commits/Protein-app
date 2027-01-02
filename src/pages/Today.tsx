@@ -5,6 +5,7 @@ import { WaterCard, waterGoal } from '@/components/Water';
 import { SwipeAway } from '@/components/Swipe';
 import { Logo } from '@/components/Logo';
 import { useMemo, useRef, useState } from 'react';
+import { CopyEditSheet } from '@/components/CopyPicker';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronRight, Check, Copy, Droplet, Drumstick, Flame, Gem, GlassWater, Leaf, Plus, Search as SearchIcon, SlidersHorizontal, Wheat } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
@@ -492,25 +493,25 @@ function WelcomeBack() {
 /** Same breakfast as yesterday? One tap copies yesterday's foods (same meals and weights) to today. */
 function CopyYesterday() {
   const entries = useStore((s) => s.entries);
-  const addEntry = useStore((s) => s.addEntry);
+  const addEntry = useStore((s) => s.addEntry), removeEntry = useStore((s) => s.removeEntry);
+  const [choosing, setChoosing] = useState(false);
   const y = addDays(todayKey(), -1);
   const list = useMemo(() => entries.filter((e) => e.date === y), [entries, y]);
   if (!list.length) return null;
   const kcal = sumEntries(list).kcal;
+  const copy = (chosen: LogEntry[]) => {
+    if (tappedTwice('yesterday')) return;
+    haptic([10, 30, 10]);
+    const plate = freshPlates();
+    const made = chosen.map((e) => addEntry({ date: todayKey(), meal: e.meal, food: { ...e.food, id: e.foodId, category: '', portions: [] } as Food, grams: e.grams, measure: e.measure, plate: plate(e.plate) }));
+    toast(`Copied ${made.length} food${made.length > 1 ? 's' : ''} from yesterday`, { action: { label: 'Undo', run: () => made.forEach((x) => removeEntry(x.id)) } });
+  };
   return (
-    <button
-      onClick={() => {
-        if (tappedTwice('yesterday')) return;
-        haptic([10, 30, 10]);
-        const plate = freshPlates();
-        list.forEach((e) => addEntry({ date: todayKey(), meal: e.meal, food: { ...e.food, id: e.foodId, category: '', portions: [] } as Food, grams: e.grams, measure: e.measure, plate: plate(e.plate) }));
-        toast(`Copied ${list.length} food${list.length > 1 ? 's' : ''} from yesterday — edit anything that changed`);
-      }}
-      className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-surface text-sm font-semibold"
-      style={{ boxShadow: 'var(--shadow)' }}
-    >
-      <Copy size={16} /> Copy yesterday’s meals · {energy(kcal)}
-    </button>
+    <div className="mt-2 flex h-12 w-full overflow-hidden rounded-2xl bg-surface text-sm font-semibold" style={{ boxShadow: 'var(--shadow)' }}>
+      <button onClick={() => copy(list)} className="flex min-w-0 flex-1 items-center justify-center gap-2 pl-3"><Copy size={16} className="shrink-0" /> <span className="truncate">Copy yesterday’s meals · {energy(kcal)}</span></button>
+      <button onClick={() => { haptic(); setChoosing(true); }} className="shrink-0 border-l border-line px-4 text-accent" aria-label="Change yesterday’s meals before copying" data-testid="yesterday-edit">Edit</button>
+      <CopyEditSheet list={choosing ? list : null} title="Copy from yesterday" cta="Copy to today" onClose={() => setChoosing(false)} onCopy={copy} />
+    </div>
   );
 }
 

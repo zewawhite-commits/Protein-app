@@ -31,6 +31,9 @@ import { ALLERGEN_NAMES, allergensInAll, unsureIngredients } from '@/lib/allerge
 
 export { recipePer100 } from '@/lib/recipeMath';
 import { recipePer100 } from '@/lib/recipeMath';
+import { COOK_LABEL, COOK_METHODS, biggestLosses, type CookMethod } from '@/lib/cookingLoss';
+import { NUTRIENTS, type ExtraKey } from '@/lib/nutrients';
+import { keepLeftovers, snapshot } from '@/lib/leftovers';
 
 /** Build or edit a homemade recipe: ingredients + cooked weight → nutrition per 100 g and per serving. */
 export default function RecipeBuilder() {
@@ -49,6 +52,7 @@ export default function RecipeBuilder() {
   const [items, setItems] = useState<RecipeDef['ingredients']>(existing?.recipe?.ingredients ?? []);
   const [cooked, setCooked] = useState(existing?.recipe ? String(existing.recipe.cookedGrams) : '');
   const [servings, setServings] = useState(String(existing?.recipe?.servings ?? (params.get('entries') ? 1 : 2)));
+  const [cook, setCook] = useState<CookMethod | undefined>(existing?.recipe?.cook);
   const [desc, setDesc] = useState(existing?.recipe?.description ?? '');
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
@@ -161,7 +165,8 @@ export default function RecipeBuilder() {
   const rawTotal = items.reduce((s, i) => s + i.grams, 0);
   const cookedGrams = Number(cooked) > 0 ? Number(cooked) : rawTotal;
   const nServings = Math.max(1, Math.round(Number(servings) || 1));
-  const per100 = useMemo(() => recipePer100(items, cookedGrams), [items, cookedGrams]);
+  const per100 = useMemo(() => recipePer100(items, cookedGrams, cook), [items, cookedGrams, cook, db]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lost = useMemo(() => (cook ? biggestLosses(recipePer100(items, cookedGrams), per100) : []), [items, cookedGrams, cook, per100]);
   const servingGrams = cookedGrams / nServings;
   const perServing = (v: number | null | undefined) => (v == null ? null : (v * servingGrams) / 100);
   const valid = name.trim().length >= 2 && items.length > 0 && items.every((i) => i.grams > 0);
@@ -194,7 +199,7 @@ export default function RecipeBuilder() {
   const [dDate, setDDate] = useState(params.get('date') ?? todayKey());
   const [dMeal, setDMeal] = useState<Meal | undefined>(() => (params.get('meal') as Meal) || undefined);
   const meals = useMealOptions(dMeal);
-  const [dServ, setDServ] = useState('1');
+  const [dServ, setDServ] = useState('1'), [keep, setKeep] = useState(false);
   const nEat = Math.max(0, Number(dServ.replace(',', '.')) || 0);
   // Allergy guard: a recipe with anything on the avoid list needs a second, deliberate tap to save.
   const avoid = useAvoid();
@@ -211,7 +216,7 @@ export default function RecipeBuilder() {
       logFood = upsert({
         id: existing?.id, name: name.trim(), category: 'My recipes', state: 'cooked', per100, portions,
         sourceNote: `My recipe, ${Math.round(cookedGrams)} g cooked: ${items.map((i) => `${Math.round(i.grams)} g ${i.name}`).join('; ')}`,
-        recipe: { ingredients: items, cookedGrams: Math.round(cookedGrams), servings: nServings, ...(desc.trim() ? { description: desc.trim().slice(0, 500) } : {}), ...(steps.trim() ? { steps: steps.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 40) } : {}) },
+        recipe: { ingredients: items, cookedGrams: Math.round(cookedGrams), servings: nServings, ...(cook && { cook }), ...(desc.trim() ? { description: desc.trim().slice(0, 500) } : {}), ...(steps.trim() ? { steps: steps.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 40) } : {}) },
       });
       done.push(existing ? 'recipe updated' : 'saved to My recipes');
     }
@@ -228,6 +233,8 @@ export default function RecipeBuilder() {
       addEntry({ date: dDate, meal: dMeal, food, grams: Math.round(servingGrams * nEat), planned: future });
       done.push(future ? `planned for ${fromKey(dDate).toLocaleDateString(undefined, { weekday: 'long' })}` : `${fmt(nEat, 1)} ${unitName.trim() || 'serving'}${nEat === 1 ? '' : 's'} added to ${MEAL_LABELS[dMeal]}`);
     }
+    const over = nServings - nEat;
+    if (toDiary && keep && over > 0 && dDate <= todayKey()) { keepLeftovers(snapshot(logFood ?? { id: `once:${crypto.randomUUID()}`, name: name.trim(), source: 'custom', state: 'cooked', per100 } as Food), name.trim(), servingGrams * over); done.push(`${fmt(over, 1)} kept as leftovers`); }
     haptic([10, 30, 10]);
     toast(done.join(' · ').replace(/^./, (c) => c.toUpperCase()));
     navigate(toDiary && !toRecipes && !toFoods ? '/' : toRecipes ? '/recipes?tab=mine' : '/add?tab=myfoods', { replace: true });
@@ -333,6 +340,11 @@ export default function RecipeBuilder() {
           <input id="rb-serv" inputMode="numeric" className="field" value={servings} onChange={(e) => setServings(e.target.value.replace(/\D/g, '').slice(0, 2))} />
         </div>
       </div>
+      <p className="label mt-3">How do you cook it?</p>
+      <div className="no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5" role="group" aria-label="How do you cook it?" data-testid="cook-method">
+        {COOK_METHODS.map((m) => <button key={m} onClick={() => { haptic(); setCook(cook === m ? undefined : m); }} aria-pressed={cook === m} className={cx('chip !h-9 shrink-0 !px-3 text-[13px]', cook === m && 'chip-on')}>{COOK_LABEL[m]}</button>)}
+      </div>
+      <p className="mt-2 text-xs text-dim">Cooking loses some vitamins and minerals. Pick how you cook it and we take that off your raw ingredients. Leave it empty for salads and smoothies.</p>
       <label className="label mt-3" htmlFor="rb-unit">Serving is a…</label>
       <div className="flex flex-wrap gap-1.5">
         {['serving', 'plate', 'bowl', 'bottle', 'glass', 'cup', 'piece', 'slice'].map((u) => <button key={u} onClick={() => setUnitName(u)} className={cx('chip !h-9 !px-3 text-[13px]', unitName === u && 'chip-on')}>{u}</button>)}
@@ -355,7 +367,9 @@ export default function RecipeBuilder() {
               </div>
             ))}
           </div>
+          <p className="num mt-3 border-t border-line pt-3 text-[14px]" data-testid="whole-recipe"><b>Whole recipe ({fmt(servingGrams * nServings)} g):</b> {[per100.kcal != null && energy((per100.kcal * servingGrams * nServings) / 100), ...([['protein', 'protein'], ['carbs', 'carbs'], ['fat', 'fat']] as const).map(([k, l]) => per100[k] != null && `${fmt((per100[k]! * servingGrams * nServings) / 100, 1)} g ${l}`)].filter(Boolean).join(' · ')}</p>
           <p className="mt-3 text-xs leading-relaxed text-dim">Calculated from each ingredient’s record: grams ÷ 100 × value per 100 g, added up, divided by the cooked weight. Change any amount and it recalculates.</p>
+          {cook && <p className="mt-2 text-[13px] leading-relaxed" data-testid="cook-loss">{lost.length ? <><b>Lost in cooking:</b> {lost.map((x) => `${NUTRIENTS[x.key as ExtraKey].label.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())} ${x.pct}%`).join(', ')}. Already taken off, using official US figures.</> : 'These ingredients lose almost nothing when cooked this way, or were already cooked.'}</p>}
           {gaps.length > 0 && <p className="mt-2 rounded-2xl bg-warn/15 px-3 py-2 text-[13px] leading-relaxed"><b>Incomplete nutrition:</b> {gaps.map((g) => g.name).join(', ')} {gaps.length === 1 ? 'has' : 'have'} missing values. You can still save; totals marked “–” are unknown, not zero. Open the ingredient and add its numbers to complete it.</p>}
         </div>
       )}
@@ -382,6 +396,7 @@ export default function RecipeBuilder() {
               <input inputMode="decimal" value={dServ} onChange={(e) => setDServ(e.target.value.replace(/[^\d.,]/g, '').slice(0, 4))} className="field !h-10 !w-20 text-center" aria-label="Servings eaten" data-testid="servings-eaten" />
             </label>
             <p className="num text-[14px]">{fmt(servingGrams * nEat)} g · <b>{perServing(per100.kcal) == null ? '–' : fmt(energyNum(perServing(per100.kcal)! * nEat))} {energyUnit()}</b> · {perServing(per100.protein) == null ? '–' : fmt(perServing(per100.protein)! * nEat, 1)} g protein</p>
+            {dDate <= todayKey() && nEat > 0 && nServings - nEat > 0 && <label className="flex min-h-11 items-center gap-3 text-[14px] font-semibold"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="h-5 w-5 accent-[rgb(var(--accent))]" data-testid="keep-rest" />Keep the other {fmt(nServings - nEat, 1)} as leftovers</label>}
             {dDate > todayKey() && <p className="text-[13px] text-dim">A future day is planned, not counted, until you say you ate it.</p>}
           </div>
         )}

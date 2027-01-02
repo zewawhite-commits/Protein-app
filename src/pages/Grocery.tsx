@@ -2,10 +2,12 @@ import { typed } from '@/lib/typed';
 import { PickProduct } from '@/components/grocery/PickProduct';
 import { MealPrepSheet } from '@/components/MealPrep';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { EatLeftover } from '@/components/Leftovers';
+import { useSoon } from '@/lib/leftovers';
 import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { X, Download, LayoutList, Leaf, Apple, Archive, CalendarDays, CalendarPlus, Carrot, Check, ChevronDown, ChevronRight, Copy, CupSoda, Cookie, Drumstick, Eraser, Fish, Home as HomeIcon, Lightbulb, ListChecks, Milk, Minus, MoreHorizontal, Package, Pencil, Plus, RefreshCw, RotateCcw, Search, Share2, ShoppingBasket, SlidersHorizontal, Trash2, UtensilsCrossed, Wheat, type LucideIcon } from 'lucide-react';
+import { BookOpen, MessageCircle, X, Download, LayoutList, Leaf, Apple, Archive, CalendarDays, CalendarPlus, Carrot, Check, ChevronDown, ChevronRight, Copy, CupSoda, Cookie, Drumstick, Eraser, Fish, Home as HomeIcon, Lightbulb, ListChecks, Milk, Minus, MoreHorizontal, Package, Pencil, Plus, RefreshCw, RotateCcw, Search, Share2, ShoppingBasket, SlidersHorizontal, Trash2, UtensilsCrossed, Wheat, type LucideIcon } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { splitName } from '@/lib/foods';
 import { addDays, formatDay, todayKey, weekOf } from '@/lib/dates';
@@ -13,7 +15,7 @@ import { mealTypeOf } from '@/lib/recipeIndex';
 import { useMealOptions } from '@/lib/meals';
 import { AISLE_ORDER, type Aisle } from '@/lib/mealPlan';
 import { BrowseSheet, SeasoningTips, useListEdits } from '@/components/grocery/Browse';
-import { PERIOD_LABEL, SOURCE_LABEL, UNITS, groupedByMeal, workedOut, lineCost, applyDiff, applyPantry, pantryOrder, useByNote, planDiff, planKey, type PlanDiff, copyList, everyday, fmtQty, grouped, listText, mergeItems, needsFromPlanned, newList, outstanding, periodRange, periodText, purchased, reuseList, sourcesOf, toBuy, type GroceryItem, type GroceryList, type GroceryUnit, type ListPeriod, REPEAT_LABEL, repeatAfter, type RepeatEvery } from '@/lib/grocery';
+import { PERIOD_LABEL, SOURCE_LABEL, UNITS, groupedByMeal, workedOut, lineCost, applyDiff, applyPantry, pantryOrder, useByNote, planDiff, planKey, type PlanDiff, type PantryItem, copyList, everyday, fmtQty, grouped, listText, mergeItems, needsFromPlanned, newList, outstanding, periodRange, periodText, purchased, reuseList, sourcesOf, toBuy, type GroceryItem, type GroceryList, type GroceryUnit, type ListPeriod, REPEAT_LABEL, repeatAfter, type RepeatEvery } from '@/lib/grocery';
 import { HelpPlan } from '@/components/grocery/HelpPlan';
 import { AiList } from '@/components/grocery/AiList';
 import { ManualAdd, UNIT_PICK } from '@/components/grocery/ManualAdd';
@@ -636,6 +638,8 @@ function PantrySheet({ open, onClose }: { open: boolean; onClose: () => void }) 
   const [v, setV] = useState('');
   const [qty, setQty] = useState('');
   const [unit, setUnit] = useState<GroceryUnit>('g');
+  const [eat, setEat] = useState<PantryItem | null>(null);
+  const { soon } = useSoon(pantry, todayKey());
   const add = () => {
     const n = v.trim(); if (!n) return;
     const amount = Number(qty) > 0 ? { qty: Number(qty), unit } : {};
@@ -653,13 +657,21 @@ function PantrySheet({ open, onClose }: { open: boolean; onClose: () => void }) 
           <select value={unit} onChange={(e) => setUnit(e.target.value as GroceryUnit)} className="field !w-auto !px-2" aria-label="Unit">{UNITS.map((u) => <option key={u} value={u}>{UNIT_PICK[u]}</option>)}</select>
           <button className="btn-primary !h-14 !px-4">Add</button>
         </form>
+        {pantry.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link to={`/search?q=${encodeURIComponent('recipes with what’s in my pantry'.replace('’', "'"))}`} className="chip !h-11" data-testid="pantry-recipes"><BookOpen size={16} /> Recipes I can make</Link>
+            <Link to={`/coach?ask=${encodeURIComponent(soon.length ? `What can I cook with what I have at home? Please use ${soon.slice(0, 4).map((p) => p.name.toLowerCase()).join(', ')} first.` : 'What can I cook with what I have at home?')}`} className="chip !h-11" data-testid="pantry-coach"><MessageCircle size={16} /> Ask Coach</Link>
+          </div>
+        )}
         {pantry.length === 0 ? <p className="mt-4 text-[14px] text-dim">Nothing in your pantry yet.</p> : (
           <ul className="mt-3 divide-y divide-line">{pantryOrder(pantry).map((p) => {
             const note = useByNote(p.useBy, todayKey());
             return (
               <li key={p.id} className="flex min-h-14 items-center gap-2 py-1.5">
                 <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{p.name}</span>
+                  {p.left && <span className="block text-[13px] text-silver">Leftovers</span>}
                   <span className={cx('block text-[13px]', note?.past ? 'text-danger' : note ? 'font-semibold text-accent' : 'text-silver')}>{[p.qty ? fmtQty({ qty: p.qty, unit: p.unit ?? 'g' }) : '', note?.text ?? (p.useBy ? `Use by ${short(p.useBy)}` : '')].filter(Boolean).join(' · ')}</span></span>
+                {p.left && !note?.past && <button onClick={() => { haptic(); setEat(p); }} className="chip !h-10 shrink-0" data-testid="pantry-eat">Eat</button>}
                 <label className="relative grid h-11 min-w-11 place-items-center rounded-full text-silver"><CalendarDays size={18} /><input type="date" value={p.useBy ?? ''} onChange={(e) => setPantry(pantry.map((x) => (x.id === p.id ? { ...x, useBy: e.target.value || undefined, updatedAt: Date.now() } : x)))} onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* the phone opens its own */ } }} className="absolute inset-0 opacity-0" aria-label={`Use-by date for ${p.name}`} /></label>
                 <button onClick={() => { const was = pantry; setPantry(pantry.filter((x) => x.id !== p.id)); toast(`${p.name} removed`, { action: { label: 'Undo', run: () => setPantry(was) } }); }} className="grid h-11 w-11 place-items-center rounded-full text-dim" aria-label={`Remove ${p.name} from pantry`}><X size={17} /></button>
               </li>
@@ -667,6 +679,7 @@ function PantrySheet({ open, onClose }: { open: boolean; onClose: () => void }) 
           })}</ul>
         )}
       </div>
+      <EatLeftover item={eat} onClose={() => setEat(null)} />
     </Sheet>
   );
 }

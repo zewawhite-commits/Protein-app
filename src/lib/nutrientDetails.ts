@@ -6,6 +6,8 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { DETAIL_KEYS, isDetail, type DetailKey } from './nutrients';
+import { keeps, kindOf } from './cookingLoss';
+import { loadedFoods } from './foods';
 import type { Per100, RecipeDef } from './types';
 
 type Values = Partial<Record<DetailKey, number | null>>;
@@ -85,13 +87,15 @@ function read(id: string, note?: string): Values | null {
   return out;
 }
 
+/** What's left of a detailed nutrient once the recipe is cooked. */
+const left = (v: number | null, id: string, r: RecipeDef, k: string) => (v == null || !r.cook ? v : v * keeps(kindOf(id), r.cook, k));
 const own = new WeakMap<RecipeDef, { v: number; values: Values }>();
 function ofRecipe(r: RecipeDef): Values {
   const hit = own.get(r);
   if (hit?.v === version) return hit.values;
-  const values = combine(r.ingredients.map((i) => ({ grams: i.grams, values: Object.fromEntries(DETAIL_KEYS.map((k) => [k, valueOf({ id: i.foodId, per100: i.per100 }, k)])) as Values })),
+  const values = combine(r.ingredients.map((i) => ({ grams: i.grams, values: Object.fromEntries(DETAIL_KEYS.map((k) => [k, left(valueOf({ id: i.foodId, per100: i.per100 }, k), i.foodId, r, k)])) as Values })),
     r.cookedGrams || r.ingredients.reduce((a, i) => a + i.grams, 0));
-  own.set(r, { v: version, values });
+  if (!r.cook || loadedFoods().length) own.set(r, { v: version, values });
   return values;
 }
 

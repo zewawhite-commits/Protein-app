@@ -33,6 +33,10 @@ export async function GET(request: Request): Promise<Response> {
     const { openReports } = await import('./_lib/reports.js');
     return json({ reports: await openReports(db) });
   }
+  if (new URL(request.url).searchParams.get('foodReports') === '1') {
+    const { fixes, waiting } = await import('./_lib/foodReports.js');
+    return json({ waiting: await waiting(db), fixes: await fixes(db) });
+  }
   const rows: Row[] = [];
   for (let from = 0; from < 20000; from += 1000) {
     const { data, error } = await db.from('user_data').select('data, updated_at').range(from, from + 999);
@@ -137,13 +141,18 @@ export async function POST(request: Request): Promise<Response> {
   const user = await userFromToken(request.headers.get('x-user-token'));
   if (!user) return json({ error: 'Sign in first.' }, 401);
   if (!isAdmin(user.email)) return json({ error: 'Not available.' }, 403);
-  const body = (await request.json().catch(() => null)) as { credits?: unknown; report?: { id?: unknown; action?: unknown }; aiTest?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { credits?: unknown; report?: { id?: unknown; action?: unknown }; aiTest?: unknown; foodFix?: Record<string, unknown> } | null;
   const db = admin();
   if (body?.report && db) {
     const { id, action } = body.report;
     if (!Number.isInteger(id) || (action !== 'keep' && action !== 'remove' && action !== 'suspend')) return json({ error: 'Nothing to do.' }, 400);
     const { settle } = await import('./_lib/reports.js');
     const wrong = await settle(db, id as number, action, user.id);
+    return wrong ? json({ error: wrong }, 400) : json({ ok: true });
+  }
+  if (body?.foodFix && db) {
+    const { decide } = await import('./_lib/foodReports.js');
+    const wrong = await decide(db, body.foodFix).catch(() => 'That didn’t save. Try again.');
     return wrong ? json({ error: wrong }, 400) : json({ ok: true });
   }
   // The results of the owner's own AI test, kept so they don't have to be copied anywhere.

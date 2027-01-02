@@ -113,7 +113,7 @@ export interface GroceryList {
 export interface PlanOpts { combine: boolean; qty: boolean; staples: boolean; /** How many people the planned meals are cooked for (each planned amount is one person's). */ people?: number }
 export const PLAN_OPTS: PlanOpts = { combine: true, qty: true, staples: false };
 /** Something at home, optionally with how much there is (then only the rest is bought). */
-export interface PantryItem { id: string; name: string; updatedAt: number; qty?: number; unit?: GroceryUnit; /** Use by (YYYY-MM-DD), typed from the pack. */ useBy?: string }
+export interface PantryItem { id: string; name: string; updatedAt: number; qty?: number; unit?: GroceryUnit; /** Use by (YYYY-MM-DD), typed from the pack. */ useBy?: string; /** Cooked food that was left over: the dish it came from, so it can be logged again. */ left?: import('./leftovers').LeftoverFood }
 /** Soonest to use first; things without a date after, in the order they were added. */
 export const pantryOrder = (p: PantryItem[]): PantryItem[] => [...p].sort((a, b) => (a.useBy ?? '9999').localeCompare(b.useBy ?? '9999'));
 /** "Use today", "Use within 2 days", "Past its date"; nothing when it's more than three days away. */
@@ -200,6 +200,7 @@ export function refreshFromNeeds(list: GroceryItem[], needs: GroceryItem[], key:
 export function applyPantry(items: GroceryItem[], pantry: PantryItem[]): GroceryItem[] {
   // "Onions" in the pantry covers "Onions, raw"; "Onions, red" in the pantry only covers red onions.
   const main = (n: string) => clean(n).split(',')[0].trim().toLowerCase();
+  pantry = pantry.filter((p) => !p.left); // leftover chicken stew isn't chicken to cook with
   const find = (x: GroceryItem) => pantry.find((p) => clean(p.name).toLowerCase() === clean(x.name).toLowerCase()) ?? pantry.find((p) => clean(p.name).toLowerCase() === main(x.name));
   return items.map((x) => {
     const p = find(x);
