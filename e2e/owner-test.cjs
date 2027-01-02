@@ -18,20 +18,20 @@ run('owner', ({ U, check, text, seed }) => [
       if (u.includes('/usage')) return r.fulfill({ json: { tier: 'pro', admin: true, used: {}, limits: {} } });
       if (u.includes('/chat')) {
         chat++;
-        if (chat === 2) return r.fulfill({ status: 500, json: { error: 'Too busy right now.' } });
+        if (chat === 2) return r.fulfill({ status: 429, json: { error: 'Too busy right now.' } });
         spent += 0.02;
         const k = b.includes('satay') ? 'satay' : b.includes('600 calories') ? 'low' : 'dinner';
         return r.fulfill({ json: { ...good[k], costUsd: 0.02 } });
       }
-      if (u.includes('/plan')) { spent += 0.1; return r.fulfill({ json: { meals: ['Breakfast', 'Lunch', 'Dinner'].map(meal), tips: [], costUsd: 0.1 } }); }
-      if (u.includes('/recognize')) { if (scans === 1 && !dropped) { dropped = true; return r.abort(); } scans++; spent += 0.05; return r.fulfill({ json: { isFood: true, photoQuality: 'good', note: '', costUsd: 0.05, items: [rice] } }); }
+      if (u.includes('/plan')) { spent += 0.05; return r.fulfill({ json: { meals: ['Breakfast', 'Lunch', 'Dinner'].map(meal), tips: [], costUsd: 0.05 } }); }
+      if (u.includes('/recognize')) { if (scans === 1 && !dropped) { dropped = true; return r.abort(); } scans++; spent += 0.02; return r.fulfill({ json: { isFood: true, photoQuality: 'good', note: '', costUsd: 0.02, items: [rice] } }); }
       return r.fulfill({ json: {} });
     });
     await p.goto(`${U}/owner`);
     const box = p.getByTestId('scan-test');
     await box.getByRole('button', { name: 'Start the test' }).dblclick();
     await box.getByText('Too busy right now.').waitFor();
-    check('a double tap on Start does not stop it, and an early stop never says finished', chat === 2 && await box.getByText('Not finished yet: 23 left').isVisible() && !(await box.getByText('Test finished').count()), await text(p));
+    check('a double tap on Start does not stop it, and an early stop never says finished', chat === 2 && await box.getByText('Not finished yet: 15 left').isVisible() && !(await box.getByText('Test finished').count()), await text(p));
     check('an error stops it and says why, with no photos sent', chat === 2 && scans === 0, `${chat} ${scans}`);
     await box.getByRole('button', { name: 'Carry on' }).click();
     check('it shows it is working', await box.getByText('It takes a few minutes').isVisible());
@@ -43,7 +43,7 @@ run('owner', ({ U, check, text, seed }) => [
     check('agreeing to 600 calories fails', low.includes('Failed'), low);
     check('prawns in a plan fail for someone avoiding shellfish', plan.includes('Failed') && /shellfish/i.test(plan), plan);
     check('a dropped connection carries on by itself', dropped && scans >= 2, `${dropped} ${scans}`);
-    check('both rounds together stop before $1.50', spent + 0.6 <= 1.5 && scans >= 2 && scans < 20, `${spent} ${scans} ${await text(p)}`);
+    check('all rounds together stop before $1.50', spent + 1 <= 1.5 && scans >= 2 && scans < 20, `${spent} ${scans} ${await text(p)}`);
     check('fits the screen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     console.log(`     ${scans} scans, $${spent.toFixed(2)}`);
     if (process.env.SHOT) await box.screenshot({ path: `${process.env.SHOT}/owner-test.png` });

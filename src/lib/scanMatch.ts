@@ -22,6 +22,8 @@ const ALSO: Record<string, string> = {
   vinaigrette: 'Salad dressing, home recipe, vinegar and oil', 'vinaigrette dressing': 'Salad dressing, home recipe, vinegar and oil', 'salad dressing vinaigrette': 'Salad dressing, home recipe, vinegar and oil',
   'salad dressing': 'Salad dressing, NFS, for salads', dressing: 'Salad dressing, NFS, for salads', 'caesar dressing': 'Salad dressing, caesar dressing, regular', 'mixed green salad': 'Mixed salad greens, raw', 'mixed salad green': 'Mixed salad greens, raw', 'mixed green': 'Mixed salad greens, raw',
   'roasted potatoes': 'Potato, roasted, NFS', 'roasted baby potatoes': 'Potato, roasted, NFS', 'roasted potato': 'Potato, roasted, NFS', 'mixed vegetable': 'Vegetables, stew type, cooked, no added fat', 
+  'roasted potato and sweet potato': 'Potato, roasted, NFS', 'cheese pizza square': 'Pizza, cheese, from restaurant or fast food, NS as to type of crust', 'cheese pizza': 'Pizza, cheese, from restaurant or fast food, NS as to type of crust',
+  'breaded chicken cutlet': 'Chicken breast tenders, breaded, cooked, microwaved', 'baked breaded chicken cutlet': 'Chicken breast tenders, breaded, cooked, microwaved',
   'hash brown': 'Potatoes, hash brown, refrigerated, prepared, pan-fried in canola oil',
 };
 const key = (s: string) => words(s.replace(/\([^)]*\)/g, ' ')).join(' ');
@@ -40,7 +42,7 @@ function everyday(name: string): Food | undefined {
   return found.get(k);
 }
 
-const VERSION = /\b(light|lite|diet|low[- ]?fat|reduced[- ]?fat|fat[- ]free|nonfat|low[- ]calorie|sugar[- ]free|imitation|substitute|meatless|lard|dripping|school|babyfood|infant|dehydrated|powder|flour|concentrate|as ingredient|for use on|creamed|stuffed|breaded|battered|candied|canned in syrup|in syrup|unprepared|gluten[- ]free|whole wheat|from pre-cooked|takeaway|duchesse)\b/g;
+const VERSION = /\b(light|lite|diet|low[- ]?fat|reduced[- ]?fat|fat[- ]free|nonfat|low[- ]calorie|sugar[- ]free|imitation|substitute|meatless|lard|dripping|school|babyfood|infant|dehydrated|powder|flour|concentrate|as ingredient|for use on|creamed|stuffed|breaded|battered|candied|canned in syrup|in syrup|unprepared|gluten[- ]free|whole wheat|from pre-cooked|takeaway|duchesse|country fried)\b/g;
 /** Something made from the food rather than the food: only when it was named. */
 const MADE = /\b(dressing|sauce|soup|juice|gravy|dip|spread|sandwich|burger|pie|cake|pudding|bread|chips|crisps|crackers?|snacks?|cereal|bars?|candy|candies|ice cream|syrup|jam|oil|paste|roll|wrap|salad|casserole|balls?|eel|roe|skin only|separable fat|no cheese|gelatin|baby food|separable lean|instant|flavou?red)\b/g;
 const DRY = /\b(raw|dry|uncooked)\b/i;
@@ -81,6 +83,10 @@ export function misfit(seen: Seen, f: Food): number {
     if (seen.state === 'cooked' && dry && !/^tofu\b/.test(name)) n += 8;
     if ((seen.state === 'raw' || seen.state === 'dry') && f.state === 'cooked') n += 6;
   }
+  if (/\b(meatless|imitation|plant-based)\b/.test(name) && !/\b(meatless|imitation|vegan|vegetarian|plant)\b/.test(said)) n += 6;
+  // A crumb coating that was seen has to be in the record, and a brand only when it was named ("DIGIORNO Pizza").
+  if (/\bbreaded\b/.test(said) && !/\b(breaded|coated|crumbed|battered|nuggets?|tenders?|cutlet|schnitzel|katsu)\b/.test(name)) n += 5;
+  if (f.source !== 'custom') for (const w of f.name.match(/\b[A-Z][A-Z']{3,}\b/g) ?? []) if (!said.includes(w.toLowerCase())) n += 4;
   const how = (name.match(HOW) ?? []).map((w) => w.toLowerCase());
   if (seen.method && LIKE[seen.method].length) { if (how.some((w) => LIKE[seen.method!].includes(w))) n -= 2; else if (how.length) n += 4; }
   // A table can list "fried" among other ways and still mean no fat was used.
@@ -118,7 +124,7 @@ export function rankForScan(seen: Seen, queries: string[], custom: CustomFood[],
     if (at.size >= max && [...at.values()].some((x) => x.s <= 1.5)) break;
   }
   // Nothing under the full name: the kind of food it is ("chicken apple sausage" → sausage), never a word before it.
-  const w = seen.name.toLowerCase().split(/\s+/);
+  const w = mainFood(seen.name).toLowerCase().split(/\s+/);
   if (!at.size && w.length > 1) searchFoods(w[w.length - 1], { custom, limit: 20 }).forEach((f, i) => add(f, misfit({ ...seen, name: w[w.length - 1] }, f) + i * 0.12));
   return [...at.values()].sort((a, b) => a.s - b.s).slice(0, max).map((x) => x.f);
 }

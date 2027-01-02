@@ -136,3 +136,12 @@ describe('hidden extras', () => {
     expect(sanitize({ isFood: true, note: '', items: [item({ name: 'Apple' })] }).items[0].hidden).toEqual([]);
   });
 });
+
+describe('counted pieces', () => {
+  const item = (o: object) => sanitize({ isFood: true, photoQuality: 'good', note: '', items: [{ name: 'Diced chicken', localName: '', cuisine: '', searchQueries: [], state: 'cooked', confidence: 'high', ingredients: [], estimatedGrams: 130, ...o } as never] }).items[0];
+  it('decide the weight, and the range still holds it', () => {
+    const x = item({ pieces: 40, gramsEach: 5, gramsLow: 100, gramsHigh: 160 });
+    expect([x.estimatedGrams, x.gramsLow, x.gramsHigh, x.pieces]).toEqual([200, 100, 200, undefined]);
+  });
+  it('are ignored when missing, single or senseless', () => { for (const o of [{}, { pieces: 1, gramsEach: 5 }, { pieces: 0, gramsEach: 0 }, { pieces: 9000, gramsEach: 5 }, { pieces: NaN, gramsEach: 5 }]) expect(item(o).estimatedGrams).toBe(130); });
+});

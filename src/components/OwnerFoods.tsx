@@ -13,7 +13,7 @@ export function OwnerFoods() {
   const [d, setD] = useState<{ waiting: Waiting[]; fixes: Record<string, Fix> } | null>(null), [bad, setBad] = useState(false), [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     setBad(false);
-    try { const r = await fetch('/api/stats?foodReports=1', { headers: await aiHeaders() }); if (!r.ok) throw new Error(); setD(await r.json()); } catch { setBad(true); }
+    try { const r = await fetch('/api/stats?foodReports=1', { headers: await aiHeaders() }); const j = r.ok ? await r.json() : null; if (!Array.isArray(j?.waiting)) throw new Error(); setD(j); } catch { setBad(true); }
   }, []);
   useEffect(() => { void load(); }, [load]);
   const act = async (foodFix: Record<string, unknown>, said: string) => {

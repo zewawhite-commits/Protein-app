@@ -1,5 +1,5 @@
 /**
- * The owner's scan accuracy test, second round: photos of real meals that were weighed ingredient by ingredient, put through
+ * The owner's scan accuracy test, third round: photos of real meals that were weighed ingredient by ingredient, put through
  * the app's own scanner. It spends the owner's Claude credit, so it can never go past LIMIT_USD in total: the most
  * a scan could cost is set aside before it starts, and only given back once the real cost is known.
  */
@@ -9,22 +9,22 @@ import { matchItems } from './recognize-client';
 import type { RecognitionResult } from './recognition';
 
 export const LIMIT_USD = 1.5;
-/** More than any one scan should cost: set aside for each scan, and kept if its real cost never comes back. */
-export const SET_ASIDE = 0.3;
+/** The most one scan can cost (a full-length answer): set aside for each scan, and kept if its real cost never comes back. */
+export const SET_ASIDE = 0.18;
 /** A phone cuts the connection when someone switches to another app. The test picks itself up again when they're back. */
 export const DROPPED = 'The connection dropped. Press the button to carry on.';
 /** At most ten scans a minute, under the app's own speed limit. */
 const PACE_MS = 6000;
 export interface Plate { id: number; kcal: number; grams: number; protein: number; foods: [string, number][] }
-/** Twelve meals the scanner has never seen, then eight from the first round to compare before and after. */
-const ROUND = [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 3, 5, 7, 9, 12, 14, 16, 18];
+/** Twelve meals the scanner has never seen. Plates with dry-listed grains are left out: their true calories are wrong in the source. */
+const ROUND = [33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44];
 export const PLATES = ROUND.map((id) => (plates as unknown as Plate[]).find((p) => p.id === id)!);
-/** What the first round really cost, from the server's own record ($0.55), rounded up: it counts towards the limit too. */
-export const SPENT_BEFORE = 0.6;
+/** What the first two rounds really cost, from the server's own record ($0.993), rounded up: it counts towards the limit too. */
+export const SPENT_BEFORE = 1;
 export interface Scanned { id: number; kcal: number; grams: number; protein: number; foods: { name: string; grams: number; record: string }[] }
 export interface TestState { spent: number; done: Scanned[] }
 
-const KEY = 'nutivili-scan-test-v2';
+const KEY = 'nutivili-scan-test-v3';
 export const loadTest = (): TestState => { try { const s = JSON.parse(localStorage.getItem(KEY) ?? '') as TestState; return Number.isFinite(s.spent) && Array.isArray(s.done) ? s : { spent: SPENT_BEFORE, done: [] }; } catch { return { spent: SPENT_BEFORE, done: [] }; } };
 export const saveTest = (s: TestState) => localStorage.setItem(KEY, JSON.stringify(s));
 export const canScan = (s: TestState) => s.spent + SET_ASIDE <= LIMIT_USD + 1e-9;

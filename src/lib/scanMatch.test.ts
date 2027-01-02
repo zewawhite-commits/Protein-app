@@ -74,3 +74,12 @@ it('"3 egg whites" is egg white, counted in whites', () => {
   expect(f.name).toMatch(/^Egg, white/);
   expect(gramsFor(f, s.qty, s.unit, s.size)?.grams).toBe(99);
 });
+
+it('names seen in the second weighed test get a record of that food, not a coated, branded, meatless or sauce one', () => {
+  const top = (n: string, m: CookingMethod) => matchItem(see(n, 'cooked', m, [n.toLowerCase().replace(/ with.*| \(.*/, '')]), []).candidates[0]?.name ?? '';
+  expect(top('Pan-fried beef steak slices with garlic and rosemary', 'fried')).not.toMatch(/country fried|breaded/i);
+  expect(top('Cheese pizza square slice', 'baked')).toMatch(/^Pizza, cheese/);
+  expect(top('Roasted potato and sweet potato cubes', 'roasted')).toMatch(/^Potato, roasted/);
+  expect(top('Breaded fried chicken with crumb coating', 'fried')).toMatch(/^Chicken(?!.*meatless).*breaded/i);
+  expect(top('Baked breaded chicken cutlet with sauce', 'baked')).toMatch(/^Chicken.*breaded/i);
+});

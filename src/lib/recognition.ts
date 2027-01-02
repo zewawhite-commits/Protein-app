@@ -20,6 +20,9 @@ export interface RecognizedItem {
   /** 1–4 queries phrased like food-composition database entries, most specific first. */
   searchQueries: string[];
   state: 'raw' | 'cooked' | 'dry' | 'na';
+  /** Counted pieces and the weight of one, when the food comes in pieces. Used to work the weight out, then dropped. */
+  pieces?: number;
+  gramsEach?: number;
   /** Rough visual portion estimate in grams (0 = cannot tell). An AI guess — never used without the user confirming. */
   estimatedGrams: number;
   confidence: 'high' | 'medium' | 'low';
@@ -81,6 +84,7 @@ const SCHEMA = {
   type: 'object',
   properties: {
     isFood: { type: 'boolean' },
+    scale: { type: 'string' },
     items: {
       type: 'array',
       items: {
@@ -91,6 +95,8 @@ const SCHEMA = {
           cuisine: { type: 'string' },
           searchQueries: { type: 'array', items: { type: 'string' } },
           state: { type: 'string', enum: ['raw', 'cooked', 'dry', 'na'] },
+          pieces: { type: 'number' },
+          gramsEach: { type: 'number' },
           estimatedGrams: { type: 'number' },
           kcalCheck: { type: 'number' },
           confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
@@ -129,19 +135,19 @@ const SCHEMA = {
             },
           },
         },
-        required: ['name', 'localName', 'cuisine', 'searchQueries', 'state', 'estimatedGrams', 'kcalCheck', 'confidence', 'method', 'size', 'gramsLow', 'gramsHigh', 'hidden', 'ingredients'],
+        required: ['name', 'localName', 'cuisine', 'searchQueries', 'state', 'pieces', 'gramsEach', 'estimatedGrams', 'kcalCheck', 'confidence', 'method', 'size', 'gramsLow', 'gramsHigh', 'hidden', 'ingredients'],
         additionalProperties: false,
       },
     },
     photoQuality: { type: 'string', enum: ['good', 'fair', 'poor'] },
     note: { type: 'string' },
   },
-  required: ['isFood', 'photoQuality', 'items', 'note'],
+  required: ['isFood', 'scale', 'items', 'photoQuality', 'note'],
   additionalProperties: false,
 } as const;
 
 /** Goes up whenever the instructions change, so a saved answer from the old ones isn't shown again. */
-export const SCAN_VERSION = 2;
+export const SCAN_VERSION = 3;
 
 const SYSTEM = `You identify foods in photos for a nutrition-tracking app used worldwide.
 - Alcoholic drinks aren't logged in this app: leave them out of the list.
@@ -156,10 +162,10 @@ Recognise dishes from any cuisine in the world — African, Asian, European, the
 "method": how it was cooked — fried (shallow/pan), deep-fried, grilled, roasted, baked, boiled, steamed, stewed (in sauce/soup), stir-fried, smoked, raw — or none when it doesn't apply (bread, fruit, drinks, packaged foods). Look for the visual cues: browning and oil sheen (fried), char lines (grilled), a dry browned surface (roasted/baked), a pale moist surface (boiled/steamed), sitting in sauce (stewed). Fried and grilled versions of the same food differ a lot in calories, so put the method in the most specific searchQuery too (e.g. "plantain fried", "chicken thigh grilled").
 
 Portions — estimate carefully, step by step, before giving numbers:
-1. Find the scale. Plates differ a lot: many dinner plates are 21–24 cm, large ones 26–28 cm, side plates 15–19 cm, cereal bowls 15–16 cm. Never assume a plate is 26 cm. Work its size out from foods and objects of known size in the same photo: blueberry 1–1.5 cm, raspberry 2 cm, grape or cherry tomato 2.5 cm, broccoli floret 3–5 cm, egg 5.5 cm, baby spinach leaf 4–6 cm, slice of sandwich bread 10–12 cm, fork 19 cm, hand 18 cm, drinks can 6.6 cm wide. Only when there is nothing to compare with, assume 23 cm.
-2. When pieces can be counted, count them and multiply by the weight of one piece at that size: bite-size melon cube 6–10 g, pineapple chunk 8–12 g, cherry or grape tomato 8–12 g, raspberry 4 g, blueberry 1.5 g, strawberry 12 g, broccoli or cauliflower floret 10–15 g, roasted potato or sweet potato cube 7–12 g, baby potato half 15–20 g, cooked bacon rasher 7–9 g, diced chicken cube 7–12 g, olive 4 g.
-3. Otherwise judge the area it covers and its height, then use its density: cooked rice ~0.8–0.9 g/ml, stews and soups ~1 g/ml. Leaves are very light: a loose handful is 15–20 g, and half a plate of loose leaves is often only 30–50 g.
-4. Look again at the whole plate. Food spread in one layer with gaps weighs less than it looks; food piled over the whole plate or in a deep bowl weighs more than it looks. Correct both ways.
+1. Find the scale. Plates differ a lot: many dinner plates are 21–24 cm, large ones 26–28 cm, side plates 15–19 cm, cereal bowls 15–16 cm. Never assume a plate is 26 cm. Work its size out from foods and objects of known size in the same photo: blueberry 1–1.5 cm, raspberry 2 cm, grape or cherry tomato 2.5 cm, broccoli floret 3–5 cm, egg 5.5 cm, baby spinach leaf 4–6 cm, slice of sandwich bread 10–12 cm, fork 19 cm, hand 18 cm, drinks can 6.6 cm wide. Only when there is nothing to compare with, assume 23 cm. Write it in "scale" in under 15 words ("plate about 21 cm, judged from the blueberries").
+2. When pieces can be counted, count them one by one into "pieces" and put the weight of one at that size in "gramsEach"; "estimatedGrams" is then pieces × gramsEach. Weighed examples: watermelon cube 7–12 g, pineapple chunk 8–12 g, cantaloupe piece 5–9 g, honeydew cube 8–10 g (large 18 g), cherry or grape tomato 10 g, raspberry 4 g, blueberry 1.5 g, strawberry half 7 g, whole 12 g, broccoli floret 5 g small, 9 g medium, 13 g large, cauliflower floret 6–10 g, brussels sprout 5–10 g, roasted sweet potato cube 4–8 g, roasted potato wedge 9 g, baby potato half 15 g, carrot slice 6 g, green bean 2 g, asparagus spear 5 g, cooked bacon rasher 8–11 g, diced chicken cube 3–6 g, almond 1.2 g, olive 4 g. Use 0 for both when the food doesn't come in pieces (rice, soup, leaves, one steak).
+3. Otherwise judge the area it covers and its height, then use its density: cooked rice ~0.8–0.9 g/ml, stews and soups ~1 g/ml. Seen from above, a thin or square pizza slice is about 0.8 g for each cm² (a 7 × 8 cm piece is 45 g), thick-crust pizza about 1.3, scrambled egg or rice in one layer about 1. Leaves are very light: half a plate of loose leaves is only 20–30 g, and a big salad bowl full of them 55–65 g.
+4. Look again at the whole plate. Food spread in one layer with gaps weighs less than it looks; food piled over the whole plate or in a deep bowl weighs more than it looks: when meat, grains or beans show between or under leaves in a bowl, more of it is usually hidden below, often as much again. Count those hidden pieces too. Correct both ways.
 "estimatedGrams": your best estimate of the edible weight shown (0 if you cannot judge) — without bones, shells or skin you can see is not eaten; for bone-in chicken or fish estimate the meat only. "gramsLow"/"gramsHigh": a realistic range around it — narrow when there's a clear scale reference, wider when there isn't. Blended drinks (smoothies, shakes): list the visible or likely ingredients as separate items with "confidence": "low", never one generic "smoothie". Chicken and fish: name the part or the fish and the cooking method in "name" (e.g. "fried chicken drumstick", "grilled tilapia"). "size": small, medium or large compared with a typical adult serving of that food. The user can weigh the food; this is a starting point.
 "hidden": for every item, 0–3 extras that change calories a lot but a photo can't show reliably and that are NOT already counted in the item itself: cooking oil or palm oil (for fried, stewed, stir-fried or sautéed food), butter or ghee, sugar or syrup in drinks, coffee and tea, dressing on salads, mayonnaise or sauce in sandwiches and wraps. Give grams for a little / usual / a lot for this portion (e.g. oil for a plate of fried rice: 5 / 15 / 30). Use [] when nothing hidden is likely (plain fruit, water, grilled meat with no sauce, packaged products whose label covers it). Don't repeat something already listed as its own item.
 "photoQuality": good when the food is clear and a scale reference is visible; fair when estimates are rough (no reference, partial view); poor when it's too dark, blurred, cropped, or the angle hides the food — then say in "note" how to retake it (e.g. "Take it from a 45° angle with the whole plate in view").
@@ -226,7 +232,8 @@ export function sanitize(raw: RawResult): RecognitionResult {
     cuisine: String(i.cuisine ?? '').slice(0, 40),
     searchQueries: (i.searchQueries ?? []).map((q) => String(q).slice(0, 60)).filter(Boolean).slice(0, 4),
     kcalCheck: Number.isFinite(i.kcalCheck) && i.kcalCheck! > 0 && i.kcalCheck! <= 902 ? Math.round(i.kcalCheck!) : undefined,
-    estimatedGrams: Number.isFinite(i.estimatedGrams) ? Math.max(0, Math.min(2000, Math.round(i.estimatedGrams))) : 0,
+    pieces: undefined, gramsEach: undefined,
+    estimatedGrams: weight(i),
     method: i.method && (COOKING_METHODS as readonly string[]).includes(i.method) ? i.method : ('none' as CookingMethod),
     size: i.size && (['small', 'medium', 'large'] as const).includes(i.size) ? i.size : ('medium' as const),
     ...range(i),
@@ -250,9 +257,16 @@ export function sanitize(raw: RawResult): RecognitionResult {
 /** Never cut in the middle of a word. */
 const shortName = (n: string) => (n.length <= 80 ? n : n.slice(0, 81).replace(/[\s,]+\S*$/, ''));
 
+/** Counted pieces decide the weight: the count and the weight of one are seen, their product is only arithmetic. */
+function weight(i: Partial<RawItem>): number {
+  const n = i.pieces ?? 0, each = i.gramsEach ?? 0;
+  const g = Number.isFinite(n) && Number.isFinite(each) && n >= 2 && n <= 200 && each > 0 ? n * each : i.estimatedGrams;
+  return Number.isFinite(g) ? Math.max(0, Math.min(2000, Math.round(g!))) : 0;
+}
+
 /** A sane weight range around the estimate (low ≤ estimate ≤ high). */
 function range(i: Partial<RawItem>): { gramsLow: number; gramsHigh: number } {
-  const g = Number.isFinite(i.estimatedGrams) ? Math.max(0, Math.min(2000, Math.round(i.estimatedGrams!))) : 0;
+  const g = weight(i);
   if (!g) return { gramsLow: 0, gramsHigh: 0 };
   const lo = Number.isFinite(i.gramsLow) ? Math.round(i.gramsLow!) : Math.round(g * 0.75);
   const hi = Number.isFinite(i.gramsHigh) ? Math.round(i.gramsHigh!) : Math.round(g * 1.3);

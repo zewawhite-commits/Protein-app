@@ -56,9 +56,9 @@ export function ScanTest() {
   };
   return (
     <section className="card mt-4 p-5" aria-label="Real AI test" data-testid="scan-test">
-      <p className="font-bold">Real AI test, second round</p>
-      <p className="mt-1 text-sm text-silver">{PLATES.length} photos of weighed meals, to see if the scanner fixes worked. Uses your Claude credit. Both rounds together stop before ${LIMIT_USD.toFixed(2)}.</p>
-      <p className="mt-1 text-sm text-silver">First round: 132 kcal average miss, 39% weight miss, 6 of 19 within 25%.</p>
+      <p className="font-bold">Real AI test, third round</p>
+      <p className="mt-1 text-sm text-silver">{PLATES.length} photos of weighed meals, to check the new portion fixes. Uses your Claude credit. All rounds together stop before ${LIMIT_USD.toFixed(2)}.</p>
+      <p className="mt-1 text-sm text-silver">Second round: 106 kcal average miss, 25% weight miss, 12 of 20 within 25%.</p>
       <p className="num mt-3 text-sm"><b>{did}</b> of {all} done · <b>${s.spent.toFixed(2)}</b> of ${LIMIT_USD.toFixed(2)} used</p>
       {r.n > 0 && (
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
