@@ -1,13 +1,14 @@
+import { bodyW } from '@/lib/show';
 import { CalendarCheck, Flame, Scale, Target } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { dailyGoal, fromKg } from '@/lib/nutrition';
+import { dailyGoal } from '@/lib/nutrition';
 import { dailyTargets } from '@/lib/energy';
 import { useLogStreak } from './ProgressTop';
 import { fmt } from './ui';
 
 /** My streak, weight and goal weight, and my daily targets. Only ever shown to me, in Settings. */
 export function MyNumbers({ onEdit }: { onEdit: () => void }) {
-  const profile = useStore((s) => s.profile)!, unit = useStore((s) => s.settings.bodyUnit);
+  const profile = useStore((s) => s.profile)!;
   const weights = useStore((s) => s.weights), entries = useStore((s) => s.entries);
   const { streak } = useLogStreak();
   const goal = dailyGoal(profile), targets = dailyTargets(profile, goal);
@@ -16,8 +17,8 @@ export function MyNumbers({ onEdit }: { onEdit: () => void }) {
     <>
       <div className="num mt-3 grid grid-cols-4 gap-2">
         <Stat icon={<Flame size={15} />} value={fmt(streak)} label="Streak" />
-        <Stat icon={<Scale size={15} />} value={current ? fmt(fromKg(current, unit), 1) : '—'} label={unit} />
-        <Stat icon={<Target size={15} />} value={profile.goalWeightKg ? fmt(fromKg(profile.goalWeightKg, unit), 1) : '—'} label="Goal" />
+        <Stat icon={<Scale size={15} />} value={current ? bodyW(current) : '—'} label="Weight" />
+        <Stat icon={<Target size={15} />} value={profile.goalWeightKg ? bodyW(profile.goalWeightKg) : '—'} label="Goal" />
         <Stat icon={<CalendarCheck size={15} />} value={fmt(new Set(entries.map((e) => e.date)).size)} label="Logged" />
       </div>
       <section className="mt-4">

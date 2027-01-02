@@ -1,3 +1,4 @@
+import { energy, energyNum, energyUnit } from '@/lib/show';
 import { typed } from '@/lib/typed';
 import { scanHistory } from '@/lib/scanHistory';
 import { startMeasure } from '@/lib/units';
@@ -281,7 +282,7 @@ export default function RecipeBuilder() {
             </div>
             <IngredientAmount item={it} food={foodOf(it.foodId)} onChange={(v) => setItems((cur) => cur.map((x, k) => (k === i ? { ...x, ...v } : x)))} />
             <p className="num mt-0.5 text-[13px] text-silver">
-              {it.per100.kcal == null ? <span className="text-warn">no calorie data</span> : `${fmt((it.per100.kcal * it.grams) / 100)} kcal`} · {fmt((it.per100.protein * it.grams) / 100, 1)} g protein
+              {it.per100.kcal == null ? <span className="text-warn">no calorie data</span> : `${energy((it.per100.kcal * it.grams) / 100)}`} · {fmt((it.per100.protein * it.grams) / 100, 1)} g protein
               {it.per100.carbs != null && ` · ${fmt((it.per100.carbs * it.grams) / 100, 1)} g carbs`}{it.per100.fat != null && ` · ${fmt((it.per100.fat * it.grams) / 100, 1)} g fat`}
             </p>
             </div>
@@ -299,7 +300,7 @@ export default function RecipeBuilder() {
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><Plus size={16} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-semibold">{splitName(f.name).title}</span>
-                <span className="num block text-xs text-silver">{f.state !== 'na' ? `${f.state} · ` : ''}{f.per100.kcal != null ? `${fmt(f.per100.kcal)} kcal` : ''} · {fmt(f.per100.protein, 1)} g protein per 100 g</span>
+                <span className="num block text-xs text-silver">{f.state !== 'na' ? `${f.state} · ` : ''}{f.per100.kcal != null ? `${energy(f.per100.kcal)}` : ''} · {fmt(f.per100.protein, 1)} g protein per 100 g</span>
                 {swapping != null && items[swapping] && <SwapDelta from={items[swapping]} to={f} servings={nServings} />}
               </span>
             </button>
@@ -380,7 +381,7 @@ export default function RecipeBuilder() {
               <span className="flex-1 text-[14px] font-semibold">{(unitName.trim() || 'serving').replace(/^./, (c) => c.toUpperCase())}s eaten</span>
               <input inputMode="decimal" value={dServ} onChange={(e) => setDServ(e.target.value.replace(/[^\d.,]/g, '').slice(0, 4))} className="field !h-10 !w-20 text-center" aria-label="Servings eaten" data-testid="servings-eaten" />
             </label>
-            <p className="num text-[14px]">{fmt(servingGrams * nEat)} g · <b>{perServing(per100.kcal) == null ? '–' : fmt(perServing(per100.kcal)! * nEat)} kcal</b> · {perServing(per100.protein) == null ? '–' : fmt(perServing(per100.protein)! * nEat, 1)} g protein</p>
+            <p className="num text-[14px]">{fmt(servingGrams * nEat)} g · <b>{perServing(per100.kcal) == null ? '–' : fmt(energyNum(perServing(per100.kcal)! * nEat))} {energyUnit()}</b> · {perServing(per100.protein) == null ? '–' : fmt(perServing(per100.protein)! * nEat, 1)} g protein</p>
             {dDate > todayKey() && <p className="text-[13px] text-dim">A future day is planned, not counted, until you say you ate it.</p>}
           </div>
         )}

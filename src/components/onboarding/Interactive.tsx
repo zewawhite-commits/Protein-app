@@ -1,3 +1,4 @@
+import { energy, energyNum } from '@/lib/show';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { haptic } from '@/components/fx';
@@ -33,7 +34,7 @@ export function PlanSoFar({ kcal, protein }: { kcal: number; protein: number }) 
   const k = useRolling(kcal), p = useRolling(protein);
   return (
     <p className="num mb-4 text-center text-[14px] font-semibold text-silver" data-testid="plan-so-far">
-      Your plan: <b className="text-[15px] text-ink">{fmt(k)} kcal</b> · <b className="text-[15px] text-accent">{fmt(p)} g protein</b>
+      Your plan: <b className="text-[15px] text-ink">{energy(k)}</b> · <b className="text-[15px] text-accent">{fmt(p)} g protein</b>
     </p>
   );
 }
@@ -99,7 +100,7 @@ export function FirstPlate({ kcal, protein, picks, setPicks, diet, dietPrefs, av
         <Ring value={protein ? sum('protein') / protein : 0} size={176} stroke={14}>
           <span className="text-center"><span className="num block text-[44px] font-extrabold leading-none tracking-tight">{p}</span><span className="mt-1 block text-[13px] font-semibold text-silver">of {fmt(protein)} g protein</span></span>
         </Ring>
-        <p className="num mt-3 text-[15px] font-semibold text-silver">{fmt(k)} of {fmt(kcal)} kcal</p>
+        <p className="num mt-3 text-[15px] font-semibold text-silver">{fmt(energyNum(k))} of {energy(kcal)}</p>
       </div>
       <div className="mt-5 flex flex-wrap justify-center gap-x-2 gap-y-2.5" data-testid="first-plate">
         {foods.map((f) => {

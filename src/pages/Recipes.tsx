@@ -1,3 +1,4 @@
+import { energy, energyNum } from '@/lib/show';
 import { isNigerian, mayOffer, wantsNigerian } from '@/lib/tastes';
 import { MealPrepSheet } from '@/components/MealPrep';
 import { makeItem } from '@/lib/grocery';
@@ -106,7 +107,7 @@ export default function Recipes() {
             <div className="card p-2">{custom.map((c) => (
               <Link key={c.id} to={`/my/${encodeURIComponent(c.id)}`} className="flex items-center gap-3 rounded-2xl px-2 py-2.5" data-testid="my-recipe">
                 <DishPhoto name={c.name} className="h-12 w-12 shrink-0 rounded-2xl" width={96} />
-                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.name}</span><span className="num text-[13px] text-silver">{fmt(((c.per100.kcal ?? 0) * (c.portions?.[0]?.grams ?? 100)) / 100)} kcal · {fmt((c.per100.protein * (c.portions?.[0]?.grams ?? 100)) / 100)} g protein per {(c.portions?.[0]?.label ?? '100 g').replace(/^1 /, '')} · {c.recipe?.servings ?? 1} servings</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.name}</span><span className="num text-[13px] text-silver">{energy(((c.per100.kcal ?? 0) * (c.portions?.[0]?.grams ?? 100)) / 100)} · {fmt((c.per100.protein * (c.portions?.[0]?.grams ?? 100)) / 100)} g protein per {(c.portions?.[0]?.label ?? '100 g').replace(/^1 /, '')} · {c.recipe?.servings ?? 1} servings</span></span>
               </Link>
             ))}</div>
           )}
@@ -196,7 +197,7 @@ function List({ items, empty, onOpen, saved, onSave, hasMethod, show = [] }: { s
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[17px] font-bold">{r.name}</span>
                   <span className="block truncate text-[13px] text-silver">{r.country ?? r.cuisine} · {r.type} · {hasMethod(r) ? 'full method' : 'ingredients only'}</span>
-                  {serv && <span className="num mt-0.5 block text-[13px] font-semibold">{fmt(((r.food.per100.kcal ?? 0) * serv.grams) / 100)} kcal · {fmt((r.food.per100.protein * serv.grams) / 100)} g protein{NUMBER_FOR.filter(([k, f]) => show.includes(k) && perServing(r)[f] != null).map(([, f, l]) => ` · ${fmt(perServing(r)[f]!, f === 'iron' ? 1 : 0)} ${l}`).join('')} <span className="font-normal text-silver">per {serv.label.replace(/^1 /, '')}</span></span>}
+                  {serv && <span className="num mt-0.5 block text-[13px] font-semibold">{energy(((r.food.per100.kcal ?? 0) * serv.grams) / 100)} · {fmt((r.food.per100.protein * serv.grams) / 100)} g protein{NUMBER_FOR.filter(([k, f]) => show.includes(k) && perServing(r)[f] != null).map(([, f, l]) => ` · ${fmt(perServing(r)[f]!, f === 'iron' ? 1 : 0)} ${l}`).join('')} <span className="font-normal text-silver">per {serv.label.replace(/^1 /, '')}</span></span>}
                 </span>
               </button>
               <button onClick={() => onSave(r.food.id)} aria-label={saved.includes(r.food.id) ? 'Remove from saved' : 'Save recipe'} className="grid h-10 w-10 shrink-0 place-items-center rounded-full"><Heart size={19} className={saved.includes(r.food.id) ? 'fill-accent text-accent' : 'text-dim'} /></button>
@@ -230,7 +231,7 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
         </div>
       </div>
       <div className="mt-4 grid grid-cols-4 gap-2 text-center">
-        {([['Calories', fmt(per(r.food.per100.kcal))], ['Protein', `${fmt(per(r.food.per100.protein))}g`], ['Carbs', `${fmt(per(r.food.per100.carbs))}g`], ['Fat', `${fmt(per(r.food.per100.fat))}g`]] as const).map(([l, v]) => (
+        {([['Calories', fmt(energyNum(per(r.food.per100.kcal)))], ['Protein', `${fmt(per(r.food.per100.protein))}g`], ['Carbs', `${fmt(per(r.food.per100.carbs))}g`], ['Fat', `${fmt(per(r.food.per100.fat))}g`]] as const).map(([l, v]) => (
           <div key={l} className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{v}</p><p className="text-[12px] text-silver">{l}</p></div>
         ))}
       </div>
@@ -291,7 +292,7 @@ function Shelves({ index, diet, onOpen }: { index: IndexedRecipe[]; diet?: strin
               <DishPhoto name={r.food.name} category={r.food.category} className="h-[96px] w-full" />
               <div className="p-2.5">
                 <p className="line-clamp-2 text-[14px] font-bold leading-snug">{r.name}</p>
-                <p className="num mt-1 text-[13px] text-silver">{fmt(((r.food.per100.kcal ?? 0) * g) / 100)} kcal · {fmt((r.food.per100.protein * g) / 100)} g protein</p>
+                <p className="num mt-1 text-[13px] text-silver">{energy(((r.food.per100.kcal ?? 0) * g) / 100)} · {fmt((r.food.per100.protein * g) / 100)} g protein</p>
               </div>
             </button>
           );

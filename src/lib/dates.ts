@@ -19,12 +19,19 @@ export function addDays(key: string, n: number): string {
   return toKey(d);
 }
 
-/** Monday-start week containing `key`. */
+/** The day people's weeks start on (0 = Sunday, 1 = Monday, 6 = Saturday). Monday unless they chose another. */
+let first = 1;
+export const setFirstDay = (d?: number) => { first = d === 0 || d === 6 ? d : 1; };
+export const firstDay = () => first;
+/** Seven labels that start on Sunday, turned so they start on the person's first day. */
+export const fromFirst = <T,>(sundayFirst: T[]): T[] => [...sundayFirst.slice(first), ...sundayFirst.slice(0, first)];
+/** How many days into their week a date is (0–6). */
+export const dayIndex = (d: Date) => (d.getDay() - first + 7) % 7;
+/** The week containing `key`, from the person's first day. */
 export function weekOf(key: string): string[] {
   const d = fromKey(key);
-  const offset = (d.getDay() + 6) % 7;
-  const monday = addDays(key, -offset);
-  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const start = addDays(key, -dayIndex(d));
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
 }
 
 /** The `n` days ending at `end` (inclusive), oldest first. */

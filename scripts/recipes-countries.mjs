@@ -9876,6 +9876,159 @@ Mint chocolate chip ice cream | ice_cream:82 dark_choc:10 | mint choc chip ice c
 console.log(`everyday dishes left to real measured records: ${preferred.length}`);
 if (process.env.SHOW_PREFERRED) console.log(preferred.join('\n'));
 // ---- write out ----
+// ---- The places with the fewest dishes, January 2027: dishes people there cook, built from weighed ingredients. ----
+X('Greenland', 'Greenlandic', TE, `
+Greenlandic reindeer stew (shown with beef) | beef:150 potato:100 carrots:40 onion:30 cream:20 water:100 | tuttu; caribou stew greenland | bowl
+Kalaallit kaagiat | flour:50 milk:25 butter:12 sugar:10 raisins:12 | greenlandic raisin cake; kalaallit kaagi | slice
+Roast Greenland lamb with potatoes | lamb_leg:150 potato_roast:180 gravy:50 | south greenland lamb | plate
+Snow crab with butter and bread (Greenland) | crab:150 butter:12 bread:50 lemon:10 | greenland snow crab | plate
+Arctic char with potatoes (shown with trout) | trout:150 potato:160 butter:10 dill:2 | eqaluk; greenland arctic char | plate
+Panertut | fish_dried:40 | greenland dried fish; dried halibut; dried cod | portion
+Rhubarb compote (Greenland) | rhubarb:120 sugar:20 water:20 | south greenland rhubarb | bowl
+`);
+X('Nauru', 'Nauruan', OC, `
+Coconut-crusted fish (Nauru) | fish:150 coconut_meat:25 egg:15 flour:10 oil:12 | nauru coconut crusted fish | portion
+Corned beef and rice (Nauru) | corned_beef:90 rice:220 onion:20 oil:5 | nauru tinned beef rice | plate
+Grilled tuna with lime (Nauru) | tuna_steak:170 lime:10 oil:5 | nauru grilled tuna | portion
+Raw tuna with soy and lime (Nauru) | tuna_raw:120 soy:10 lime:10 onion:10 | nauru sashimi | portion
+Chicken chow mein (Nauru) | chow_mein_noodles:40 chicken_meat:80 cabbage:60 carrots:30 soy:10 oil:8 | nauru chinese noodles | plate
+Bananas in coconut cream (Nauru) | banana:150 coconut_milk:50 sugar:5 | nauru banana dessert | bowl
+Roast pork with breadfruit (Nauru) | pork_roast:120 breadfruit_cooked:180 | nauru pork breadfruit | plate
+`);
+X('Bermuda', 'Bermudian', TE, `
+Pan-fried rockfish (Bermuda) | fish:170 flour:10 butter:12 lemon:10 | bermuda rockfish; grouper bermuda | portion
+Bermuda onion pie | pie_crust:45 onion:110 egg:35 milk:40 cheddar:15 | onion tart bermuda | slice
+Bermuda sweet potato pudding | sweet_potato:140 sugar:20 butter:12 egg:15 milk:20 | guy fawkes sweet potato pudding | slice
+Fish cake on a hot cross bun (Bermuda) | salt_cod:40 potato:60 oil:8 roll:60 raisins:8 mayo:10 | bermuda easter fishcake bun | sandwich
+Bermuda baked macaroni and cheese | pasta:150 cheddar:45 milk:50 egg:20 butter:5 | bermudian mac and cheese | portion
+Red bean soup (Bermuda) | kidney:120 chorizo:30 potato:50 cabbage:40 onion:20 water:200 | portuguese red bean soup bermuda | bowl
+Grilled spiny lobster (Bermuda) | lobster:160 butter:15 lemon:10 | bermuda lobster | portion
+`);
+X('Macau', 'Macanese', TE, `
+Lacassá | rice_noodles:150 shrimp:60 garlic:3 oil:6 stock:250 | lacassa; macanese vermicelli soup | bowl
+Porco balichão tamarindo | pork_shoulder:110 tamarind:12 sugar:8 dried_shrimp:5 rice:150 | pork with tamarind and shrimp paste; macanese tamarind pork | plate
+Bafassá | pork_roast:140 turmeric:2 onion:30 vinegar:8 oil:6 | bafassa; macanese turmeric pork | portion
+Arroz gordo | rice:220 chicken_meat:60 chorizo:35 egg_boiled:25 tomato:40 olives:10 raisins:8 | macanese fat rice | plate
+Bebinca de leite | milk:110 coconut_milk:40 egg_yolk:18 sugar:22 cornstarch:8 | macanese milk custard | portion
+Macanese feijoada | kidney:130 pork_shoulder:70 chorizo:30 cabbage:50 tomato:30 water:80 | feijoada macau | bowl
+Water crab congee (Macau) | rice:110 crab:80 ginger:3 water:280 | macau crab congee; sui hai juk | bowl
+Steamed milk pudding (Macau) | milk:150 egg_white:35 sugar:15 | double skin milk macau; leite pudding | bowl
+`);
+X('Monaco', 'Monégasque', EUR, `
+Petits farcis | zucchini:80 tomato:80 veal:50 beef_mince:30 breadcrumbs:10 egg:10 olive_oil:8 | stuffed vegetables riviera | plate
+Fried courgette flowers (Monaco) | squash_flowers:50 flour:25 egg:15 water:25 oil:12 | beignets de fleurs de courgette | serving (4)
+Soupe au pistou (Monaco) | pinto:60 zucchini:50 green_beans:40 potato:40 tomato:40 pasta:40 pesto:15 water:200 | pistou soup | bowl
+Daube with gnocchi (Monaco) | pot_roast:130 gnocchi:150 carrots:30 tomato:40 onion:20 olive_oil:6 | daube nicoise sans vin | plate
+Tapenade on toast (Monaco) | olives:30 capers:4 olive_oil:5 baguette:40 | tapenade toast | serving
+Lemon tart (Menton style) | pie_crust:40 lemon:25 sugar:30 egg:25 butter:15 | tarte au citron riviera | slice
+`);
+X('Vanuatu', 'Ni-Vanuatu', OC, `
+Bunia | taro:120 yam:80 sweet_potato:60 chicken_thigh:80 pork_shoulder:50 coconut_milk:50 | vanuatu earth oven feast | plate
+Naura in coconut milk | shrimp:140 coconut_milk:70 garlic:3 onion:15 | vanuatu freshwater prawns | portion
+Fish lap lap | yam:180 fish:80 coconut_milk:50 spinach:40 | laplap fish | portion
+Roasted breadfruit with coconut (Vanuatu) | breadfruit_cooked:200 coconut_milk:40 | vanuatu roast breadfruit | portion
+Yam in coconut cream (Vanuatu) | yam:200 coconut_milk:50 | vanuatu yam coconut | portion
+Pumpkin and coconut soup (Vanuatu) | pumpkin:200 coconut_milk:50 onion:20 water:120 | vanuatu pumpkin soup | bowl
+Chicken in coconut milk (Vanuatu) | chicken_thigh:150 coconut_milk:70 onion:20 garlic:3 rice:150 | vanuatu coconut chicken | plate
+`);
+X('Brunei', 'Bruneian', AS, `
+Soto (Brunei) | rice_noodles:140 beef:60 bean_sprouts:30 spring_onion:5 oil:5 stock:280 | soto brunei; brunei noodle soup | bowl
+Wajid Temburong | sticky_rice:70 brown_sugar:18 coconut_milk:20 | wajid; brunei sweet rice in leaves | piece
+Kuih celurut | rice_flour:30 coconut_milk:35 brown_sugar:12 water:30 | selurut; celorot; brunei rice cones | serving (2)
+Roti John (Brunei) | baguette:90 egg:60 beef_mince:60 onion:20 mayo:12 oil:10 | brunei roti john | sandwich
+Kangkung belacan (Brunei) | spinach:180 chili:5 dried_shrimp:5 garlic:4 oil:10 | water spinach with shrimp paste (shown with spinach) | portion
+Mee goreng (Brunei) | egg_noodles:220 shrimp:40 egg:30 cabbage:40 soy:12 chili:4 oil:12 | brunei fried noodles | plate
+Bubur ayam (Brunei) | rice:120 chicken_meat:60 ginger:3 spring_onion:5 stock:280 | brunei chicken porridge | bowl
+`);
+X('Cook Islands', 'Cook Islander', TE, `
+Umukai plate | pork_shoulder:90 chicken_thigh:70 taro:120 spinach:70 coconut_milk:40 | umu kai; cook islands earth oven | plate
+Taro in coconut cream (Cook Islands) | taro:200 coconut_milk:50 | rarotonga taro | portion
+Kumara in coconut (Cook Islands) | sweet_potato:200 coconut_milk:45 | rarotonga sweet potato | portion
+Fried kuru | breadfruit_cooked:120 oil:14 salt:1 | fried breadfruit cook islands | portion
+Fish burger (Rarotonga) | burger_bun:65 fish:110 flour:8 oil:8 lettuce:15 mayo:14 | rarotonga mahi mahi burger | burger
+Coconut bun (Cook Islands) | flour:50 coconut_milk:30 sugar:10 butter:4 | rarotonga coconut buns | bun
+Pawpaw with lime (Cook Islands) | papaya:200 lime:10 | rarotonga papaya | bowl
+`);
+X('Dominica', 'Dominican (Dominica)', NA, `
+Sancoche (Dominica) | salt_cod:60 taro:100 green_plantain:80 coconut_milk:60 onion:15 water:120 | dominica saltfish in coconut | bowl
+Pelau (Dominica) | rice:200 chicken_thigh:90 cowpeas:50 sugar:4 oil:6 carrots:20 | dominican pelau | plate
+Kalinago cassava bread | cassava:130 coconut_meat:20 | kassav; dominica cassava bread | piece
+River crayfish in garlic butter (Dominica) | shrimp:150 butter:14 garlic:5 lime:8 | ecrivisse dominica | portion
+Curried goat with rice (Dominica) | goat:130 curry:4 onion:20 oil:6 rice:180 | dominica goat curry | plate
+Paime (Dominica) | cornmeal:35 pumpkin:50 coconut_meat:20 sugar:12 water:30 | payme; cornmeal in banana leaf | piece
+`);
+X('Guam', 'Chamorro', TE, `
+Tinaktak | beef_mince:110 coconut_milk:70 green_beans:60 tomato:40 onion:15 | tinaktak chamorro beef in coconut | portion
+Chalakiles | rice:110 chicken_meat:70 onion:20 tomato_paste:5 oil:6 water:250 | chamorro toasted rice chicken soup | bowl
+Gollai hågun suni | spinach:160 coconut_milk:70 onion:15 lemon:8 turmeric:1 | taro leaves in coconut guam | portion
+Beef kelaguen | beef_sirloin:120 lemon:20 onion:20 coconut_meat:15 chili:3 | kelaguen katne | portion
+Escabeche (Chamorro) | fish:130 eggplant:50 cabbage:40 green_pepper:20 vinegar:15 oil:10 turmeric:1 | eskabeche guam | plate
+Latiya | sponge:60 evaporated:60 egg_yolk:10 sugar:12 cornstarch:5 cinnamon:1 | chamorro custard cake | slice
+Potu | rice_flour:35 coconut_milk:20 sugar:10 water:30 | chamorro steamed rice cake | serving (2)
+Champulado | sticky_rice:130 cocoa_powder:8 sugar:15 milk:60 water:40 | chamorro chocolate rice | bowl
+`);
+X('Luxembourg', 'Luxembourgish', EUR, `
+Stäerzelen | buckwheat_flour:60 water:110 bacon:20 cream:25 butter:5 | sterzelen; buckwheat dumplings luxembourg | portion
+Ierzenzopp | split_peas:200 potato:50 leeks:20 carrots:20 sausage:30 water:120 | luxembourg pea soup | bowl
+Träipen with potatoes and apple sauce | blood_sausage:100 potato:180 apple:70 butter:6 | traipen; luxembourg black pudding | plate
+Feierstengszalot | beef:120 egg_boiled:30 pickles:20 onion:15 oil:10 mustard:5 vinegar:6 | luxembourg cold beef salad | portion
+Gromperenzopp | potato:160 leeks:30 carrots:20 cream:15 water:180 | luxembourg potato soup | bowl
+Verwurelter | flour:40 egg:12 milk:10 butter:8 sugar:8 oil:8 | luxembourg carnival doughnuts | serving (2)
+Äppelklatzen | pie_crust:60 apple:120 sugar:8 cinnamon:1 | luxembourg baked apple dumpling | piece
+Grillwurscht in a roll (Luxembourg) | sausage:100 roll:55 mustard:10 | letzebuerger grillwurscht; mettwurscht roll | sandwich
+Boxemännchen | flour:50 milk:22 butter:10 sugar:7 egg:8 raisins:3 | luxembourg st nicholas brioche man | piece
+`);
+X('Marshall Islands', 'Marshallese', OC, `
+Raw tuna with lime and soy (Marshallese) | tuna_raw:120 lime:12 soy:10 onion:10 | marshallese sashimi | portion
+Jaibo | flour:60 water:180 coconut_milk:40 sugar:10 | marshallese flour dumplings in coconut | bowl
+Pumpkin in coconut milk (Marshallese) | pumpkin:200 coconut_milk:60 | marshall islands pumpkin | bowl
+Giant clam with coconut (shown with clams) | clams:120 coconut_milk:50 lime:8 | marshallese clam | portion
+Barbecue chicken with rice (Marshallese) | chicken_leg:160 soy:12 sugar:6 rice:200 | majuro bbq chicken | plate
+Roast breadfruit (Marshallese) | breadfruit_cooked:220 | kwanjin; marshallese roasted breadfruit | portion
+Corned beef and rice (Marshallese) | corned_beef:90 rice:220 onion:20 | marshall islands tinned beef | plate
+`);
+X('Martinique', 'Martinican', TE, `
+Ti-nain morue | green_plantain:180 salt_cod:80 cucumber:60 avocado:50 oil:10 onion:15 | ti nain lan mori; green banana and cod | plate
+Trempage | bread:120 salt_cod:80 tomato:60 avocado:50 banana:60 oil:10 chili:2 | trempage martinique | plate
+Poulet boucané with sauce chien | chicken_leg:190 oil:10 lime:10 onion:15 parsley:4 garlic:3 chili:2 | smoked chicken martinique | portion
+Fricassée de chatrou | octopus:150 tomato:60 onion:25 oil:10 lime:8 rice:180 | martinique octopus stew | plate
+Gratin de bananes jaunes | plantain:180 milk:60 swiss:25 butter:8 flour:5 | yellow plantain gratin | portion
+Soupe z'habitants | pumpkin:70 taro:60 cabbage:50 carrots:30 green_beans:30 leeks:20 water:220 | soupe zabitan; martinique vegetable soup | bowl
+Dombrés with prawns | flour:60 water:40 shrimp:90 tomato:40 onion:20 oil:8 | dombres aux crevettes; ouassous dombre | plate
+Mont-blanc coco | sponge:60 milk:40 condensed:15 coconut_meat:12 cornstarch:4 | martinique coconut cake | slice
+`);
+X('Saint Lucia', 'Saint Lucian', NA, `
+Roasted breadfruit with saltfish (Saint Lucia) | breadfruit_cooked:200 salt_cod:70 onion:20 red_pepper:20 oil:10 | lucian breadfruit saltfish | plate
+Tablette | coconut_meat:25 sugar:25 | tablet; coconut sugar cake saint lucia | piece
+Paime (Saint Lucia) | cornmeal:35 pumpkin:50 coconut_meat:20 sugar:12 water:30 | penmi; lucian cornmeal parcels | piece
+Stew chicken with macaroni pie (Saint Lucia) | chicken_thigh:130 gravy:30 pasta:120 cheddar:30 milk:30 egg:15 | lucian stew chicken | plate
+Pumpkin soup (Saint Lucia) | pumpkin:200 coconut_milk:30 onion:20 carrots:20 water:130 | lucian pumpkin soup | bowl
+Cassava bread (Saint Lucia) | cassava:130 coconut_meat:20 sugar:8 | lucian cassava bread; farine bread | piece
+Creole fish with rice (Saint Lucia) | fish:150 tomato:60 onion:20 green_pepper:20 oil:10 rice:180 | lucian creole fish | plate
+`);
+X('San Marino', 'Sammarinese', EUR, `
+Fagioli con le cotiche | pinto:180 pork_hock:60 tomato:40 onion:15 olive_oil:6 water:80 | san marino beans with pork rind | bowl
+Passatelli in brodo | breadcrumbs:35 parmesan:25 egg:40 stock:250 | passatelli san marino | bowl
+Roast rabbit with fennel (San Marino) | rabbit:160 olive_oil:10 garlic:4 sp_fennel:1 potato_roast:120 | coniglio al finocchio; coniglio in porchetta | plate
+Verretta | dark_choc:25 hazelnut:15 shortbread:20 | san marino hazelnut praline wafer cake | slice
+Ciambella (San Marino) | flour:35 sugar:15 egg:15 butter:12 milk:10 | ciambella romagnola; ciambellone | slice
+Polenta with sausage ragù (San Marino) | cornmeal:60 water:200 italian_sausage:80 tomato_canned:80 olive_oil:5 | polenta e salsiccia | plate
+Tagliatelle al ragù (San Marino) | pasta:200 beef_mince:60 pork_mince:25 tomato_canned:80 carrots:10 parmesan:8 | tagliatelle ragu sammarinese | plate
+`);
+X('Federated States of Micronesia', 'Micronesian', OC, `
+Kon | breadfruit_cooked:220 coconut_milk:30 | chuuk pounded breadfruit; kkon | portion
+Raw tuna with lime and soy (Micronesia) | tuna_raw:120 lime:12 soy:10 chili:2 | micronesian sashimi | portion
+Crab in coconut milk (Kosrae) | crab:150 coconut_milk:60 onion:15 | kosrae mangrove crab | portion
+Yam in coconut milk (Pohnpei) | yam:200 coconut_milk:50 | pohnpei yam | portion
+Grilled reef fish with taro (Yap) | fish:150 taro:180 lime:8 | yap fish and taro | plate
+Barbecue chicken with rice (Micronesia) | chicken_leg:160 soy:12 sugar:6 rice:200 | chuuk bbq chicken | plate
+Banana fritters (Micronesia) | banana:80 flour:25 sugar:6 water:15 oil:8 | micronesian fried banana | serving (3)
+Corned beef with cabbage and rice (Micronesia) | corned_beef:80 cabbage:80 onion:15 rice:200 | fsm corned beef cabbage | plate
+`);
+X('Lebanon', 'Lebanese', AS, `
+Kibbeh nayyeh | beef_mince_raw:90 bulgur:40 onion:12 mint:3 olive_oil:10 | kibbeh nayeh; kibbe naye; raw kibbeh; kibbeh nayye | portion
+`);
+
 const LATER = new Set(NEW.slice(LATER_FROM).map((r) => r.name));
 // Sauces for seafood boils, counted apart from the seafood. Measured by the spoon, like the spice pastes.
 for (const [name, aliases, spec] of [
@@ -9892,4 +10045,5 @@ const total = Object.keys(coverage).length;
 const out = Object.fromEntries(Object.entries(coverage).map(([c, v]) => [c, { demonym: v.demonym, region: v.region, dishes: [...new Set(v.dishes)] }]));
 writeFileSync(new URL('../src/data/countryDishes.ts', import.meta.url), `// Generated by scripts/recipes-countries.mjs: every country and territory with its dishes.\nexport const COUNTRY_DISHES: Record<string, { demonym: string; region: string; dishes: string[] }> = ${JSON.stringify(out)};\n`);
 console.error(`recipes-countries: ${NEW.length} new dishes, ${total} countries/territories/lists; ${missingRefs.length} references not found${missingRefs.length ? `: ${missingRefs.join('; ')}` : ''}`);
+
 export { RECIPES, K, LATER, coverage };

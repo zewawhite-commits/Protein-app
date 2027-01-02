@@ -1,3 +1,4 @@
+import { energyNum, energyUnit } from '@/lib/show';
 import type { LogEntry } from '@/lib/types';
 import { nutrientsFor } from '@/lib/nutrition';
 import { splitName } from '@/lib/foods';
@@ -37,7 +38,7 @@ export function EntryRow({ entry, onClick, deletable = true, compact, selected, 
           <span className="min-[360px]:whitespace-nowrap"><span className="text-accent">{fmt(n.protein, n.protein < 10 ? 1 : 0)}g protein</span>{n.carbs != null && <> · {fmt(n.carbs)}g carbs</>}{n.fat != null && <> · {fmt(n.fat)}g fat</>}</span>
         </p>
       </div>
-      <p className={cx('num shrink-0 self-start font-bold leading-snug', compact ? 'text-[15px]' : 'text-[17px]')}>{n.kcal == null ? '—' : fmt(n.kcal)}<span className="ml-0.5 text-[13px] font-medium text-silver"> kcal</span></p>
+      <p className={cx('num shrink-0 self-start font-bold leading-snug', compact ? 'text-[15px]' : 'text-[17px]')}>{n.kcal == null ? '—' : fmt(energyNum(n.kcal))}<span className="ml-0.5 text-[13px] font-medium text-silver"> {energyUnit()}</span></p>
     </button>
     {deletable && !onSelect && <button onClick={remove} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-dim transition active:bg-raised active:text-danger" aria-label={`Delete ${title}`}><Trash2 size={17} /></button>}
     </div>

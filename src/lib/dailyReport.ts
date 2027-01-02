@@ -8,7 +8,8 @@ import { KIND_NAME, reference } from './references';
 import { MEAL_LABELS } from './meals';
 import { activityName } from './exercise';
 import { dayActivity, DEFAULT_MOVE_GOAL, DEFAULT_STEP_GOAL } from './activity';
-import { DAY_PARTS, fmtMl } from './water';
+import { drink } from './show';
+import { DAY_PARTS } from './water';
 import { hasSleep, napHours, sleepTotal } from './sleep';
 import { addDays, formatDay, formatTime, todayKey } from './dates';
 import { getPhoto } from './photos';
@@ -162,7 +163,7 @@ export async function buildReport(from: string, to: string, kind: ReportKind) {
   const stepDays = perDay.filter((d) => d.act.steps != null);
   const workouts = perDay.flatMap((d) => d.workouts);
   y += 4;
-  text(`Water: ${wDays.length ? `${fmtMl(avg(wDays.map((d) => d.water))!)} a day on ${wDays.length} logged day${wDays.length > 1 ? 's' : ''} · goal ${fmtMl(wGoal)} met on ${wDays.filter((d) => d.water >= wGoal).length}` : 'not logged'}`, { size: 9.5 });
+  text(`Water: ${wDays.length ? `${drink(avg(wDays.map((d) => d.water))!)} a day on ${wDays.length} logged day${wDays.length > 1 ? 's' : ''} · goal ${drink(wGoal)} met on ${wDays.filter((d) => d.water >= wGoal).length}` : 'not logged'}`, { size: 9.5 });
   text(`Sleep: ${sDays.length ? `${hm(avg(sDays.map((d) => d.sleep!.hours))!)} a night on ${sDays.length} logged night${sDays.length > 1 ? 's' : ''} · goal ${sleepGoal}h met on ${sDays.filter((d) => sleepTotal(d.sleep) >= sleepGoal).length}` : 'not logged'}`, { size: 9.5 });
   text(`Steps: ${stepDays.length ? `${r0(avg(stepDays.map((d) => d.act.steps!)))} a day on ${stepDays.length} day${stepDays.length > 1 ? 's' : ''} · ${r0(stepGoal)} goal met on ${stepDays.filter((d) => d.act.steps! >= stepGoal).length}` : 'not logged'}  ·  Distance: ${perDay.some((d) => d.act.km) ? `${r1(perDay.reduce((a, d) => a + (d.act.km || 0), 0) / (lb ? 1.609344 : 1))} ${lb ? 'mi' : 'km'}` : '—'}`, { size: 9.5 });
   text(`Workouts: ${workouts.length ? `${workouts.length} (${r0(workouts.reduce((a, w) => a + w.minutes, 0))} min, ${workouts.some((w) => !w.manual) ? 'about ' : ''}${r0(workouts.reduce((a, w) => a + w.kcal, 0))} kcal)` : 'none logged'}  ·  Movement goal (${r0(moveGoal)} active kcal) met on ${perDay.filter((d) => d.act.activeKcal >= moveGoal).length} day${days.length > 1 ? 's' : ''}`, { size: 9.5 });
@@ -189,7 +190,7 @@ export async function buildReport(from: string, to: string, kind: ReportKind) {
     heading('Day by day');
     const DX = [L, 120, 175, 225, 275, 320, 380, 440, 495];
     row(['Date', 'kcal', 'Protein', 'Carbs', 'Fat', 'Water', 'Steps', 'Sleep', 'Workouts'], DX, true, 110);
-    for (const d of perDay) row([formatDay(d.date, { weekday: 'short', day: 'numeric', month: 'short' }), d.logged ? r0(d.t.kcal) : '—', d.logged ? r0(d.t.protein) : '—', d.logged ? r0(d.t.carbs) : '—', d.logged ? r0(d.t.fat) : '—', d.water ? fmtMl(d.water) : '—', d.act.steps != null ? r0(d.act.steps) : '—', d.sleep?.hours ? hm(d.sleep.hours) : '—', d.workouts.length ? `${d.workouts.length} · ${r0(d.workouts.reduce((a, w) => a + w.minutes, 0))}m` : '—'], DX);
+    for (const d of perDay) row([formatDay(d.date, { weekday: 'short', day: 'numeric', month: 'short' }), d.logged ? r0(d.t.kcal) : '—', d.logged ? r0(d.t.protein) : '—', d.logged ? r0(d.t.carbs) : '—', d.logged ? r0(d.t.fat) : '—', d.water ? drink(d.water) : '—', d.act.steps != null ? r0(d.act.steps) : '—', d.sleep?.hours ? hm(d.sleep.hours) : '—', d.workouts.length ? `${d.workouts.length} · ${r0(d.workouts.reduce((a, w) => a + w.minutes, 0))}m` : '—'], DX);
     text('“—” means nothing was logged.', { size: 8, color: 120 });
   }
 
@@ -280,10 +281,10 @@ export async function buildReport(from: string, to: string, kind: ReportKind) {
 
     heading('Water', single ? 13 : 11.5);
     const drinks = st.waterLog?.[d.date] ?? [];
-    text(d.water ? `${fmtMl(d.water)} of a ${fmtMl(wGoal)} goal${d.water >= wGoal ? ' (goal met)' : ''}.` : 'Not logged.', { size: 9.5 });
+    text(d.water ? `${drink(d.water)} of a ${drink(wGoal)} goal${d.water >= wGoal ? ' (goal met)' : ''}.` : 'Not logged.', { size: 9.5 });
     for (const p of DAY_PARTS) {
       const ml = drinks.filter((x) => x.part === p.v).reduce((a, x) => a + x.ml, 0);
-      if (ml) text(`${p.label}: ${fmtMl(ml)} (${drinks.filter((x) => x.part === p.v).map((x) => `${fmtMl(x.ml)} at ${formatTime(x.at)}`).join(', ')})`, { size: 9 });
+      if (ml) text(`${p.label}: ${drink(ml)} (${drinks.filter((x) => x.part === p.v).map((x) => `${drink(x.ml)} at ${formatTime(x.at)}`).join(', ')})`, { size: 9 });
     }
 
     heading('Sleep', single ? 13 : 11.5);

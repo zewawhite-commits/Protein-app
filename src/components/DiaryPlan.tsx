@@ -1,3 +1,4 @@
+import { energy, energyNum, energyUnit } from '@/lib/show';
 import { useEffect, useState, useLayoutEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CalendarClock, Check, CheckCircle2, MoreHorizontal, Pencil, Plus, RefreshCw, Scale, Trash2, UtensilsCrossed, XCircle } from 'lucide-react';
@@ -28,13 +29,13 @@ export function DayNumbers({ eaten, target, planned, onEaten }: { eaten: number;
     <div className="grid grid-cols-2 gap-3" data-testid="day-numbers">
       <button onClick={onEaten} className="rounded-3xl bg-surface p-4 text-left" style={{ boxShadow: 'var(--shadow)' }} aria-label="Calories consumed: where they came from">
         <span className="block text-[14px] font-semibold text-silver">Consumed</span>
-        <span className="num mt-1.5 block text-[34px] font-extrabold leading-none tracking-tight text-accent" data-testid="day-kcal-eaten">{fmt(eaten)}</span>
-        <span className="num mt-2 block text-[14px] text-silver">{target ? `of ${fmt(target)} kcal` : 'kcal'}</span>
+        <span className="num mt-1.5 block text-[34px] font-extrabold leading-none tracking-tight text-accent" data-testid="day-kcal-eaten">{fmt(energyNum(eaten))}</span>
+        <span className="num mt-2 block text-[14px] text-silver">{target ? `of ${energy(target)}` : energyUnit()}</span>
       </button>
       <div className="rounded-3xl bg-surface p-4" style={{ boxShadow: 'var(--shadow)' }}>
         <span className="block text-[14px] font-semibold text-silver">Planned</span>
-        <span className="num mt-1.5 block text-[34px] font-extrabold leading-none tracking-tight" data-testid="day-kcal-planned">{fmt(planned)}</span>
-        <span className="mt-2 block text-[14px] text-silver">kcal, not counted yet</span>
+        <span className="num mt-1.5 block text-[34px] font-extrabold leading-none tracking-tight" data-testid="day-kcal-planned">{fmt(energyNum(planned))}</span>
+        <span className="mt-2 block text-[14px] text-silver">{energyUnit()}, not counted yet</span>
       </div>
     </div>
   );
@@ -78,7 +79,7 @@ export function EatMealSheet({ list, label, onClose }: { list: LogEntry[] | null
       <ul className="mt-3 divide-y divide-line" data-testid="eat-meal-list">
         {list.map((e) => (
           <li key={e.id} className="flex items-center gap-3 py-3">
-            <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold">{title(e)}</span><span className="num block text-[13px] text-silver">{num(e) > 0 ? `${fmt(asEaten([{ ...e, grams: num(e) }]).kcal)} kcal` : 'Not eaten'} · planned {fmt(e.planGrams ?? e.grams)} g</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold">{title(e)}</span><span className="num block text-[13px] text-silver">{num(e) > 0 ? `${energy(asEaten([{ ...e, grams: num(e) }]).kcal)}` : 'Not eaten'} · planned {fmt(e.planGrams ?? e.grams)} g</span></span>
             <label className="flex h-11 items-center gap-1 rounded-full bg-raised px-4"><input inputMode="decimal" value={grams[e.id] ?? ''} onFocus={(x) => x.target.select()} onChange={(x) => setGrams((g) => ({ ...g, [e.id]: x.target.value.replace(/[^\d.,]/g, '') }))} aria-label={`${title(e)}: grams eaten`} className="num w-14 bg-transparent text-right text-[17px] font-bold outline-none" /><span className="text-[14px] text-silver">g</span></label>
           </li>
         ))}
@@ -88,7 +89,7 @@ export function EatMealSheet({ list, label, onClose }: { list: LogEntry[] | null
           {[plannedDay, today].map((d) => <button key={d} role="radio" aria-checked={day === d} onClick={() => setDay(d)} className={cx('chip !h-11 justify-center', day === d && 'chip-on')}>Ate it {d === today ? 'today' : formatDay(d, { weekday: 'short', day: 'numeric', month: 'short' })}</button>)}
         </div>
       )}
-      <button onClick={save} disabled={!some} className="btn-primary mt-4 w-full" data-testid="eat-meal-save">Add {fmt(t.kcal)} kcal to {day === today ? 'today' : formatDay(day, { weekday: 'long' })}</button>
+      <button onClick={save} disabled={!some} className="btn-primary mt-4 w-full" data-testid="eat-meal-save">Add {energy(t.kcal)} to {day === today ? 'today' : formatDay(day, { weekday: 'long' })}</button>
     </Sheet>
   );
 }
@@ -134,7 +135,7 @@ export function MealPlanner({ date, entries, order, onEdit, from = 'diary', bare
                   <FoodVisual name={l[0].food.name} category={lookup(l[0].foodId)?.category} photoId={l[0].photoId} barcode={packCode(l[0].food)} fdcId={l[0].food.fdcId} size={56} />
                   <button onClick={() => setMenu(x.value)} className="min-w-0 flex-1 text-left">
                     <span className="block text-[17px] font-bold">{x.label}</span>
-                    <span className="num line-clamp-2 block text-[14px] leading-snug text-silver">{names(l)} · {fmt(t.kcal)} kcal</span>
+                    <span className="num line-clamp-2 block text-[14px] leading-snug text-silver">{names(l)} · {energy(t.kcal)}</span>
                     <span className="block text-[13px] text-silver">{when}{l.every((e) => e.cooked) ? ' · cooked' : ''}</span>
                   </button>
                   <button onClick={() => { haptic(); setMenu(x.value); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-full" aria-label={`${x.label}: change, move or remove`} data-testid="plan-menu"><MoreHorizontal size={20} /></button>
@@ -158,7 +159,7 @@ export function MealPlanner({ date, entries, order, onEdit, from = 'diary', bare
             <div className="divide-y divide-line">
               {of(m).map((e) => (
                 <div key={e.id} className="flex items-center gap-2">
-                  <button onClick={() => { setMenu(null); onEdit(e); }} className="flex min-h-14 min-w-0 flex-1 items-center gap-2 text-left" aria-label={`Change ${title(e)}`} data-testid="plan-food"><span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold">{title(e)}</span><span className="num block text-[13px] text-silver">{fmt(e.grams)} g · {fmt(asEaten([e]).kcal)} kcal</span></span><Pencil size={16} className="shrink-0 text-dim" /></button>
+                  <button onClick={() => { setMenu(null); onEdit(e); }} className="flex min-h-14 min-w-0 flex-1 items-center gap-2 text-left" aria-label={`Change ${title(e)}`} data-testid="plan-food"><span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold">{title(e)}</span><span className="num block text-[13px] text-silver">{fmt(e.grams)} g · {energy(asEaten([e]).kcal)}</span></span><Pencil size={16} className="shrink-0 text-dim" /></button>
                   {of(m).length > 1 && <button onClick={() => { haptic(); remove([e], title(e)); }} className="grid h-11 w-11 shrink-0 place-items-center text-dim" aria-label={`Remove ${title(e)}`}><Trash2 size={17} /></button>}
                 </div>
               ))}

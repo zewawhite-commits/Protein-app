@@ -1,3 +1,4 @@
+import { energy, energyNum, energyUnit } from '@/lib/show';
 import { NumField } from './NumField';
 import { useMemo, useState } from 'react';
 import { Check, Plus, X } from 'lucide-react';
@@ -65,7 +66,7 @@ export function CoachLogCard({ text }: { text: string }) {
     }
     if (keep) useStore.getState().saveMeal(whole!.name, made, { dish: boil ? BOIL_DISH : undefined });
     setDone(asPlan ? 'plan' : 'diary');
-    toast(asPlan ? `Planned for ${MEAL_LABELS[meal].toLowerCase()}` : `Logged to ${MEAL_LABELS[meal].toLowerCase()} · ${fmt(sums.kcal)} kcal`);
+    toast(asPlan ? `Planned for ${MEAL_LABELS[meal].toLowerCase()}` : `Logged to ${MEAL_LABELS[meal].toLowerCase()} · ${energy(sums.kcal)}`);
   };
   if (done) return <p className="flex items-center gap-1.5 text-[13px] font-semibold text-good"><Check size={15} /> {done === 'plan' ? 'Added to your plan. It isn’t counted as eaten.' : 'Logged to your diary. Your totals are updated.'}{keep && ' Saved in your meals.'}</p>;
   const more = boil ? boilParts().filter((p) => !list.some((r) => r.food?.id === p.foodId)) : [];
@@ -95,7 +96,7 @@ export function CoachLogCard({ text }: { text: string }) {
             {ok.length > 0 && <Link to="/meal" onClick={(e) => { e.preventDefault(); nav(handOver(sums.foods, { name: read.name, date: !plan && date > todayKey() ? todayKey() : date, meal, plan })); }} className="flex min-h-11 items-center text-[14px] font-semibold text-accent" data-testid="coach-plate">{read.name ? 'Change how it was cooked' : 'Change what’s in it'}</Link>}
           </div>
           <div className="num border-t border-line pt-3" data-testid="coach-total">
-            <p className="flex items-baseline justify-between"><span className="text-[15px] font-bold">Total</span><span className="text-[20px] font-bold">{fmt(sums.kcal)} <span className="text-[13px] font-semibold text-silver">kcal</span></span></p>
+            <p className="flex items-baseline justify-between"><span className="text-[15px] font-bold">Total</span><span className="text-[20px] font-bold">{fmt(energyNum(sums.kcal))} <span className="text-[13px] font-semibold text-silver">{energyUnit()}</span></span></p>
             <p className="text-[13px] text-silver">{fmt(sums.protein)} g protein · {fmt(sums.carbs)} g carbs · {fmt(sums.fat)} g fat · {fmt(sums.fiber)} g fibre</p>
             {waiting > 0 && <p className="mt-1 text-[13px] font-semibold text-warn">{waiting} {waiting === 1 ? 'food isn’t' : 'foods aren’t'} counted yet. Answer above, or take {waiting === 1 ? 'it' : 'them'} out.</p>}
             {notes.length > 0 && <div className="mt-1.5 space-y-0.5 text-[13px] text-silver" data-testid="coach-notes">{notes.map((n) => <p key={n}>{n}</p>)}</div>}
@@ -123,7 +124,7 @@ function Row({ r, onChange }: { r: MealRow; onChange: (next: Partial<MealRow> | 
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold leading-snug">{rowName(r)}{r.food && r.without && `, no ${r.without.join(' or ')}`}</span>
-          {ready && <span className="num block text-[13px] text-silver">{fmt(((per!.kcal ?? 0) * g) / 100)} kcal · {fmt(((per!.protein ?? 0) * g) / 100)} g protein{g !== r.grams && ` · ${fmt(g)} g eaten`}</span>}
+          {ready && <span className="num block text-[13px] text-silver">{energy(((per!.kcal ?? 0) * g) / 100)} · {fmt(((per!.protein ?? 0) * g) / 100)} g protein{g !== r.grams && ` · ${fmt(g)} g eaten`}</span>}
           {r.food && r.without && <span className="block text-[13px] text-silver">{withoutNote(r.food, r.grams, r.without)}</span>}
           {!r.food && !r.options && <span className="block text-[13px] text-warn">Not found. Take it out, or add it from food search.</span>}
         </span>

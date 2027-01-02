@@ -11,6 +11,11 @@ const tier = (q: string, t: Tier) => (searchSections(q) ?? []).find((s) => s.tie
 const names = (q: string, t: Tier) => tier(q, t).map((r) => r.label ?? r.food.name);
 
 describe('search order', () => {
+  it('shows the food itself first, and its kinds before any dish', () => {
+    for (const [q, want] of [['orange', /^Orange/], ['oranges', /^Orange/], ['kiwi', /^Kiwi fruit/], ['fries', /french fries/i], ['mince', /^Beef, ground/], ['olives', /^Olives/], ['clementine', /^Clementine/], ['crisps', /^Potato chips/], ['honey', /^Honey$/], ['apple', /^Apple/], ['almonds', /almonds/i], ['banana', /^Banana/], ['lemon', /^Lemon/], ['strawberry', /^Strawberr/], ['carrot', /^Carrot/], ['butter', /^Butter/]] as [string, RegExp][])
+      expect(`${q}: ${searchInOrder(q)[0].name}`).toMatch(new RegExp(`^${q}: ${want.source.replace('^', '')}|${want.source.replace('^', ': ')}`, 'i'));
+    for (const q of ['orange', 'kiwi', 'fries', 'mince', 'olives']) expect(`${q}: ${searchInOrder(q).slice(0, 3).filter((f) => f.source === 'recipe').map((f) => f.name)}`).toBe(`${q}: `);
+  });
   it('has a real record for every food it lists', () => {
     expect(listedNames().filter((n) => !resolve(n))).toEqual([]);
   });

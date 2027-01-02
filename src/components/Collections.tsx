@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronRight, Folder, FolderPlus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
@@ -116,7 +117,7 @@ export function CollectionList({ onOpen, resolve }: { onOpen: (c: CookSave) => v
                   <li key={r.id} className="flex items-center gap-2">
                     <button onClick={() => { haptic(); setOpenId(null); onOpen(r); }} className="flex min-h-[72px] min-w-0 flex-1 items-center gap-3 text-left" data-testid="collection-recipe">
                       {r.image ? <img src={r.image} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-2xl object-cover" /> : <DishPhoto name={r.name} className="h-14 w-14 shrink-0 rounded-2xl" width={112} />}
-                      <span className="min-w-0"><span className="line-clamp-2 font-semibold leading-snug">{r.name}</span>{r.kcal != null && <span className="num text-[13px] text-silver">{fmt(r.kcal)} kcal{r.protein != null ? ` · ${fmt(r.protein)} g protein` : ''}</span>}</span>
+                      <span className="min-w-0"><span className="line-clamp-2 font-semibold leading-snug">{r.name}</span>{r.kcal != null && <span className="num text-[13px] text-silver">{energy(r.kcal)}{r.protein != null ? ` · ${fmt(r.protein)} g protein` : ''}</span>}</span>
                     </button>
                     <button onClick={() => { haptic(); setIn(cur, r, false); toast('Taken out of the collection', { action: { label: 'Undo', run: () => { const c = useStore.getState().recipeCollections.find((x) => x.id === cur.id); if (c) setIn(c, r, true); } } }); }} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-silver" aria-label={`Take ${r.name} out of ${cur.name}`}><X size={18} /></button>
                   </li>

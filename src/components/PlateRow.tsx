@@ -1,3 +1,4 @@
+import { energyNum, energyUnit } from '@/lib/show';
 import { useState, type ReactNode } from 'react';
 import { ChevronDown, Layers, Pencil, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -32,7 +33,7 @@ export function PlateRow({ plate, entries, compact, open: forced, children }: { 
             <span className="line-clamp-2 block text-[13px] text-silver">{entries.map((e) => splitName(e.food.name).title).join(', ')}</span>
             <span className="num mt-0.5 flex items-center gap-1 text-[13px] font-medium text-accent">{fmt(t.protein)}g protein <ChevronDown size={14} className={cx('text-dim transition', open && 'rotate-180')} /></span>
           </span>
-          <span className="text-right"><span className={cx('num block font-bold leading-none', compact ? 'text-[15px]' : 'text-lg')}>{fmt(t.kcal)}</span><span className="mt-1 block text-[13px] font-semibold text-dim">kcal</span></span>
+          <span className="text-right"><span className={cx('num block font-bold leading-none', compact ? 'text-[15px]' : 'text-lg')}>{fmt(energyNum(t.kcal))}</span><span className="mt-1 block text-[13px] font-semibold text-dim">{energyUnit()}</span></span>
         </button>
         <button onClick={() => removePlate(plate, entries)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-dim transition active:bg-raised active:text-danger" aria-label={`Delete ${plate.name}`}><Trash2 size={17} /></button>
       </div>

@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { useMemo } from 'react';
 import { ChevronRight, MessageCircle, Utensils } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -39,7 +40,7 @@ export function MenuFits({ matches, date, onPick }: { matches: MatchedItem[]; da
   return (
     <section className="card mt-4 p-5" aria-label="Best fits on this menu">
       <p className="flex items-center gap-2 text-[17px] font-bold"><Utensils size={18} className="text-accent" /> Best fits for you</p>
-      <p className="mt-1 text-[14px] text-silver">{kcalLeft != null ? `You have about ${fmt(Math.max(0, kcalLeft))} kcal and ${fmt(proteinLeft)} g protein left today.` : `About ${fmt(proteinLeft)} g protein left today.`} Estimates use a typical restaurant portion, including the usual oil.</p>
+      <p className="mt-1 text-[14px] text-silver">{kcalLeft != null ? `You have about ${energy(Math.max(0, kcalLeft))} and ${fmt(proteinLeft)} g protein left today.` : `About ${fmt(proteinLeft)} g protein left today.`} Estimates use a typical restaurant portion, including the usual oil.</p>
       <ul className="mt-3 space-y-2">
         {best.map((r, k) => (
           <li key={r.index}>
@@ -47,7 +48,7 @@ export function MenuFits({ matches, date, onPick }: { matches: MatchedItem[]; da
               <span className="num grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent/15 text-[14px] font-bold text-accent">{k + 1}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{r.name}</span>
-                <span className="num block text-[13px] text-silver">~{fmt(r.kcal)} kcal · {fmt(r.protein)} g protein{r.fits ? '' : ' · more than you have left'}</span>
+                <span className="num block text-[13px] text-silver">~{energy(r.kcal)} · {fmt(r.protein)} g protein{r.fits ? '' : ' · more than you have left'}</span>
               </span>
               <ChevronRight size={16} className="shrink-0 text-dim" />
             </button>

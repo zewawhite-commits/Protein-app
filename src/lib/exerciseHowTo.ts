@@ -148,6 +148,8 @@ export function inSteps(raw: string[]): { start: string; steps: string[] } {
     if (last && moves.length > 2 && WITH_LAST.test(s) && last.length + s.length < 260) steps[steps.length - 1] = `${last} ${s}`;
     else steps.push(s.replace(/^\p{Ll}/u, (c) => c.toUpperCase()));
   }
+  // A short exercise keeps every sentence as its own step.
+  if (steps.length < 3 && moves.length > steps.length) steps.splice(0, steps.length, ...moves.map((m) => m.replace(/^\p{Ll}/u, (c) => c.toUpperCase())));
   // More than eight is hard to follow: the shortest neighbours go together.
   while (steps.length > 8) {
     let k = 0;
@@ -160,15 +162,6 @@ export function inSteps(raw: string[]): { start: string; steps: string[] } {
 /** Steps that just say "repeat" become a clearer final step. */
 const tidy = (steps: string[]) => steps.map((s) => (/^repeat( for)? the recommended/i.test(s) ? 'Repeat for the suggested number of reps (below).' : s));
 
-/** The database has a single line for these, so the steps are written out here. */
-const WRITTEN: Record<string, string[]> = {
-  bicycling: ['Set the seat so your knee stays slightly bent at the bottom of each turn.', 'Sit tall, hold the handlebars lightly and put the ball of each foot on the pedal.', 'Pedal slowly for 3 to 5 minutes to warm up.', 'Speed up until you breathe harder but can still talk in short sentences.', 'Slow down for the last few minutes before you stop.'],
-  'shoulder raise': ['Stand tall with your arms relaxed by your sides.', 'Raise both shoulders up toward your ears.', 'Pause for a second at the top.', 'Lower them slowly until they are fully relaxed.'],
-  'shoulder stretch': ['Stand or sit tall with your shoulders relaxed.', 'Reach your left arm straight across your chest.', 'Use your right hand to hold it just above the elbow and bring it gently closer.', 'Hold until you feel a mild stretch at the back of the shoulder, never pain.', 'Let go slowly and change arms.'],
-  'triceps stretch': ['Stand or sit tall.', 'Lift one arm and bend it so your hand reaches down behind your head.', 'With your other hand, hold the raised elbow and pull it gently.', 'Hold for 10 to 20 seconds.', 'Lower your arm and change sides.'],
-  'upper back stretch': ['Stand or sit tall.', 'Clasp your fingers together in front of you with your thumbs pointing down.', 'Reach your hands forward and round your shoulders.', 'Hold until you feel a mild stretch between your shoulder blades.', 'Relax and bring your arms back.'],
-};
-
 export function howTo(e: Exercise): HowTo {
   const g = e.guide;
   const p = patternOf(e.name);
@@ -176,7 +169,7 @@ export function howTo(e: Exercise): HowTo {
     return { start: g.start, steps: g.steps, breathing: g.breathing, dose: suggested(e), mistakes: g.mistakes.length ? g.mistakes : MISTAKES[p], tips: [g.easier && `Easier version: ${g.easier.replace(/\.$/, '')}.`, ...TIPS[p]].filter(Boolean).slice(0, 3) as string[] };
   }
   const kindPattern: Pattern = e.kind === 'cardio' ? 'cardio' : e.category === 'flexibility' ? 'stretch' : p;
-  const s = inSteps(WRITTEN[e.name.toLowerCase()] ?? e.steps);
+  const s = inSteps(e.steps);
   const tips = [...TIPS[kindPattern]];
   if (e.level === 3) tips.unshift('This is an advanced exercise: master an easier version first.');
   return { start: s.start, steps: tidy(s.steps), breathing: BREATH[kindPattern], dose: suggested(e), mistakes: MISTAKES[kindPattern], tips };

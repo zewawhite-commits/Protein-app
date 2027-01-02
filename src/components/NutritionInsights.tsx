@@ -1,3 +1,4 @@
+import { energyNum, energyUnit, inUnits } from '@/lib/show';
 import { mayOffer } from '@/lib/tastes';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -32,7 +33,7 @@ export function NutrientAverages({ range }: { range: number }) {
       {!days ? <p className="mt-1 text-[14px] text-silver">Log food to see your vitamins, minerals and more.</p> : (
         <div className="mt-3">
           <NutrientBreakdown values={values} incomplete={t.incomplete} known={t.known} foods={t.foods} highlight={mine} macros={[
-            { key: 'kcal', label: 'Calories', value: n('kcal'), target: targets?.kcal, unit: 'kcal', incomplete: t.incomplete.kcal },
+            { key: 'kcal', label: 'Calories', value: n('kcal') == null ? n('kcal') : energyNum(n('kcal')!), target: targets ? energyNum(targets.kcal) : undefined, unit: energyUnit(), incomplete: t.incomplete.kcal },
             { key: 'protein', label: 'Protein', value: n('protein'), target: goal || undefined, unit: 'g' },
             { key: 'carbs', label: 'Carbohydrates', value: n('carbs'), target: targets?.carbs, unit: 'g', incomplete: t.incomplete.carbs },
             { key: 'fat', label: 'Total fat', value: n('fat'), target: targets?.fat, unit: 'g', incomplete: t.incomplete.fat },
@@ -104,7 +105,7 @@ export function EatingPatterns() {
         {items.map((p) => (
           <li key={p.title} className="flex gap-3">
             <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><Lightbulb size={16} /></span>
-            <div><p className="font-semibold leading-snug">{p.title}</p><p className="text-[14px] leading-relaxed text-silver">{p.body}</p></div>
+            <div><p className="font-semibold leading-snug">{p.title}</p><p className="text-[14px] leading-relaxed text-silver">{inUnits(p.body)}</p></div>
           </li>
         ))}
       </ul>
@@ -124,7 +125,7 @@ export function TargetCheck() {
   return (
     <section role="note" className="mt-4 rounded-3xl bg-warn/10 p-4 text-ink">
       <p className="flex items-center gap-2 font-semibold text-warn"><TriangleAlert size={17} /> Check your targets</p>
-      <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[14px] leading-relaxed">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+      <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[14px] leading-relaxed">{warnings.map((w) => <li key={w}>{inUnits(w)}</li>)}</ul>
       <Link to="/settings?s=you&edit=1" className="hit mt-2 inline-block text-[14px] font-semibold text-accent">Edit targets</Link>
     </section>
   );

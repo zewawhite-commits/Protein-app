@@ -2,6 +2,7 @@
  * Plus weekly progress report: last full week (Monday to Sunday) from the person's own log.
  * Pure and tested. Nothing is estimated beyond what's logged: days without food don't count.
  */
+import { addDays, weekOf } from './dates';
 import { nutrientsFor } from './nutrition';
 import { nutrientGaps, type Gap } from './insights';
 import type { LogEntry, WeightEntry } from './types';
@@ -10,11 +11,9 @@ const DAY = 864e5;
 const keyOf = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const at = (k: string) => new Date(`${k}T12:00:00`).getTime();
 
-/** Monday of the week before the one containing `today`. */
+/** First day of the week before the one containing `today`. */
 export function lastWeekStart(today: string): string {
-  const t = at(today);
-  const dow = (new Date(t).getDay() + 6) % 7; // Monday = 0
-  return keyOf(t - (dow + 7) * DAY);
+  return addDays(weekOf(today)[0], -7);
 }
 
 export interface WeekSummary { from: string; to: string; daysLogged: number; kcal: number; protein: number; proteinDaysHit: number }

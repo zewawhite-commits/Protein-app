@@ -1,3 +1,4 @@
+import { energy, energyNum } from '@/lib/show';
 import { activeOf, daysOf, planDayOn } from '@/lib/planShelf';
 import { planFood } from '@/lib/planPlaces';
 import { here, sayWhereSaved } from '@/lib/sayWhereSaved';
@@ -357,7 +358,7 @@ function PlanCard({ plan, planId, onChange, date = todayKey(), focus, minutes }:
           <p className="text-[17px] font-bold leading-snug">{plan.title}</p>
         </div>
         <p className="num mt-1 text-sm text-silver">
-          About <b className="text-ink">{fmt(totals.kcal)} kcal</b>{targets ? ` of ${fmt(targets.kcal)}` : ''} · calculated from the food database
+          About <b className="text-ink">{energy(totals.kcal)}</b>{targets ? ` of ${fmt(energyNum(targets.kcal))}` : ''} · calculated from the food database
         </p>
         <div className="mt-3 space-y-2.5">
           <MacroBar label="Protein" value={totals.protein} target={goal || undefined} color="protein" />
@@ -371,8 +372,8 @@ function PlanCard({ plan, planId, onChange, date = todayKey(), focus, minutes }:
           <p className="num mt-3 text-[13px] text-silver" data-testid="plan-cost">About {money(cost.total, shop.cur)} for {cost.priced} of {cost.of} foods, at national average prices. An estimate; your shop may differ.{dayMoney != null && cost.total > dayMoney ? <b className="text-ink"> That’s over your {money(dayMoney, shop.cur)} a day.</b> : ''}</p>
         )}
         {low
-          ? <p className="mt-3 rounded-2xl bg-danger/10 px-3 py-2 text-sm" role="status" data-testid="plan-low">{totals.missing ? 'The foods we could count come' : 'This day comes'} to {fmt(totals.kcal)} kcal. We don’t suggest eating under {fmt(floor)} kcal a day without a doctor. Choose bigger portions or add a snack.</p>
-          : plan.raised && <p className="mt-2 text-[13px] text-silver" data-testid="plan-raised">Portions are a little bigger so the day reaches {fmt(plan.raised)} kcal.</p>}
+          ? <p className="mt-3 rounded-2xl bg-danger/10 px-3 py-2 text-sm" role="status" data-testid="plan-low">{totals.missing ? 'The foods we could count come' : 'This day comes'} to {energy(totals.kcal)}. We don’t suggest eating under {energy(floor)} a day without a doctor. Choose bigger portions or add a snack.</p>
+          : plan.raised && <p className="mt-2 text-[13px] text-silver" data-testid="plan-raised">Portions are a little bigger so the day reaches {energy(plan.raised)}.</p>}
         {totals.missing > 0 && <p className="mt-2 text-xs text-dim">{totals.missing} item{totals.missing > 1 ? 's' : ''} not in our database yet — not counted.</p>}
       </div>
 
@@ -409,7 +410,7 @@ function PlanCard({ plan, planId, onChange, date = todayKey(), focus, minutes }:
             .map((r) => (
               <li key={r.food.id}><button onClick={() => { putDish(picking!, r.name, r.food); setPicking(null); }} className="flex w-full items-center justify-between gap-3 py-3 text-left">
                 <span className="min-w-0"><span className="block truncate font-semibold">{r.name}</span>{r.mine && <span className="text-[13px] text-accent">My recipe</span>}</span>
-                <span className="num shrink-0 text-[13px] text-silver">{fmt(((r.food.per100.kcal ?? 0) * (r.food.portions?.[0]?.grams ?? 300)) / 100)} kcal</span>
+                <span className="num shrink-0 text-[13px] text-silver">{energy(((r.food.per100.kcal ?? 0) * (r.food.portions?.[0]?.grams ?? 300)) / 100)}</span>
               </button></li>
             ))}
         </ul>
@@ -449,7 +450,7 @@ function PlanRow({ item, food, onOpen }: { item: PlanItem; food?: Food; onOpen: 
       <FoodVisual name={visualName} category={food.category} size={48} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-semibold">{title}{title !== item.name && <span className="font-normal text-silver"> · {item.name}</span>}</p>
-        <p className="num text-xs text-silver">~{item.grams} g · {n.kcal != null ? `${fmt(n.kcal)} kcal · ` : ''}<span className="text-accent">{fmt(n.protein, 1)} g protein</span></p>
+        <p className="num text-xs text-silver">~{item.grams} g · {n.kcal != null ? `${energy(n.kcal)} · ` : ''}<span className="text-accent">{fmt(n.protein, 1)} g protein</span></p>
         <p className="truncate text-xs text-dim">Matched: {splitName(food.name).title}</p>
       </div>
       <ChevronRight size={16} className="shrink-0 text-dim" />

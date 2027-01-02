@@ -9,7 +9,7 @@ import { useUnits } from '@/lib/useUnits';
 import { PlanBar, usePlanActions } from './PlanBar';
 import { useStore } from '@/store/useStore';
 import { aiHeaders } from '@/lib/premium';
-import { todayKey } from '@/lib/dates';
+import { todayKey, fromFirst } from '@/lib/dates';
 import { avoidedExercises } from '@/lib/avoidExercises';
 import { burnedKcal } from '@/lib/exercise';
 import type { Goal, WorkoutDay, WorkoutExercise, WorkoutPlan, WorkoutRequest } from '@/lib/workout';
@@ -122,7 +122,7 @@ export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
           </div>
           <p className="label mt-4">Days you can train</p>
           <div className="flex gap-1.5">
-            {WEEKDAYS.map((d) => { const on = req.weekdays?.includes(d); return <button key={d} onClick={() => { const w = on ? (req.weekdays ?? []).filter((x) => x !== d) : [...(req.weekdays ?? []), d].sort((a, b) => WEEKDAYS.indexOf(a) - WEEKDAYS.indexOf(b)); setReq({ ...req, weekdays: w, ...(w.length >= 2 ? { daysPerWeek: w.length } : {}) }); }} className={cx('chip !h-10 flex-1 justify-center !px-0 text-[13px]', on && 'chip-on')}>{d}</button>; })}
+            {fromFirst(['Sun', ...WEEKDAYS.slice(0, 6)]).map((d) => { const on = req.weekdays?.includes(d); return <button key={d} onClick={() => { const w = on ? (req.weekdays ?? []).filter((x) => x !== d) : [...(req.weekdays ?? []), d].sort((a, b) => WEEKDAYS.indexOf(a) - WEEKDAYS.indexOf(b)); setReq({ ...req, weekdays: w, ...(w.length >= 2 ? { daysPerWeek: w.length } : {}) }); }} className={cx('chip !h-10 flex-1 justify-center !px-0 text-[13px]', on && 'chip-on')}>{d}</button>; })}
           </div>
           <p className="label mt-4">Equipment you have</p>
           <div className="flex flex-wrap gap-2">

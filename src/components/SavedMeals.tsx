@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { NumField } from './NumField';
 import { allMeals, mealLabel, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
@@ -43,7 +44,7 @@ export function SaveMealButton({ entries }: { entries: LogEntry[] }) {
               <span className="num text-sm text-silver">{fmt(e.grams)} g</span>
             </div>
           ))}
-          <p className="num px-2 pb-1 text-xs text-silver">{fmt(t.kcal)} kcal · {fmt(t.protein, 1)} g protein</p>
+          <p className="num px-2 pb-1 text-xs text-silver">{energy(t.kcal)} · {fmt(t.protein, 1)} g protein</p>
         </div>
         <label className="label mt-4" htmlFor="sm-name">Name</label>
         <input id="sm-name" className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={`My ${meal}`} />
@@ -106,7 +107,7 @@ export function SavedMealsList({ date: startDate, meal: preMeal, plan: startPlan
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-semibold">{m.name}</p>
-                <p className="num text-xs text-silver">{m.items.length} food{m.items.length > 1 ? 's' : ''} · {fmt(t.kcal * mult)} kcal · {fmt(t.protein * mult, 1)} g protein</p>
+                <p className="num text-xs text-silver">{m.items.length} food{m.items.length > 1 ? 's' : ''} · {energy(t.kcal * mult)} · {fmt(t.protein * mult, 1)} g protein</p>
               </div>
               <button onClick={() => { haptic(); const c = saveMeal(`${m.name} (copy)`, m.items.map((i) => ({ foodId: i.foodId, food: i.food, grams: i.grams, ...(i.unit && { plate: { unit: i.unit } }) })) as LogEntry[], m.plate); toast('Copy made', { action: { label: 'Undo', run: () => removeSavedMeal(c.id) } }); }} className="grid h-11 w-11 place-items-center rounded-full bg-raised text-silver" aria-label={`Duplicate ${m.name}`}><Copy size={16} /></button>
               <button onClick={() => { removeSavedMeal(m.id); toast('Saved meal removed'); }} className="grid h-11 w-11 place-items-center rounded-full bg-raised text-silver" aria-label={`Delete ${m.name}`}><Trash2 size={15} /></button>

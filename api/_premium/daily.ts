@@ -1,9 +1,9 @@
 /**
- * GET /api/premium/daily: once a day (vercel.json → crons), copies the database and looks at posts that were missed.
+ * GET /api/premium/daily: once a day (vercel.json → crons), copies the database and people's pictures, and looks at posts that were missed.
  * Anyone can open this address, so it says nothing about the result and does nothing after the day's work is done.
  */
 import { admin } from '../_lib/accounts.js';
-import { backUp } from '../_lib/backup.js';
+import { backUp, backUpPhotos } from '../_lib/backup.js';
 import { hit } from '../_lib/metering.js';
 import { checkMissed } from '../_lib/postCheck.js';
 import { json } from '../_lib/premium.js';
@@ -17,7 +17,7 @@ export async function GET(): Promise<Response> {
   const tries = done.data ? 99 : await hit(`daily:${day}`, 26 * 3600);
   if (tries == null) return json({ ok: false }, 503);
   if (tries > 3) return json({ ok: true });
-  try { await backUp(db); await hit(`daily-done:${day}`, 26 * 3600); } catch (e) { console.error('[backup]', (e as Error)?.message ?? e); await tellOwner('backup'); }
+  try { await backUp(db); await backUpPhotos(db); await hit(`daily-done:${day}`, 26 * 3600); } catch (e) { console.error('[backup]', (e as Error)?.message ?? e); await tellOwner('backup'); }
   await checkMissed(db).catch((e) => console.error('[missed posts]', (e as Error)?.message ?? e));
   return json({ ok: true });
 }

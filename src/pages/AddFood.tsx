@@ -1,7 +1,8 @@
+import { energy } from '@/lib/show';
 import { mealLabel } from '@/lib/meals';
 import { CreateFood } from '@/components/CreateFood';
 import { sendMessage } from '@/lib/feedback';
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AllergyTag, useAvoid } from '@/components/Allergy';
 import { foodAllergens } from '@/lib/allergens';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -128,11 +129,13 @@ export default function AddFood() {
   // Vegetarian / vegan filter: starts from the person's own diet, can be switched off any time.
   const [plantOnly, setPlantOnly] = useState<'all' | 'vegetarian' | 'vegan'>(() => plantLevel(diet) ?? 'all');
   const base = searching ? applyFilters(kind ? results.filter((f) => foodKind(f) === kind) : results, filters) : browse.filter((f) => !filters.complete || hasCoreNutrition(f));
+  // Someone lacto-vegetarian or Jain keeps their own stricter rule under "Vegetarian".
+  const rule = plantOnly === 'vegetarian' && diet && plantLevel(diet) === 'vegetarian' ? diet : plantOnly;
   // The diet filter never hides foods silently: in a search, show how many matches it hid and let the person see them.
-  const hiddenByDiet = plantOnly === 'all' ? [] : base.filter((f) => !fitsDiet(f, plantOnly));
+  const hiddenByDiet = plantOnly === 'all' ? [] : base.filter((f) => !fitsDiet(f, rule));
   const [showHidden, setShowHidden] = useState(false);
   useEffect(() => setShowHidden(false), [dq]);
-  const afterDiet = plantOnly === 'all' || (searching && showHidden) ? base : base.filter((f) => fitsDiet(f, plantOnly));
+  const afterDiet = plantOnly === 'all' || (searching && showHidden) ? base : base.filter((f) => fitsDiet(f, rule));
   // Allergy guard: search results with anything on the avoid list are left out unless the person asks to see them.
   const hitsAvoid = useCallback((f: Food) => avoid.length > 0 && foodAllergens(f, avoid).length > 0, [avoid]);
   const hiddenByAllergy = useMemo(() => (searching ? afterDiet.filter(hitsAvoid) : []), [searching, afterDiet, hitsAvoid]);
@@ -148,7 +151,7 @@ export default function AddFood() {
   const look = (v: string) => { setQ(v); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   // Foods beyond the phone's own, less anything already listed, the wrong category, or on the avoid list.
   const listed = new Set(results.map((f) => f.id));
-  const offered = distinct(more.foods).filter((f) => !listed.has(f.id) && (!kind || foodKind(f) === kind) && (plantOnly === 'all' || showHidden || fitsDiet(f, plantOnly)));
+  const offered = distinct(more.foods).filter((f) => !listed.has(f.id) && (!kind || foodKind(f) === kind) && (plantOnly === 'all' || showHidden || fitsDiet(f, rule)));
   const extra = offered.filter((f) => showAllergens || !hitsAvoid(f));
   // Everything the allergy guard holds back, products included, so the page never says "no match" for a food it hid.
   const guarded = searching ? [...(packaged ? [] : hiddenByAllergy), ...offered.filter(hitsAvoid)] : [];
@@ -164,6 +167,9 @@ export default function AddFood() {
 
   // The extra dishes land just after the main list: never say a food is missing before they have been searched too.
   const settled = searching && (!!all || !!error || packaged || list.length > 0);
+  // Nothing that is really what was typed: the way to search further comes first. Otherwise it follows the exact food.
+  const lookFirst = settled && !more.loading && !found && !closeMatch(dq, extra.map((f) => f.name));
+  const furtherButton = <WebLookup query={dq} main={lookFirst} onUse={setSelected} />;
   return (
     <RowActions.Provider value={rowActions}>
     <div className="animate-fade-up">
@@ -287,16 +293,17 @@ export default function AddFood() {
           {savedHits.map((m) => (
             <Link key={m.id} to={`/meal?saved=${m.id}&date=${date}${params.get('meal') ? `&meal=${params.get('meal')}` : ''}${params.get('plan') === '1' ? '&from=planner' : ''}`} className="flex min-h-12 items-center gap-3 rounded-2xl px-2 py-2.5 active:bg-raised">
               <Bookmark size={18} className="shrink-0 text-accent" />
-              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{m.name}</span><span className="num block truncate text-[13px] text-silver">{Math.round(m.items.reduce((t, i) => t + ((i.food.per100.kcal ?? 0) * i.grams) / 100, 0))} kcal · {m.items.length} food{m.items.length === 1 ? '' : 's'}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{m.name}</span><span className="num block truncate text-[13px] text-silver">{energy(m.items.reduce((t, i) => t + ((i.food.per100.kcal ?? 0) * i.grams) / 100, 0))} · {m.items.length} food{m.items.length === 1 ? '' : 's'}</span></span>
               <Plus size={18} className="shrink-0 text-accent" />
             </Link>
           ))}
         </div>
       )}
       {/* Products wait for the basic foods, so the first result never changes under your finger. */}
+      {lookFirst && <div className="mb-4" data-testid="look-top">{furtherButton}</div>}
       {moreFirst && (db || error || packaged) && moreList}
       {moreFirst && !more.loading && list.length > 0 && <h2 className="mb-1.5 mt-5 px-1 text-[15px] font-bold">Similar foods</h2>}
-      {db && !(moreFirst && more.loading) && searching && !packaged && sections && sortBy === 'relevance' && list.length > 0 && <SearchSections key={dq} sections={sections} allowed={list} onPick={setSelected} />}
+      {db && !(moreFirst && more.loading) && searching && !packaged && sections && sortBy === 'relevance' && list.length > 0 && <SearchSections key={dq} sections={sections} allowed={list} onPick={setSelected} after={lookFirst ? undefined : furtherButton} />}
       {db && !(moreFirst && more.loading) && (searching ? !packaged || more.offline : !kind) && list.length > 0 && !(tab === 'saved' && !searching) && !(sections && sortBy === 'relevance') && (
         <>
         <div className="card p-2">
@@ -320,6 +327,7 @@ export default function AddFood() {
         </p>
       )}
 
+      {settled && !lookFirst && !(sections && sortBy === 'relevance' && !packaged && list.length > 0) && <div className="mt-4">{furtherButton}</div>}
       {searching && !packaged && plateParts(dq).length > 1 && (
         <Link to={`/recipe?plate=${encodeURIComponent(dq)}`} className="card mt-4 flex items-center gap-3 p-4 transition active:scale-[.99]">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary"><Plus size={20} /></span>
@@ -331,9 +339,7 @@ export default function AddFood() {
       {settled && (
         <div className="card mt-6 p-5">
           <p className="text-[17px] font-bold">Can’t find it?</p>
-          <p className="mt-1 text-sm text-silver">We’ll look further, or you can add it yourself.</p>
-          <WebLookup query={dq} main={!list.length && !extra.length && !more.loading} onUse={setSelected} />
-          <div className="mt-2 grid grid-cols-2 gap-2">
+          <div className="mt-3 grid grid-cols-2 gap-2">
             <Link to={`/snap?mode=describe&q=${encodeURIComponent(dq)}`} className="btn-ghost !h-12 text-sm">Describe it</Link>
             <Link to="/barcode" className="btn-ghost !h-12 text-sm">Scan barcode</Link>
           </div>
@@ -422,9 +428,10 @@ const FIRST: Record<Tier, number> = { basic: 3, varieties: 8, dishes: 6, world: 
  * Results for a broad search under four headings, always in the same order. Long lists open on request;
  * the other database entries (raw and cooked figures, other plates of the same dish) are last.
  */
-function SearchSections({ sections, allowed, onPick }: { sections: { tier: Tier; rows: OrderedRow[] }[]; /** What the diet, allergy and other filters left. */ allowed: Food[]; onPick: (f: Food) => void }) {
+function SearchSections({ sections, allowed, onPick, after }: { /** Shown straight after the exact food. */ after?: ReactNode; sections: { tier: Tier; rows: OrderedRow[] }[]; /** What the diet, allergy and other filters left. */ allowed: Food[]; onPick: (f: Food) => void }) {
   const [shown, setShown] = useState<Partial<Record<Tier, number>>>({});
   const ok = useMemo(() => new Set(allowed.map((f) => f.id)), [allowed]);
+  const firstTier = sections.find((s) => s.rows.some((r) => ok.has(r.food.id)))?.tier;
   return (
     <div className="space-y-4" data-testid="search-sections">
       {sections.map(({ tier, rows }) => {
@@ -436,6 +443,7 @@ function SearchSections({ sections, allowed, onPick }: { sections: { tier: Tier;
           <section key={tier} data-testid={`tier-${tier}`}>
             <h2 className="mb-1.5 px-1 text-[15px] font-bold">{TIER_TITLE[tier]}</h2>
             {n > 0 && <div className="card p-2">{mine.slice(0, n).map((r) => <FoodRow key={`${r.food.id}${r.label ?? ''}`} food={r.food} label={r.label} sub={r.near ?? r.country} onClick={() => onPick(r.food)} />)}</div>}
+            {tier === firstTier && n > 0 && after && <div className="mt-3">{after}</div>}
             {left > 0 && (
               <button onClick={() => setShown((x) => ({ ...x, [tier]: n + (n ? 30 : 20) }))} className="mt-1 flex h-11 w-full items-center justify-center gap-1.5 text-[14px] font-semibold text-accent" data-testid={`more-${tier}`}>
                 {tier === 'more' && !n ? `Show ${left} more` : `Show more (${left})`} <ChevronDown size={16} />
@@ -466,7 +474,7 @@ function FoodRow({ food, onClick, label, sub }: { food: Food; onClick: () => voi
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 text-[15px] font-bold leading-snug">{title}</p>
         {detail && <p className="truncate text-[13px] text-silver">{detail}</p>}
-        <p className="num text-[14px] font-semibold" data-testid="row-serving">{portion.text} · {kcal != null ? `${fmt(kcal)} kcal` : '– kcal'}</p>
+        <p className="num text-[14px] font-semibold" data-testid="row-serving">{portion.text} · {kcal != null ? `${energy(kcal)}` : '– kcal'}</p>
         <p className="num text-[13px] font-semibold text-accent">{fmt(protein, protein < 10 ? 1 : 0)} g protein</p>
         {/* Labels wrap onto a second line rather than spill into the buttons. */}
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden">
@@ -543,7 +551,7 @@ function Usuals({ date, onDone }: { date: string; onDone: () => void }) {
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/10 text-accent"><Plus size={17} /></span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-semibold">{splitName(u.e.food.name).title.split(',')[0]}</span>
-              <span className="num block text-xs text-silver">{fmt(u.grams)} g · {u.e.food.per100.kcal != null ? `${fmt((u.e.food.per100.kcal * u.grams) / 100)} kcal · ` : ''}logged {u.times}× this month · {mealLabel(u.e.meal)}</span>
+              <span className="num block text-xs text-silver">{fmt(u.grams)} g · {u.e.food.per100.kcal != null ? `${energy((u.e.food.per100.kcal * u.grams) / 100)} · ` : ''}logged {u.times}× this month · {mealLabel(u.e.meal)}</span>
             </span>
           </button>
         ))}

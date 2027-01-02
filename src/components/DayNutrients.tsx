@@ -1,3 +1,4 @@
+import { energyNum, energyUnit } from '@/lib/show';
 import { useMemo } from 'react';
 import { useDay, useDayTargets } from '@/lib/hooks';
 import { knownTotals } from '@/lib/nutrition';
@@ -21,7 +22,7 @@ export function DayNutrients({ date, find }: { date: string; find?: string }) {
     <NutrientBreakdown find={find} values={values} incomplete={inc} known={totals.known} foods={totals.foods} highlight={mine}
       water={{ ml, goal: waterGoal(kg, ownGoal) }}
       macros={[
-        { key: 'kcal', label: 'Calories', value: totals.kcal, target: targets?.kcal, unit: 'kcal', incomplete: inc.kcal },
+        { key: 'kcal', label: 'Calories', value: energyNum(totals.kcal), target: targets ? energyNum(targets.kcal) : undefined, unit: energyUnit(), incomplete: inc.kcal },
         { key: 'protein', label: 'Protein', value: totals.protein, target: goal || undefined, unit: 'g' },
         { key: 'carbs', label: 'Carbohydrates', value: totals.carbs, target: targets?.carbs, unit: 'g', incomplete: inc.carbs },
         { key: 'netCarbs', label: 'Net carbs', value: Math.max(0, totals.carbs - totals.fiber), unit: 'g', incomplete: inc.carbs || inc.fiber },

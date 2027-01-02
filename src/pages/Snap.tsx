@@ -1,3 +1,4 @@
+import { energy, energyNum, energyUnit } from '@/lib/show';
 import { NumField } from '@/components/NumField';
 import { typed } from '@/lib/typed';
 import { NATIVE } from '@/lib/web';
@@ -740,7 +741,7 @@ function ItemCard({ match, done, quality, onPick, onMethod, manualUrl, onLogIngr
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="num text-[15px] font-bold leading-none">{f.per100.kcal != null ? fmt(f.per100.kcal) : '–'}<span className="text-[13px] text-silver"> kcal</span></p>
+                  <p className="num text-[15px] font-bold leading-none">{f.per100.kcal != null ? fmt(energyNum(f.per100.kcal)) : '–'}<span className="text-[13px] text-silver"> {energyUnit()}</span></p>
                   <p className="num mt-0.5 text-[13px] text-dim">{fmt(f.per100.protein, 1)}g protein /100g</p>
                 </div>
                 <ChevronRight size={15} className="text-dim" />
@@ -1046,7 +1047,7 @@ function PlateSummary({ matches, logged, date, onLogAll, onAddExtra }: { matches
           </div>
         ))}
       </div>
-      {highK - lowK >= 40 && <p className="num mt-2 text-center text-[13px] text-silver">Likely between {fmt(lowK)} and {fmt(highK)} kcal — weigh the food or answer below to narrow it.</p>}
+      {highK - lowK >= 40 && <p className="num mt-2 text-center text-[13px] text-silver">Likely between {fmt(lowK)} and {energy(highK)} — weigh the food or answer below to narrow it.</p>}
       <ul className="mt-3 space-y-1.5">
         {rows.map((r) => (
           <li key={r.index} className="flex items-center justify-between gap-2 text-[14px]">
@@ -1058,7 +1059,7 @@ function PlateSummary({ matches, logged, date, onLogAll, onAddExtra }: { matches
                   <NumField max={6} aria-label={`Grams of ${r.name}`} disabled={logged.has(r.index)} value={r.grams || undefined} onValue={(v) => { const g = v ?? 0; setSet((s) => ({ ...s, [r.index]: g })); setSuggested((x) => { const n = new Set(x); n.delete(r.index); return n; }); }} className="num w-11 bg-transparent text-right font-semibold outline-none" />
                   <span className="ml-0.5">g</span>
                 </label>
-                <span className="num w-[70px] shrink-0 text-right text-silver">{fmt(((r.food.per100.kcal ?? 0) * r.grams) / 100)} kcal</span>
+                <span className="num w-[70px] shrink-0 text-right text-silver">{energy(((r.food.per100.kcal ?? 0) * r.grams) / 100)}</span>
               </>
             ) : <span className="shrink-0 text-silver">pick a match below</span>}
           </li>
@@ -1123,7 +1124,7 @@ function PlateSummary({ matches, logged, date, onLogAll, onAddExtra }: { matches
         <button onClick={() => {
           haptic([10, 30, 10]);
           onLogAll(todo, hidden.filter((h) => hiddenGrams(h) > 0).map((h) => ({ food: h.food, grams: hiddenGrams(h), note: `Hidden extra in ${h.dish} — your answer (${AMOUNT_LABEL[amountOf(h.key)].toLowerCase()})` })));
-        }} className="btn-primary mt-4 w-full">Log whole plate · {fmt(t.kcal)} kcal</button>
+        }} className="btn-primary mt-4 w-full">Log whole plate · {energy(t.kcal)}</button>
       )}
     </div>
   );
@@ -1264,7 +1265,7 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
   }));
   const step = (d: number) => { haptic(); setServings((x) => Math.min(10, Math.max(0.5, Math.round((x + d) * 2) / 2))); };
   const tiles = [
-    { label: 'Calories', value: fmt(t.kcal), icon: Flame, tone: 'text-ink' },
+    { label: 'Calories', value: energy(t.kcal), icon: Flame, tone: 'text-ink' },
     { label: 'Carbs', value: `${fmt(t.carbs)}g`, icon: Wheat, tone: 'text-[rgb(var(--carbs-ink))]' },
     { label: 'Protein', value: `${fmt(t.protein)}g`, icon: Drumstick, tone: 'text-accent' },
     { label: 'Fat', value: `${fmt(t.fat)}g`, icon: Droplet, tone: 'text-[rgb(var(--fat-ink))]' },
@@ -1311,13 +1312,13 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
             <li key={i} className="flex items-center gap-3 py-3 text-[14px]">
               {r.food && <FoodVisual name={r.food.name} size={34} className="!rounded-full" />}
               <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{r.name}</span><span className="block truncate text-[13px] text-silver">{r.food ? splitName(r.food.name).title : 'Needs a match — tap Fix results'}</span></span>
-              {r.food && <span className="num shrink-0 text-right"><span className="block font-semibold">~{fmt(r.grams)} g</span><span className="block text-[13px] text-silver">{fmt(((r.food.per100.kcal ?? 0) * r.grams) / 100)} kcal</span></span>}
+              {r.food && <span className="num shrink-0 text-right"><span className="block font-semibold">~{fmt(r.grams)} g</span><span className="block text-[13px] text-silver">{energy(((r.food.per100.kcal ?? 0) * r.grams) / 100)}</span></span>}
             </li>
           ))}
           {extras.map((x, i) => (
             <li key={`x${i}`} className="flex items-center justify-between gap-3 py-3 text-[14px]">
               <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{x.name}</span><span className="block text-[13px] text-silver">Added by you · usual amount</span></span>
-              <span className="num shrink-0 text-right"><span className="block font-semibold">~{fmt(x.grams)} g</span><span className="block text-[13px] text-silver">{fmt(((x.food.per100.kcal ?? 0) * x.grams) / 100)} kcal</span></span>
+              <span className="num shrink-0 text-right"><span className="block font-semibold">~{fmt(x.grams)} g</span><span className="block text-[13px] text-silver">{energy(((x.food.per100.kcal ?? 0) * x.grams) / 100)}</span></span>
             </li>
           ))}
         </ul>
@@ -1349,7 +1350,7 @@ function QuickResult({ matches, photoUrl, quality, note, onClose, onRetake, onFi
             <button onClick={() => onPlate(usable, extras, dishName(matches.map((m) => m.item.name)))} className="chip !h-10 text-[14px]" data-testid="scan-plate"><Layers size={15} /> Change what’s in it</button>
             <button onClick={onRecipe} className="chip !h-10 text-[14px]" data-testid="scan-recipe">Create recipe</button>
             <button onClick={() => onAsk(`About my scanned meal "${dishName(matches.map((m) => m.item.name))}": ${usable.map((r) => `${r.name} ~${r.grams} g`).join(', ')}. How does it fit my day, and what could I change?`)} className="chip !h-10 text-[14px]" data-testid="scan-ask">Ask Coach about it</button>
-            <button onClick={() => { const txt = `${dishName(matches.map((m) => m.item.name))}: ${fmt(t.kcal)} kcal · ${fmt(t.protein)} g protein · ${fmt(t.carbs)} g carbs · ${fmt(t.fat)} g fat (estimate, Nutivili AI)`; if (navigator.share) void navigator.share({ text: txt }).catch(() => undefined); else void navigator.clipboard?.writeText(txt).then(() => toast('Nutrition copied')); }} className="chip !h-10 text-[14px]">Share nutrition</button>
+            <button onClick={() => { const txt = `${dishName(matches.map((m) => m.item.name))}: ${energy(t.kcal)} · ${fmt(t.protein)} g protein · ${fmt(t.carbs)} g carbs · ${fmt(t.fat)} g fat (estimate, Nutivili AI)`; if (navigator.share) void navigator.share({ text: txt }).catch(() => undefined); else void navigator.clipboard?.writeText(txt).then(() => toast('Nutrition copied')); }} className="chip !h-10 text-[14px]">Share nutrition</button>
           </div>
         )}
         <div className="mt-4">
@@ -1421,7 +1422,7 @@ function ScanHistorySheet({ open, onClose, onAdd, onPlan, onSave }: { open: bool
                     <ScanThumb photoId={r.photoId} name={r.items[0]?.food.name ?? r.dish} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15px] font-semibold">{r.dish}</p>
-                      <p className="text-[13px] text-silver">{relativeDay(todayKeyOf(r.at))} · {new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ~{fmt(kcal)} kcal · {r.items.length} food{r.items.length > 1 ? 's' : ''}</p>
+                      <p className="text-[13px] text-silver">{relativeDay(todayKeyOf(r.at))} · {new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ~{energy(kcal)} · {r.items.length} food{r.items.length > 1 ? 's' : ''}</p>
                       <span className={cx('mt-1 inline-block rounded-full px-2 py-0.5 text-[12px] font-semibold', r.status ? 'bg-accent/15 text-accent' : 'bg-raised text-silver')} data-testid="history-status">{scanStatusLabel(r.status)}</span>
                     </div>
                     <button onClick={() => { removeScan(r.id); setList(scanHistory()); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-dim" aria-label={`Remove ${r.dish} from scan history`}><Trash2 size={15} /></button>

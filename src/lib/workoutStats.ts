@@ -1,5 +1,5 @@
 /** Progress from workout history: strength over time, cardio pace, sets per muscle group and weekly consistency. */
-import { addDays, fromKey, todayKey } from './dates';
+import { addDays, todayKey, weekOf } from './dates';
 import { countsSet, est1rm, volumeOf, type WorkoutLog } from './liveWorkout';
 
 export interface StrengthPoint { date: string; e1rm: number; kg: number; reps: number; volume: number }
@@ -43,8 +43,8 @@ export function cardioSeries(logs: WorkoutLog[], name: string): CardioPoint[] {
     .map((e) => ({ date: l.date, minutes: e.minutes!, km: e.km!, secPerKm: Math.round((e.minutes! * 60) / e.km!) })));
 }
 
-/** Monday of the week a date falls in. */
-export const weekStart = (date: string) => { const d = fromKey(date).getDay(); return addDays(date, -((d + 6) % 7)); };
+/** First day of the week a date falls in. */
+export const weekStart = (date: string) => weekOf(date)[0];
 
 /** Working sets per muscle group for each of the last `weeks` weeks (oldest first). Warm-ups don't count. */
 export function muscleWeeks(logs: WorkoutLog[], weeks = 8, today = todayKey()): { weeks: string[]; rows: { muscle: string; sets: number[] }[] } {

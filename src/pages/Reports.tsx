@@ -1,3 +1,4 @@
+import { energy, inUnits } from '@/lib/show';
 import { waterGoal } from '@/components/Water';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -7,7 +8,7 @@ import { ChevronLeft, ChevronRight, Copy, Download, MessageCircle } from 'lucide
 import { reportAdvice } from '@/lib/reportAdvice';
 import { allMeals, mealLabel } from '@/lib/meals';
 import { useStore } from '@/store/useStore';
-import { addDays, fromKey, toKey, todayKey } from '@/lib/dates';
+import { addDays, fromKey, toKey, todayKey, weekOf } from '@/lib/dates';
 import { sumEntries, dailyGoal } from '@/lib/nutrition';
 import { dailyTargets } from '@/lib/energy';
 import { splitName } from '@/lib/foods';
@@ -26,7 +27,7 @@ type Period = 'day' | 'week' | 'month' | 'year' | 'custom';
 function range(period: Exclude<Period, 'custom' | 'day'>, offset: number): { from: string; to: string; label: string } {
   const now = fromKey(todayKey());
   if (period === 'week') {
-    const monday = addDays(todayKey(), -((now.getDay() + 6) % 7) - offset * 7);
+    const monday = addDays(weekOf(todayKey())[0], -offset * 7);
     const to = addDays(monday, 6);
     const f = (k: string) => fromKey(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
     return { from: monday, to, label: `${f(monday)} – ${f(to)}` };
@@ -103,7 +104,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
   const delta = (a: number | null, b: number | null, unit = '') => (a == null || b == null ? null : `${a - b >= 0 ? '+' : '−'}${fmt(Math.abs(a - b))}${unit}`);
 
   const rows: [string, string, string | null, number | null][] = [
-    ['Calories', now.kcal == null ? '—' : `${fmt(now.kcal)} kcal`, delta(now.kcal, before.kcal), targets?.kcal && now.kcal ? now.kcal / targets.kcal : null],
+    ['Calories', now.kcal == null ? '—' : `${energy(now.kcal)}`, delta(now.kcal, before.kcal), targets?.kcal && now.kcal ? now.kcal / targets.kcal : null],
     ['Protein', now.protein == null ? '—' : `${fmt(now.protein)} g`, delta(now.protein, before.protein, ' g'), st.profile && now.protein ? now.protein / dailyGoal(st.profile) : null],
     ['Carbs', now.carbs == null ? '—' : `${fmt(now.carbs)} g`, delta(now.carbs, before.carbs, ' g'), targets?.carbs && now.carbs ? now.carbs / targets.carbs : null],
     ['Fat', now.fat == null ? '—' : `${fmt(now.fat)} g`, delta(now.fat, before.fat, ' g'), targets?.fat && now.fat ? now.fat / targets.fat : null],
@@ -122,7 +123,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
       'Daily averages on logged days:',
       ...rows.filter(([, v]) => v !== '—').map(([l, v]) => `- ${l}: ${v}`),
       ...myExtra.filter((k) => now.extra[k] != null).map((k) => `- ${NUTRIENTS[k].label}: ${fmtAmount(now.extra[k]!, NUTRIENTS[k].unit)}${now.extraGaps[k] ? ' (some foods have no value, so it may be higher)' : ''}`),
-      targets && st.profile ? `My daily targets: ${fmt(targets.kcal)} kcal, ${fmt(dailyGoal(st.profile))} g protein, ${fmt(targets.carbs)} g carbs, ${fmt(targets.fat)} g fat.` : '',
+      targets && st.profile ? `My daily targets: ${energy(targets.kcal)}, ${fmt(dailyGoal(st.profile))} g protein, ${fmt(targets.carbs)} g carbs, ${fmt(targets.fat)} g fat.` : '',
       now.top.length ? `Foods I logged most: ${now.top.map(([n, c]) => `${n} (${c}×)`).join(', ')}.` : '',
       now.workouts ? `Workouts: ${now.workouts} (${now.minutes} minutes).` : '',
       now.weightChange != null ? `Weight change: ${now.weightChange >= 0 ? '+' : '−'}${w(Math.abs(now.weightChange))}.` : '',
@@ -238,7 +239,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
               <p className="text-xs text-silver">Calories each day. Tap a day to see what you logged. Grey = not logged (not zero).</p>
               <div className="mt-3 flex h-28 items-end gap-[3px]">
                 {bars.map((b) => (
-                  <button key={b.d} onClick={() => setPicked(b.kcal == null ? null : b.d === picked ? null : b.d)} className="flex h-full flex-1 flex-col justify-end" aria-label={`${fmtDay(b.d)}: ${b.kcal == null ? 'not logged' : `${fmt(b.kcal)} kcal`}`}>
+                  <button key={b.d} onClick={() => setPicked(b.kcal == null ? null : b.d === picked ? null : b.d)} className="flex h-full flex-1 flex-col justify-end" aria-label={`${fmtDay(b.d)}: ${b.kcal == null ? 'not logged' : `${energy(b.kcal)}`}`}>
                     <span className={cx('block w-full rounded-t-md', b.kcal == null ? 'h-1.5 bg-line' : picked === b.d ? 'bg-primary' : 'bg-accent/70')} style={b.kcal == null ? undefined : { height: `${Math.max(4, (b.kcal / maxBar) * 100)}%` }} />
                   </button>
                 ))}
@@ -246,7 +247,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
               {picked && (
                 <div className="mt-3 rounded-2xl bg-raised p-3" data-testid="report-day-detail">
                   <div className="flex items-center justify-between"><p className="font-semibold">{fmtDay(picked)}</p><button onClick={() => nav(`/history?date=${picked}`)} className="text-sm font-semibold text-accent">Open in Diary</button></div>
-                  <ul className="mt-1.5 space-y-1 text-[13px]">{pickedEntries.map((e) => <li key={e.id} className="flex justify-between gap-2"><span className="min-w-0 truncate">{splitName(e.food.name).title} <span className="text-silver">· {fmt(e.grams)} g</span></span><span className="num shrink-0 text-silver">{e.food.per100.kcal == null ? '—' : `${fmt((e.food.per100.kcal * e.grams) / 100)} kcal`}</span></li>)}</ul>
+                  <ul className="mt-1.5 space-y-1 text-[13px]">{pickedEntries.map((e) => <li key={e.id} className="flex justify-between gap-2"><span className="min-w-0 truncate">{splitName(e.food.name).title} <span className="text-silver">· {fmt(e.grams)} g</span></span><span className="num shrink-0 text-silver">{e.food.per100.kcal == null ? '—' : `${energy((e.food.per100.kcal * e.grams) / 100)}`}</span></li>)}</ul>
                 </div>
               )}
             </section>
@@ -254,14 +255,14 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
 
           <section className="card mt-4 p-5" data-testid="report-advice">
             <p className="font-bold">{period === 'day' ? 'For tomorrow' : period === 'month' ? 'Three priorities for next month' : `For the next ${period === 'week' ? 'week' : 'period'}`}</p>
-            <ul className="mt-2 space-y-2 text-[14px]">{advice.map((a) => <li key={a} className="flex gap-2"><span className="text-accent">•</span><span>{a}</span></li>)}</ul>
+            <ul className="mt-2 space-y-2 text-[14px]">{advice.map((a) => <li key={a} className="flex gap-2"><span className="text-accent">•</span><span>{inUnits(a)}</span></li>)}</ul>
             <button onClick={askReport} className="btn-ghost mt-3 w-full" data-testid="ask-report"><MessageCircle size={16} /> Ask about this report</button>
           </section>
 
           {period !== 'day' && now.meals.some((m) => m.days) && (
             <section className="card mt-4 p-5">
               <p className="font-bold">Meal patterns</p>
-              <ul className="mt-2 space-y-1.5 text-sm">{now.meals.filter((m) => m.days).map((m) => <li key={m.meal} className="flex justify-between gap-2"><span>{mealLabel(m.meal)} <span className="text-silver">· {m.days} of {now.logged} days</span></span><span className="num text-silver">{m.kcal == null ? '—' : `~${fmt(m.kcal)} kcal`}</span></li>)}</ul>
+              <ul className="mt-2 space-y-1.5 text-sm">{now.meals.filter((m) => m.days).map((m) => <li key={m.meal} className="flex justify-between gap-2"><span>{mealLabel(m.meal)} <span className="text-silver">· {m.days} of {now.logged} days</span></span><span className="num text-silver">{m.kcal == null ? '—' : `~${energy(m.kcal)}`}</span></li>)}</ul>
             </section>
           )}
 
@@ -286,7 +287,7 @@ export default function Reports({ embedded = false }: { embedded?: boolean }) {
           {now.activities.length > 0 && (
             <section className="card mt-4 p-5">
               <p className="font-bold">Activities</p>
-              <ul className="mt-2 space-y-1.5 text-sm">{now.activities.map(([name, a]) => <li key={name} className="flex justify-between gap-2"><span>{name} <span className="text-silver">× {a.n}</span></span><span className="num text-silver">{a.min} min{a.km ? ` · ${fmt(a.km, 1)} km` : ''} · {a.est ? '~' : ''}{fmt(a.kcal)} kcal</span></li>)}</ul>
+              <ul className="mt-2 space-y-1.5 text-sm">{now.activities.map(([name, a]) => <li key={name} className="flex justify-between gap-2"><span>{name} <span className="text-silver">× {a.n}</span></span><span className="num text-silver">{a.min} min{a.km ? ` · ${fmt(a.km, 1)} km` : ''} · {a.est ? '~' : ''}{energy(a.kcal)}</span></li>)}</ul>
               <p className="mt-2 text-xs text-dim">Includes activities you added yourself. “~” calories are estimates from the activity, time and your weight.</p>
             </section>
           )}

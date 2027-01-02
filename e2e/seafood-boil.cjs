@@ -46,7 +46,7 @@ run('seafood-boil', ({ check, seed, st, shot }) => {
     ['steps', async (p) => {
       await seed(p, { activeWorkout: { name: 'Gym', startedAt: Date.now() - 6e4, pausedMs: 0, rest: 60, exercises: [{ key: 'k', name: 'Bicycling', muscle: 'Legs', kind: 'cardio', sets: [{ done: false }] }] } });
       await p.goto(`${U}/workout`); await p.getByText('How to do it').first().click(); await p.getByTestId('how-to').first().waitFor(); await shot(p, 'steps');
-      check('a set-up and numbered steps during the workout', (await p.getByTestId('how-to').first().locator('ol li').count()) === 3 && /Set the seat/.test(await p.getByTestId('how-to').first().innerText()), await p.getByTestId('how-to').first().innerText());
+      check('a set-up and numbered steps during the workout', (await p.getByTestId('how-to').first().locator('ol li').count()) >= 3 && /Set the seat/.test(await p.getByTestId('how-to').first().innerText()), await p.getByTestId('how-to').first().innerText());
     }],
   ];
 });

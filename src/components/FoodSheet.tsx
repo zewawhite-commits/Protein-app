@@ -1,3 +1,4 @@
+import { energy, energyNum, energyUnit } from '@/lib/show';
 import { packCode } from '@/lib/packPhotos';
 import { isNigerian, mayOffer } from '@/lib/tastes';
 import { makeItem } from '@/lib/grocery';
@@ -16,7 +17,7 @@ import { rememberMeal } from '@/lib/meals';
 import { aiHeaders } from '@/lib/premium';
 import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Camera, ChevronDown, Heart, ImagePlus, Plus, Trash2, Copy, ArrowLeftRight, Mic, ShoppingBasket, Layers } from 'lucide-react';
+import { Camera, ChevronDown, Heart, ImagePlus, Plus, Trash2, Copy, ArrowLeftRight, Mic, ShoppingBasket, Layers, ScanText } from 'lucide-react';
 import type { CustomFood, Food, LogEntry, Meal, Per100 } from '@/lib/types';
 import { RecipeInside } from './RecipeInside';
 import { nutrientsFor, round1, scale } from '@/lib/nutrition';
@@ -67,6 +68,10 @@ export { parseQty } from '@/lib/units';
 /** Drinks, soups and other foods people measure by volume. */
 export const isLiquid = (food: { name: string; category?: string }) =>
   /beverage|drink/i.test(food.category ?? '') || /\b(milk|juice|water|soda|cola|tea|coffee|latte|drink|smoothie|shake|beer|wine|kefir|broth|soup|yogh?urt drink|zobo|kunu)\b/i.test(food.name);
+
+const NOVA: [string, string][] = [['Unprocessed', 'Whole or barely changed, like fruit, milk, rice or plain meat.'], ['Cooking ingredient', 'Made from whole foods for cooking with, like oil, butter, sugar or salt.'], ['Processed', 'Whole food with salt, sugar or oil added, like cheese, fresh bread or tinned fish.'], ['Ultra-processed', 'Made in a factory with ingredients you wouldn’t use at home, like sweeteners, flavourings or emulsifiers.']];
+/** A pack's barcode, for a packaged product only. */
+const packCodeOf = (f: Food) => (f.source === 'off' ? f.id.replace(/^off:/, '').replace(/\D/g, '') : '');
 
 export function FoodSheet({ food: opened, date, entry, onClose, onSaved, onSwitchFood, preset }: Props) {
   const food = useFullProduct(opened, !!entry);
@@ -277,7 +282,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
       haptic(12);
       if (dup) toast('You logged this a moment ago too — tap Undo if it was a mistake', { action: { label: 'Undo', run: () => useStore.getState().removeEntry(added.id) }, ms: 6000 });
       else if (!crossesGoal)
-        toast(n.kcal != null ? `Added ${fmt(n.kcal)} kcal · ${fmt(n.protein)} g protein` : `Added ${fmt(n.protein, 1)} g protein`, { action: { label: 'Undo', run: () => useStore.getState().removeEntry(added.id) } });
+        toast(n.kcal != null ? `Added ${energy(n.kcal)} · ${fmt(n.protein)} g protein` : `Added ${fmt(n.protein, 1)} g protein`, { action: { label: 'Undo', run: () => useStore.getState().removeEntry(added.id) } });
     }
     if (crossesGoal) {
       haptic([20, 60, 20]);
@@ -331,7 +336,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
       {/* Calories and macros for the amount chosen, right at the top so nobody has to scroll for them. */}
       <div className="rounded-2xl bg-surface px-4 py-3" style={{ boxShadow: 'var(--shadow)' }} data-testid="sheet-summary">
         <div className="flex items-baseline justify-between gap-2">
-          <p className="num text-[28px] font-extrabold leading-none">{n.kcal == null ? '—' : fmt(n.kcal)}<span className="ml-1 text-[15px] font-semibold text-silver">kcal</span></p>
+          <p className="num text-[28px] font-extrabold leading-none">{n.kcal == null ? '—' : fmt(energyNum(n.kcal))}<span className="ml-1 text-[15px] font-semibold text-silver">{energyUnit()}</span></p>
           <p className="num text-right text-[13px] font-medium text-silver">for {(measure && measureText({ grams: g, measure })) || `${fmt(g, g < 10 ? 1 : 0)} g`}{measure && !/^(ml|L|kg|mg|oz|lb)$/.test(unit.key) && ` (${fmt(g, g < 10 ? 1 : 0)} g)`}</p>
         </div>
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[14px]">
@@ -386,7 +391,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         </>} />
         {!entry && unit.kind === 'weight' && food.source !== 'recipe' && <p className="mt-2 text-center text-[13px] text-silver">{[!prepSwitch && weighHint && `${weighHint}.`, weighGuide(food.name)].filter(Boolean).join(' ')}</p>}
         <div className="mt-3 flex min-h-11 items-center justify-between gap-3 border-t border-line pt-2 text-[13px] text-silver" data-testid="original-serving">
-          <span className="num">Original serving: {serving.text} · {per100.kcal == null ? '—' : fmt((per100.kcal * serving.grams) / 100)} kcal</span>
+          <span className="num">Original serving: {serving.text} · {per100.kcal == null ? '—' : fmt(energyNum((per100.kcal * serving.grams) / 100))} {energyUnit()}</span>
           {!original && <button type="button" onClick={toOriginal} className="min-h-11 shrink-0 font-semibold text-accent" data-testid="use-original">Use this</button>}
         </div>
         </>}
@@ -441,13 +446,13 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           {([['Protein', n.protein, 'protein'], ['Carbs', n.carbs, 'carbs'], ['Fat', n.fat, 'fat'], ['Fibre', n.fiber, 'fiber']] as const).map(([l, v, c]) => (
             <div key={l} className="rounded-2xl bg-raised px-1 py-2">
               <span className={cx('mx-auto mb-1 block h-1.5 w-5 rounded-full', MACRO_COLOR[c])} />
-              {c !== 'fiber' && split && <p className="num text-[13px] font-semibold text-silver" title="Share of this food’s calories">{Math.round(split[c] * 100)}% kcal</p>}
+              {c !== 'fiber' && split && <p className="num text-[13px] font-semibold text-silver" title="Share of this food’s calories">{Math.round(split[c] * 100)}% of energy</p>}
               <p className="num text-[15px] font-bold">{v == null ? '—' : fmt(v, v < 10 ? 1 : 0)}<span className="text-[13px] text-silver">g</span></p>
               <p className="text-[13px] text-silver">{l}</p>
             </div>
           ))}
         </div>
-        {split && <p className="mt-2 text-center text-[13px] text-dim">“% kcal” is how much of this food’s calories come from each — not your daily goal.</p>}
+        {split && <p className="mt-2 text-center text-[13px] text-dim">“% of energy” is how much of this food’s calories come from each — not your daily goal.</p>}
         <DayWithThis add={n} date={date} entry={entry} />
         {!showMore && <PriorityGlance priority={priority} values={nutrientsOf} />}
         <button onClick={() => setShowMore((s) => !s)} className="mt-3 flex w-full items-center justify-center gap-1 text-xs font-semibold text-accent">
@@ -477,7 +482,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           <div className="card mt-2 animate-fade p-4 text-sm">
             <dl className="num grid grid-cols-2 gap-y-1.5 font-medium">
               <dt className="text-silver">Protein</dt><dd className="text-right font-semibold">{fmt(per100.protein, 2)} g</dd>
-              <dt className="text-silver">Energy</dt><dd className="text-right font-semibold">{fmt(per100.kcal)} kcal</dd>
+              <dt className="text-silver">Energy</dt><dd className="text-right font-semibold">{energy(per100.kcal)}</dd>
               <dt className="text-silver">Carbohydrate</dt><dd className="text-right font-semibold">{fmt(per100.carbs, 2)} g</dd>
               <dt className="text-silver">Fat</dt><dd className="text-right font-semibold">{fmt(per100.fat, 2)} g</dd>
               <dt className="text-silver">Fibre</dt><dd className="text-right font-semibold">{fmt(per100.fiber, 2)} g</dd>
@@ -509,6 +514,15 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
           </div>
         )}
       </Fold>
+      {food.label?.nova && (
+        <details className="rounded-2xl bg-raised px-4 py-3 text-[14px]" data-testid="processing">
+          <summary className="flex cursor-pointer items-center justify-between gap-3"><span className="font-bold">Processing</span><span className="flex items-center gap-2 font-semibold">{NOVA[food.label.nova - 1][0]}<span className="flex gap-0.5" aria-hidden="true">{[1, 2, 3, 4].map((n) => <i key={n} className={cx('h-2 w-3.5 rounded-full', n <= food.label!.nova! ? 'bg-accent' : 'bg-line')} />)}</span></span></summary>
+          <p className="mt-1.5 leading-relaxed text-silver">{NOVA[food.label.nova - 1][1]} This is the NOVA scale, worked out from the ingredient list. It says how a food is made, not how good it is for you.</p>
+        </details>
+      )}
+      {packCodeOf(food) && ['kcal', 'carbs', 'fat', 'fiber'].some((k) => food.per100[k as 'kcal'] == null) && (
+        <Link to={`/snap?mode=label&barcode=${packCodeOf(food)}`} onClick={onClose} className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-accent/10 px-4 py-3 text-[14px] font-semibold text-accent" data-testid="fill-label">Some figures are missing. Got the pack? Photograph its label<ScanText size={18} className="shrink-0" /></Link>
+      )}
       {food.label?.ingredients && (
         <details className="rounded-2xl bg-raised px-4 py-3 text-[14px]" data-testid="ingredients"><summary className="cursor-pointer font-bold">Ingredients</summary><p className="mt-1.5 leading-relaxed text-silver">{food.label.ingredients}</p></details>
       )}
@@ -546,7 +560,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
               return (
                 <button key={a.id} onClick={() => { haptic(); onSwitchFood(a); }} className="chip shrink-0 !bg-surface !text-ink" style={{ boxShadow: 'var(--shadow)' }}>
                   <span className="max-w-[12rem] truncate">{splitName(a.name).title}</span>
-                  <span className="num text-[13px] text-silver">{dp >= 0 ? '+' : ''}{fmt(dp, 1)}g protein · {dk >= 0 ? '+' : ''}{fmt(dk)} kcal</span>
+                  <span className="num text-[13px] text-silver">{dp >= 0 ? '+' : ''}{fmt(dp, 1)}g protein · {dk >= 0 ? '+' : ''}{energy(dk)}</span>
                 </button>
               );
             })}
@@ -561,7 +575,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
             {similar.map((a) => (
               <button key={a.id} onClick={() => { haptic(); onSwitchFood(a); }} className="chip shrink-0 !bg-surface !text-ink" style={{ boxShadow: 'var(--shadow)' }}>
                 <span className="max-w-[12rem] truncate">{splitName(a.name).title}</span>
-                <span className="num text-[13px] text-silver">{fmt(a.per100.protein, 0)}g protein · {a.per100.kcal != null ? `${fmt(a.per100.kcal)} kcal` : '– kcal'} /100 g</span>
+                <span className="num text-[13px] text-silver">{fmt(a.per100.protein, 0)}g protein · {a.per100.kcal != null ? `${energy(a.per100.kcal)}` : `– ${energyUnit()}`} /100 g</span>
               </button>
             ))}
           </div>
@@ -705,7 +719,7 @@ function DayWithThis({ add, date, entry }: { add: { kcal: number | null; protein
   if (!t) return null;
   const minus = entry ? nutrientsFor(entry.food.per100, entry.grams) : null;
   const rows: [string, number, number | undefined, string][] = [
-    ['Calories', day.totals.kcal - (minus?.kcal ?? 0) + (add.kcal ?? 0), t.kcal, 'kcal'],
+    ['Calories', energyNum(day.totals.kcal - (minus?.kcal ?? 0) + (add.kcal ?? 0)), t.kcal == null ? t.kcal : energyNum(t.kcal), energyUnit()],
     ['Protein', day.totals.protein - (minus?.protein ?? 0) + add.protein, t.protein, 'g'],
     ['Carbs', day.totals.carbs - (minus?.carbs ?? 0) + (add.carbs ?? 0), t.carbs, 'g'],
     ['Fat', day.totals.fat - (minus?.fat ?? 0) + (add.fat ?? 0), t.fat, 'g'],

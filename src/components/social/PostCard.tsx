@@ -1,3 +1,4 @@
+import { energyNum, energyUnit } from '@/lib/show';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bookmark, Dumbbell, Flame, Heart, MessageCircle, Send, Smile, ThumbsUp } from 'lucide-react';
@@ -82,7 +83,7 @@ export function PostCard({ post, me, demo, full, onChange, onGone, onComment }: 
       {post.recipe && <div className="-mx-4"><SharedRecipeCard recipe={post.recipe} /></div>}
       {post.kcal != null && (
         <p className="num mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-silver" data-testid="post-nutrition">
-          <span><b className="text-ink">{fmt(Number(post.kcal))}</b> kcal</span>
+          <span><b className="text-ink">{fmt(energyNum(Number(post.kcal)))}</b> {energyUnit()}</span>
           {([['protein', post.protein], ['carbs', post.carbs], ['fat', post.fat]] as const).map(([l, v]) => <span key={l}><b className="text-ink">{v == null ? '—' : `${fmt(Number(v))} g`}</b> {l}</span>)}
         </p>
       )}

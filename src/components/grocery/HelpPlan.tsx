@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { typed } from '@/lib/typed';
 import { isNigerian } from '@/lib/tastes';
 import { useEffect, useMemo, useState } from 'react';
@@ -276,7 +277,7 @@ export function HelpPlan({ onBack, onView }: { onBack: () => void; onView: (id: 
                   <button onClick={() => setChooseFor(i)} className="min-w-0 flex-1 text-left">
                     <span className="block text-[13px] font-semibold uppercase tracking-wide text-silver">{formatDay(p.day, { weekday: 'short' })} · {p.slot}</span>
                     <span className="block truncate text-[15px] font-semibold">{p.dish ? p.dish.name : 'Choose a recipe'}</span>
-                    {p.dish && <span className="block truncate text-[13px] text-silver">{[p.dish.kcal != null ? `${p.dish.kcal} kcal` : '', p.dish.protein != null ? `${p.dish.protein} g protein` : 'protein unknown', 'a serving'].filter(Boolean).join(' · ')}</span>}
+                    {p.dish && <span className="block truncate text-[13px] text-silver">{[p.dish.kcal != null ? energy(p.dish.kcal) : '', p.dish.protein != null ? `${p.dish.protein} g protein` : 'protein unknown', 'a serving'].filter(Boolean).join(' · ')}</span>}
                   </button>
                   {p.dish && goal !== 'specific' && <button onClick={() => { haptic(); swap(i); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-raised" aria-label={`Swap ${p.dish.name}`} data-testid="help-swap"><Repeat size={15} /></button>}
                   {p.dish && <button onClick={() => { haptic(); setPicks((ps) => ps.map((x, j) => (j === i ? { ...x, on: !x.on } : x))); }} role="checkbox" aria-checked={p.on} aria-label={`Keep ${p.dish.name}`} className={cx('grid h-7 w-7 shrink-0 place-items-center rounded-lg border-2', p.on ? 'border-accent bg-primary text-on-primary' : 'border-line')} data-testid="help-keep">{p.on && <Check size={15} strokeWidth={3} />}</button>}

@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { NumField } from './NumField';
 import { wantsNigerian } from '@/lib/tastes';
 import { utter } from '@/lib/voice';
@@ -215,7 +216,7 @@ export function VoiceSheet({ onClose, onSearch, date: startDate, meal: preMeal, 
     });
     rememberMeal(meal);
     haptic();
-    toast(`${plan ? 'Planned' : 'Logged'} ${all.length} food${all.length > 1 ? 's' : ''} · ${fmt(totals(all).kcal)} kcal`, { action: { label: 'Undo', run: () => ids.forEach((id) => useStore.getState().removeEntry(id)) } });
+    toast(`${plan ? 'Planned' : 'Logged'} ${all.length} food${all.length > 1 ? 's' : ''} · ${energy(totals(all).kcal)}`, { action: { label: 'Undo', run: () => ids.forEach((id) => useStore.getState().removeEntry(id)) } });
     close();
   }
 
@@ -272,7 +273,7 @@ export function VoiceSheet({ onClose, onSearch, date: startDate, meal: preMeal, 
         </div>
 
         <div className="shrink-0 px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-2">
-          {lines.length > 0 && <p className="num mb-2 text-center text-[14px] text-silver" aria-live="polite">{ask ? 'Answer the question above to finish' : !meal ? 'Choose a meal above' : `${plan ? 'Plan for' : 'Total for'} ${meals.find((m) => m.value === meal)?.label ?? MEAL_LABELS[meal]}: ${fmt(sum.kcal)} kcal · ${fmt(sum.protein, 1)} g protein`}</p>}
+          {lines.length > 0 && <p className="num mb-2 text-center text-[14px] text-silver" aria-live="polite">{ask ? 'Answer the question above to finish' : !meal ? 'Choose a meal above' : `${plan ? 'Plan for' : 'Total for'} ${meals.find((m) => m.value === meal)?.label ?? MEAL_LABELS[meal]}: ${energy(sum.kcal)} · ${fmt(sum.protein, 1)} g protein`}</p>}
           <button disabled={!ready} onClick={logMeal} className="btn-primary w-full"><Check size={19} /> {plan ? `Add to Meal Plan · ${planDay(date)}` : 'Add to Diary'}</button>
         </div>
       </div>
@@ -356,7 +357,7 @@ function FoodRow({ line: l, open, onOpen, onChange, custom }: { line: VoiceLine;
             <span className="line-clamp-2 text-[15px] font-bold leading-tight">{name}<ChevronDown size={14} className={cx('ml-1 inline text-silver transition', open && 'rotate-180')} /></span>
             {l.grams && !l.unsure ? <>
               <span className="num block text-[13px] leading-snug text-silver">{amountText(l)}</span>
-              <span className="num block text-[13px] font-semibold leading-snug text-accent">{fmt(kcal)} kcal · {fmt(protein, 1)} g protein</span>
+              <span className="num block text-[13px] font-semibold leading-snug text-accent">{energy(kcal)} · {fmt(protein, 1)} g protein</span>
             </> : <span className="block text-[13px] font-semibold text-warn">{!l.food ? 'Not found yet' : l.unsure ? 'Check which one' : 'How much?'}</span>}
             {l.includes && <span className="block text-[13px] text-silver">{l.includes.join(', ')} already counted in it</span>}
             {l.said.without && l.food && l.grams && !l.unsure && <span className="block text-[13px] text-silver">{withoutNote(l.food, l.grams, l.said.without)}</span>}

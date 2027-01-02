@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { createContext, useContext } from 'react';
 import { Plus } from 'lucide-react';
 import type { Food, Meal } from '@/lib/types';
@@ -10,7 +11,6 @@ import { NO_MEAL, mealLabel, rememberMeal } from '@/lib/meals';
 import { nutrientsFor } from '@/lib/nutrition';
 import { planDay } from './DiaryOrPlan';
 import { todayKey } from '@/lib/dates';
-import { fmt } from './ui';
 import { haptic, tappedTwice, toast } from './fx';
 
 export interface QuickTo { date: string; meal?: Meal; plan?: boolean; photoId?: string }
@@ -32,7 +32,7 @@ export function quickAdd(food: Food, to: QuickTo): boolean {
   if (!planned) rememberMeal(meal);
   haptic(12);
   const n = nutrientsFor(food.per100, s.grams), name = splitName(food.name).title;
-  toast(`${planned ? `Planned for ${planDay(to.date)}` : 'Added'}: ${name}, ${s.text} · ${fmt(n.kcal ?? 0)} kcal${to.meal && !planned ? ` · ${mealLabel(to.meal)}` : ''}`, { ms: 5000, action: { label: 'Undo', run: () => useStore.getState().removeEntry(added.id) } });
+  toast(`${planned ? `Planned for ${planDay(to.date)}` : 'Added'}: ${name}, ${s.text} · ${energy(n.kcal ?? 0)}${to.meal && !planned ? ` · ${mealLabel(to.meal)}` : ''}`, { ms: 5000, action: { label: 'Undo', run: () => useStore.getState().removeEntry(added.id) } });
   return true;
 }
 

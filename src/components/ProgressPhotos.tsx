@@ -1,12 +1,12 @@
+import { bodyW } from '@/lib/show';
 import { useRef, useState } from 'react';
 import { Camera, Plus, Share2, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { usePhotoUrl } from '@/lib/hooks';
 import { getPhoto, savePhoto } from '@/lib/photos';
 import { formatDay, todayKey } from '@/lib/dates';
-import { fromKg } from '@/lib/nutrition';
 import type { ProgressPhoto } from '@/lib/types';
-import { Sheet, cx, fmt } from './ui';
+import { Sheet, cx } from './ui';
 import { APP_NAME, haptic, toast } from './fx';
 
 /** "Watch the change": progress photos kept on this phone, with a before/after compare. */
@@ -68,7 +68,7 @@ function CompareSheet({ open, onClose }: { open: boolean; onClose: () => void })
   const [picking, setPicking] = useState<'left' | 'right'>('right');
   const a = photos.find((p) => p.id === left) ?? photos[0];
   const b = photos.find((p) => p.id === right) ?? photos[photos.length - 1];
-  const label = (p?: ProgressPhoto) => (p ? `${!hide && p.kg ? `${fmt(fromKg(p.kg, unit), 1)} ${unit} · ` : ''}${formatDay(p.date, { day: 'numeric', month: 'short', year: 'numeric' })}` : '');
+  const label = (p?: ProgressPhoto) => (p ? `${!hide && p.kg ? `${bodyW(p.kg, unit)} · ` : ''}${formatDay(p.date, { day: 'numeric', month: 'short', year: 'numeric' })}` : '');
 
   async function share() {
     if (!a || !b) return;

@@ -82,12 +82,18 @@ if (ADD_ONLY) {
   const shown = new Set([...kept.foods, ...old].map((row) => row[1].split(' (')[0].toLowerCase()));
   const fresh = RECIPES.filter((r) => !hadId.has(r.name) && !shown.has(r.name.toLowerCase()));
   // The versions people order. Not made: a goat piccata, a "vegetarian" tofu dish next to the vegan one, a plain "beef burger" (measured already).
-  const odd = (v) => /\bgoat\b|^(chicken|beef) burger$/i.test(v.name) || (v.kind === 'vegetarian' && /\btofu\b/i.test(v.name)) || (v.kind === 'protein' && /bourguignon|piccata/i.test(v.name));
+  const odd = (v) => /\bgoat\b|^(chicken|beef) burger$/i.test(v.name) || (v.kind === 'vegetarian' && /\btofu\b/i.test(v.name)) || (v.kind === 'protein' && /bourguignon|piccata/i.test(v.name))
+    // Another meat in a dish already shown with a stand-in, or a plant version still named after salt cod.
+    || /shown (with|as)/i.test(v.name) || (/^veg/.test(v.kind) && /saltfish|morue|trempage/i.test(v.name));
   const taken = new Set([...shown, ...RECIPES.map((r) => r.name.toLowerCase())]);
   const versionsOf = fresh.flatMap((r) => variantsOf(r, K, taken)).filter((v) => !hadId.has(v.name) && !odd(v));
   const rows = [...fresh.map(rowFor), ...versionsOf.map((v) => { const row = rowFor(v); row[12] = row[12].replace(' standard recipe,', ` standard recipe (${v.kind === 'protein' ? 'version' : `${v.kind} version`} of ${v.of}),`); return row; })];
   writeFileSync(path, JSON.stringify({ foods: [...old, ...rows] }));
   writeFileSync(REG_FILE, `${JSON.stringify(reg, null, 1)}\n`);
+  // The Owner page's count of dishes per place follows.
+  const covPath = join(root, 'public', 'data', 'coverage.json'), cov = JSON.parse(readFileSync(covPath, 'utf8'));
+  for (const c of cov.countries) if (coverage[c.country]) c.dishes = new Set(coverage[c.country].dishes).size;
+  writeFileSync(covPath, JSON.stringify(cov));
   console.log(`Added ${fresh.length} dishes and ${versionsOf.length} versions; ${old.length} records left as they were.`);
   process.exit(0);
 }

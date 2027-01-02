@@ -42,7 +42,7 @@ export type Feel = 'easy' | 'right' | 'hard';
 /** One step of a guided workout: work on an exercise (by key and set number) or rest. */
 export interface GuideStep { type: 'work' | 'set_rest' | 'transition_rest'; seconds: number; key?: string; set?: number; reps?: number | null }
 export interface ActiveWorkout {
-  name: string; startedAt: number; pausedAt?: number; pausedMs: number; rest: number; exercises: LiveExercise[]; note?: string; feel?: Feel;
+  name: string; startedAt: number; pausedAt?: number; pausedMs: number; rest: number; exercises: LiveExercise[]; note?: string; feel?: Feel; /** Cut down for a lighter week. */ lighter?: boolean;
   /** Library workout id and its follow-along timer (optional). */
   workoutId?: number; routineId?: string; /** The workout programme and which of its days this is. */ planId?: string; planDay?: number; guide?: { steps: GuideStep[]; index: number; stepStartedAt: number | null; stepSpent: number };
 }

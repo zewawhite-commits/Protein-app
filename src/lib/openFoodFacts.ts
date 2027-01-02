@@ -12,9 +12,13 @@ import { labelDetails } from './labelNutrients';
 import type { Food } from './types';
 
 const BASE = 'https://world.openfoodfacts.org';
-const FIELDS = 'code,product_name,generic_name,brands,quantity,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags,countries_tags,image_front_small_url,obsolete';
+const FIELDS = 'code,product_name,generic_name,brands,quantity,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags,countries_tags,image_front_small_url,obsolete,nova_group,product_quantity,product_quantity_unit';
 
 interface OffProduct {
+  /** What the whole pack holds. */
+  product_quantity?: number | string; product_quantity_unit?: string;
+  /** How processed it is, 1 to 4 (NOVA). */
+  nova_group?: number | string;
   /** "on" when no longer sold. */
   obsolete?: string;
   image_front_small_url?: string;
@@ -44,13 +48,18 @@ const ug = (v: unknown) => { const x = n(v); return x == null ? null : Math.roun
 
 /** Ingredient list and diet labels from the pack, for the "Is this vegan?" check. */
 const tagNames = (t?: string[]) => (t ?? []).map((x) => x.replace(/^[a-z]{2}:/, '')).filter(Boolean).slice(0, 20);
-const lbl = (p: Pick<OffProduct, 'ingredients_text_en' | 'ingredients_text' | 'labels_tags' | 'ingredients_analysis_tags' | 'allergens_tags' | 'traces_tags'>) => {
+const lbl = (p: Pick<OffProduct, 'ingredients_text_en' | 'ingredients_text' | 'labels_tags' | 'ingredients_analysis_tags' | 'allergens_tags' | 'traces_tags' | 'nova_group'>) => {
   const ingredients = (p.ingredients_text_en || p.ingredients_text || '').slice(0, 2000) || undefined;
   const tags = [...(p.labels_tags ?? []), ...(p.ingredients_analysis_tags ?? [])].filter((t) => /vegan|vegetarian/.test(t)).slice(0, 10);
-  const allergens = tagNames(p.allergens_tags), traces = tagNames(p.traces_tags);
-  return ingredients || tags.length || allergens.length || traces.length
-    ? { ...(ingredients && { ingredients }), ...(tags.length && { tags }), ...(allergens.length && { allergens }), ...(traces.length && { traces }) }
+  const allergens = tagNames(p.allergens_tags), traces = tagNames(p.traces_tags), nova = [1, 2, 3, 4].find((x) => x === Number(p.nova_group));
+  return ingredients || nova || tags.length || allergens.length || traces.length
+    ? { ...(ingredients && { ingredients }), ...(tags.length && { tags }), ...(allergens.length && { allergens }), ...(traces.length && { traces }), ...(nova && { nova }) }
     : undefined;
+};
+/** The whole pack, offered after one serving and never on its own, so nobody logs a full pack by accident. */
+export const wholePack = (p: { product_quantity?: number | string; product_quantity_unit?: string }, serving: number) => {
+  const g = Number(p.product_quantity), u = (p.product_quantity_unit ?? 'g').toLowerCase();
+  return (u === 'g' || u === 'ml') && g > serving * 1.2 && g <= 5000 ? [{ label: `The whole pack (${Math.round(g)} ${u})`, grams: Math.round(g) }] : [];
 };
 export function offToFood(p: OffProduct): Food | null {
   const nu = p.nutriments ?? {};
@@ -80,7 +89,7 @@ export function offToFood(p: OffProduct): Food | null {
       transFat: n(nu['trans-fat_100g']), omega3: n(nu['omega-3-fat_100g']), omega6: n(nu['omega-6-fat_100g']), starch: n(nu.starch_100g),
       ...labelDetails(nu),
     },
-    portions: serving ? [{ label: p.serving_size ? `1 serving (${p.serving_size})` : '1 serving', grams: serving }] : [],
+    portions: serving ? [{ label: p.serving_size ? `1 serving (${p.serving_size})` : '1 serving', grams: serving }, ...wholePack(p, serving)] : [],
     source: 'off',
     ...(p.obsolete === 'on' && { gone: true }),
     ...(countryNames(p.countries_tags).length && { soldIn: countryNames(p.countries_tags) }),

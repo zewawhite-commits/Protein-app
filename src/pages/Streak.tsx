@@ -4,7 +4,7 @@ import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
 import { Check, Flame } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { addDays, fromKey, todayKey } from '@/lib/dates';
+import { todayKey, weekOf } from '@/lib/dates';
 import { loggedDays, loggingStreak } from '@/lib/streak';
 import { cx } from '@/components/ui';
 
@@ -15,9 +15,7 @@ export default function Streak() {
   const today = todayKey();
   const s = useMemo(() => loggingStreak(entries, today), [entries, today]);
   const days = useMemo(() => loggedDays(entries), [entries]);
-  // This week, Monday first.
-  const dow = (fromKey(today).getDay() + 6) % 7;
-  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - dow));
+  const week = weekOf(today);
   const unit = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
   return (
     <div className="mx-auto min-h-dvh max-w-lg animate-fade-up px-5 pb-16">

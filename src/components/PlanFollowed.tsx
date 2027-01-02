@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { useMemo } from 'react';
 import { useStore } from '@/store/useStore';
 import { todayKey, fromKey } from '@/lib/dates';
@@ -17,9 +18,9 @@ export function PlanFollowed({ dates, title = 'Your meal plan' }: { dates: strin
       <div className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-raised" role="img" aria-label={`${r.share}% followed`}>
         {([[r.full, 'bg-primary'], [r.part, 'bg-accent/40']] as const).map(([n, c]) => n > 0 && <span key={c} className={cx('h-full', c)} style={{ width: `${(n / r.total) * 100}%` }} />)}
       </div>
-      <p className="num mt-3 text-[14px] text-silver">On average {fmt(planned)} kcal planned and {fmt(actual)} kcal eaten a day, over {r.days.length} planned day{r.days.length === 1 ? '' : 's'}.</p>
+      <p className="num mt-3 text-[14px] text-silver">On average {energy(planned)} planned and {energy(actual)} eaten a day, over {r.days.length} planned day{r.days.length === 1 ? '' : 's'}.</p>
       {r.days.length > 1 && r.days.length <= 7 && (
-        <ul className="mt-2 divide-y divide-line text-[14px]">{r.days.map((d) => <li key={d.date} className="num flex justify-between py-2"><span className="text-silver">{fromKey(d.date).toLocaleDateString(undefined, { weekday: 'long' })}</span><span>{fmt(d.actual)} of {fmt(d.planned)} kcal</span></li>)}</ul>
+        <ul className="mt-2 divide-y divide-line text-[14px]">{r.days.map((d) => <li key={d.date} className="num flex justify-between py-2"><span className="text-silver">{fromKey(d.date).toLocaleDateString(undefined, { weekday: 'long' })}</span><span>{fmt(d.actual)} of {energy(d.planned)}</span></li>)}</ul>
       )}
     </section>
   );

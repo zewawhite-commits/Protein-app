@@ -9,6 +9,7 @@ import { alertsAhead, MOST } from '@/lib/ahead';
 import { addDays, todayKey } from '@/lib/dates';
 import { syncHealth } from '@/lib/healthSync';
 import { mealLabel } from '@/lib/meals';
+import { ramadanOf } from '@/lib/ramadan';
 import { planItems, routineItems } from '@/lib/planReminders';
 import { screenFor, setOpener, signInReturn } from '@/lib/web';
 import { useStore } from '@/store/useStore';
@@ -35,7 +36,7 @@ async function schedule() {
   const st = useStore.getState(), r = st.settings.reminders, today = todayKey(), days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   const routines = routineItems(days, st.settings.routineTimes, st.routineDays);
   const plans = r?.planOn ? planItems(days, { entries: st.entries, plans: st.scheduledWorkouts, exercises: st.exercises, workoutLogs: st.workoutLogs }, mealLabel, (m) => r[m as 'lunch']) : [];
-  const list = st.profile ? alertsAhead(new Date(), days, r, { entries: st.entries, plans: [...plans, ...routines], workedOut: st.exercises.some((e) => e.date === today), weighed: st.weights.some((w) => w.date === today) }) : [];
+  const list = st.profile ? alertsAhead(new Date(), days, r, { entries: st.entries, plans: [...plans, ...routines], workedOut: st.exercises.some((e) => e.date === today), weighed: st.weights.some((w) => w.date === today), ramadan: ramadanOf(st.settings.ramadan) }) : [];
   await LocalNotifications.cancel({ notifications: Array.from({ length: MOST }, (_, i) => ({ id: i + 1 })) }).catch(() => undefined);
   if (list.length) await LocalNotifications.schedule({ notifications: list.map((a, i) => ({ id: i + 1, title: a.title, body: a.body, isExactNotification: false, schedule: { at: a.at, allowWhileIdle: true }, extra: { link: a.link } })) });
 }

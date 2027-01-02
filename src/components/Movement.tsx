@@ -1,3 +1,4 @@
+import { energy, energyNum, energyUnit } from '@/lib/show';
 import { healthAdapter } from '@/lib/activity';
 import { healthOn, healthStart, healthStop } from '@/lib/healthSync';
 import { NATIVE } from '@/lib/web';
@@ -29,8 +30,8 @@ export function MovementCard({ date }: { date: string }) {
   const tiles = [
     { icon: Footprints, value: a.steps != null ? fmt(a.steps) : '—', label: 'Steps', pct: a.steps != null ? a.steps / stepGoal : 0, onClick: () => setStepsOpen(true) },
     { icon: Route, value: a.km ? dist : '—', label: 'Distance', onClick: () => setStepsOpen(true) },
-    { icon: Flame, value: a.activeKcal ? `${a.estimated ? '~' : ''}${fmt(a.activeKcal)} kcal` : '—', label: a.estimated && a.activeKcal ? 'Active calories (est.)' : 'Active calories', pct: a.activeKcal / moveGoal, onClick: () => setEx(true) },
-    { icon: Target, value: `${fmt(moveGoal)} kcal`, label: a.activeKcal >= moveGoal ? 'Movement goal met' : 'Daily movement goal', onClick: () => setStepsOpen(true) },
+    { icon: Flame, value: a.activeKcal ? `${a.estimated ? '~' : ''}${energy(a.activeKcal)}` : '—', label: a.estimated && a.activeKcal ? 'Active calories (est.)' : 'Active calories', pct: a.activeKcal / moveGoal, onClick: () => setEx(true) },
+    { icon: Target, value: `${energy(moveGoal)}`, label: a.activeKcal >= moveGoal ? 'Movement goal met' : 'Daily movement goal', onClick: () => setStepsOpen(true) },
   ];
   return (
     <section className="card mt-4 p-5" aria-label="Activity and movement">
@@ -156,7 +157,7 @@ export function MovementWeek({ end }: { end: string }) {
       <div className="mt-4 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{fmt(total.steps)}</p><p className="text-[12px] text-silver">steps</p></div>
         <div className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{fmt(total.min)}</p><p className="text-[12px] text-silver">active minutes</p></div>
-        <div className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">~{fmt(total.kcal)}</p><p className="text-[12px] text-silver">active kcal</p></div>
+        <div className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">~{fmt(energyNum(total.kcal))}</p><p className="text-[12px] text-silver">active {energyUnit()}</p></div>
       </div>
       {week.length > 0 && (
         <ul className="mt-3 divide-y divide-line">
@@ -186,7 +187,7 @@ export function ActivitySummary({ date, title = 'Today’s activity' }: { date: 
   const stats = [
     [a.steps != null ? fmt(a.steps) : '—', `of ${fmt(stepGoal)} steps`],
     [a.km ? (miles ? `${fmt(a.km / 1.609344, 1)} mi` : `${fmt(a.km, 1)} km`) : '—', 'distance'],
-    [a.activeKcal ? `${a.estimated ? '~' : ''}${fmt(a.activeKcal)}` : '—', 'active kcal'],
+    [a.activeKcal ? `${a.estimated ? '~' : ''}${fmt(energyNum(a.activeKcal))}` : '—', `active ${energyUnit()}`],
   ];
   return (
     <section className="card mb-4 p-4" aria-label={title} data-testid="activity-summary">
@@ -199,7 +200,7 @@ export function ActivitySummary({ date, title = 'Today’s activity' }: { date: 
       </div>
       <div className="mt-3 flex items-center gap-2 text-[13px] text-silver">
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-raised"><span className="block h-full rounded-full bg-primary" style={{ width: `${pct * 100}%` }} /></span>
-        <span className="num">{a.activeKcal >= moveGoal ? 'Movement goal met' : `${fmt(Math.round(pct * 100))}% of ${fmt(moveGoal)} kcal goal`}</span>
+        <span className="num">{a.activeKcal >= moveGoal ? 'Movement goal met' : `${fmt(Math.round(pct * 100))}% of ${energy(moveGoal)} goal`}</span>
       </div>
       <StepsSheet date={date} open={open} onClose={() => setOpen(false)} />
     </section>

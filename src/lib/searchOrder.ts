@@ -26,7 +26,7 @@ export interface OrderedSection { tier: Tier; rows: OrderedRow[] }
 interface Group { basic: string[]; varieties: string[]; dishes: string[]; world: string[]; /** Main ingredient of dishes that belong here even without the word in their name (paella is a rice dish). */ main?: RegExp }
 
 /** Types from varieties.ts whose record has another name in the food tables. */
-const TABLE_NAME: Record<string, string> = {
+const TABLE_NAME: Record<string, string> = { pawpaw: 'Pawpaw (papaya), peeled, raw',
   'beef steak': 'Beef, steak, NFS', 'black-eyed beans': 'Blackeyed peas, from dried', 'rye bread': 'Bread, rye', cola: 'Soft drink, cola', 'soft drink': 'Soft drink, NFS', 'iced tea': 'Tea, iced, bottled, black', 'energy drink': 'Energy Drink', 'sports drink': 'Sports drink (Gatorade G)',
   spaghetti: 'Pasta, white, spaghetti, dried, boiled in unsalted water', fusilli: 'Pasta, white,  twists, fusilli, dried, boiled in unsalted water', ravioli: 'Ravioli, cheese-filled, no sauce', 'instant noodles': 'Instant noodles (Indomie), made from wheat flour, previously fried and dried, without flavouring, boiled and drained*', 'pad thai': 'Pad Thai, NFS',
   'soy milk': 'Soy milk, unsweetened', 'almond milk': 'Almond milk, unsweetened', 'oat milk': 'Oat milk', 'boiled yam': 'Yam, cooked, boiled, drained, or baked, without salt', 'mashed potato': 'Potato, mashed, NFS', chips: 'Potato, french fries, NFS',
@@ -224,7 +224,8 @@ export function searchSections(query: string, opts: SearchOptions = {}): Ordered
   // An ingredient without its own list ("spinach", "okra"): one word the food tables use as a food's main name.
   const w = SAME_AS[stem(group ?? q)] ?? stem(group ?? q);
   const kinds = Object.hasOwn(TYPES, w) ? TYPES[w] : undefined;
-  const isWord = !group && !kinds && !q.includes(' ') && !alias.has(q) && found.some((f) => f.source !== 'recipe' && new RegExp(`^${w.replace(/[^a-z]/g, '.')}(e?s)?(,|$)`, 'i').test(f.name) && !MIXED.test(f.category));
+  // "Orange" is the fruit first, then its kinds, even though a dish also goes by that name.
+  const isWord = !group && !kinds && !q.includes(' ') && (!alias.has(q) || (everydayFood(q) ?? { source: 'recipe' }).source !== 'recipe') && found.some((f) => f.source !== 'recipe' && new RegExp(`^${w.replace(/[^a-z]/g, '.')}(e?s)?(,|$)`, 'i').test(f.name) && !MIXED.test(f.category));
   if (!group && !isWord && !kinds) return null;
 
   const g = group ? G[group] : undefined;
@@ -289,11 +290,16 @@ export function plainFood(query: string): Food | undefined {
 
 /** One list in the same order. For a particular dish: that dish, its country versions, then everything else that matches. */
 export function searchInOrder(typed: string, opts: SearchOptions = {}): Food[] {
-  const query = inEnglish(typed); // "arroz", "poulet", "牛奶"
+  const said = inEnglish(typed), query = /^fries$/i.test(said.trim()) ? 'french fries' : said; // "arroz", "poulet", "牛奶"
   if (isAlcoholic(query)) return []; // Not in Nutivili, so no guess at another food either.
   const limit = opts.limit ?? 60, list = ordered(query, opts), plain = everydayFood(query) ?? (searchSections(query, opts) ? undefined : plainRecord(query));
   // "Almonds" is almonds, before almond cookies and chocolate-covered almonds.
-  return plain && (!opts.state || opts.state === 'all' || plain.state === opts.state) ? [plain, ...list.filter((f) => f.id !== plain.id)].slice(0, limit) : list;
+  if (!plain || (opts.state && opts.state !== 'all' && plain.state !== opts.state)) return list;
+  // Then its other records, and only then dishes: "kiwi" isn't followed by kiwi shrimp, nor "fries" by fried eggs.
+  const rest = list.filter((f) => f.id !== plain.id), one = plain.source !== 'recipe' && !query.trim().includes(' ') && !searchSections(query, opts);
+  const root = stem(query.trim().toLowerCase()).replace(/[^a-z]/g, '.'), word = new RegExp(`\\b${root}${root.length > 4 ? '' : '(y|e?s)?\\b'}`, 'i');
+  const place = (f: Food) => (f.source === 'custom' ? 0 : (word.test(f.name) ? 0 : 2) + (f.source === 'recipe' ? 2 : 1));
+  return [plain, ...(one ? rest.map((f, i) => ({ f, i })).sort((a, b) => place(a.f) - place(b.f) || a.i - b.i).map((x) => x.f) : rest)].slice(0, limit);
 }
 
 /** More plain foods by the name people type, where a dish with that word in it would come first ("ricotta hotcakes"), or a raw or dry record would. */
@@ -307,10 +313,11 @@ const PLAIN_MORE = [
   // The ordinary kind first, not a fish, goat or lamb version (743 searches, 1 January 2027).
   'Caesar salad=Chicken Caesar salad', 'Greek salad=Greek salad', 'Fried rice=Egg fried rice', 'Spring rolls=Spring rolls, vegetable', 'Spring roll=Spring rolls, vegetable', 'Chow mein=Chicken chow mein', 'Ramen=Shoyu ramen', 'Pad thai=Pad Thai, NFS', 'Jamaican patty=Jamaican beef patty', 'Meat pie=Aussie meat pie', 'Crepe=Crepe, plain', 'Crepes=Crepe, plain', 'Quark=Cheese, Quark', 'Kofte=Kofta, beef, homemade', 'Kofta=Kofta, beef, homemade', 'Green curry=Thai green curry with chicken', 'Thai green curry=Thai green curry with chicken', 'Schnitzel=Wiener schnitzel', 'Tempura=Shrimp tempura', 'Khao niao=Rice, white, cooked, glutinous', 'Yorkshire pudding=Yorkshire pudding, made with semi-skimmed milk, homemade', 'Yorkshire puddings=Yorkshire pudding, made with semi-skimmed milk, homemade', 'Machboos=Machboos, Qatar', 'Roti trinidad=Chicken roti, Trinidad', 'Vegemite=Spread, yeast, vegemite', 'Expresso=Espresso', 'Picanha=Picanha steak', 'Poke bowl=Poke bowl, Hawaiian', 'Ceasar salad=Chicken Caesar salad', 'Milo=Milo drink', 'Weet bix=Weet-Bix (breakfast cereal), unfortified', 'Weet-bix=Weet-Bix (breakfast cereal), unfortified',
   'Sorghum=Sorghum, whole grains, boiled* (as part of a recipe)',
+  'Olives=Olives, NFS', 'Fries=Potato, french fries, NFS', 'French fries=Potato, french fries, NFS', 'Mince=Beef, ground', 'Beef mince=Beef, ground', 'Clementine=Clementine, raw', 'Crisps=Potato chips, plain',
 ];
 let plainNames: Map<string, string> | undefined;
 /** The plain record for an everyday food's own name, as listed under Simple foods ("almonds", "feta"). */
-function everydayFood(query: string): Food | undefined {
+export function everydayFood(query: string): Food | undefined {
   plainNames ??= new Map([...PLAIN_MORE, ...SIMPLE_GROUPS.flatMap((g) => g.foods)].map((e) => [sameKey(e.split('=')[0]), e]));
   const entry = plainNames.get(sameKey(query));
   return entry ? resolve(entry)?.food : undefined;

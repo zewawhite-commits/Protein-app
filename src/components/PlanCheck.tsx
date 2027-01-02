@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarClock, Check, ChefHat, X } from 'lucide-react';
@@ -43,7 +44,7 @@ export function PlanCheckSheet({ entry, onClose }: { entry: LogEntry | null; onC
             {[[0.5, 'Half'], [0.75, '¾'], [1, 'All of it'], [1.5, '1½×']].map(([v, l]) => <button key={l} onClick={() => { setPart(v as number); setGrams(''); }} aria-pressed={!grams && part === v} className={`chip !h-10 justify-center text-[14px] ${!grams && part === v ? 'chip-on' : ''}`}>{l}</button>)}
           </div>
           <label className="mt-3 flex items-center gap-2 rounded-2xl bg-raised px-4 py-2"><span className="text-[14px] text-silver">Or exact grams</span><input inputMode="decimal" value={grams} onChange={(e) => setGrams(e.target.value)} placeholder={String(Math.round(plan * part))} className="num w-full bg-transparent text-right text-lg font-bold outline-none" aria-label="Grams eaten" /></label>
-          <p className="num mt-3 text-[15px]">{fmt(eaten)} g · {fmt(kcal)} kcal · {fmt(protein)} g protein</p>
+          <p className="num mt-3 text-[15px]">{fmt(eaten)} g · {energy(kcal)} · {fmt(protein)} g protein</p>
           <button onClick={ate} disabled={eaten <= 0} className="btn-primary mt-3 w-full">Add to Diary</button>
         </div>
       )}

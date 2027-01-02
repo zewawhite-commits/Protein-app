@@ -1,19 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Ban, Bookmark, EyeOff, Flag, Flame, LayoutGrid, Loader2, Lock, MessageCircle, MoreHorizontal, SquarePlay, UserMinus, Users } from 'lucide-react';
+import { Ban, Bookmark, EyeOff, Flag, Flame, LayoutGrid, Loader2, Lock, MessageCircle, MoreHorizontal, SquarePlay } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { useFollows, useFollowState } from '@/lib/follows';
-import { canChat, postsById, postsOf, profilesFor, type Found, type FullProfile, type Post } from '@/lib/social';
+import { canChat, postsById, postsOf, type FullProfile, type Post } from '@/lib/social';
 import { block, restrict } from '@/lib/dm';
 import { liveStreak } from '@/lib/postKinds';
 import { ReportSheet } from '@/components/messages/ReportSheet';
-import { Requests } from '@/pages/People';
 import { Avatar } from '../Avatar';
 import { FollowButton } from '../FollowButton';
 import { Sheet, cx, fmt } from '../ui';
 import { haptic, toast } from '../fx';
 import { More, PostGrid, ViewToggle, usePostView } from './PostGrid';
-import { PersonRow } from './PersonRow';
 
 /** Photo, name, @username, interests, bio. The buttons underneath come from whoever is looking. */
 export function ProfileHead({ p, photoUrl, children }: { p: { display_name: string; username?: string | null; avatar?: string; photoUrl?: string; bio?: string | null; interests?: string[] | null; is_private?: boolean }; photoUrl?: string; children: React.ReactNode }) {
@@ -48,10 +46,10 @@ export function Activity({ current, longest, total, hidden, to }: { current: num
   return to ? <Link to={to} className={cls} data-testid="activity">{body}</Link> : <div className={cls} data-testid="activity">{body}</div>;
 }
 
-type Tab = 'posts' | 'videos' | 'buddies' | 'saved';
-const TABS: [Tab, string, typeof Users, boolean][] = [['posts', 'Posts', LayoutGrid, false], ['videos', 'Videos', SquarePlay, false], ['buddies', 'Buddies', Users, true], ['saved', 'Saved', Bookmark, true]];
+type Tab = 'posts' | 'videos' | 'saved';
+const TABS: [Tab, string, typeof LayoutGrid, boolean][] = [['posts', 'Posts', LayoutGrid, false], ['videos', 'Videos', SquarePlay, false], ['saved', 'Saved', Bookmark, true]];
 
-/** Posts and Videos for everyone; Buddies and Saved only for the owner. */
+/** Posts and Videos for everyone; Saved only for the owner. */
 export function ProfileTabs({ userId, me, name, rich }: { userId: string; me: string; name: string; rich: boolean }) {
   const own = userId === me;
   const [tab, setTab] = useState<Tab>(() => { const t = own ? new URLSearchParams(location.search).get('tab') : null; return TABS.some(([k]) => k === t) ? t as Tab : 'posts'; });
@@ -67,12 +65,8 @@ export function ProfileTabs({ userId, me, name, rich }: { userId: string; me: st
       <div role="tablist" className="flex border-b border-line">
         {tabs.map(([k, l, I]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => pick(k)} className={cx('-mb-px flex h-12 min-w-0 flex-1 items-center justify-center gap-1.5 border-b-[2.5px] text-[14px] transition', tab === k ? 'border-accent font-bold text-accent' : 'border-transparent font-medium text-ink/75')} data-testid={`tab-${k}`}><I size={18} className="hidden shrink-0 min-[350px]:block" />{l}</button>)}
       </div>
-      {tab === 'buddies' ? <Buddies /> : (
-        <>
-          <ViewToggle view={view} onView={setView} />
-          <PostList key={tab} kind={tab} userId={userId} me={me} name={name} view={view} />
-        </>
-      )}
+        <ViewToggle view={view} onView={setView} />
+        <PostList key={tab} kind={tab} userId={userId} me={me} name={name} view={view} />
     </section>
   );
 }
@@ -103,39 +97,6 @@ function PostList({ kind, userId, me, name, view }: { kind: 'posts' | 'videos' |
     </div>
   );
   return <><PostGrid posts={shown} view={view} me={me} onGone={(id) => setPosts((p) => p?.filter((x) => x.id !== id) ?? null)} />{!end && <More busy={busy} onMore={() => { if (!busy) void load(posts[posts.length - 1].created_at); }} />}</>;
-}
-
-/** My connections. Nobody else can open this, and no count is shown to anyone. */
-function Buddies() {
-  const { following, followers, remove } = useFollows();
-  const [who, setWho] = useState<Map<string, Omit<Found, 'user_id'>> | null>(null);
-  const ids = useMemo(() => [...new Set([...following, ...followers])], [following, followers]);
-  // Someone unfollowed here stays in the list until you leave, so a slip is one tap to undo.
-  const [seen, setSeen] = useState<string[]>([]);
-  useEffect(() => { setSeen((s) => [...new Set([...s, ...ids])]); }, [ids]);
-  const key = seen.join();
-  useEffect(() => { profilesFor(seen).then(setWho, () => setWho(new Map())); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const start = useRef<{ f: Set<string>; r: Set<string> } | null>(null);
-  if (!start.current && ids.length) start.current = { f: new Set(following), r: new Set(followers) };
-  const f = (id: string) => following.has(id) || !!start.current?.f.has(id), r = (id: string) => followers.has(id);
-  const row = (id: string, right?: React.ReactNode) => { const p = who?.get(id); return p && <PersonRow key={id} p={{ ...p, user_id: id }} right={<span className="flex shrink-0 items-center gap-1"><FollowButton id={id} name={p.display_name} />{right}</span>} />; };
-  const part = (title: string, list: string[], right?: (id: string) => React.ReactNode) => list.length > 0 && <section className="mt-5"><h2 className="text-[15px] font-bold">{title}</h2><ul className="divide-y divide-line">{list.map((id) => row(id, right?.(id)))}</ul></section>;
-  const drop = (id: string) => <button onClick={() => { if (confirm('Remove this follower? They won’t be told.')) remove(id).then(() => toast('Removed'), (e: Error) => toast(e.message)); }} className="grid h-11 w-9 place-items-center rounded-full text-silver" aria-label="Remove follower"><UserMinus size={17} /></button>;
-  const chat = (id: string) => <Link to={`/messages?with=${id}`} className="grid h-11 w-9 place-items-center rounded-full text-accent" aria-label="Chat"><MessageCircle size={19} /></Link>;
-  return (
-    <div data-testid="buddies">
-      <p className="mt-3 flex items-center gap-1.5 text-[13px] text-silver"><Lock size={13} /> Only you can see this</p>
-      <Requests />
-      {seen.length > 0 && !who ? <p className="flex justify-center py-12 text-silver" aria-label="Loading"><Loader2 className="animate-spin" /></p> : (
-        <>
-          {part('Buddies', seen.filter((id) => f(id) && r(id)), chat)}
-          {part('Following', seen.filter((id) => f(id) && !r(id)))}
-          {part('Followers', seen.filter((id) => !f(id) && r(id)), drop)}
-        </>
-      )}
-      <Link to="/people" className="btn-ghost mt-6 w-full" data-testid="find-more">Discover people</Link>
-    </div>
-  );
 }
 
 /** Someone else's profile: Follow and Chat, their activity if they share it, and their posts. */

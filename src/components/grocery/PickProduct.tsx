@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { useEffect, useState } from 'react';
 import { Loader2, Package, X } from 'lucide-react';
 import type { Food } from '@/lib/types';
@@ -30,7 +31,7 @@ export function PickProduct({ item, onPatch }: { item: GroceryItem; onPatch: (p:
       {list === null && <p className="flex items-center gap-2 py-3 text-[14px] text-silver"><Loader2 size={16} className="animate-spin" /> Looking…</p>}
       {list === 'failed' && <p className="py-3 text-[14px] text-silver">Couldn’t search. Check your connection.</p>}
       {Array.isArray(list) && (list.length
-        ? <ul className="divide-y divide-line">{list.map((f) => <li key={f.id}><button onClick={() => { haptic(); const code = packCode(f); onPatch({ product: { id: f.id, name: f.name.slice(0, 80), ...(code && { code }) }, ...(f.brand && !item.brand && { brand: f.brand.slice(0, 40) }) }); setOpen(false); }} className="w-full py-2.5 text-left"><span className="block text-[15px] font-semibold leading-snug">{f.name}</span><span className="num block text-[13px] text-silver">{fmt(f.per100.kcal!)} kcal · {fmt(f.per100.protein, 1)} g protein per 100 g</span></button></li>)}</ul>
+        ? <ul className="divide-y divide-line">{list.map((f) => <li key={f.id}><button onClick={() => { haptic(); const code = packCode(f); onPatch({ product: { id: f.id, name: f.name.slice(0, 80), ...(code && { code }) }, ...(f.brand && !item.brand && { brand: f.brand.slice(0, 40) }) }); setOpen(false); }} className="w-full py-2.5 text-left"><span className="block text-[15px] font-semibold leading-snug">{f.name}</span><span className="num block text-[13px] text-silver">{energy(f.per100.kcal!)} · {fmt(f.per100.protein, 1)} g protein per 100 g</span></button></li>)}</ul>
         : q.trim().length > 1 && <p className="py-3 text-[14px] text-silver">No product found. Try fewer words.</p>)}
       <button onClick={() => setOpen(false)} className="hit mt-1 text-[14px] font-semibold text-silver">Cancel</button>
     </div>

@@ -1,3 +1,4 @@
+import { energy, energyNum, energyUnit } from '@/lib/show';
 import { DayNumbers, MealPlanner } from '@/components/DiaryPlan';
 import { WeekView } from '@/components/week/WeekView';
 import { RecentlyDeleted } from '@/components/RecentlyDeleted';
@@ -8,7 +9,7 @@ import { pastChats } from '@/lib/chats';
 import { useStore, goalOn } from '@/store/useStore';
 import { useFoodLookup, usePhotoUrl } from '@/lib/hooks';
 import { knownTotals, sumEntries, nutrientsFor } from '@/lib/nutrition';
-import { addDays, formatDay, fromKey, relativeDay, toKey, todayKey } from '@/lib/dates';
+import { addDays, dayIndex, formatDay, fromFirst, fromKey, relativeDay, toKey, todayKey } from '@/lib/dates';
 import { splitName } from '@/lib/foods';
 import type { LogEntry, Meal, Per100 } from '@/lib/types';
 import { Empty, PageHeader, Ring, Segmented, Sheet, SubTabs, cx, fmt } from '@/components/ui';
@@ -320,7 +321,7 @@ function DayDiary({ date, setDate, back, onBack }: { date: string; setDate: (d: 
                   <ChevronDown size={16} className={cx('shrink-0 text-dim transition', isClosed && '-rotate-90')} />
                   <span className="min-w-0">
                     <span className="block text-[17px] font-bold">{m.label}{list.length > 0 && <span className="ml-1.5 text-[13px] font-medium text-dim">{list.length}</span>}{m.time && <span className="ml-1.5 text-[13px] font-medium text-dim">· {clock(m.time)}</span>}</span>
-                    {list.length > 0 && <span className="num block text-xs text-silver" data-testid="meal-macros">{[`${fmt(t.kcal)} kcal`, `${fmt(t.protein)} g protein`, detailed ? `${fmt(t.carbs)} g carbs · ${fmt(t.fat)} g fat` : ''].filter(Boolean).join(' · ')}</span>}
+                    {list.length > 0 && <span className="num block text-xs text-silver" data-testid="meal-macros">{[`${energy(t.kcal)}`, `${fmt(t.protein)} g protein`, detailed ? `${fmt(t.carbs)} g carbs · ${fmt(t.fat)} g fat` : ''].filter(Boolean).join(' · ')}</span>}
                   </span>
                 </button>
                 <div className="flex items-center gap-1.5">
@@ -508,7 +509,7 @@ function MonthCalendar({ date, onOpen }: { date: string; onOpen: (d: string) => 
   }, [entries]);
   const photoDays = useMemo(() => new Set([...entries.filter((e) => e.photoId).map((e) => e.date), ...progressPhotos.map((p) => p.date)]), [entries, progressPhotos]);
   const first = toKey(month);
-  const lead = (month.getDay() + 6) % 7; // Monday first
+  const lead = dayIndex(month);
   const daysIn = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const cells: (string | null)[] = [...Array(lead).fill(null), ...Array.from({ length: daysIn }, (_, i) => addDays(first, i))];
   const shift = (n: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1));
@@ -524,7 +525,7 @@ function MonthCalendar({ date, onOpen }: { date: string; onOpen: (d: string) => 
         <button onClick={() => shift(1)} className="grid h-10 w-10 place-items-center rounded-full bg-raised" aria-label="Next month"><ChevronRight size={18} /></button>
       </div>
       <div className="grid grid-cols-7 gap-y-2 text-center">
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} className="text-[13px] font-semibold text-dim">{d}</span>)}
+        {fromFirst(['S', 'M', 'T', 'W', 'T', 'F', 'S']).map((d, i) => <span key={i} className="text-[13px] font-semibold text-dim">{d}</span>)}
         {cells.map((d, i) => {
           if (!d) return <span key={`x${i}`} />;
           const list = byDay.get(d) ?? [];
@@ -538,7 +539,7 @@ function MonthCalendar({ date, onOpen }: { date: string; onOpen: (d: string) => 
           const kcal = eaten.length ? sumEntries(eaten).kcal : null;
           return (
             <button key={d} onClick={() => onOpen(d)} className="relative mx-auto grid place-items-center pb-2" data-testid="cal-day" data-date={d}
-              aria-label={`${formatDay(d, { weekday: 'long', day: 'numeric', month: 'long' })}${isToday ? ' (today)' : ''}: ${STATUS_LABEL[status]}${kcal != null ? `, ${Math.round(kcal)} kcal` : ''}${planned ? ', meals planned' : ''}${photoDays.has(d) ? ', photos' : ''}`}>
+              aria-label={`${formatDay(d, { weekday: 'long', day: 'numeric', month: 'long' })}${isToday ? ' (today)' : ''}: ${STATUS_LABEL[status]}${kcal != null ? `, ${energy(kcal)}` : ''}${planned ? ', meals planned' : ''}${photoDays.has(d) ? ', photos' : ''}`}>
               <Ring value={future ? 0 : v} size={40} stroke={3} dashed={future || !eaten.length} color={v >= 1 ? 'accent' : 'ink'} track="line">
                 <span className={cx('num grid h-[30px] w-[30px] place-items-center rounded-full text-[14px] font-bold', isToday ? 'bg-primary text-on-primary' : future ? 'text-silver' : 'text-ink')}>{fromKey(d).getDate()}</span>
               </Ring>
@@ -623,7 +624,7 @@ function Days({ query, onOpen }: { query: string; onOpen: (d: string) => void })
               <section key={k} data-testid="days-group">
                 <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
                   <p className="text-sm font-semibold text-silver">{label(k)}</p>
-                  <p className="num text-[13px] text-silver" data-testid="days-group-summary">{list.length} day{list.length === 1 ? '' : 's'} · avg {fmt(avgK)} kcal · {fmt(avgP)} g protein</p>
+                  <p className="num text-[13px] text-silver" data-testid="days-group-summary">{list.length} day{list.length === 1 ? '' : 's'} · avg {energy(avgK)} · {fmt(avgP)} g protein</p>
                 </div>
                 <div className="card divide-y divide-line p-1">
                   {list.map((d) => {
@@ -641,7 +642,7 @@ function Days({ query, onOpen }: { query: string; onOpen: (d: string) => void })
                           <p className="num text-[13px] text-dim">{mealsN} meal{mealsN === 1 ? '' : 's'} · {STATUS_LABEL[d.status]}{d.photos ? ` · ${d.photos} photo${d.photos === 1 ? '' : 's'}` : ''}</p>
                         </div>
                         <div className="shrink-0 text-right">
-                          <p className="num text-[17px] font-bold leading-none">{fmt(d.t.kcal)}<span className="text-[12px] text-silver"> kcal</span></p>
+                          <p className="num text-[17px] font-bold leading-none">{fmt(energyNum(d.t.kcal))}<span className="text-[12px] text-silver"> {energyUnit()}</span></p>
                           <p className="num mt-1 text-[12px] font-semibold leading-snug text-silver"><span className="text-accent">{fmt(d.t.protein)}g protein</span><br />{fmt(d.t.carbs)}g carbs · {fmt(d.t.fat)}g fat</p>
                         </div>
                       </button>
@@ -728,7 +729,7 @@ function PhotoViewer({ entry, onClose, onEdit, onOpenDay }: { entry: LogEntry | 
         <p className="mt-3 text-[14px] text-silver">{mealLabel(entry.meal)} · {formatDay(entry.date, { weekday: 'long', day: 'numeric', month: 'long' })}{entry.time ? ` · ${entry.time}` : ''}</p>
         {only
           ? <p className="mt-1 text-[14px] text-silver">Photo only: not counted. Log what you ate to add its numbers.</p>
-          : <p className="num mt-1 text-[15px] font-semibold">{fmt(entry.grams)} g · {n.kcal == null ? '— ' : fmt(n.kcal)} kcal · <span className="text-accent">{fmt(n.protein, 1)}g protein</span>{n.carbs != null && ` · ${fmt(n.carbs)}g carbs`}{n.fat != null && ` · ${fmt(n.fat)}g fat`}{entry.planned ? ' · planned, not counted' : ''}</p>}
+          : <p className="num mt-1 text-[15px] font-semibold">{fmt(entry.grams)} g · {n.kcal == null ? '— ' : fmt(energyNum(n.kcal))} {energyUnit()} · <span className="text-accent">{fmt(n.protein, 1)}g protein</span>{n.carbs != null && ` · ${fmt(n.carbs)}g carbs`}{n.fat != null && ` · ${fmt(n.fat)}g fat`}{entry.planned ? ' · planned, not counted' : ''}</p>}
         <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); update(entry.id, { note: caption.trim() || (only ? 'Photo diary' : undefined) }); toast('Caption saved'); }}>
           <input value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={140} placeholder="Add a caption" className="field min-w-0 flex-1" aria-label="Caption" data-testid="photo-caption" />
           <button className="btn-ghost !h-12 !px-4">Save</button>
@@ -769,7 +770,7 @@ function PhotoTile({ entry, onClick }: { entry: LogEntry; onClick: () => void })
       <span className="absolute left-2 top-2 rounded-full bg-black/45 px-2 py-0.5 text-[12px] font-semibold text-white backdrop-blur-md">{mealLabel(entry.meal)}{entry.time ? ` · ${entry.time}` : ''}</span>
       <div className="absolute inset-x-2 bottom-2 rounded-2xl bg-black/45 p-2.5 text-left text-white backdrop-blur-md">
         <p className="truncate text-xs font-semibold">{only ? (entry.note && entry.note !== 'Photo diary' ? entry.note : 'Meal photo') : splitName(entry.food.name).title}</p>
-        <p className="num mt-0.5 text-[13px] font-semibold opacity-80">{only ? 'Photo only · not counted' : `${n.kcal == null ? '—' : fmt(n.kcal)} kcal · ${fmt(n.protein, 1)}g protein`}</p>
+        <p className="num mt-0.5 text-[13px] font-semibold opacity-80">{only ? 'Photo only · not counted' : `${n.kcal == null ? '—' : fmt(energyNum(n.kcal))} ${energyUnit()} · ${fmt(n.protein, 1)}g protein`}</p>
       </div>
     </button>
   );

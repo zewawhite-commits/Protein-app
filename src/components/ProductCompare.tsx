@@ -1,3 +1,4 @@
+import { energyNum, energyUnit } from '@/lib/show';
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { Food } from '@/lib/types';
@@ -11,7 +12,7 @@ import { useAvoid } from './Allergy';
 import { haptic } from './fx';
 import { fmt } from './ui';
 
-const line = (f: Food) => `${f.per100.kcal == null ? '–' : fmt(f.per100.kcal)} kcal · ${fmt(f.per100.protein, 1)} g protein · ${f.per100.carbs == null ? '–' : fmt(f.per100.carbs, 1)} g carbs · ${f.per100.fat == null ? '–' : fmt(f.per100.fat, 1)} g fat`;
+const line = (f: Food) => `${f.per100.kcal == null ? '–' : fmt(energyNum(f.per100.kcal))} ${energyUnit()} · ${fmt(f.per100.protein, 1)} g protein · ${f.per100.carbs == null ? '–' : fmt(f.per100.carbs, 1)} g carbs · ${f.per100.fat == null ? '–' : fmt(f.per100.fat, 1)} g fat`;
 
 /** A packaged product beside the same one from other countries, and beside similar products. Per 100 g, from each pack's own record. */
 export function ProductCompare({ food, onPick }: { food: Food; onPick: (f: Food) => void }) {

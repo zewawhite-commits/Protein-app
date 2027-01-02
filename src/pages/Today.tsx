@@ -1,3 +1,4 @@
+import { energy, energyNum, energyUnit } from '@/lib/show';
 import { WellnessCard } from '@/components/Wellness';
 import { PhotoDiary } from '@/components/PhotoDiary';
 import { WaterCard, waterGoal } from '@/components/Water';
@@ -69,6 +70,7 @@ export default function Today() {
   const [editing, setEditing] = useState<LogEntry | null>(null);
   const [checking, setChecking] = useState<LogEntry | null>(null);
   // Fasting shows on Home only while a fast is running (start one from the + menu, search or Progress).
+  const ramadanOn = useStore((s) => !!s.settings.ramadan?.on);
   const fastRunning = useStore((s) => (s.fasts ?? []).some((f) => !f.end));
   const { streak } = useGoalStats(date);
   void streak;
@@ -171,7 +173,7 @@ export default function Today() {
       {/* Water and sleep together: water first. */}
       {(water || shows('sleep')) && <div className="card mt-4 overflow-hidden" data-testid="water-sleep">{water && <WaterCard date={date} bare />}{shows('sleep') && <SleepCard date={date} bare first={!water} />}</div>}
       {shows('movement') && <MovementCard date={date} />}
-      {isToday && fastRunning && <FastingCard />}
+      {isToday && (fastRunning || ramadanOn) && <FastingCard />}
 
       <button onClick={() => { haptic(); setArranging(true); }} className="mx-auto mt-6 flex h-11 items-center gap-2 px-4 text-[14px] font-semibold text-silver" data-testid="edit-home"><SlidersHorizontal size={16} /> Choose what shows here</button>
       <Sheet open={arranging} onClose={() => setArranging(false)} title="What shows on Home"><HomeSections /></Sheet>
@@ -204,7 +206,7 @@ function HeroCard({ totals, goal, targets, burned = 0, addBurned }: { totals: To
   const kcalLeft = targets ? targets.kcal - totals.kcal : 0;
   const kcalPct = targets ? totals.kcal / targets.kcal : 0;
   const over = !!targets && kcalLeft < 0;
-  const unitWord = 'kcal';
+  const unitWord = energyUnit();
 
   // Nutivili AI's signature: an evergreen "fuel gauge" for the day.
   const pct = Math.max(0, Math.min(1, kcalPct));
@@ -212,7 +214,7 @@ function HeroCard({ totals, goal, targets, burned = 0, addBurned }: { totals: To
     <section className="mt-3 rounded-3xl p-4 text-white" data-testid="hero" style={{ background: 'linear-gradient(150deg, rgb(var(--hero-a)), rgb(var(--hero-b)) 55%, rgb(var(--hero-c)))' }}>
       <div className="flex items-center gap-4">
         <Gauge pct={pct} over={over} hasGoal={!!targets}>
-          <CountUp value={showLeft ? Math.abs(Math.round(kcalLeft)) : Math.round(totals.kcal)} className={cx('num font-extrabold leading-none', Math.abs(kcalLeft) >= 10000 ? 'text-[22px]' : 'text-[28px]')} />
+          <CountUp value={Math.round(energyNum(showLeft ? Math.abs(kcalLeft) : totals.kcal))} className={cx('num font-extrabold leading-none', Math.abs(kcalLeft) >= 10000 ? 'text-[22px]' : 'text-[28px]')} />
           <p className="mt-0.5 text-[13px] font-medium">{showLeft ? (over ? `${unitWord} over` : `${unitWord} left`) : `${unitWord} eaten`}</p>
         </Gauge>
         <div className="min-w-0 flex-1">
@@ -224,7 +226,7 @@ function HeroCard({ totals, goal, targets, burned = 0, addBurned }: { totals: To
                 ))}
               </div>
               <dl className="mt-2.5 space-y-1 text-[14px]">
-                {([showLeft ? ['Eaten', `${fmt(totals.kcal)}${totals.incomplete.kcal ? '*' : ''}`] : [over ? 'Over' : 'Left', fmt(Math.abs(kcalLeft))], ['Goal', fmt(targets.kcal)], ['Burned', burned > 0 ? `${addBurned ? '+' : ''}${fmt(burned)}` : '0']] as const).map(([k, v]) => (
+                {([showLeft ? ['Eaten', `${fmt(energyNum(totals.kcal))}${totals.incomplete.kcal ? '*' : ''}`] : [over ? 'Over' : 'Left', fmt(energyNum(Math.abs(kcalLeft)))], ['Goal', fmt(energyNum(targets.kcal))], ['Burned', burned > 0 ? `${addBurned ? '+' : ''}${fmt(burned)}` : '0']] as const).map(([k, v]) => (
                   <div key={k} className="flex items-baseline justify-between gap-2"><dt>{k}</dt><dd className="num text-[15px] font-bold">{v}</dd></div>
                 ))}
               </dl>
@@ -507,7 +509,7 @@ function CopyYesterday() {
       className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-surface text-sm font-semibold"
       style={{ boxShadow: 'var(--shadow)' }}
     >
-      <Copy size={16} /> Copy yesterday’s meals · {fmt(kcal)} kcal
+      <Copy size={16} /> Copy yesterday’s meals · {energy(kcal)}
     </button>
   );
 }

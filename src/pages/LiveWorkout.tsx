@@ -6,11 +6,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
-import { ArrowDown, ArrowUp, BookOpen, Check, ChevronLeft, ChevronRight, Dumbbell, History, Mic, Pause, Play, Plus, RefreshCw, Search, SkipForward, SlidersHorizontal, Timer, Trash2, Trophy, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronLeft, ChevronRight, Disc, Dumbbell, History, Mic, Pause, Play, Plus, RefreshCw, Search, SkipForward, SlidersHorizontal, Timer, Trash2, Trophy, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { CATEGORY_NAMES, LIBRARY, findExercise } from '@/data/exerciseLibrary';
 import { GuideSheet } from '@/components/ExerciseGuide';
 import { SaySets } from '@/components/SaySets';
+import { PlateSheet } from '@/components/PlateSheet';
+import { LighterWeekRow } from '@/components/LighterWeek';
+import { isLighter, makeLighter } from '@/lib/lighterWeek';
+import { usesBar } from '@/lib/barPlates';
 import { HowToByName } from '@/components/HowTo';
 import { CATEGORY_LABEL, SET_TYPES, clock, countsSet, elapsed, est1rm, fillFrom, guideAuto, guideClock, guideMove, guideToggle, nextSetType, paceOf, volumeOf, withSides, type ActiveWorkout, type ExerciseKind, type LiveExercise, type WorkoutLog } from '@/lib/liveWorkout';
 import type { Routine } from '@/lib/exercise';
@@ -114,6 +118,7 @@ function Start() {
       </header>
 
       <WorkoutPlanner onStartRoutine={(r) => start(r.name, routineToLive(r), r.id)} />
+      <div className="mb-3"><LighterWeekRow /></div>
       <button onClick={() => start('Workout', [])} className="btn-primary w-full !h-14 text-[17px]"><Play size={20} /> Start an empty workout</button>
       <p className="mt-2 text-center text-sm text-silver">Add exercises as you go — anything you do, gym, home or outdoors.</p>
 
@@ -282,6 +287,8 @@ function Active({ w }: { w: ActiveWorkout }) {
   const setView = (v: 'list' | 'focus') => { setViewState(v); try { localStorage.setItem('nutivili-workout-view', v); } catch { /* storage blocked */ } };
   const [focusIdx, setFocusIdx] = useState(0);
   const [hurt, setHurt] = useState<{ name: string; key: string } | null>(null);
+  const [plates, setPlates] = useState<{ kg?: number; ez: boolean } | null>(null);
+  const lightWeek = useStore((s) => isLighter(s.settings.lighterWeeks, todayKey()));
   // Exercises showing the extra set fields (RPE, reps in reserve, assistance, set notes).
   const [details, setDetails] = useState<Record<string, boolean>>({});
   const update = (k: string, f: (e: LiveExercise) => LiveExercise) => set((cur) => ({ ...cur, exercises: cur.exercises.map((e) => (e.key === k ? f(e) : e)) }));
@@ -401,6 +408,7 @@ function Active({ w }: { w: ActiveWorkout }) {
               )}
               <input value={e.note ?? ''} onChange={(x) => update(e.key, (y) => ({ ...y, note: x.target.value.slice(0, 200) }))} placeholder="Note (optional)" aria-label={`${e.name} note`} className="mt-2 w-full bg-transparent text-sm text-silver outline-none" />
               <div className="mt-2 flex flex-wrap gap-1.5">
+                {usesBar(e.name, lib?.equipment) && <button onClick={() => { const next = e.sets.find((s) => !s.done) ?? e.sets.at(-1); setPlates({ kg: next?.weightKg ?? prev?.sets[0]?.weightKg, ez: /\bez\b|ez-?bar/i.test(e.name) }); }} className="chip !h-8 !px-3 text-[13px]"><Disc size={13} /> Plates</button>}
                 <button onClick={() => setAdding({ replace: e.key })} className="chip !h-8 !px-3 text-[13px]"><RefreshCw size={13} /> Replace</button>
                 {e.kind !== 'cardio' && <button onClick={() => setDetails((d) => ({ ...d, [e.key]: !d[e.key] }))} aria-pressed={!!details[e.key]} className={cx('chip !h-8 !px-3 text-[13px]', details[e.key] && 'chip-on')}><SlidersHorizontal size={13} /> RPE & notes</button>}
                 {e.kind !== 'cardio' && <button onClick={() => update(e.key, (y) => withSides(y, !y.sides))} aria-pressed={!!e.sides} className={cx('chip !h-8 !px-3 text-[13px]', e.sides && 'chip-on')}>Left & right</button>}
@@ -429,6 +437,12 @@ function Active({ w }: { w: ActiveWorkout }) {
         )}
       </header>
 
+      {lightWeek && !w.lighter && doneSets === 0 && w.exercises.some((e) => e.kind !== 'cardio') && (
+        <div className="mt-2 flex items-center gap-3 rounded-2xl bg-accent/10 p-3" data-testid="lighter-offer">
+          <p className="flex-1 text-[15px] leading-snug"><b>Lighter week.</b> Fewer sets and about 10% less weight.</p>
+          <button onClick={() => { haptic(15); const before = w.exercises; set((c) => ({ ...c, lighter: true, exercises: makeLighter(c.exercises, lb) })); toast('This workout is lighter', { action: { label: 'Undo', run: () => set((c) => ({ ...c, lighter: undefined, exercises: before })) } }); }} className="chip !h-10 shrink-0 !px-3.5">Make it lighter</button>
+        </div>
+      )}
       {w.exercises.length === 0 && <p className="card mt-2 p-5 text-sm text-silver">Add your first exercise — pick one or create your own.</p>}
       <div className="mt-2 space-y-3">
         {(view === 'list' ? w.exercises : w.exercises.slice(Math.max(0, Math.min(focusIdx, w.exercises.length - 1)), Math.max(0, Math.min(focusIdx, w.exercises.length - 1)) + 1)).map((e) => card(e, w.exercises.indexOf(e)))}
@@ -451,6 +465,7 @@ function Active({ w }: { w: ActiveWorkout }) {
       <button onClick={() => { if (confirm('Discard this workout? Nothing will be saved.')) set(null); }} className="mt-3 w-full text-sm font-semibold text-danger">Discard workout</button>
 
       {w.guide && w.guide.index < w.guide.steps.length ? <GuidePlayer w={w} /> : <RestBar rest={rest} restLength={w.rest} onLength={(v) => set((c) => ({ ...c, rest: v }))} onAdjust={(d) => setRest((r) => (r ? { until: r.until + d * 1000, total: r.total + d } : r))} onSkip={() => setRest(null)} />}
+      <PlateSheet open={!!plates} onClose={() => setPlates(null)} kg={plates?.kg} ez={plates?.ez} />
       <SaySets open={saying} onClose={() => setSaying(false)} now={w.exercises} known={catalogue} make={(r) => newExercise(r.name, r.muscle, r.kind)} onSave={(next) => set((c) => ({ ...c, exercises: next(c.exercises) }))} />
       <AddExercise open={!!adding} onClose={() => setAdding(null)} onPick={(x) => {
         const ex = newExercise(x.name, x.muscle, x.kind);

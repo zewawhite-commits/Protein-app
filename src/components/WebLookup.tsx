@@ -45,7 +45,7 @@ export function WebLookup({ query, onUse, main }: { query: string; onUse: (f: Fo
   if (now?.food) {
     const f = now.food, g = f.serving?.grams ?? 100, at = (v: number | null) => (v == null ? '–' : fmt((v * g) / 100, (v * g) / 100 < 10 ? 1 : 0));
     return (
-      <div className="mt-4 rounded-3xl bg-raised p-4 animate-fade-up" data-testid="web-food">
+      <div className="rounded-3xl bg-raised p-4 animate-fade-up" data-testid="web-food">
         <p className="text-[16px] font-bold leading-snug">{f.name}</p>
         <p className="text-[13px] text-silver">{[f.brand, f.serving ? `${f.serving.label}, ${fmt(g, g % 1 ? 1 : 0)} g` : 'per 100 g'].filter(Boolean).join(' · ')}</p>
         <div className="mt-3 grid grid-cols-4 gap-2 text-center">
@@ -58,8 +58,8 @@ export function WebLookup({ query, onUse, main }: { query: string; onUse: (f: Fo
   }
   return (
     <>
-      <button onClick={() => void look()} disabled={now?.busy} className={`${main ? 'btn-primary' : 'btn-ghost'} mt-2 w-full !h-12 text-sm`} data-testid="search-web">
-        {now?.busy ? <><Loader2 size={17} className="animate-spin" /> Looking for it…</> : <><Search size={17} /> Find it for me</>}
+      <button onClick={() => void look()} disabled={now?.busy} className={`${main ? 'btn-primary' : 'btn-ghost'} w-full !h-12 text-sm`} data-testid="search-web">
+        {now?.busy ? <><Loader2 size={17} className="animate-spin" /> Searching…</> : <><Search size={17} className="shrink-0" /> <span className="truncate">Search all foods for “{q}”</span></>}
       </button>
       {now && now.food === null && <p className="mt-2 text-center text-[13px] text-silver" role="status">We couldn’t find reliable numbers for it. Scan its label or enter it yourself.</p>}
       {now?.error && <p className="mt-2 text-center text-[13px] text-silver" role="alert">{now.error}{now.link && <> <Link to={now.link[0]} className="font-semibold text-accent">{now.link[1]}</Link></>}</p>}

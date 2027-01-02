@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, MoveRight, Pencil, Repeat, Trash2, TriangleAlert } from 'lucide-react';
@@ -43,7 +44,7 @@ export function PlannedPlate({ plate, entries, week }: { plate: PlateRef; entrie
           <p className="truncate font-semibold">{plate.name}</p>
           <p className="text-[13px] text-silver">{entries.map((e) => splitName(e.food.name).title).join(', ')}</p>
           {entries.map((e) => <PlanAllergy key={e.id} food={e.food} />)}
-          <p className="num text-[13px] text-silver">{fmt(t.kcal)} kcal · {fmt(t.protein)} g protein · <span className="font-semibold text-primary">Planned</span></p>
+          <p className="num text-[13px] text-silver">{energy(t.kcal)} · {fmt(t.protein)} g protein · <span className="font-semibold text-primary">Planned</span></p>
         </div>
         <button onClick={() => removePlate(plate, entries)} className="grid h-10 w-10 shrink-0 place-items-center text-silver" aria-label={`Remove ${plate.name} from plan`}><Trash2 size={15} /></button>
       </div>

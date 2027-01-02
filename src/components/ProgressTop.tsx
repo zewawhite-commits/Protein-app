@@ -1,3 +1,4 @@
+import { bodyW, energy, energyNum, energyUnit } from '@/lib/show';
 import { useEffect } from 'react';
 import { useMemo, useState } from 'react';
 import { ArrowRight, Flag, Flame, Minus, Plus } from 'lucide-react';
@@ -34,6 +35,7 @@ export function WeightAndStreak() {
   const { streak, days } = useLogStreak();
   const gentle = useStore((s) => !!s.settings.gentle);
   const week = weekOf(todayKey());
+  const stone = useStore((s) => s.settings.bodyUnit === 'lb' && !!s.settings.stone);
 
   return (
     <>
@@ -41,15 +43,15 @@ export function WeightAndStreak() {
         <div className="card flex flex-col overflow-hidden">
           <div className="flex-1 p-4 text-center">
             <p className="text-sm font-semibold text-silver">Your weight</p>
-            <p className="num mt-1 text-[28px] font-extrabold leading-tight">{current ? <><CountUp value={fromKg(current, unit)} digits={1} /> <span className="text-base text-silver">{unit}</span></> : '—'}</p>
+            <p className={cx('num mt-1 font-extrabold leading-tight', stone ? 'whitespace-nowrap text-[22px]' : 'text-[28px]')}>{!current ? '—' : stone ? bodyW(current) : <><CountUp value={fromKg(current, unit)} digits={1} /> <span className="text-base text-silver">{unit}</span></>}</p>
             {goal ? (
               <>
                 <div className="mx-2 mt-2 h-1.5 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-ink" style={{ width: `${pct * 100}%` }} /></div>
-                <p className="num mt-1.5 text-sm text-silver">Goal {fmt(fromKg(goal, unit), 1)} {unit}</p>
+                <p className="num mt-1.5 text-sm text-silver">Goal {bodyW(goal, unit)}</p>
               </>
             ) : <p className="mt-2 text-sm text-silver">Set a goal in Goals</p>}
             {current && !weights.length && <p className="mt-1 text-xs text-dim">From your profile — log today’s weight below</p>}
-            <button onClick={() => { haptic(); setStartOpen(true); }} className="hit num mt-1 text-[13px] font-semibold text-silver underline decoration-dotted underline-offset-4" data-testid="start-weight">Start {start ? `${fmt(fromKg(start, unit), 1)} ${unit}` : 'not set'} · Edit</button>
+            <button onClick={() => { haptic(); setStartOpen(true); }} className="hit num mt-1 text-[13px] font-semibold text-silver underline decoration-dotted underline-offset-4" data-testid="start-weight">Start {start ? `${bodyW(start, unit)}` : 'not set'} · Edit</button>
           </div>
           <button onClick={() => { haptic(); setOpen(true); }} className="flex h-12 items-center justify-between bg-primary px-4 text-sm font-bold text-on-primary transition active:opacity-90">
             Log weight <ArrowRight size={17} />
@@ -129,7 +131,7 @@ function StartWeightSheet({ open, onClose, start }: { open: boolean; onClose: ()
       {v.trim() !== '' && !valid && <p className="mt-2 text-[13px] text-warn">Enter a weight between {fmt(fromKg(20, unit))} and {fmt(fromKg(400, unit))} {unit}.</p>}
       <button disabled={!valid || !profile} onClick={() => save(round1(toKg(n, unit)))} className="btn-primary mt-4 w-full" data-testid="start-weight-save">Save</button>
       {profile?.startWeightKg != null && firstLogged != null && (
-        <button onClick={() => save(undefined)} className="btn-ghost mt-2 w-full" data-testid="start-weight-reset">Use my first weigh-in ({fmt(fromKg(firstLogged, unit), 1)} {unit})</button>
+        <button onClick={() => save(undefined)} className="btn-ghost mt-2 w-full" data-testid="start-weight-reset">Use my first weigh-in ({bodyW(firstLogged, unit)})</button>
       )}
     </Sheet>
   );
@@ -187,7 +189,7 @@ export function WeightChart() {
         <div className="relative mt-3">
           {a && (
             <div className="num pointer-events-none absolute z-10 -translate-x-1/2 rounded-xl bg-primary px-2.5 py-1.5 text-center text-xs font-bold text-on-primary" style={{ left: `${(x(a.date) / W) * 100}%`, top: 0 }}>
-              {fmt(fromKg(a.kg, unit), 1)} {unit}<span className="block text-[12px] font-medium opacity-70">{formatDay(a.date, { day: 'numeric', month: 'short' })}</span>
+              {bodyW(a.kg, unit)}<span className="block text-[12px] font-medium opacity-70">{formatDay(a.date, { day: 'numeric', month: 'short' })}</span>
             </div>
           )}
           <svg viewBox={`0 0 ${W} ${H}`} className="w-full" onMouseLeave={() => setActive(null)}>
@@ -209,11 +211,11 @@ export function WeightChart() {
       {avg && (
         <div className="mt-3 grid grid-cols-2 gap-2 text-center">
           <div className="rounded-2xl bg-raised py-3">
-            <p className="num text-[17px] font-extrabold">{fmt(fromKg(avg.now, unit), 1)} {unit}</p>
+            <p className="num text-[17px] font-extrabold">{bodyW(avg.now, unit)}</p>
             <p className="text-xs text-silver">7-day average</p>
           </div>
           <div className="rounded-2xl bg-raised py-3">
-            <p className="num text-[17px] font-extrabold">{avg.prev == null ? '—' : `${avg.now - avg.prev > 0 ? '+' : ''}${fmt(fromKg(avg.now - avg.prev, unit), 1)} ${unit}`}</p>
+            <p className="num text-[17px] font-extrabold">{avg.prev == null ? '—' : `${avg.now - avg.prev > 0 ? '+' : ''}${bodyW(avg.now - avg.prev, unit)}`}</p>
             <p className="text-xs text-silver">vs the week before</p>
           </div>
         </div>
@@ -227,7 +229,7 @@ export function WeightChart() {
             <li>Check oils, drinks, sauces and bites are logged for a week.</li>
             <li>Salt, hard training, poor sleep and periods can hide changes with water.</li>
             <li>{steady.down ? 'Building muscle can hold the scale still while your waist gets smaller. Measure it too.' : 'Add a snack or a larger portion before changing everything.'}</li>
-            <li>Keep any change small: 100–200 kcal a day.</li>
+            <li>Keep any change small: {energy(100)} to {energy(200)} a day.</li>
           </ul>
           <p className="mt-2 text-silver">If it’s unexpected or you feel unwell, speak to a doctor.</p>
         </details>
@@ -258,7 +260,7 @@ export function AverageCalories() {
   return (
     <section className="card p-5">
       <p className="text-lg font-bold">Daily average calories</p>
-      <p className="num mt-1 text-[28px] font-extrabold">{fmt(avg)} <span className="text-base font-semibold text-silver">kcal</span>
+      <p className="num mt-1 text-[28px] font-extrabold">{fmt(energyNum(avg))} <span className="text-base font-semibold text-silver">{energyUnit()}</span>
         {change != null && <span className={cx('ml-2 text-sm font-bold', change <= 0 ? 'text-accent' : 'text-warn')}>{change > 0 ? '↑' : '↓'} {fmt(Math.abs(change) * 100)}%</span>}
       </p>
       <p className="text-sm text-silver">Last 7 days{change != null ? ', vs the week before' : ''}</p>
@@ -370,11 +372,11 @@ export function SmartTarget() {
         <span className="rounded-full bg-accent/10 px-2.5 py-1 text-xs font-bold text-accent">From your data</span>
       </div>
       <p className="mt-2 text-sm leading-relaxed text-silver">
-        Over the last {m.days} days you ate about <b className="num text-ink">{fmt(m.avgEaten)} kcal</b> a day and your weight moved <b className="num text-ink">{m.kgPerWeek > 0 ? '+' : ''}{fmt(fromKg(m.kgPerWeek, unit), 2)} {unit}</b> a week. That means you burn about <b className="num text-ink">{fmt(m.kcal)} kcal</b> a day.
+        Over the last {m.days} days you ate about <b className="num text-ink">{energy(m.avgEaten)}</b> a day and your weight moved <b className="num text-ink">{m.kgPerWeek > 0 ? '+' : ''}{fmt(fromKg(m.kgPerWeek, unit), 2)} {unit}</b> a week. That means you burn about <b className="num text-ink">{energy(m.kcal)}</b> a day.
       </p>
       <div className="mt-3 flex items-center justify-between rounded-2xl bg-raised px-4 py-3">
         <div>
-          <p className="num text-[22px] font-extrabold leading-none">{fmt(suggested)} <span className="text-sm font-bold text-silver">kcal</span></p>
+          <p className="num text-[22px] font-extrabold leading-none">{fmt(energyNum(suggested))} <span className="text-sm font-bold text-silver">{energyUnit()}</span></p>
           <p className="mt-1 text-xs text-silver">{Math.abs(diff) < 50 ? 'Your current target is already right' : `Suggested target (${diff > 0 ? '+' : ''}${fmt(diff)} vs now)`}</p>
         </div>
         {Math.abs(diff) >= 50 && (
@@ -403,6 +405,6 @@ export function useAdaptiveTarget() {
     const next = targetFromBurn(profile, m.kcal);
     const changed = current == null || Math.abs(next - current) >= 50;
     saveProfile({ ...profile, adaptiveCheckedAt: Date.now(), ...(changed ? { calorieMode: 'fixed' as const, calorieGoal: next } : {}) });
-    if (changed) toast(`Calorie target updated to ${fmt(next)} kcal, from what you really burn (${fmt(m.kcal)} kcal a day)`, { ms: 6000 });
+    if (changed) toast(`Calorie target updated to ${energy(next)}, from what you really burn (${energy(m.kcal)} a day)`, { ms: 6000 });
   }, [profile]);
 }

@@ -6,7 +6,7 @@ const counts = new Map<string, number>(); const told: string[] = [];
 vi.mock('../_lib/metering.js', () => ({ hit: async (k: string) => { const n = (counts.get(k) ?? 0) + 1; counts.set(k, n); return n; }, aiClient: () => { throw new Error('no AI in tests'); } }));
 vi.mock('../_lib/tellOwner.js', () => ({ ownerIds: async () => ['owner'], tellOwner: async (k: string) => { told.push(k); } }));
 const { checkPost, picturesOf, readVerdict, PER_DAY } = await import('../_lib/postCheck.js');
-const { backUp, KEEP_DAYS, NOT_COPIED, TABLES } = await import('../_lib/backup.js');
+const { backUp, backUpPhotos, KEEP_DAYS, NOT_COPIED, TABLES } = await import('../_lib/backup.js');
 const { settle } = await import('../_lib/reports.js');
 
 /** A pocket-sized stand-in for the database: rows by table, and files by folder. */
@@ -74,6 +74,27 @@ describe('the daily copy', () => {
     const saved = JSON.parse(gunzipSync(d.files.backups.get(r.file) as Buffer).toString()); expect(saved.tables.posts).toHaveLength(2300); expect(saved.people[0].id).toBe('u1'); expect(Object.keys(saved.tables)).toEqual(TABLES);
     d.files.backups.set('2027-01-05.json.gz', 1); d.files.backups.set('2027-01-06.json.gz', 1); d.files.backups.set('keep-me.txt', 1);
     await backUp(d.db, new Date('2027-01-20T09:00:00Z')); expect([...d.files.backups.keys()].sort()).toEqual(['2027-01-06.json.gz', '2027-01-20.json.gz', 'keep-me.txt']); expect(KEEP_DAYS).toBe(14);
+  });
+  it('copies new pictures once, and deletes a copy two weeks after its original went', async () => {
+    const files: Record<string, Map<string, unknown>> = { avatars: new Map([['u1/me.jpg', 1]]), 'post-photos': new Map([['g/u1/a.jpg', 1], ['g/u2/b.jpg', 1]]), 'dm-files': new Map(), backups: new Map() };
+    const copies: string[] = []; let broken = '';
+    const storage = { from: (b: string) => ({
+      list: async (at: string, o: { limit: number; offset: number }) => {
+        if (b === broken) return { data: null, error: { message: 'timeout' } };
+        const names = new Map<string, boolean>(); for (const k of files[b].keys()) if (!at || k.startsWith(`${at}/`)) { const [head, ...more] = (at ? k.slice(at.length + 1) : k).split('/'); names.set(head, !more.length); }
+        return { data: [...names].map(([name, file]) => ({ name, id: file ? name : null })).slice(o.offset, o.offset + o.limit), error: null };
+      },
+      copy: async (p: string, to: string, o: { destinationBucket: string }) => { copies.push(p); files[o.destinationBucket].set(to, files[b].get(p)); return { error: null }; },
+      download: async (p: string) => ({ data: files[b].has(p) ? { text: async () => String(files[b].get(p)) } : null }),
+      upload: async (p: string, v: unknown) => { files[b].set(p, v); return { error: null }; }, remove: async (l: string[]) => { l.forEach((p) => files[b].delete(p)); return { error: null }; },
+    }) };
+    const go = (d: string) => backUpPhotos({ storage } as never, new Date(`2027-01-${d}T03:00:00Z`));
+    expect(await go('02')).toEqual({ copied: 3, waiting: 0, removed: 0 }); expect(files.backups.has('photos/post-photos/g/u2/b.jpg')).toBe(true);
+    files['post-photos'].delete('g/u2/b.jpg'); copies.length = 0;
+    expect(await go('03')).toMatchObject({ copied: 0, removed: 0 }); expect(copies).toEqual([]);
+    expect(await go('17')).toMatchObject({ removed: 0 }); expect(files.backups.has('photos/post-photos/g/u2/b.jpg')).toBe(true);
+    broken = 'post-photos'; await expect(go('25')).rejects.toThrow('timeout'); expect(files.backups.has('photos/post-photos/g/u2/b.jpg')).toBe(true); broken = '';
+    expect(await go('18')).toMatchObject({ removed: 1 }); expect([...files.backups.keys()].sort()).toEqual(['photos-gone.json', 'photos/avatars/u1/me.jpg', 'photos/post-photos/g/u1/a.jpg']);
   });
   it('knows every table the app has', () => {
     const made = new Set(readdirSync('supabase').filter((f) => f.endsWith('.sql')).flatMap((f) => [...readFileSync(`supabase/${f}`, 'utf8').matchAll(/create table if not exists public\.(\w+)/gi)].map((m) => m[1])));

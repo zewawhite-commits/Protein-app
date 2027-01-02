@@ -1,3 +1,4 @@
+import { energyNum, energyUnit, energy } from '@/lib/show';
 import { typed } from '@/lib/typed';
 import { useMemo, useState } from 'react';
 import { Calculator, ChevronDown, PenLine, Plus, ScanText, Search, Trash2 } from 'lucide-react';
@@ -171,10 +172,10 @@ function FromIngredients({ initialName, onDone }: { initialName?: string; onDone
         </div>
       )}
       {per100 && servings > 1 && (
-        <p className="num rounded-2xl bg-accent/10 px-3 py-2 text-[13px]" data-testid="per-serving">1 serving ({fmt(weight / servings)} g): <b>{per100.kcal != null ? fmt((per100.kcal * weight) / 100 / servings) : '–'} kcal</b> · Protein {fmt((per100.protein * weight) / 100 / servings, 1)} g · Carbs {per100.carbs != null ? fmt((per100.carbs * weight) / 100 / servings, 1) : '–'} g · Fat {per100.fat != null ? fmt((per100.fat * weight) / 100 / servings, 1) : '–'} g</p>
+        <p className="num rounded-2xl bg-accent/10 px-3 py-2 text-[13px]" data-testid="per-serving">1 serving ({fmt(weight / servings)} g): <b>{per100.kcal != null ? fmt(energyNum((per100.kcal * weight) / 100 / servings)) : '–'} {energyUnit()}</b> · Protein {fmt((per100.protein * weight) / 100 / servings, 1)} g · Carbs {per100.carbs != null ? fmt((per100.carbs * weight) / 100 / servings, 1) : '–'} g · Fat {per100.fat != null ? fmt((per100.fat * weight) / 100 / servings, 1) : '–'} g</p>
       )}
       {per100 && (
-        <p className="num rounded-2xl bg-raised px-3 py-2 text-[13px]">All of it ({fmt(weight)} g): <b>{per100.kcal != null ? fmt((per100.kcal * weight) / 100) : '–'} kcal</b> · {fmt((per100.protein * weight) / 100, 1)}g protein · {per100.carbs != null ? fmt((per100.carbs * weight) / 100, 1) : '–'}g carbs · {per100.fat != null ? fmt((per100.fat * weight) / 100, 1) : '–'}g fat</p>
+        <p className="num rounded-2xl bg-raised px-3 py-2 text-[13px]">All of it ({fmt(weight)} g): <b>{per100.kcal != null ? fmt(energyNum((per100.kcal * weight) / 100)) : '–'} {energyUnit()}</b> · {fmt((per100.protein * weight) / 100, 1)}g protein · {per100.carbs != null ? fmt((per100.carbs * weight) / 100, 1) : '–'}g carbs · {per100.fat != null ? fmt((per100.fat * weight) / 100, 1) : '–'}g fat</p>
       )}
       <button disabled={!ok} onClick={save} className="btn-primary w-full">Save to My foods</button>
     </div>
@@ -260,7 +261,7 @@ function Form({ from, onDone, initialName, initialBasis }: { from?: Food; onDone
         <details className="rounded-2xl bg-raised px-4 py-3 text-[13px] text-silver">
           <summary className="cursor-pointer font-semibold text-ink">Earlier values ({mine.changes.length})</summary>
           <ul className="mt-2 space-y-1">
-            {mine.changes.map((c) => <li key={c.at} className="num">{new Date(c.at).toLocaleDateString()}: {c.per100.kcal ?? '–'} kcal · {c.per100.protein ?? '–'}g protein · {c.per100.carbs ?? '–'}g carbs · {c.per100.fat ?? '–'}g fat per 100 g</li>)}
+            {mine.changes.map((c) => <li key={c.at} className="num">{new Date(c.at).toLocaleDateString()}: {c.per100.kcal == null ? '–' : energy(c.per100.kcal)} · {c.per100.protein ?? '–'}g protein · {c.per100.carbs ?? '–'}g carbs · {c.per100.fat ?? '–'}g fat per 100 g</li>)}
           </ul>
         </details>
       ) : null}

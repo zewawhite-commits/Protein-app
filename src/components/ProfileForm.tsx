@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { AvoidPicker } from '@/components/Allergy';
 import { PickField } from '@/components/PickField';
 import { useState } from 'react';
@@ -188,7 +189,7 @@ export function ProfileForm({ initial, submitLabel, onSaved }: { initial?: Profi
         </div>
         {kcalMode === 'auto' ? (
           <p className="mt-2 text-xs leading-relaxed text-silver">
-            {estimate ? <>About <b className="num text-ink">{fmt(estimate)} kcal</b> from your weight, height, age, activity and goals (Mifflin–St Jeor).</> : 'Add your age and height to get an estimate.'}
+            {estimate ? <>About <b className="num text-ink">{energy(estimate)}</b> from your weight, height, age, activity and goals (Mifflin–St Jeor).</> : 'Add your age and height to get an estimate.'}
           </p>
         ) : (
           <div className="relative mt-2">

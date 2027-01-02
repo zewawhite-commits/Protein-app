@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { useState } from 'react';
 import { BookmarkPlus, ChefHat } from 'lucide-react';
 import { useStore } from '@/store/useStore';
@@ -26,7 +27,7 @@ export function SharedRecipeCard({ recipe, readOnly }: { recipe: SharedRecipe; r
   return (
     <div className="mx-4 mt-3 rounded-3xl bg-raised p-4">
       <p className="flex items-center gap-2 font-bold"><ChefHat size={17} className="text-accent" /> {recipe.name}</p>
-      <p className="num mt-1 text-sm text-silver">Per serving ({fmt(serving)} g): {per('kcal') != null ? `${fmt(per('kcal')!)} kcal · ` : ''}{fmt(per('protein') ?? 0)} g protein · {recipe.servings} servings{recipe.by ? ` · by @${recipe.by}` : ''}</p>
+      <p className="num mt-1 text-sm text-silver">Per serving ({fmt(serving)} g): {per('kcal') != null ? `${energy(per('kcal')!)} · ` : ''}{fmt(per('protein') ?? 0)} g protein · {recipe.servings} servings{recipe.by ? ` · by @${recipe.by}` : ''}</p>
       {open && (
         <>
           <ul className="mt-2 space-y-0.5 text-sm">{recipe.ingredients.map((i, k) => <li key={k} className="flex justify-between gap-2"><span>{i.name}</span><span className="num text-silver">{i.grams} g</span></li>)}</ul>

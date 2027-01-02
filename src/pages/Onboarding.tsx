@@ -1,3 +1,4 @@
+import { bodyW, energy } from '@/lib/show';
 import { NATIVE } from '@/lib/web';
 import { AvoidPicker } from '@/components/Allergy';
 import { PickField } from '@/components/PickField';
@@ -54,6 +55,7 @@ const DIETS: Option<Diet>[] = [
   { value: 'vegetarian', label: 'Vegetarian', sub: 'No meat or fish; dairy and eggs fine', icon: Salad },
   { value: 'lacto-vegetarian', label: 'Lacto-vegetarian', sub: 'Vegetarian with dairy, no eggs', icon: Salad },
   { value: 'ovo-vegetarian', label: 'Ovo-vegetarian', sub: 'Vegetarian with eggs, no dairy', icon: Salad },
+  { value: 'jain', label: 'Jain', sub: 'Vegetarian, no eggs, roots, onion or garlic', icon: Salad },
   { value: 'vegan', label: 'Vegan', sub: 'No animal foods at all', icon: Leaf },
   { value: 'plant-based', label: 'Plant-based', sub: 'Whole plant foods, no animal foods', icon: Leaf },
 ];
@@ -463,7 +465,7 @@ export default function Onboarding() {
                 <p className="num text-[46px] font-extrabold leading-none tracking-tight">{fmt(fromKg(healthy[0], unit), 0)}–{fmt(fromKg(healthy[1], unit), 0)} <span className="text-lg font-semibold text-silver">{unit}</span></p>
                 <WeightScale healthy={healthy} now={weightKg} />
                 <p className="text-[15px] leading-relaxed text-silver">
-                  You weigh <b className="text-ink">{fmt(fromKg(weightKg, unit), 1)} {unit}</b> (BMI {fmt(bmi!, 1)}).{' '}
+                  You weigh <b className="text-ink">{bodyW(weightKg, unit)}</b> (BMI {fmt(bmi!, 1)}).{' '}
                   {weightKg < healthy[0] ? 'That’s below the healthy range, so gaining a little is a good idea.' : weightKg > healthy[1] ? `Getting to about ${fmt(fromKg(healthy[1], unit), 0)} ${unit} would put you in the healthy range.` : 'That’s within the healthy range.'}
                 </p>
                 <p className="mt-2 text-xs text-dim">Based on BMI 18.5–24.9. It doesn’t account for muscle, so athletes can be healthy above it.</p>
@@ -485,7 +487,7 @@ export default function Onboarding() {
             />
             {goalTooLow && minHealthyKg && (
               <p className="mt-3 rounded-2xl bg-warn/15 px-4 py-3 text-sm font-medium text-ink">
-                That’s below a healthy weight for your height. The lowest goal we’ll set is {fmt(fromKg(minHealthyKg, unit), 1)} {unit}. If you’re unsure what’s right for you, a doctor or dietitian can help.
+                That’s below a healthy weight for your height. The lowest goal we’ll set is {bodyW(minHealthyKg, unit)}. If you’re unsure what’s right for you, a doctor or dietitian can help.
               </p>
             )}
             {goalWeightKg && weightKg && (
@@ -506,7 +508,7 @@ export default function Onboarding() {
                 <div className="mt-4 text-center">
                   {losing && noDeficit(draftProfile) ? <p className="text-sm font-medium">{person.pregnant ? 'While you’re pregnant or breastfeeding' : 'Under 18'}, we don’t cut your calories. If you want to lose weight, plan it with a doctor.</p> : <>
                   <p className="text-[17px] font-bold">You should reach your goal in <span className="text-accent">{weeks && weeks > 8 ? `${Math.round(weeks / 4.3)} months` : `${weeks} weeks`}</span></p>
-                  <p className="mt-1 text-sm text-silver">{heldBack ? `We don’t go below ${fmt(sex === 'male' ? 1500 : 1200)} kcal a day, so expect about ${fmt(fromKg(reached, unit), 2)} ${unit} a week.` : pace > 0.75 ? 'Fast paces are harder to stick to and can cost muscle.' : pace < 0.4 ? 'Slow and steady — easy to keep up.' : 'A balanced pace that works for most people.'}</p>
+                  <p className="mt-1 text-sm text-silver">{heldBack ? `We don’t go below ${energy(sex === 'male' ? 1500 : 1200)} a day, so expect about ${fmt(fromKg(reached, unit), 2)} ${unit} a week.` : pace > 0.75 ? 'Fast paces are harder to stick to and can cost muscle.' : pace < 0.4 ? 'Slow and steady — easy to keep up.' : 'A balanced pace that works for most people.'}</p>
                   </>}
                 </div>
               </div>
@@ -571,7 +573,7 @@ export default function Onboarding() {
             </h1>
             {goalWeightKg && weightKg && goalDate && Math.abs(goalWeightKg - weightKg) >= 0.5 && (
               <div className="mt-6">
-                <ProgressCurve losing={losing} label={`${fmt(fromKg(goalWeightKg, unit), 1)} ${unit}`} />
+                <ProgressCurve losing={losing} label={`${bodyW(goalWeightKg, unit)}`} />
                 <div className="mt-1 flex justify-between text-sm font-semibold text-silver"><span>Now</span><span>{goalDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span></div>
               </div>
             )}
@@ -879,7 +881,7 @@ function ScanPreview() {
         <p className="text-[12px] font-semibold text-silver">Example</p>
         <p className="text-[14px] font-extrabold leading-tight">Grilled chicken with rice and salad</p>
         <div className="mt-2 grid grid-cols-2 gap-1.5">
-          {([['Calories', fmt(t.kcal), Flame], ['Carbs', `${fmt(t.carbs)}g`, Wheat], ['Protein', `${fmt(t.protein)}g`, Drumstick], ['Fat', `${fmt(t.fat)}g`, Droplet]] as const).map(([l, v, Icon]) => (
+          {([['Calories', energy(t.kcal), Flame], ['Carbs', `${fmt(t.carbs)}g`, Wheat], ['Protein', `${fmt(t.protein)}g`, Drumstick], ['Fat', `${fmt(t.fat)}g`, Droplet]] as const).map(([l, v, Icon]) => (
             <div key={l} className="flex items-center gap-1.5 rounded-xl bg-raised px-2 py-1.5"><Icon size={13} className="text-silver" /><span><span className="block text-[12px] text-silver">{l}</span><span className="num block text-[13px] font-bold">{db ? v : '…'}</span></span></div>
           ))}
         </div>

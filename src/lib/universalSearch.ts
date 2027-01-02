@@ -82,7 +82,7 @@ export const APP_PLACES: { label: string; to: string; words: string }[] = [
   { label: 'Fasting timer', to: '/insights?fast=1', words: 'fasting fast intermittent timer' },
   { label: 'Period tracker', to: '/wellness/cycle', words: 'period cycle menstrual' },
   { label: 'Feed', to: '/feed', words: 'feed friends community posts' },
-  { label: 'Discover people', to: '/people', words: 'people friends follow discover find users buddies' },
+  { label: 'Discover people', to: '/people', words: 'people friends follow discover find users' },
   { label: 'Create a post', to: '/post/new', words: 'post share create' },
   { label: 'Messages', to: '/messages', words: 'messages chat inbox dm' },
   { label: 'Profile', to: '/profile', words: 'profile account me' },

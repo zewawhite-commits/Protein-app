@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
@@ -98,6 +99,13 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
     toast(n ? `Repeated on the next ${n} day${n === 1 ? '' : 's'} this week` : 'Nothing left this week to repeat on');
   };
 
+  /** Cook once, eat twice: the same dish for lunch the next day. */
+  const leftovers = (e: LogEntry) => {
+    if (tappedTwice(`left:${e.id}`)) return;
+    const d = addDays(e.date, 1), made = addEntry({ date: d, meal: 'lunch', food: { ...e.food, id: e.foodId } as never, grams: e.grams, planned: true });
+    toast(`Leftovers planned for ${fromKey(d).toLocaleDateString(undefined, { weekday: 'long' })} lunch`, { action: { label: 'Undo', run: () => remove(made.id) } });
+  };
+
   return (
     <div className={embedded ? '' : 'mx-auto max-w-lg animate-fade-up px-5 pb-16'}>
       {embedded
@@ -129,7 +137,7 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
           ))}
         </div>
         {pva.hasPlan && (
-          <p className="num mt-2 text-[13px] text-silver" data-testid="plan-vs-actual">Planned {fmt(pva.planned.kcal)} kcal · {fmt(pva.planned.protein)} g protein · Actually eaten {fmt(pva.actual.kcal)} kcal · {fmt(pva.actual.protein)} g protein{pva.counts.skipped ? ` · ${pva.counts.skipped} skipped` : ''}</p>
+          <p className="num mt-2 text-[13px] text-silver" data-testid="plan-vs-actual">Planned {energy(pva.planned.kcal)} · {fmt(pva.planned.protein)} g protein · Actually eaten {energy(pva.actual.kcal)} · {fmt(pva.actual.protein)} g protein{pva.counts.skipped ? ` · ${pva.counts.skipped} skipped` : ''}</p>
         )}
         <div className="mt-3 flex gap-2">
           <button onClick={() => setCopyFrom(day)} disabled={!dayPlan.length} className="chip !h-9 flex-1 justify-center text-[13px]"><Copy size={14} /> Copy this day</button>
@@ -164,13 +172,14 @@ export default function Planner({ embedded = false }: { embedded?: boolean }) {
                       <div className="min-w-0">
                         <button onClick={() => st !== 'eaten' && setEditing(e)} className="block max-w-full truncate text-left font-semibold" aria-label={`Change ${splitName(e.food.name).title}`}>{splitName(e.food.name).title}</button>
                         <PlanAllergy food={e.food} />
-                        <p className="num text-[13px] text-silver">{fmt(e.grams)} g · {fmt(((e.food.per100.kcal ?? 0) * e.grams) / 100)} kcal · {fmt((e.food.per100.protein * e.grams) / 100)} g protein · <span className={cx('font-semibold', st === 'eaten' ? 'text-good' : st === 'skipped' ? 'text-dim' : 'text-primary')}>{st === 'eaten' ? `Eaten ${fmt(e.grams)} g of ${fmt(e.planGrams ?? e.grams)} g planned` : st === 'cooked' ? 'Cooked · not eaten yet' : st === 'skipped' ? 'Skipped' : 'Planned'}</span></p>
+                        <p className="num text-[13px] text-silver">{fmt(e.grams)} g · {energy(((e.food.per100.kcal ?? 0) * e.grams) / 100)} · {fmt((e.food.per100.protein * e.grams) / 100)} g protein · <span className={cx('font-semibold', st === 'eaten' ? 'text-good' : st === 'skipped' ? 'text-dim' : 'text-primary')}>{st === 'eaten' ? `Eaten ${fmt(e.grams)} g of ${fmt(e.planGrams ?? e.grams)} g planned` : st === 'cooked' ? 'Cooked · not eaten yet' : st === 'skipped' ? 'Skipped' : 'Planned'}</span></p>
                       </div>
                       <button onClick={() => { remove(e.id); toast('Removed from plan'); }} className="grid h-8 w-8 shrink-0 place-items-center text-silver" aria-label="Remove from plan"><Trash2 size={15} /></button>
                     </div>
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
                       {st !== 'eaten' && <button onClick={() => setChecking(e)} className="chip chip-on !h-8 !px-3 text-[13px]"><Check size={14} /> {st === 'skipped' ? 'Actually, I had it' : 'Did you make it?'}</button>}
                       <button onClick={() => repeat(e)} className="chip !h-8 !px-3 text-[13px]"><Repeat size={13} /> Repeat this week</button>
+                      {(e.meal === 'dinner' || e.meal === 'lunch') && e.food.source === 'recipe' && <button onClick={() => leftovers(e)} className="chip !h-8 !px-3 text-[13px]" data-testid="plan-leftovers"><Utensils size={13} /> Leftovers next day</button>}
                       <button onClick={() => setMoving([e])} className="chip !h-8 !px-3 text-[13px]" data-testid="plan-move"><MoveRight size={13} /> Move or copy</button>
                     </div>
                   </li>

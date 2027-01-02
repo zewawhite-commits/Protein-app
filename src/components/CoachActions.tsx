@@ -1,8 +1,9 @@
+import { inUnits } from '@/lib/show';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Activity, BarChart3, BookOpen, CalendarDays, ChefHat, ChevronRight, ClipboardList, Droplet, Dumbbell, GraduationCap, ImagePlus, Leaf, LineChart, PersonStanding, RefreshCw, Refrigerator, Repeat, Scale, Search, Shuffle, SlidersHorizontal, UtensilsCrossed, Wallet, Wand2, X } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { todayKey } from '@/lib/dates';
+import { todayKey, fromFirst } from '@/lib/dates';
 import { useDayTargets } from '@/lib/hooks';
 import { dailyGoal } from '@/lib/nutrition';
 import { useUnits } from '@/lib/useUnits';
@@ -108,7 +109,7 @@ export function ReviewSheet({ kind, onClose, onAsk }: { kind: ReviewKind | null;
     <Sheet open={!!r} onClose={onClose} title={r?.title}>
       {r && <div data-testid="review-sheet">
         <p className="num text-[14px] text-silver">{r.range}</p>
-        <dl className="mt-2 divide-y divide-line">{r.facts.map(([a, b]) => <div key={a} className="flex justify-between gap-4 py-2.5 text-[15px]"><dt className="text-silver">{a}</dt><dd className="num text-right font-semibold">{b}</dd></div>)}</dl>
+        <dl className="mt-2 divide-y divide-line">{r.facts.map(([a, b]) => <div key={a} className="flex justify-between gap-4 py-2.5 text-[15px]"><dt className="text-silver">{a}</dt><dd className="num text-right font-semibold">{inUnits(b)}</dd></div>)}</dl>
         {r.foods.length > 0 && <><h3 className="mt-4 text-[16px] font-bold">Where it came from</h3><ul className="num mt-1 space-y-1 text-[15px]">{r.foods.map((f) => <li key={f}>{f}</li>)}</ul></>}
         <h3 className="mt-4 text-[16px] font-bold">What to do next</h3>
         <ul className="mt-1 space-y-1.5 text-[15px] leading-relaxed" data-testid="review-next">{r.next.map((n) => <li key={n}>{n}</li>)}</ul>
@@ -173,7 +174,7 @@ function Form({ kind, edit, onClose }: { kind: WellnessKind; edit?: WellnessPlan
       </>}
       {list.length > 0 && <ol className="mt-4 divide-y divide-line" data-testid="wellness-steps">{list.map((x, i) => <li key={x} className="flex min-h-11 items-center gap-3 text-[15px]"><span className="num w-5 text-silver">{i + 1}</span><span className="min-w-0 flex-1 py-2">{x}</span>{kind !== 'hydration' && <button type="button" onClick={() => setSteps(steps.filter((y) => y !== x))} className="grid h-11 w-9 place-items-center text-silver" aria-label={`Take out ${x}`}><X size={16} /></button>}</li>)}</ol>}
       <p className="label mt-4">Days</p>
-      <div className="flex flex-wrap gap-2">{WEEK.map((d) => chip(!days.length || days.includes(d), LETTER[d], () => { const all = days.length ? days : WEEK; const next = all.includes(d) ? all.filter((x) => x !== d) : [...all, d]; setDays(next.length === 7 || !next.length ? [] : next); }, d))}</div>
+      <div className="flex flex-wrap gap-2">{fromFirst([0, 1, 2, 3, 4, 5, 6]).map((d) => chip(!days.length || days.includes(d), LETTER[d], () => { const all = days.length ? days : WEEK; const next = all.includes(d) ? all.filter((x) => x !== d) : [...all, d]; setDays(next.length === 7 || !next.length ? [] : next); }, d))}</div>
       <label className="mt-4 flex items-center justify-between gap-3 text-[15px]">Remind me at<input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="h-11 rounded-full bg-raised px-4" aria-label="Reminder time" data-testid="wellness-time" /></label>
       <p className="mt-1 text-[13px] text-silver">{time ? 'You can turn this off any time.' : 'Leave empty for no reminder.'}</p>
       <div className="mt-5 flex gap-2">

@@ -5,7 +5,7 @@
  * one place each number lives. New kinds (distance, strength sessions) keep their target here.
  */
 import { useStore } from '@/store/useStore';
-import { addDays, todayKey } from './dates';
+import { todayKey, weekOf } from './dates';
 import { calorieGoal } from './energy';
 import { sumEntries } from './nutrition';
 import { goalOn } from '@/store/useStore';
@@ -28,7 +28,7 @@ export const GOAL_KINDS = Object.keys(GOAL_INFO) as GoalKind[];
 
 export interface GoalProgress { kind: GoalKind; target: number | null; current: number | null; left: number | null; onTrack: boolean | null; note: string }
 
-const weekStart = (today: string) => { const d = new Date(`${today}T12:00:00`); const back = (d.getDay() + 6) % 7; return addDays(today, -back); };
+const weekStart = (today: string) => weekOf(today)[0];
 
 /** Where each switched-on goal stands right now. */
 export function goalProgress(kind: GoalKind): GoalProgress {

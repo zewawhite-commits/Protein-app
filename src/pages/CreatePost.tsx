@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Camera, CircleHelp, Dumbbell, ImageIcon, Lightbulb, Loader2, Mic, PenLine, SquarePlay, TrendingUp, Utensils, X } from 'lucide-react';
@@ -184,7 +185,7 @@ function Composer({ old, rich, groupId, from }: { old?: Post; rich: boolean; gro
         <section className="mt-6" data-testid="attach-meal">
           <h2 className="px-1 text-[17px] font-bold">Add a meal from today</h2>
           <div className="mt-2.5 flex flex-wrap gap-2">{meals.map((m) => <button key={m} onClick={() => { haptic(); setMeal(meal === m ? null : m); if (meal !== m && !kind) setKind('meal'); }} aria-pressed={meal === m} className={cx('chip', meal === m && 'chip-on')}>{MEAL_LABELS[m]}</button>)}</div>
-          {eaten.length > 0 && <p className="num mt-2 px-1 text-[14px] text-silver">{eaten.map((e) => splitName(e.food.name).title).join(', ')} · {fmt(total.kcal)} kcal · {fmt(total.protein)} g protein</p>}
+          {eaten.length > 0 && <p className="num mt-2 px-1 text-[14px] text-silver">{eaten.map((e) => splitName(e.food.name).title).join(', ')} · {energy(total.kcal)} · {fmt(total.protein)} g protein</p>}
         </section>
       )}
       {!old && recipes.length > 0 && (

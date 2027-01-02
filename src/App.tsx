@@ -8,7 +8,7 @@ import { useAdaptiveTarget } from './components/ProgressTop';
 captureInvite();
 import { useCloudSync } from './lib/account';
 import { getAuthDraft, pendingEmail } from './lib/gate';
-import { Confetti, Toaster } from './components/fx';
+import { Confetti, Toaster, toast } from './components/fx';
 import { UpdateBanner } from './components/UpdateBanner';
 import { useMealReminders } from './components/Notifications';
 import { useRepeatLists } from './lib/repeatLists';
@@ -18,6 +18,7 @@ import { useThemeSync } from './lib/hooks';
 import { Layout } from './components/Layout';
 import { VerifyGate } from './components/VerifyGate';
 import { NetStatus } from './components/NetStatus';
+import { watchTwice } from './lib/twice';
 import { ResumeRoute } from './lib/resume';
 import { useActivitySync } from './lib/activitySync';
 import Today from './pages/Today';
@@ -97,6 +98,7 @@ export default function App() {
   const path = useLocation().pathname;
   const website = path === '/' && (profile ? websiteFirst() : showWebsite(session));
   // Once this tab shows the app (or sign-up), Home stays the app — signing in never bounces to the website.
+  useEffect(() => watchTwice((text, run) => toast(text, { action: { label: 'Undo', run } })), []);
   useEffect(() => { if (!website) try { sessionStorage.setItem(IN_APP, '1'); } catch { /* storage blocked */ } }, [website]);
   // Green is the main colour. The website and sign-up are always green; inside the app people can choose pink.
   const chosen = useStore((s) => s.settings.accent ?? 'green');

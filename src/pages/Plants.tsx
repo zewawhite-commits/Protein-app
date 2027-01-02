@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
@@ -94,7 +95,7 @@ function ProteinCoach({ onPick }: { onPick: (f: Food) => void }) {
               {plan.map((p) => (
                 <li key={p.food.id}><button onClick={() => onPick(p.food)} className="flex w-full items-center gap-3 py-2.5 text-left">
                   <FoodVisual name={p.food.name} category={p.food.category} size={40} />
-                  <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{splitName(p.food.name).title}</span><span className="block text-[13px] text-silver">{p.serving.label}{p.kcal != null ? ` · ${fmt(p.kcal, 0)} kcal` : ''}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{splitName(p.food.name).title}</span><span className="block text-[13px] text-silver">{p.serving.label}{p.kcal != null ? ` · ${energy(p.kcal)}` : ''}</span></span>
                   <span className="num shrink-0 font-bold">+{fmt(p.protein, 0)} g</span>
                 </button></li>
               ))}
@@ -180,7 +181,7 @@ function WorldDishes({ foods, onPick }: { foods: Food[]; onPick: (f: Food) => vo
       <div className="card mt-3 p-2">
         {list.length === 0 ? <p className="p-4 text-sm text-silver">No dishes match. Try another region or word.</p> : list.slice(0, shown).map(({ f }) => {
           const s = servingOf(f);
-          return <Row key={f.id} food={f} onPick={onPick} line={<><b className="text-ink">{fmt(((f.per100.protein ?? 0) * s.grams) / 100, 0)} g protein</b> per {s.label}{f.per100.kcal != null && <> · {fmt((f.per100.kcal * s.grams) / 100, 0)} kcal</>}</>} />;
+          return <Row key={f.id} food={f} onPick={onPick} line={<><b className="text-ink">{fmt(((f.per100.protein ?? 0) * s.grams) / 100, 0)} g protein</b> per {s.label}{f.per100.kcal != null && <> · {energy((f.per100.kcal * s.grams) / 100)}</>}</>} />;
         })}
       </div>
       {list.length > shown && <button onClick={() => setShown((n) => n + 40)} className="btn-ghost mt-3 w-full !h-11 text-sm">Show more ({list.length - shown} left)</button>}

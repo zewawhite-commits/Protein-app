@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { EXERCISES, activityName, burnedKcal, completedActivities, type SaidExercise } from '@/lib/exercise';
 import { dietForAi } from '@/lib/goals';
 import { crisisReply } from '@/lib/safety';
@@ -608,7 +609,7 @@ function FoodCards({ foods, onOpen, estimate }: { foods: CoachFood[]; onOpen: (f
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px] font-semibold">{title}{title !== f.name && <span className="font-normal text-silver"> · {f.name}</span>}</p>
               <p className="num text-xs text-silver">
-                {estimate && f.portionGrams ? `~${g} g (AI estimate)` : `${g} g${f.portionGrams ? ' portion' : ''}`} · {n?.kcal != null ? `${fmt(n.kcal)} kcal · ` : ''}<span className="text-accent">{fmt(n!.protein, 1)} g protein</span>
+                {estimate && f.portionGrams ? `~${g} g (AI estimate)` : `${g} g${f.portionGrams ? ' portion' : ''}`} · {n?.kcal != null ? `${energy(n.kcal)} · ` : ''}<span className="text-accent">{fmt(n!.protein, 1)} g protein</span>
               </p>
               <p className="truncate text-[13px] text-dim">Matched: {splitName(match.name).title}</p>
             </div>

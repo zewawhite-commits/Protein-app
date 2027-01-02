@@ -1,3 +1,4 @@
+import { energy, energyNum, energyUnit } from '@/lib/show';
 import { typed } from '@/lib/typed';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -143,7 +144,7 @@ export function ExerciseSheet({ open, onClose, date }: { open: boolean; onClose:
     add({ date, type, intensity, minutes: mins, kcal, manual: !!ownKcal, ...(detail && { detail }), ...(km && { km }), ...(st && { steps: st }), ...(time && { time }), ...(exNote.trim() && { note: exNote.trim().slice(0, 120) }) });
     setName(''); setSets(''); setReps(''); setLoad(''); setSecs(''); setCustom(''); setStepsN(''); setTime(''); setDist('');
     haptic([10, 30, 10]);
-    toast(`${own || EXERCISES[type].label} saved · ${ownKcal ? '' : '~'}${fmt(kcal)} kcal`);
+    toast(`${own || EXERCISES[type].label} saved · ${ownKcal ? '' : '~'}${energy(kcal)}`);
     setOwnKcal('');
     onClose();
   }
@@ -168,7 +169,7 @@ export function ExerciseSheet({ open, onClose, date }: { open: boolean; onClose:
           <input id="ex-min" inputMode="numeric" className="field text-xl font-bold" value={minutes} onChange={(e) => setMinutes(e.target.value.replace(/\D/g, '').slice(0, 3))} />
         </div>
         <div>
-          <label className="label" htmlFor="ex-kcal">Calories</label>
+          <label className="label" htmlFor="ex-kcal">Calories (kcal)</label>
           <input id="ex-kcal" inputMode="numeric" className="field text-xl font-bold" value={ownKcal} onChange={(e) => setOwnKcal(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder={String(estimate)} />
         </div>
       </div>
@@ -243,7 +244,7 @@ export function ExerciseList({ date }: { date: string }) {
                 <button className="btn-primary !h-10 !px-3 text-sm" disabled={!Number(edit.minutes)} onClick={() => { update(e.id, { minutes: Number(edit.minutes), kcal: Number(edit.kcal) || 0, manual: true }); setEdit(null); }}>Save</button>
               </div>
             ) : (
-              <button onClick={() => setEdit({ id: e.id, minutes: String(e.minutes), kcal: String(Math.round(e.kcal)) })} className="num text-right" aria-label="Edit workout"><span className="block text-lg font-bold text-accent">+{fmt(e.kcal)}</span><span className="text-xs text-silver">kcal · edit</span></button>
+              <button onClick={() => setEdit({ id: e.id, minutes: String(e.minutes), kcal: String(Math.round(e.kcal)) })} className="num text-right" aria-label="Edit workout"><span className="block text-lg font-bold text-accent">+{fmt(energyNum(e.kcal))}</span><span className="text-xs text-silver">{energyUnit()} · edit</span></button>
             )}
             <button onClick={() => remove(e.id)} className="grid h-9 w-9 place-items-center rounded-full text-dim" aria-label="Delete workout"><Trash2 size={16} /></button>
           </div>
@@ -304,7 +305,7 @@ function SayExercise({ date, kg, onDone }: { date: string; kg: number; onDone: (
                 <label className="flex items-center gap-1 text-sm"><input inputMode="numeric" value={i.minutes ?? ''} placeholder="?" onChange={(e) => set(k, { minutes: Number(e.target.value.replace(/\D/g, '').slice(0, 3)) || null })} className="w-14 rounded-xl bg-surface px-2 py-1.5 text-center font-semibold" aria-label="Minutes" /> min</label>
                 <select value={i.intensity} onChange={(e) => set(k, { intensity: e.target.value as Intensity })} className="rounded-xl bg-surface px-2 py-1.5 text-sm" aria-label="How hard"><option value="low">Light</option><option value="medium">Moderate</option><option value="high">Hard</option></select>
               </div>
-              <p className="mt-1.5 text-xs text-silver">{!i.minutes ? 'How many minutes? We don’t guess.' : !i.type ? 'Pick the activity.' : kg ? `About ${fmt(burnedKcal(i.type, i.intensity, i.minutes, kg))} kcal (estimate)${i.km ? ` · ${fmt(i.km, 1)} km` : ''}` : 'Add your weight in Profile for a calorie estimate.'}</p>
+              <p className="mt-1.5 text-xs text-silver">{!i.minutes ? 'How many minutes? We don’t guess.' : !i.type ? 'Pick the activity.' : kg ? `About ${energy(burnedKcal(i.type, i.intensity, i.minutes, kg))} (estimate)${i.km ? ` · ${fmt(i.km, 1)} km` : ''}` : 'Add your weight in Profile for a calorie estimate.'}</p>
             </div>
           ))}
           <button onClick={save} disabled={!ready} className="btn-primary w-full">Add {items.length === 1 ? 'it' : `all ${items.length}`}</button>

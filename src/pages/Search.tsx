@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { findGuides } from '@/lib/wellness';
 import { GuideRow } from '@/components/Wellness';
 import { targetsFor } from '@/lib/dayTargets';
@@ -270,9 +271,9 @@ export default function SearchPage() {
           {(tab === 'all' || tab === 'recipes') && (results.lib.length + results.myRecipes.length + results.aiRecipes.length) > 0 && (
             <Section title="Recipes" more={tab === 'all' && results.lib.length + results.myRecipes.length + results.aiRecipes.length > 4 ? () => setTab('recipes') : undefined}>
               {[
-                ...results.myRecipes.map((c) => <LinkRow key={c.id} to={`/my/${encodeURIComponent(c.id)}`} name={c.name} badge="My recipe" sub={`${fmt(((c.per100.kcal ?? 0) * per(c)) / 100)} kcal · ${fmt((c.per100.protein * per(c)) / 100)} g protein per serving`} />),
+                ...results.myRecipes.map((c) => <LinkRow key={c.id} to={`/my/${encodeURIComponent(c.id)}`} name={c.name} badge="My recipe" sub={`${energy(((c.per100.kcal ?? 0) * per(c)) / 100)} · ${fmt((c.per100.protein * per(c)) / 100)} g protein per serving`} />),
                 ...results.aiRecipes.map((r) => <LinkRow key={r.id} to={`/recipes?tab=ai&open=${r.id}`} name={r.recipe.title} badge="AI recipe" sub="Saved AI recipe · AI estimate" />),
-                ...results.lib.map((r) => <LinkRow key={r.food.id} to={`/recipes?open=${encodeURIComponent(r.food.id)}`} name={r.name} badge="Recipe" sub={`${r.country ?? r.cuisine} · ${fmt(((r.food.per100.kcal ?? 0) * per(r.food)) / 100)} kcal · ${fmt((r.food.per100.protein * per(r.food)) / 100)} g protein per serving`}  onLog={() => openFood(r.food)} />),
+                ...results.lib.map((r) => <LinkRow key={r.food.id} to={`/recipes?open=${encodeURIComponent(r.food.id)}`} name={r.name} badge="Recipe" sub={`${r.country ?? r.cuisine} · ${energy(((r.food.per100.kcal ?? 0) * per(r.food)) / 100)} · ${fmt((r.food.per100.protein * per(r.food)) / 100)} g protein per serving`}  onLog={() => openFood(r.food)} />),
               ].slice(0, tab === 'all' ? 4 : 60)}
             </Section>
           )}
@@ -288,7 +289,7 @@ export default function SearchPage() {
           {(tab === 'all' || tab === 'mine') && counts!.mine > 0 && (
             <Section title="My Foods" more={tab === 'all' && counts!.mine > 4 ? () => setTab('mine') : undefined}>
               {[
-                ...results.myFoods.map((c) => <LinkRow key={c.id} to={`/my/${encodeURIComponent(c.id)}`} name={c.name} badge="My food" sub={`${fmt(c.per100.kcal ?? 0)} kcal · ${fmt(c.per100.protein, 1)} g protein per 100 g`} />),
+                ...results.myFoods.map((c) => <LinkRow key={c.id} to={`/my/${encodeURIComponent(c.id)}`} name={c.name} badge="My food" sub={`${energy(c.per100.kcal ?? 0)} · ${fmt(c.per100.protein, 1)} g protein per 100 g`} />),
                 ...results.myRecipes.map((c) => <LinkRow key={`r${c.id}`} to={`/my/${encodeURIComponent(c.id)}`} name={c.name} badge="My recipe" sub={`${c.recipe?.servings ?? 1} servings`} />),
                 ...results.meals.map((m) => <LinkRow key={m.id} to="/add?tab=saved" name={m.name} badge="Saved meal" sub={`${m.items.length} item${m.items.length === 1 ? '' : 's'}`} />),
                 ...results.favs.map((f) => <FoodRow key={`f${f.id}`} food={f} badge="Favourite" onOpen={() => openFood(f)} />),
@@ -353,7 +354,7 @@ function FoodRow({ food, badge, onOpen, fav, onFav, extra, pick }: { food: Food;
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 block text-[15px] font-semibold leading-snug">{title}{/^(My food|Favourite)$/.test(badge) && <> <Badge>{badge}</Badge></>}</span>
           {detail && <span className="block truncate text-[13px] text-dim">{detail}</span>}
-          <span className="num block text-[13px] text-silver">{sv.text} · {n.kcal == null ? '— kcal' : `${fmt(n.kcal * k)} kcal`}</span>
+          <span className="num block text-[13px] text-silver">{sv.text} · {n.kcal == null ? '— kcal' : `${energy(n.kcal * k)}`}</span>
           <span className="num block text-[13px] text-accent">{fmt(n.protein * k, 1)} g protein</span>
           {extra && <span className="mt-1.5 block">{extra}</span>}
         </span>
@@ -395,7 +396,7 @@ function ActionCard({ parsed, foods, custom, onFood, onGrocery, dish }: { parsed
       <>
         <p className="text-[13px] font-semibold text-silver">Log “{a.text}”</p>
         <p className="mt-1 text-[17px] font-bold">{splitName(f.name).title}{g ? <span className="num font-semibold text-silver"> · {fmt(g.grams)} g</span> : null}</p>
-        {g && f.per100.kcal != null && <p className="num text-[13px] text-silver">{fmt((f.per100.kcal * g.grams) / 100)} kcal · {fmt((f.per100.protein * g.grams) / 100, 1)} g protein · from the food database</p>}
+        {g && f.per100.kcal != null && <p className="num text-[13px] text-silver">{energy((f.per100.kcal * g.grams) / 100)} · {fmt((f.per100.protein * g.grams) / 100, 1)} g protein · from the food database</p>}
         <button onClick={() => onFood(f)} className="btn-primary mt-3 w-full !h-11" data-testid="action-log">Check amount, choose meal &amp; log</button>
       </>
     ) : <p className="text-[14px] text-silver">Couldn’t find “{a.text}” in the database. <Link to={`/add?q=${encodeURIComponent(parsed.query)}`} className="font-semibold text-accent">Search in Log food</Link></p>);
@@ -496,7 +497,7 @@ function EmptyState({ history, onPick, onForget, onClear, recentIds, favIds, byI
 
 function CompareSheet({ foods, onClose }: { foods: Food[] | null; onClose: () => void }) {
   const rows: [string, (f: Food, g: number) => string][] = [
-    ['Calories', (f, g) => (f.per100.kcal == null ? '—' : `${fmt((f.per100.kcal * g) / 100)} kcal`)],
+    ['Calories', (f, g) => (f.per100.kcal == null ? '—' : `${energy((f.per100.kcal * g) / 100)}`)],
     ['Protein', (f, g) => `${fmt((f.per100.protein * g) / 100, 1)} g`],
     ['Carbs', (f, g) => (f.per100.carbs == null ? '—' : `${fmt((f.per100.carbs * g) / 100, 1)} g`)],
     ['Fat', (f, g) => (f.per100.fat == null ? '—' : `${fmt((f.per100.fat * g) / 100, 1)} g`)],
@@ -552,7 +553,7 @@ function FiltersSheet({ open, onClose, value, onChange }: { open: boolean; onClo
         </label>
         <label className="mt-3 block"><span className="text-[13px] font-semibold text-silver">Diet</span>
           <select value={v.diet ?? 'all'} onChange={(e) => setV({ ...v, diet: e.target.value as Diet })} className="field mt-1 !h-11">
-            {(['all', 'flexitarian', 'pescatarian', 'vegetarian', 'vegan', 'plant-based'] as Diet[]).map((d) => <option key={d} value={d}>{d === 'all' ? 'Any' : d.charAt(0).toUpperCase() + d.slice(1)}</option>)}
+            {(['all', 'flexitarian', 'pescatarian', 'vegetarian', 'jain', 'vegan', 'plant-based'] as Diet[]).map((d) => <option key={d} value={d}>{d === 'all' ? 'Any' : d.charAt(0).toUpperCase() + d.slice(1)}</option>)}
           </select>
         </label>
         <div className="mt-4 grid grid-cols-2 gap-2">

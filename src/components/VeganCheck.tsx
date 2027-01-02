@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { useMemo, useState } from 'react';
 import { CheckCircle2, CircleHelp, XCircle } from 'lucide-react';
 import { veganCheck, type Verdict } from '@/lib/veganCheck';
@@ -57,7 +58,7 @@ export function VeganCheck({ food, onSwitchFood }: { food: Food; onSwitchFood?: 
                 {alts.map((a) => (
                   <button key={a.id} onClick={() => onSwitchFood?.(a)} className="chip shrink-0 !bg-surface !text-ink">
                     <span className="max-w-[11rem] truncate">{splitName(a.name).title}</span>
-                    <span className="num text-[13px] text-silver">{fmt(a.per100.protein, 0)}g protein · {a.per100.kcal != null ? `${fmt(a.per100.kcal)} kcal` : '– kcal'}{a.per100.sugar != null ? ` · ${fmt(a.per100.sugar, 0)} g sugar` : ''}</span>
+                    <span className="num text-[13px] text-silver">{fmt(a.per100.protein, 0)}g protein · {a.per100.kcal != null ? `${energy(a.per100.kcal)}` : '– kcal'}{a.per100.sugar != null ? ` · ${fmt(a.per100.sugar, 0)} g sugar` : ''}</span>
                   </button>
                 ))}
               </div>

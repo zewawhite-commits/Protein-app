@@ -1,3 +1,4 @@
+import { energy, energyNum, energyUnit } from '@/lib/show';
 import { StepsOnly } from '@/components/HowTo';
 import { sendMessage } from '@/lib/feedback';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -99,7 +100,7 @@ export function WorkoutLibrary({ extra = [], onOffline }: { extra?: FilterGroup[
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5"><span className="min-w-0 truncate text-[17px] font-bold">{w.name}</span>{w.is_plus && <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[12px] font-bold text-accent">{plus ? 'PLUS' : <span className="flex items-center gap-1"><Lock size={10} /> PLUS</span>}</span>}</span>
                 <span className="block text-[13px] text-silver">{w.duration_minutes} min · {LEVEL_NAME[w.level]} · {label(PLACES, w.place)}</span>
-                <span className="block text-[13px] text-silver">{label(GOALS, w.goal)} · about {fmt(w.est_kcal)} kcal</span>
+                <span className="block text-[13px] text-silver">{label(GOALS, w.goal)} · about {energy(w.est_kcal)}</span>
               </span>
             </button>
             <HeartButton w={favOf(w)} />
@@ -209,7 +210,7 @@ export function LibraryWorkoutSheet({ id, onClose }: { id: number | null; onClos
             <p className="text-[15px] text-silver">{d.description}</p>
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
               <div className="card py-2.5"><p className="num text-[17px] font-extrabold" data-testid="exact-time">{clock(secs)}</p><p className="flex items-center justify-center gap-1 text-[13px] text-silver"><Clock size={12} /> exact time</p></div>
-              <div className="card py-2.5"><p className="num text-[17px] font-extrabold">{fmt(kcal)}</p><p className="flex items-center justify-center gap-1 text-[13px] text-silver"><Flame size={12} /> kcal est.</p></div>
+              <div className="card py-2.5"><p className="num text-[17px] font-extrabold">{fmt(energyNum(kcal))}</p><p className="flex items-center justify-center gap-1 text-[13px] text-silver"><Flame size={12} /> {energyUnit()} est.</p></div>
               <div className="card py-2.5"><p className="num text-[17px] font-extrabold">{d.exercise_count}</p><p className="text-[13px] text-silver">exercises</p></div>
             </div>
             <p className="mt-2 text-[13px] text-silver">{LEVEL_NAME[d.level]} · {label(PLACES, d.place)} · {label(GOALS, d.goal)}{d.equipment.length ? ` · ${d.equipment.map(cap).join(', ')}` : ''}</p>

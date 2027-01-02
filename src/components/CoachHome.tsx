@@ -1,3 +1,4 @@
+import { energyNum, energyUnit } from '@/lib/show';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BarChart3, CalendarDays, ChevronRight, Dumbbell, Utensils, Wand2 } from 'lucide-react';
@@ -25,8 +26,8 @@ export function CoachSnapshot() {
   const targets = useMemo(() => adjustTargets(profile ? dailyTargets(profile, goal) : null, settings, date, burned), [profile, goal, settings, date, burned]);
   const left = targets ? targets.kcal - totals.kcal : null;
   const cells: { label: string; value: string; sub?: string }[] = [
-    { label: 'Eaten', value: `${fmt(totals.kcal)}`, sub: 'kcal' },
-    { label: left != null && left < 0 ? 'Over' : 'Left', value: left == null ? '—' : fmt(Math.abs(left)), sub: left == null ? 'set a goal' : 'kcal' },
+    { label: 'Eaten', value: fmt(energyNum(totals.kcal)), sub: energyUnit() },
+    { label: left != null && left < 0 ? 'Over' : 'Left', value: left == null ? '—' : fmt(energyNum(Math.abs(left))), sub: left == null ? 'set a goal' : energyUnit() },
     { label: 'Protein', value: `${fmt(totals.protein)}`, sub: goal ? `of ${fmt(goal)} g` : 'g' },
     { label: 'Steps', value: steps != null ? fmt(steps) : '—', sub: steps != null ? (settings.stepGoal ? `of ${fmt(settings.stepGoal)}` : 'today') : 'not added' },
   ];

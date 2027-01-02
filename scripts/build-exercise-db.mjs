@@ -2,6 +2,7 @@
 // github.com/yuhonas/free-exercise-db): 870+ exercises with written steps. Its photos are left out on purpose: the project says not to assume they are free to use.
 // Run: node scripts/build-exercise-db.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
+import { FULLER, OWN } from './data/own-exercises.mjs';
 
 const src = JSON.parse(readFileSync(new URL('./data/free-exercise-db.json', import.meta.url)));
 const CAT = (x) => {
@@ -27,10 +28,16 @@ for (const x of src) {
   const key = x.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   if (seen.has(key) || !x.images?.length || !x.instructions?.length) continue;
   seen.add(key);
-  out.push([x.id, x.name, CAT(x), KIND(x), LEVEL[x.level] ?? 1, EQ[x.equipment] ?? 'none', x.primaryMuscles.map(cap), x.secondaryMuscles.map(cap), x.instructions.map((s) => s.trim()).filter(Boolean), x.category]);
+  out.push([x.id, x.name, CAT(x), KIND(x), LEVEL[x.level] ?? 1, EQ[x.equipment] ?? 'none', x.primaryMuscles.map(cap), x.secondaryMuscles.map(cap), FULLER[x.name] ?? x.instructions.map((s) => s.trim()).filter(Boolean), x.category]);
+}
+for (const [name, category, kind, level, eq, primary, secondary, steps, type] of OWN) {
+  const key = name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  if (seen.has(key)) throw new Error(`Already in the public list: ${name}`);
+  seen.add(key);
+  out.push([`own_${key.replace(/ /g, '_')}`, name, category, kind, level, eq, primary, secondary, steps, type]);
 }
 writeFileSync(new URL('../public/data/exercises.json', import.meta.url), JSON.stringify({
-  about: 'Exercise names, muscles and steps: Free Exercise DB (released under the Unlicense), github.com/yuhonas/free-exercise-db. Its photos are not used: who owns them is not confirmed.',
+  about: 'Exercise names, muscles and steps: Free Exercise DB (released under the Unlicense), github.com/yuhonas/free-exercise-db. Its photos are not used: who owns them is not confirmed. Exercises whose id starts with own_ are written by Nutivili.',
   fields: ['id', 'name', 'category', 'kind', 'level', 'equipment', 'primary', 'secondary', 'steps', 'type'],
   exercises: out,
 }));

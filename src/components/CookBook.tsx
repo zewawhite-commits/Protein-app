@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { RecipeCost } from './RecipeCost';
 import { ResultBar, SearchAndFilter } from '@/components/FilterMenu';
 import { AllergyGuard, useAvoid } from './Allergy';
@@ -119,7 +120,7 @@ export function CookRow({ r, onOpen, locked, show = [] }: { r: CookCard; onOpen:
       {r.image ? <img src={r.image} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-2xl object-cover" /> : <FoodVisual name={r.name} size={64} recipe />}
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[15px] font-bold leading-snug">{r.name}</span>
-        <span className="num mt-0.5 block text-[13px] font-semibold">{r.kcal != null ? `${fmt(r.kcal)} kcal` : ''}{r.protein != null ? ` · ${fmt(r.protein)} g protein` : ''}</span>
+        <span className="num mt-0.5 block text-[13px] font-semibold">{r.kcal != null ? `${energy(r.kcal)}` : ''}{r.protein != null ? ` · ${fmt(r.protein)} g protein` : ''}</span>
         <span className="block text-[13px] text-silver">{[...extra, r.minutes ? `${r.minutes} min` : '', levelName(r.level), r.whole ? 'whole recipe' : r.servings ? `Serves ${r.servings}` : ''].filter(Boolean).join(' · ')}</span>
       </span>
       {locked && <Lock size={15} className="shrink-0 text-silver" aria-label="Plus" />}

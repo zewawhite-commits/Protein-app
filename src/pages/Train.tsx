@@ -1,3 +1,5 @@
+import { MuscleMap } from '@/components/MuscleMap';
+import { energy } from '@/lib/show';
 import { loadOut, useUnits } from '@/lib/useUnits';
 import { ExercisePhoto } from '@/components/ExercisePhotos';
 import { WorkoutView } from '@/components/WorkoutView';
@@ -17,7 +19,7 @@ import { newExercise } from './LiveWorkout';
 import type { LiveExercise } from '@/lib/liveWorkout';
 import { allMeals, mealLabel } from '@/lib/meals';
 import { nutrientsFor } from '@/lib/nutrition';
-import { todayKey } from '@/lib/dates';
+import { dayIndex, fromFirst, todayKey } from '@/lib/dates';
 import { LoadError, Segmented, Sheet, cx, fmt } from '@/components/ui';
 import { SearchAndFilter, type FilterGroup } from '@/components/FilterMenu';
 import { ActivitySummary } from '@/components/Movement';
@@ -258,6 +260,7 @@ export function ExerciseSheet({ ex, onClose }: { ex: Exercise | null; onClose: (
         <div className="rounded-2xl bg-raised p-3"><dt className="text-xs font-semibold text-silver">Main muscles</dt><dd className="font-semibold">{ex.primary.join(', ') || '—'}</dd></div>
         <div className="rounded-2xl bg-raised p-3"><dt className="text-xs font-semibold text-silver">Also works</dt><dd className="font-semibold">{ex.secondary.join(', ') || '—'}</dd></div>
       </dl>
+      <MuscleMap primary={ex.primary} secondary={ex.secondary} />
       <p className="mt-3 text-[14px]"><span className="font-semibold">Suggested:</span> {suggested(ex)}</p>
       <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
         <button onClick={add} className="btn-primary w-full">{active ? <><Plus size={18} /> Add to workout</> : <><Play size={18} /> Start workout</>}</button>
@@ -355,7 +358,7 @@ function HistoryTab() {
   const [day, setDay] = useState(todayKey());
   const trained = useMemo(() => new Set([...logs.map((l) => l.date), ...exercises.map((e) => e.date)]), [logs, exercises]);
   const ate = useMemo(() => new Set(entries.filter((e) => !e.planned).map((e) => e.date)), [entries]);
-  const first = (month.getDay() + 6) % 7;
+  const first = dayIndex(month);
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const cells = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1))];
   const inMonth = [...trained].filter((d) => d.startsWith(key(month).slice(0, 7))).length;
@@ -379,7 +382,7 @@ function HistoryTab() {
           <p className="flex items-center gap-2 font-bold"><CalendarDays size={16} /> {month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</p>
           <button onClick={() => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))} className="grid h-9 w-9 place-items-center rounded-full bg-raised" aria-label="Next month"><ChevronRight size={18} /></button>
         </div>
-        <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[13px] font-semibold text-dim">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i}>{d}</span>)}</div>
+        <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[13px] font-semibold text-dim">{fromFirst(['S', 'M', 'T', 'W', 'T', 'F', 'S']).map((d, i) => <span key={i}>{d}</span>)}</div>
         <div className="mt-1 grid grid-cols-7 gap-1">
           {cells.map((d, i) => {
             if (!d) return <span key={i} />;
@@ -400,10 +403,10 @@ function HistoryTab() {
           {dayLogs.map((l) => (
             <li key={l.id} className="flex gap-3"><Dumbbell size={18} className="mt-0.5 shrink-0 text-accent" /><span><b>{l.name}</b> · {l.minutes} min{l.startedAt ? ` · ${new Date(l.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}<span className="block text-silver">{l.exercises.filter((e) => !e.skipped).map((e) => { const done = e.sets.filter((s) => s.done); return `${e.name}${done.length ? ` ${done.length}×${done.map((s) => (s.seconds ? `${s.seconds}s` : `${s.weightKg ? `${loadOut(s.weightKg, lb)}${lb ? 'lb' : 'kg'}×` : ''}${s.reps ?? ''}`)).join(', ')}` : e.minutes ? ` ${e.minutes} min` : ''}`; }).join(' · ')}{l.exercises.some((e) => e.skipped) ? ` · skipped: ${l.exercises.filter((e) => e.skipped).map((e) => e.name).join(', ')}` : ''}</span>{l.note && <span className="block text-silver">“{l.note}”</span>}</span></li>
           ))}
-          {dayEx.map((e) => <li key={e.id} className="flex gap-3"><Dumbbell size={18} className="mt-0.5 shrink-0 text-accent" /><span><b>{e.detail?.name ?? (e.type.charAt(0).toUpperCase() + e.type.slice(1))}</b> · {e.minutes} min{e.kcal ? ` · ${fmt(e.kcal)} kcal` : ''}</span></li>)}
+          {dayEx.map((e) => <li key={e.id} className="flex gap-3"><Dumbbell size={18} className="mt-0.5 shrink-0 text-accent" /><span><b>{e.detail?.name ?? (e.type.charAt(0).toUpperCase() + e.type.slice(1))}</b> · {e.minutes} min{e.kcal ? ` · ${energy(e.kcal)}` : ''}</span></li>)}
           {meals.map(({ m, items }) => {
             const t = items.reduce((a, x) => { const n = nutrientsFor(x.food.per100, x.grams); return { kcal: a.kcal + (n.kcal ?? 0), protein: a.protein + (n.protein ?? 0) }; }, { kcal: 0, protein: 0 });
-            return <li key={m} className="flex gap-3"><Utensils size={18} className="mt-0.5 shrink-0 text-silver" /><span><b>{mealLabel(m)}</b> · {fmt(t.kcal)} kcal · {fmt(t.protein)} g protein<span className="block text-silver">{items.map((x) => x.food.name.split(',')[0]).join(', ')}</span></span></li>;
+            return <li key={m} className="flex gap-3"><Utensils size={18} className="mt-0.5 shrink-0 text-silver" /><span><b>{mealLabel(m)}</b> · {energy(t.kcal)} · {fmt(t.protein)} g protein<span className="block text-silver">{items.map((x) => x.food.name.split(',')[0]).join(', ')}</span></span></li>;
           })}
           {w && <li className="flex gap-3"><Scale size={18} className="mt-0.5 shrink-0 text-silver" /><span><b>Weight</b> · {loadOut(w.kg, lb)} {lb ? 'lb' : 'kg'}</span></li>}
           {!!water?.[day] && <li className="flex gap-3"><Droplet size={18} className="mt-0.5 shrink-0 text-silver" /><span><b>Water</b> · {fmt(water[day] / 1000, 2)} L</span></li>}

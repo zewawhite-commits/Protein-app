@@ -1,15 +1,16 @@
+import { energy } from '@/lib/show';
 import { useUnits } from '@/lib/useUnits';
 import { typed } from '@/lib/typed';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Apple, Bell, Check, ChevronLeft, ChevronRight, Copy, Droplet, Dumbbell, Footprints, Leaf, Moon, MoreHorizontal, Pencil, Pill, Play, Plus, Repeat, Ruler, ShoppingBasket, SlidersHorizontal, Sofa, CalendarClock, RotateCcw, Trash2, XCircle } from 'lucide-react';
 import { useStore, goalOn } from '@/store/useStore';
-import { addDays, formatDay, fromKey, relativeDay, todayKey, weekOf } from '@/lib/dates';
+import { addDays, formatDay, fromFirst, fromKey, relativeDay, todayKey, weekOf } from '@/lib/dates';
 import { CATS, DEFAULT_CATS, dayCounts, exerciseText, kindOf, planDetail, statusOf, weekProgress, type WeekCat, type WeekRecords } from '@/lib/weekPlan';
 import { copyDay, copyItem, complete, laterInSeries, moveItem, reopen, repeatItem, skip, trackedLive } from '@/lib/weekActions';
 import { isWorkout, type PlanKind, type ScheduledWorkout } from '@/lib/schedule';
 import { DEFAULT_STEP_GOAL } from '@/lib/activity';
-import { fmtMl } from '@/lib/water';
+import { drink } from '@/lib/show';
 import { sleepTotal } from '@/lib/sleep';
 import { sumEntries } from '@/lib/nutrition';
 import { eatenOf } from '@/lib/diary';
@@ -27,8 +28,9 @@ import { DoneSheet } from './DoneSheet';
 import { RemindSheet } from './RemindSheet';
 
 const ICON: Record<WeekCat, typeof Apple> = { meals: Apple, workout: Dumbbell, steps: Footprints, water: Droplet, sleep: Moon, recovery: Sofa, supplement: Pill, wellness: Leaf, body: Ruler, prep: ShoppingBasket };
-const DAY = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const SUN_DAY = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const SUN_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const dayNames = () => ({ DAY: fromFirst(SUN_DAY), LONG: fromFirst(SUN_LONG) });
 type Tab = 'plan' | 'week' | 'progress';
 
 /**
@@ -36,6 +38,7 @@ type Tab = 'plan' | 'week' | 'progress';
  * records it in the Diary once, and progress is added up from the Diary only.
  */
 export function WeekView({ date, setDate, onEdit }: { date: string; setDate: (d: string) => void; onEdit: (e: LogEntry) => void }) {
+  const { DAY, LONG } = dayNames();
   const nav = useNavigate();
   const today = todayKey(), days = useMemo(() => weekOf(date), [date]);
   const s = useStore();
@@ -95,14 +98,14 @@ export function WeekView({ date, setDate, onEdit }: { date: string; setDate: (d:
 
   const goalText: Partial<Record<WeekCat, { now: number; goal: number; text: string }>> = {
     steps: { now: rec.steps[date]?.steps ?? 0, goal: goals.steps, text: date > today ? `${fmt(goals.steps)} steps` : `${fmt(rec.steps[date]?.steps ?? 0)} of ${fmt(goals.steps)}` },
-    water: { now: rec.water[date] ?? 0, goal: goals.water, text: date > today ? fmtMl(goals.water) : `${fmtMl(rec.water[date] ?? 0)} of ${fmtMl(goals.water)}` },
+    water: { now: rec.water[date] ?? 0, goal: goals.water, text: date > today ? drink(goals.water) : `${drink(rec.water[date] ?? 0)} of ${drink(goals.water)}` },
     sleep: { now: sleepTotal(rec.sleep[date]), goal: goals.sleep, text: date > today ? `${fmtSleep(goals.sleep)} a night` : sleepTotal(rec.sleep[date]) ? `${fmtSleep(sleepTotal(rec.sleep[date]))} of ${fmtSleep(goals.sleep)}` : `Goal ${fmtSleep(goals.sleep)}` },
   };
   const category = (c: WeekCat) => {
     const Icon = ICON[c], label = CATS.find((x) => x.id === c)!.label, g = goalText[c], items = g || c === 'meals' ? [] : itemsOf(date, c);
     const pct = g ? Math.min(100, (g.now / g.goal) * 100) : 0;
     const add = () => { haptic(); if (c === 'meals') nav(`/add?date=${date}&plan=1&from=week`); else if (g) { if (date > today) setSheet('custom'); else setSheet(c as 'water' | 'steps' | 'sleep'); } else setAdding(c as PlanKind); };
-    const sub = c === 'meals' ? [plannedFood.length ? `${fmt(sumEntries(plannedFood.map((e) => ({ ...e, planned: false }))).kcal)} kcal planned` : '', eaten.length ? `${fmt(sumEntries(eaten).kcal)} kcal eaten` : ''].filter(Boolean).join(' · ') || 'Nothing planned' : g ? g.text : items.length ? '' : 'Nothing planned';
+    const sub = c === 'meals' ? [plannedFood.length ? `${energy(sumEntries(plannedFood.map((e) => ({ ...e, planned: false }))).kcal)} planned` : '', eaten.length ? `${energy(sumEntries(eaten).kcal)} eaten` : ''].filter(Boolean).join(' · ') || 'Nothing planned' : g ? g.text : items.length ? '' : 'Nothing planned';
     return (
       <section key={c} className="py-2.5" data-testid={`week-${c}`}>
         <div className="flex items-center gap-3">
@@ -261,6 +264,7 @@ function DayPicker({ open, title, from, onPick, onClose }: { open: boolean; titl
 }
 
 function RepeatItemSheet({ item, onClose }: { item: ScheduledWorkout | null; onClose: () => void }) {
+  const { DAY, LONG } = dayNames();
   const own = item ? weekOf(item.date).indexOf(item.date) : 0;
   const [picked, setPicked] = useState<number[] | null>(null);
   const [weeks, setWeeks] = useState(4);

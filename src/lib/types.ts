@@ -82,7 +82,7 @@ export interface Food {
   brand?: string;
   /** Packaged products: ingredient list and vegan/vegetarian labels from the pack (Open Food Facts). */
   /** From the pack: ingredients, diet labels, declared allergens and "may contain" traces (Open Food Facts tags, e.g. "milk"). */
-  label?: { ingredients?: string; tags?: string[]; allergens?: string[]; traces?: string[] };
+  label?: { ingredients?: string; tags?: string[]; allergens?: string[]; traces?: string[]; /** How processed it is, 1 (not) to 4 (ultra-processed). */ nova?: number };
   /** Packaged products: a photo of the front of the pack. */
   image?: string;
   /** Packaged products: the day our copy of the pack's record was taken (YYYY-MM-DD). */
@@ -239,7 +239,7 @@ export interface Profile {
 
 export type FitnessGoal = 'muscle' | 'fatloss' | 'maintain' | 'performance' | 'health';
 export type ActivityLevel = 'sedentary' | 'light' | 'active' | 'athlete';
-export type Diet = 'all' | 'flexitarian' | 'pescatarian' | 'vegetarian' | 'lacto-vegetarian' | 'ovo-vegetarian' | 'vegan' | 'plant-based';
+export type Diet = 'all' | 'flexitarian' | 'pescatarian' | 'vegetarian' | 'lacto-vegetarian' | 'ovo-vegetarian' | 'jain' | 'vegan' | 'plant-based';
 
 export interface Reminders {
   enabled: boolean;
@@ -301,6 +301,19 @@ export interface Settings {
   /** Text size inside the app: default, larger or largest (scales the whole app evenly). */
   textSize?: 'md' | 'lg' | 'xl';
   bodyUnit: BodyUnit;
+  /** Body weight in stone and pounds (with bodyUnit 'lb'). Gym weights stay in pounds. */
+  stone?: boolean;
+  /** Calories shown as kJ instead of kcal. */
+  energyUnit?: 'kcal' | 'kJ';
+  waterUnit?: 'ml' | 'oz';
+  /** Ramadan: the person's own suhoor and iftar times (HH:MM) while it's switched on. */
+  ramadan?: { on: boolean; suhoor: string; iftar: string };
+  /** The bar and plates at their gym, for the plate calculator. */
+  gym?: Partial<Record<'kg' | 'lb', { bar: number; plates: number[] }>>;
+  /** Lighter training weeks: how often, counted from a week that is light. */
+  lighterWeeks?: { every: number; from: string };
+  /** First day of the week: 0 Sunday, 1 Monday (default), 6 Saturday. */
+  weekStart?: number;
   /** Exercises never to suggest again (names). */
   avoidExercises?: string[];
   /** Exercises to leave out for a while: name → the day they can be suggested again (YYYY-MM-DD). */

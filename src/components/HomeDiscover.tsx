@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { mayOffer } from '@/lib/tastes';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -40,7 +41,7 @@ export function HomeRecipes() {
               <div className="p-3">
                 <p className="line-clamp-2 text-[14px] font-bold leading-snug">{r.name}</p>
                 <p className="mt-1 truncate text-[13px] text-silver">{r.country ?? r.cuisine}</p>
-                <p className="num mt-1 text-[13px] font-semibold">{fmt((n(r.food.per100.kcal) * g) / 100)} kcal · {fmt((n(r.food.per100.protein) * g) / 100)} g protein</p>
+                <p className="num mt-1 text-[13px] font-semibold">{energy((n(r.food.per100.kcal) * g) / 100)} · {fmt((n(r.food.per100.protein) * g) / 100)} g protein</p>
               </div>
             </Link>
           );

@@ -119,7 +119,7 @@ function GoalEditor({ kind, onClose }: { kind: GoalKind | null; onClose: () => v
   return (
     <Sheet open onClose={onClose} title={info.title}>
       <div className="space-y-3 pb-2">
-        <p className="text-sm text-silver">{info.what}{info.period === 'day' ? ' — counted each day.' : info.period === 'week' ? ' — counted Monday to Sunday.' : '.'}</p>
+        <p className="text-sm text-silver">{info.what}{info.period === 'day' ? ' — counted each day.' : info.period === 'week' ? ' — counted over your week.' : '.'}</p>
         {usesProfile ? (
           <>
             <p className="rounded-2xl bg-raised px-4 py-3 text-sm">Your {kind} target is worked out from your details (and can be set by hand). It’s the same number used on Home, so there’s only ever one.</p>

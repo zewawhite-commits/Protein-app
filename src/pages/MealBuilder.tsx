@@ -1,3 +1,4 @@
+import { energy, energyNum, energyUnit } from '@/lib/show';
 import { typed } from '@/lib/typed';
 import { mayOffer } from '@/lib/tastes';
 import { useEffect, useMemo, useState } from 'react';
@@ -395,7 +396,7 @@ export default function MealBuilder() {
                   <div className="flex items-start gap-2">
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 text-[17px] font-semibold">{i.name}<AllergyTag food={i.food} />{i.ai && <span className="rounded-full border border-dashed border-silver/60 px-2 text-[12px] font-semibold text-silver">AI estimate</span>}</span>
-                      <span className="num block text-[13px] text-silver">{i.food.per100.kcal == null ? 'Calories unknown' : `${fmt((i.food.per100.kcal * i.grams) / 100)} kcal`} · {fmt((i.food.per100.protein * i.grams) / 100, 1)} g protein</span>
+                      <span className="num block text-[13px] text-silver">{i.food.per100.kcal == null ? 'Calories unknown' : `${energy((i.food.per100.kcal * i.grams) / 100)}`} · {fmt((i.food.per100.protein * i.grams) / 100, 1)} g protein</span>
                     </span>
                     <button onClick={() => setPicker({ kind: 'swap', swap: i.food.id })} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-silver active:bg-raised" aria-label={`Swap ${i.name}`}><ArrowLeftRight size={17} /></button>
                     <button onClick={() => remove(i)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-silver active:bg-raised" aria-label={`Remove ${i.name}`}><Trash2 size={17} /></button>
@@ -456,7 +457,7 @@ export default function MealBuilder() {
               <label className="label" htmlFor="meal-cooked">Weight after cooking (g)</label>
               <input id="meal-cooked" inputMode="decimal" className="field" value={cooked} onChange={(e) => patch({ cooked: typed(e.target.value) })} placeholder={`${fmt(weight)} g before cooking`} />
               {(() => { const w = Number(cooked) > 0 ? Number(cooked) : weight; return w > 0 && (
-                <p className="num mt-2 rounded-2xl bg-raised px-4 py-3 text-[14px]" data-testid="meal-per100">Per 100 g of the finished meal: <b>{fmt((totals.kcal * 100) / w)} kcal</b> · {fmt((totals.protein * 100) / w, 1)} g protein</p>
+                <p className="num mt-2 rounded-2xl bg-raised px-4 py-3 text-[14px]" data-testid="meal-per100">Per 100 g of the finished meal: <b>{energy((totals.kcal * 100) / w)}</b> · {fmt((totals.protein * 100) / w, 1)} g protein</p>
               ); })()}
             </details>
           </section>
@@ -477,7 +478,7 @@ export default function MealBuilder() {
                 empty={<>{instead.length > 0 && <div className="mt-3" data-testid="swap-similar"><p className="px-1 text-[14px] font-semibold">Something like it <span className="font-normal text-silver">(same amount, {amountText({ ...swapping!, unit: 'g' })})</span></p><div className="mt-2 flex flex-wrap gap-1.5">{instead.map((a) => <button key={a.food.id} onClick={() => pick(a.food, a.name, undefined, true)} className="chip !h-11 text-[14px]">{a.name}</button>)}</div></div>}
                   <ul className="card mt-3 divide-y divide-line p-1">{ideas.map(({ p, food }) => (
                   <li key={p.foodId}><button onClick={() => pick(food, p.name, p)} className="flex min-h-12 w-full items-center gap-3 px-3 py-2.5 text-left">
-                    <span className="min-w-0 flex-1"><span className="block font-semibold">{p.name}</span><span className="num block text-[13px] text-silver">{amountText({ food, unit: p.unit, grams: p.grams })} · {fmt(((food.per100.kcal ?? 0) * p.grams) / 100)} kcal · {fmt((food.per100.protein * p.grams) / 100)} g protein</span></span>
+                    <span className="min-w-0 flex-1"><span className="block font-semibold">{p.name}</span><span className="num block text-[13px] text-silver">{amountText({ food, unit: p.unit, grams: p.grams })} · {energy(((food.per100.kcal ?? 0) * p.grams) / 100)} · {fmt((food.per100.protein * p.grams) / 100)} g protein</span></span>
                     <Plus size={18} className="shrink-0 text-accent" />
                   </button></li>
                 ))}</ul></>} />
@@ -506,7 +507,7 @@ export default function MealBuilder() {
       {items.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/95 px-5 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur">
           <div className="mx-auto flex max-w-lg items-center gap-3">
-            <p className="num min-w-0 flex-1 text-[15px]" aria-live="polite" data-testid="plate-total"><b>{known.kcal == null ? '?' : fmt(totals.kcal)} kcal</b><span className="block text-[13px] text-silver">{fmt(totals.protein)} g protein · {items.length} food{items.length === 1 ? '' : 's'}</span></p>
+            <p className="num min-w-0 flex-1 text-[15px]" aria-live="polite" data-testid="plate-total"><b>{known.kcal == null ? '?' : fmt(energyNum(totals.kcal))} {energyUnit()}</b><span className="block text-[13px] text-silver">{fmt(totals.protein)} g protein · {items.length} food{items.length === 1 ? '' : 's'}</span></p>
             {editing
               ? <button onClick={saveChanges} disabled={!list.length} className="btn-primary !h-12 !px-6" data-testid="plate-save"><Check size={18} /> Save changes</button>
               : <button onClick={() => { haptic(); setFinishing(true); }} disabled={!list.length} className="btn-primary !h-12 !px-6" data-testid="meal-next">{savedId ? 'Save or log' : 'Add to diary'}</button>}
@@ -551,7 +552,7 @@ function FoodSearch({ onPick, placeholder, empty, autoFocus }: { onPick: (f: Foo
             const own = splitName(f.name), named = i === 0 && f.id === first?.id, s = named ? { title: asTyped(q.trim()), detail: [own.title, own.detail].filter(Boolean).join(', ') } : own, p = plateFor(f.id);
             return (
               <li key={f.id}><button onClick={() => { onPick(f, s.title); setQ(''); }} className="flex min-h-12 w-full items-center gap-3 px-3 py-2.5 text-left">
-                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{s.title}</span><span className="block truncate text-[13px] text-silver">{p && p.parts.length > 1 ? `Full plate: ${p.parts.map((x) => x.name).join(', ')}` : `${s.detail || f.category} · ${f.per100.kcal == null ? 'calories unknown' : `${fmt(f.per100.kcal)} kcal`} per 100 g`}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{s.title}</span><span className="block truncate text-[13px] text-silver">{p && p.parts.length > 1 ? `Full plate: ${p.parts.map((x) => x.name).join(', ')}` : `${s.detail || f.category} · ${f.per100.kcal == null ? 'calories unknown' : `${energy(f.per100.kcal)}`} per 100 g`}</span></span>
                 <AllergyTag food={f} />
                 {p && p.parts.length > 1 ? <Layers size={18} className="shrink-0 text-accent" /> : <Plus size={18} className="shrink-0 text-accent" />}
               </button></li>

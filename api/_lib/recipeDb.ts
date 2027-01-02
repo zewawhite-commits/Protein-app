@@ -40,7 +40,7 @@ export function readFilters(p: URLSearchParams): RecipeFilters {
   const list = (k: string) => (p.get(k) ?? '').split(',').map((x) => x.trim()).filter(Boolean), known = (o: [string, string][], v: string | null) => (v && o.some(([k]) => k === v) ? v : '');
   const f: RecipeFilters = {
     meal: p.get('meal') ?? '', nutrition: list('nutrition').filter((n) => n in NUTRITION_SQL), kcal: known(KCAL, p.get('kcal')), time: known(TIME, p.get('time')), level: known(LEVELS, p.get('level')), cook: known(COOK, p.get('cook')), cuisine: known(CUISINE, p.get('cuisine')),
-    diet: ['vegetarian', 'vegan', 'pescatarian', 'lacto-vegetarian', 'ovo-vegetarian'].includes(p.get('diet') ?? '') ? p.get('diet')! : '',
+    diet: ['vegetarian', 'vegan', 'pescatarian', 'lacto-vegetarian', 'ovo-vegetarian', 'jain'].includes(p.get('diet') ?? '') ? p.get('diet')! : '',
     without: [...new Set(list('without'))].filter((w) => w.length > 1 && w.length <= 30 && /^[\p{L}\p{N} '’-]+$/u.test(w)).slice(0, 20), sort: known(SORTS, p.get('sort')),
   };
   // Older copies of the app ask for a ready-made collection.
@@ -69,6 +69,7 @@ function filterSql(f: RecipeFilters, params: unknown[]): { quick: string[]; deep
     if (f.diet !== 'pescatarian') no(DIET_WORDS.FISH, everything);
     if (f.diet === 'vegan') no(DIET_WORDS.ANIMAL);
     if (f.diet === 'lacto-vegetarian') no(DIET_WORDS.EGG);
+    if (f.diet === 'jain') { no(DIET_WORDS.EGG); no(DIET_WORDS.JAIN, everything); }
     if (f.diet === 'ovo-vegetarian') no(DIET_WORDS.DAIRY);
   }
   for (const w of f.without) {

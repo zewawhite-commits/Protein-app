@@ -8,6 +8,7 @@ import type { PublicProfile } from '@/lib/social';
 import { BackHeader } from '@/components/BackHeader';
 import { Avatar } from '@/components/Avatar';
 import { SignInButtons } from '@/components/SignIn';
+import { Connections } from '@/components/social/Connections';
 import { Sheet, cx } from '@/components/ui';
 import { toast } from '@/components/fx';
 
@@ -25,6 +26,7 @@ type Choice = { key: 'dm_from' | 'posts_to' | 'progress_to' | 'activity_to'; tit
 /** Who can contact me and what others see. The database enforces every choice here. */
 export default function PrivacySettings() {
   const nav = useNavigate(), { session, rich } = useMe();
+  const [mine, setMine] = useState(false);
   const [p, setP] = useState<Privacy | null>(null), [failed, setFailed] = useState('');
   const [blocked, setBlocked] = useState<Person[] | null>(null), [limited, setLimited] = useState<Person[] | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null), [people, setPeople] = useState<'blocked' | 'restricted' | null>(null);
@@ -63,6 +65,7 @@ export default function PrivacySettings() {
             {rich && <Toggle on={p.show_online} label="Show when I’m online" sub="Between you and people you chat with, when you both have it on" onChange={(v) => void set({ show_online: v })} testId="privacy-online" />}
           </Group>
           <Group title="People">
+            <Row label="Following and followers" value="" onClick={() => setMine(true)} testId="privacy-connections" />
             <Row label="Blocked" value={blocked ? String(blocked.length) : ''} onClick={() => setPeople('blocked')} testId="privacy-blocked" />
             <Row label="Restricted" value={limited ? String(limited.length) : ''} onClick={() => setPeople('restricted')} />
           </Group>
@@ -78,6 +81,7 @@ export default function PrivacySettings() {
           return <button key={v} role="radio" aria-checked={on} onClick={() => { setChoice(null); if (!on) void set({ [choice.key]: v }); }} className="flex min-h-[56px] w-full items-center justify-between gap-3 text-left"><span><span className="block font-semibold">{l}</span>{sub && <span className="text-[14px] text-silver">{sub}</span>}</span><span className={cx('h-5 w-5 shrink-0 rounded-full border-2', on ? 'border-[6px] border-primary' : 'border-line')} /></button>;
         })}</div>}
       </Sheet>
+      <Sheet open={mine} onClose={() => setMine(false)} title="Following and followers">{mine && <Connections />}</Sheet>
       <Sheet open={!!people} onClose={() => setPeople(null)} title={people === 'blocked' ? 'Blocked' : 'Restricted'}>
         <p className="text-[15px] text-silver">{people === 'blocked' ? 'They can’t find you, follow you, message you or see your posts. They aren’t told.' : 'Their messages wait in Requests, and they don’t see when you’ve read them.'}</p>
         {!list ? <p className="flex justify-center py-8 text-silver"><Loader2 className="animate-spin" /></p> : !list.length ? <p className="py-8 text-center text-silver">Nobody here.</p> : (

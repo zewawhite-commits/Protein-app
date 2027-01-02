@@ -26,7 +26,7 @@ export function ironTarget(p: Profile | null | undefined): number | null {
   else if (p.sex === 'male') mg = age >= 19 ? 8 : age >= 14 ? 11 : 8;
   else return null;
   // Iron from plants is absorbed less well; NIH suggests 1.8× for vegetarians.
-  const plants = p.iron?.plantBased || ['vegan', 'vegetarian', 'plant-based', 'lacto-vegetarian', 'ovo-vegetarian'].includes(p.diet ?? '');
+  const plants = p.iron?.plantBased || ['vegan', 'vegetarian', 'plant-based', 'lacto-vegetarian', 'ovo-vegetarian', 'jain'].includes(p.diet ?? '');
   return Math.round(mg * (plants ? 1.8 : 1));
 }
 

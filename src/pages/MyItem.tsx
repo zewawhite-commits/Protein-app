@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { MealPrepSheet } from '@/components/MealPrep';
 import { makeItem } from '@/lib/grocery';
 import { useAddToGrocery } from '@/components/grocery/AddToGrocery';
@@ -70,7 +71,7 @@ export default function MyItem() {
               <div key={k} className="rounded-2xl bg-raised py-2"><p className="num text-[17px] font-extrabold">{per(k, serving.grams) == null ? '–' : `${fmt(per(k, serving.grams)!, k === 'kcal' ? 0 : 1)}${u}`}</p><p className="text-[13px] text-silver">{l}</p></div>
             ))}
           </div>
-          {r && <p className="num mt-2 text-[13px] text-silver">Whole recipe: {fmt(per('kcal', totalGrams) ?? 0)} kcal · {fmt(per('protein', totalGrams) ?? 0)} g protein · {fmt(per('carbs', totalGrams) ?? 0)} g carbs · {fmt(per('fat', totalGrams) ?? 0)} g fat</p>}
+          {r && <p className="num mt-2 text-[13px] text-silver">Whole recipe: {energy(per('kcal', totalGrams) ?? 0)} · {fmt(per('protein', totalGrams) ?? 0)} g protein · {fmt(per('carbs', totalGrams) ?? 0)} g carbs · {fmt(per('fat', totalGrams) ?? 0)} g fat</p>}
         </section>
 
         {r && (

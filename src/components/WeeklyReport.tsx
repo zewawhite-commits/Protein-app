@@ -1,3 +1,4 @@
+import { bodyW, energy, energyNum, energyUnit } from '@/lib/show';
 import { useMemo } from 'react';
 import { useStore, goalOn } from '@/store/useStore';
 import { todayKey, formatDay } from '@/lib/dates';
@@ -26,7 +27,7 @@ export function WeeklyReport() {
     return (
       <section className="card p-5" aria-label="Weekly report">
         <p className="text-[17px] font-bold">Your weekly report</p>
-        <p className="mt-1 text-sm text-silver">Nothing was logged last week ({range}). Log a few days this week and your report will be here next Monday.</p>
+        <p className="mt-1 text-sm text-silver">Nothing was logged last week ({range}). Log a few days this week and your report will be here next week.</p>
       </section>
     );
   }
@@ -37,13 +38,13 @@ export function WeeklyReport() {
       <div className="flex items-baseline justify-between gap-2"><p className="text-[17px] font-bold">Your weekly report</p><p className="text-xs text-silver">{range}</p></div>
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-2xl bg-raised py-3"><p className="num text-[17px] font-extrabold">{r.daysLogged}/7</p><p className="text-xs text-silver">days logged</p></div>
-        <div className="rounded-2xl bg-raised py-3"><p className="num text-[17px] font-extrabold">{fmt(r.kcal)}</p><p className="text-xs text-silver">avg kcal{r.kcalTarget ? ` · target ${fmt(r.kcalTarget)}` : ''}</p></div>
+        <div className="rounded-2xl bg-raised py-3"><p className="num text-[17px] font-extrabold">{fmt(energyNum(r.kcal))}</p><p className="text-xs text-silver">avg {energyUnit()}{r.kcalTarget ? ` · target ${fmt(energyNum(r.kcalTarget))}` : ''}</p></div>
         <div className="rounded-2xl bg-raised py-3"><p className="num text-[17px] font-extrabold">{fmt(r.protein)}g</p><p className="text-xs text-silver">avg protein · target {fmt(r.proteinTarget)}g</p></div>
       </div>
       <ul className="mt-3 space-y-1.5 text-[14px]">
         <li>Protein target met on <b>{r.proteinDaysHit}</b> of {r.daysLogged} logged day{r.daysLogged === 1 ? '' : 's'}.</li>
-        {r.previous && <li>Compared with the week before: protein {dp! >= 0 ? '+' : ''}{dp} g, calories {dk! >= 0 ? '+' : ''}{dk} kcal a day.</li>}
-        {r.weight && <li>Weight {fmt(kg(r.weight.start), 1)} → {fmt(kg(r.weight.end), 1)} {unit} ({r.weight.end - r.weight.start >= 0 ? '+' : ''}{fmt(kg(r.weight.end - r.weight.start), 1)}).</li>}
+        {r.previous && <li>Compared with the week before: protein {dp! >= 0 ? '+' : ''}{dp} g, calories {dk! >= 0 ? '+' : ''}{energy(dk!)} a day.</li>}
+        {r.weight && <li>Weight {bodyW(r.weight.start)} → {bodyW(r.weight.end)} ({r.weight.end - r.weight.start >= 0 ? '+' : ''}{fmt(kg(r.weight.end - r.weight.start), 1)}).</li>}
         <li>{r.workouts ? `Workouts on ${r.workouts} day${r.workouts === 1 ? '' : 's'}.` : 'No workouts logged.'}</li>
         {r.topProtein.length > 0 && <li>Most protein from: {r.topProtein.map((f) => splitName(f.name).title.toLowerCase()).join(', ')}.</li>}
         {r.gaps.length > 0 && <li>Often short of: {r.gaps.map((g) => `${g.label.toLowerCase()} (${g.pct}% of daily value)`).join(', ')}.</li>}

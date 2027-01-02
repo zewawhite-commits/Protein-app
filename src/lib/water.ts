@@ -22,4 +22,5 @@ export function hoursBetween(bed: string, wake: string): number | null {
 }
 
 export const BOTTLES = [330, 500, 750, 1000, 1500, 2000] as const;
-export const fmtMl = (ml: number) => (ml >= 1000 ? `${+(ml / 1000).toFixed(2)} ${ml === 1000 ? 'litre' : 'litres'}` : `${ml} ml`);
+/** Glass and bottle sizes people with fluid ounces know (8, 12, 16, 20, 32 and 40 fl oz). */
+export const BOTTLES_OZ = [237, 355, 473, 591, 946, 1183] as const;

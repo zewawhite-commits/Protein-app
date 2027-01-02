@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { NumField } from './NumField';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
@@ -44,7 +45,7 @@ export function RecipeInside({ recipe, grams, onAdjust }: { recipe: RecipeDef; g
                   <li key={ing.foodId + i} className="flex items-center gap-2 py-2 text-[14px]">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{ing.name}</span>
-                      <span className="num block text-[13px] text-silver">{kcal != null ? `${fmt(kcal)} kcal` : 'kcal unknown'} · {fmt((ing.per100.protein * a) / 100, 1)} g protein</span>
+                      <span className="num block text-[13px] text-silver">{kcal != null ? `${energy(kcal)}` : 'kcal unknown'} · {fmt((ing.per100.protein * a) / 100, 1)} g protein</span>
                     </span>
                     <span className="relative">
                       <NumField value={Math.round(a * 10) / 10} onValue={(v) => change(i, v ?? 0)} className="field !h-9 !w-20 pr-6 text-right text-[14px]" aria-label={`${ing.name} grams`} />

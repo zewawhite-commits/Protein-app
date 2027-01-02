@@ -1,3 +1,4 @@
+import { energy, energyNum, energyUnit } from '@/lib/show';
 import { targetsFor } from '@/lib/dayTargets';
 import { FastingCard } from '@/components/Fasting';
 import { GoalsSummary } from './Goals';
@@ -48,7 +49,9 @@ export default function Insights() {
   }, [openFast]);
   const [range, setRange] = useState<Range>('7');
   const [metric, setMetric] = useState<Metric>('kcal');
-  const unit = METRICS.find((m) => m.value === metric)!.unit;
+  const unit = metric === 'kcal' ? energyUnit() : METRICS.find((m) => m.value === metric)!.unit;
+  /** Calories are drawn in the person's own energy unit. */
+  const own = (n: number) => (metric === 'kcal' ? energyNum(n) : n);
   const label = METRICS.find((m) => m.value === metric)!.label;
   const entries = useStore((s) => s.entries);
   const goalHistory = useStore((s) => s.goalHistory);
@@ -81,7 +84,7 @@ export default function Insights() {
       return t ? t[metric] : 0;
     };
     const loggedDates = new Set(inRange.map((e) => e.date));
-    const series = days.map((d) => ({ date: d, protein: perDay.get(d) ?? 0, goal: goalFor(d) }));
+    const series = days.map((d) => ({ date: d, protein: own(perDay.get(d) ?? 0), goal: own(goalFor(d)) }));
     const logged = series.filter((s) => loggedDates.has(s.date));
     const total = logged.reduce((a, s) => a + s.protein, 0);
     return {
@@ -90,7 +93,7 @@ export default function Insights() {
       avg: logged.length ? total / logged.length : 0,
       hit: logged.filter((s) => s.goal > 0 && s.protein >= s.goal).length,
       within: logged.filter((s) => s.goal > 0 && Math.abs(s.protein - s.goal) <= s.goal * 0.1).length,
-      goalNow: goalFor(todayKey()),
+      goalNow: own(goalFor(todayKey())),
       best: logged.reduce<(typeof series)[number] | null>((b, s) => (!b || s.protein > b.protein ? s : b), null),
       top: [...perFood.values()].sort((a, b) => b.protein - a.protein).slice(0, 5),
       perMeal,
@@ -339,12 +342,12 @@ function EnergyBalance({ range }: { range: number }) {
         <p className="text-[13px] text-silver">{v.days} logged {v.days === 1 ? 'day' : 'days'}</p>
       </div>
       <p className="num mt-2 text-[28px] font-extrabold leading-tight" data-testid="energy-balance-value">
-        {even ? 'About even' : `${fmt(Math.abs(v.diff!))} kcal`}
+        {even ? 'About even' : `${energy(Math.abs(v.diff!))}`}
         {!even && <span className="ml-1.5 text-[15px] font-semibold text-silver">{v.diff! < 0 ? 'deficit' : 'surplus'} a day</span>}
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2 text-[14px]">
-        <div className="rounded-2xl bg-raised p-3"><p className="text-[13px] text-silver">Eaten, average</p><p className="num font-bold">{fmt(v.eaten!)} kcal</p></div>
-        <div className="rounded-2xl bg-raised p-3"><p className="text-[13px] text-silver">{v.measured ? 'You burn (measured)' : 'You burn (estimate)'}</p><p className="num font-bold">{fmt(v.burn!)} kcal</p></div>
+        <div className="rounded-2xl bg-raised p-3"><p className="text-[13px] text-silver">Eaten, average</p><p className="num font-bold">{energy(v.eaten!)}</p></div>
+        <div className="rounded-2xl bg-raised p-3"><p className="text-[13px] text-silver">{v.measured ? 'You burn (measured)' : 'You burn (estimate)'}</p><p className="num font-bold">{energy(v.burn!)}</p></div>
       </div>
       <p className="mt-3 text-sm text-silver">
         {even ? 'That’s close to maintenance: your weight should stay about the same.' : `If this continues, about ${perWeek} ${v.diff! < 0 ? 'down' : 'up'} a week.`}

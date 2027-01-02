@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Droplet, GlassWater, Plus, Trash2 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { BOTTLES, DAY_PARTS, dayPartNow, fmtMl, type DayPart } from '@/lib/water';
+import { BOTTLES, BOTTLES_OZ, DAY_PARTS, dayPartNow, type DayPart } from '@/lib/water';
+import { FL_OZ, drink, isOz, waterSum } from '@/lib/show';
 import { addDays, formatTime, fromKey } from '@/lib/dates';
 import { haptic, toast } from './fx';
-import { Sheet, cx, fmt } from './ui';
+import { Sheet, cx } from './ui';
 
 const NO_DRINKS: never[] = [];
 
@@ -36,7 +37,7 @@ export function WaterCard({ date, bare }: { date: string; /** Inside the shared 
             <span className="grid h-10 w-10 place-items-center rounded-full bg-[#4AA3DF]/15 text-[#2F86C4]"><Droplet size={19} /></span>
             <p className="font-semibold">Water</p>
           </div>
-          <p className="num text-[17px] font-bold">{fmt(ml / 1000, 2)} <span className="text-[14px] font-medium text-silver">/ {fmt(goal / 1000, 1)} L</span></p>
+          <p className="num text-[17px] font-bold">{waterSum(ml, 2)} <span className="text-[14px] font-medium text-silver">/ {waterSum(goal)}</span></p>
         </div>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-raised">
           <div className="h-full rounded-full bg-[#4AA3DF] transition-all" style={{ width: `${pct * 100}%` }} />
@@ -61,10 +62,10 @@ export function WaterSheet({ date, open, onClose }: { date: string; open: boolea
   const [custom, setCustom] = useState('');
   const [showCustom, setShowCustom] = useState(false);
   const log = (ml: number) => {
-    if (!(ml > 0) || ml > 5000) { toast('Enter an amount between 1 and 5000 ml'); return; }
+    if (!(ml > 0) || ml > 5000) { toast(isOz() ? 'Enter an amount between 1 and 169 fl oz' : 'Enter an amount between 1 and 5000 ml'); return; }
     haptic(15);
     for (let i = 0; i < count; i++) add(date, ml, part);
-    toast(`Saved ${count > 1 ? `${count} × ` : ''}${fmtMl(ml)} of water`);
+    toast(`Saved ${count > 1 ? `${count} × ` : ''}${drink(ml)} of water`);
     setCount(1); setCustom(''); setShowCustom(false);
     onClose();
   };
@@ -86,17 +87,17 @@ export function WaterSheet({ date, open, onClose }: { date: string; open: boolea
       </div>
       <p className="mt-4 text-[14px] text-silver">Choose your bottle or glass size</p>
       <div className="mt-2 grid grid-cols-3 gap-2">
-        {BOTTLES.map((b) => (
-          <button key={b} onClick={() => log(b)} className="flex flex-col items-center gap-1 rounded-2xl bg-raised py-3.5 transition active:scale-95" aria-label={`Add ${count > 1 ? `${count} × ` : ''}${fmtMl(b)}`}>
+        {(isOz() ? BOTTLES_OZ : BOTTLES).map((b) => (
+          <button key={b} onClick={() => log(b)} className="flex flex-col items-center gap-1 rounded-2xl bg-raised py-3.5 transition active:scale-95" aria-label={`Add ${count > 1 ? `${count} × ` : ''}${drink(b)}`}>
             <GlassWater size={20} className="text-[#2F86C4]" />
-            <span className="num text-[15px] font-bold">{fmtMl(b)}</span>
+            <span className="num text-[15px] font-bold">{drink(b)}</span>
           </button>
         ))}
       </div>
       {showCustom ? (
         <div className="mt-3 flex gap-2">
-          <input autoFocus inputMode="numeric" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d]/g, ''))} placeholder="Amount in ml" className="field flex-1" aria-label="Custom amount in ml" />
-          <button onClick={() => log(Number(custom))} disabled={!custom} className="btn-primary !h-12 !px-5">Save</button>
+          <input autoFocus inputMode="numeric" value={custom} onChange={(e) => setCustom(e.target.value.replace(/[^\d]/g, ''))} placeholder={isOz() ? 'Amount in fl oz' : 'Amount in ml'} className="field flex-1" aria-label={isOz() ? 'Custom amount in fl oz' : 'Custom amount in ml'} />
+          <button onClick={() => log(isOz() ? Math.round(Number(custom) * FL_OZ) : Number(custom))} disabled={!custom} className="btn-primary !h-12 !px-5">Save</button>
         </div>
       ) : (
         <button onClick={() => setShowCustom(true)} className="btn-ghost mt-3 w-full">Enter custom amount</button>
@@ -104,13 +105,13 @@ export function WaterSheet({ date, open, onClose }: { date: string; open: boolea
       <WaterTrend date={date} />
       {(drinks.length > 0 || untracked > 0) && (
         <>
-          <p className="mt-6 text-[15px] font-bold">Logged today · {fmt(total / 1000, 2)} L</p>
+          <p className="mt-6 text-[15px] font-bold">Logged today · {waterSum(total, 2)}</p>
           <ul className="mt-1 divide-y divide-line">
-            {untracked > 0 && <li className="py-2.5 text-[14px] text-silver">{fmtMl(untracked)} added earlier</li>}
+            {untracked > 0 && <li className="py-2.5 text-[14px] text-silver">{drink(untracked)} added earlier</li>}
             {drinks.slice().reverse().map((d) => (
               <li key={d.id} className="flex items-center justify-between py-2.5 text-[14px]">
-                <span><span className="num font-semibold">{fmtMl(d.ml)}</span> <span className="text-silver">· {DAY_PARTS.find((p) => p.v === d.part)?.label} · {formatTime(d.at)}</span></span>
-                <button onClick={() => { haptic(); remove(date, d.id); toast('Removed'); }} className="grid h-9 w-9 place-items-center rounded-full text-silver" aria-label={`Remove ${fmtMl(d.ml)}`}><Trash2 size={16} /></button>
+                <span><span className="num font-semibold">{drink(d.ml)}</span> <span className="text-silver">· {DAY_PARTS.find((p) => p.v === d.part)?.label} · {formatTime(d.at)}</span></span>
+                <button onClick={() => { haptic(); remove(date, d.id); toast('Removed'); }} className="grid h-9 w-9 place-items-center rounded-full text-silver" aria-label={`Remove ${drink(d.ml)}`}><Trash2 size={16} /></button>
               </li>
             ))}
           </ul>
@@ -140,10 +141,10 @@ function WaterTrend({ date }: { date: string }) {
       </div>
       <div className="relative mt-3 flex h-24 items-end gap-[3px]" role="img" aria-label={`Water over the last ${span} days`}>
         <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#4AA3DF]/60" style={{ bottom: `${(goal / top) * 100}%` }} />
-        {vals.map((v, i) => <div key={days[i]} title={`${fromKey(days[i]).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}: ${fmtMl(v)}`} className={cx('flex-1 rounded-t', v >= goal ? 'bg-[#4AA3DF]' : 'bg-[#4AA3DF]/45')} style={{ height: `${Math.max(v ? 3 : 1, (v / top) * 100)}%` }} />)}
+        {vals.map((v, i) => <div key={days[i]} title={`${fromKey(days[i]).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}: ${drink(v)}`} className={cx('flex-1 rounded-t', v >= goal ? 'bg-[#4AA3DF]' : 'bg-[#4AA3DF]/45')} style={{ height: `${Math.max(v ? 3 : 1, (v / top) * 100)}%` }} />)}
       </div>
       {span === 7 && <div className="mt-1 flex gap-[3px] text-center text-[12px] text-dim">{days.map((d) => <span key={d} className="flex-1">{fromKey(d).toLocaleDateString(undefined, { weekday: 'narrow' })}</span>)}</div>}
-      <p className="mt-2 text-[13px] text-silver">Average <b className="num text-ink">{fmt(avg / 1000, 1)} L</b> on days you logged · goal reached on <b className="num text-ink">{hit}</b> of {span} days</p>
+      <p className="mt-2 text-[13px] text-silver">Average <b className="num text-ink">{waterSum(avg)}</b> on days you logged · goal reached on <b className="num text-ink">{hit}</b> of {span} days</p>
     </section>
   );
 }

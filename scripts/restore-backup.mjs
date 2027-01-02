@@ -1,6 +1,7 @@
 /**
  * Turns a daily copy (Supabase → Storage → backups → YYYY-MM-DD.json.gz) into SQL that puts missing rows back:
  *   node scripts/restore-backup.mjs 2027-01-02.json.gz [table ...] > restore.sql
+ * Pictures need no script: each copy is in backups/photos/<folder>/<path>, and goes back to the same <path> in <folder>.
  * It only adds rows that are missing. Rows that are still there are left as they are. Read the SQL before running it.
  */
 import { readFileSync } from 'node:fs';

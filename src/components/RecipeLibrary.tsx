@@ -1,3 +1,4 @@
+import { energy } from '@/lib/show';
 import { RecipeCost } from './RecipeCost';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -101,7 +102,7 @@ export function RecipeLibrary() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[17px] font-bold">{r.name}</span>
                   <span className="block truncate text-[13px] text-silver">{r.cuisine} · {duration(r.minutes)}</span>
-                  {n && <span className="num mt-0.5 block text-[13px] font-semibold">{fmt(n.kcal)} kcal · {fmt(n.protein)} g protein <span className="font-normal text-silver">a serving</span></span>}
+                  {n && <span className="num mt-0.5 block text-[13px] font-semibold">{energy(n.kcal)} · {fmt(n.protein)} g protein <span className="font-normal text-silver">a serving</span></span>}
                 </span>
               </button>
             </li>
@@ -153,7 +154,7 @@ export function RecipeSheet({ recipe, onClose }: { recipe: LibraryRecipe | null;
         </div>
         {n && (
           <div className="mt-4 grid grid-cols-4 gap-2 text-center">
-            {([['Calories', fmt(n.kcal)], ['Protein', `${fmt(n.protein)}g`], ['Carbs', `${fmt(n.carbs)}g`], ['Fat', `${fmt(n.fat)}g`]] as const).map(([l, v]) => (
+            {([['Calories', energy(n.kcal)], ['Protein', `${fmt(n.protein)}g`], ['Carbs', `${fmt(n.carbs)}g`], ['Fat', `${fmt(n.fat)}g`]] as const).map(([l, v]) => (
               <div key={l} className="rounded-2xl bg-raised py-2.5"><p className="num text-[17px] font-extrabold">{v}</p><p className="text-[12px] text-silver">{l}</p></div>
             ))}
           </div>

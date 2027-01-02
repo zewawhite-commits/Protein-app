@@ -100,6 +100,13 @@ export function fitsPrefs(food: Pick<Food, 'name' | 'per100'>, p: { diet?: Diet;
 export function fitsDiet(food: Pick<Food, 'name'> & { category?: string; source?: string; sourceNote?: string; recipe?: { ingredients: { name: string }[] } }, diet: Diet | undefined): boolean {
   if (!diet || diet === 'all' || diet === 'flexitarian') return true;
   if (diet === 'plant-based') return fitsDiet(food, 'vegan');
+  if (diet === 'jain') {
+    if (!fitsDiet(food, 'vegetarian')) return false;
+    const text = dietText(food);
+    if (EGG.test(text) || JAIN.test(text)) return false;
+    // A mixed dish with no ingredient list nearly always has onion or garlic in it: don't promise it's fine.
+    return text !== `${food.name}; `.replace(PLANT_ALIKE, ' ') || !JAIN_UNSURE.test(food.name) || /\bjain\b/i.test(food.name);
+  }
   if (diet === 'lacto-vegetarian' || diet === 'ovo-vegetarian') {
     if (!fitsDiet(food, 'vegetarian')) return false;
     if (fitsDiet(food, 'vegan')) return true;
@@ -127,11 +134,14 @@ export function fitsDiet(food: Pick<Food, 'name'> & { category?: string; source?
     && !((EGG_MILK_NAME.test(named) || EGG_MILK_GROUP.test(group)) && !EGG_MILK_EXCEPT.test(named));
 }
 
+/** What Jain food leaves out besides meat, fish and eggs: roots and bulbs, mushrooms, honey and alcohol. Dried ginger and turmeric powder are normally fine. */
+const JAIN = /\b(onions?|shallots?|garlic|leeks?|scallions?|chives?|ramps|potato(es)?|yams?|cassava|manioc|yuca|tapioca|garri|gari|fufu|taro|cocoyams?|eddoes?|carrots?|beets?|beetroots?|radish(es)?|daikon|mooli|turnips?|parsnips?|rutabagas?|swedes?|celeriac|jicama|lotus root|horseradish|wasabi|mushrooms?|truffles?|honey|mead|wine|beer|rum|brandy|whisk(e)?y|vodka|(fresh|raw) (ginger|turmeric)|(ginger|turmeric) root|ginger(?!,? (ground|powder|powdered|dried|dry|ale|beer|tea))(?<!(ground|dried|dry|powdered),? ginger))\b/i;
+const JAIN_UNSURE = /\b(curr(y|ies)|soups?|stews?|sauces?|gravy|masala|biryani|pilaf|pilau|pulao|pizzas?|samosas?|pakoras?|bhaji|kebabs?|burgers?|hummus|falafel|chutney|pickles?|salsa|ketchup|stock|broth|bouillon|stuffing|casserole|ratatouille|chili|dal|daal|dhal|dahl|sambar|rasam|noodles|fried rice|crisps|chips|seasoning|dressing|dip|patty|patties|sausages?|tagine|ramen|kimchi|spring rolls?|dumplings?)\b/i;
 const EGG = /\b(eggs?|meringues?|mayo|mayonnaise|custard|omelett?es?|frittata|quiche)\b/i;
 const DAIRY = /\b(milk|cheeses?|yogh?urts?|whey|casein|cream|butter|ghee|paneer|kefir|buttermilk|lactose|lassi|tzatziki|labneh|ricotta|mozzarella|feta|parmesan|custard|ice cream|cheddar|gouda|brie|camembert|halloumi|gruyere|gruyère|mascarpone|pecorino|emmental|provolone|gorgonzola|stilton|manchego|edam)\b/i;
 /** A food's name and (for dishes) its ingredients, with plant foods named like animal ones taken out. */
 /** The word lists behind fitsDiet for something with an ingredient list, for the recipe search on the server. */
-export const DIET_WORDS = { MEAT, FISH, ANIMAL, PLANT_ALIKE, EGG, DAIRY };
+export const DIET_WORDS = { MEAT, FISH, ANIMAL, PLANT_ALIKE, EGG, DAIRY, JAIN };
 
 function dietText(food: Parameters<typeof fitsDiet>[0]): string {
   const ingredients = food.recipe ? food.recipe.ingredients.map((i) => i.name).join('; ') : /standard recipe|^Your recipe/i.test(food.sourceNote ?? '') ? (food.sourceNote ?? '').replace(/\([^)]*(version of|served with) [^)]*\)/, '') : '';
@@ -146,14 +156,15 @@ export const DIET_INFO: Record<Diet, { label: string; sub: string; rule: string 
   vegetarian: { label: 'Vegetarian', sub: 'No meat or fish; dairy and eggs fine', rule: 'vegetarian: no meat, poultry, fish or seafood, and no meat stock, fish sauce or gelatin; dairy and eggs are fine' },
   'lacto-vegetarian': { label: 'Lacto-vegetarian', sub: 'Vegetarian with dairy, no eggs', rule: 'lacto-vegetarian: no meat, poultry, fish, seafood or eggs, and no meat stock, fish sauce or gelatin; dairy is fine' },
   'ovo-vegetarian': { label: 'Ovo-vegetarian', sub: 'Vegetarian with eggs, no dairy', rule: 'ovo-vegetarian: no meat, poultry, fish, seafood or dairy, and no meat stock, fish sauce or gelatin; eggs are fine' },
+  jain: { label: 'Jain', sub: 'Vegetarian, no eggs, roots, onion or garlic', rule: 'Jain vegetarian: no meat, poultry, fish, seafood, eggs, honey, gelatin, alcohol or mushrooms, and nothing that grows as a root or bulb (no onion, garlic, potato, carrot, beetroot, radish, yam, cassava or fresh ginger); dairy is fine' },
   vegan: { label: 'Vegan', sub: 'No animal foods at all', rule: 'vegan: no meat, fish, seafood, dairy, eggs, honey, gelatin, meat or fish stock, fish sauce, shrimp paste or other animal-derived ingredients' },
   'plant-based': { label: 'Plant-based', sub: 'Whole plant foods, no animal foods', rule: 'plant-based: no animal foods (as vegan), favouring whole plant foods such as beans, lentils, grains, vegetables, fruit, nuts and seeds' },
 };
-export const DIETS_ORDER: Diet[] = ['all', 'flexitarian', 'pescatarian', 'vegetarian', 'lacto-vegetarian', 'ovo-vegetarian', 'vegan', 'plant-based'];
+export const DIETS_ORDER: Diet[] = ['all', 'flexitarian', 'pescatarian', 'vegetarian', 'lacto-vegetarian', 'ovo-vegetarian', 'jain', 'vegan', 'plant-based'];
 /** Plain-language diet rule to give the AI, plus any extra preferences. */
 export const dietForAi = (diet?: Diet, prefs?: string[]) => [diet && diet !== 'all' ? DIET_INFO[diet]?.rule ?? diet : '', ...(prefs ?? [])].filter(Boolean).join('; ') || undefined;
 /** The vegan / vegetarian family a diet belongs to, for simple filters. */
-export const plantLevel = (diet?: Diet): 'vegan' | 'vegetarian' | null => (diet === 'vegan' || diet === 'plant-based' ? 'vegan' : diet === 'vegetarian' || diet === 'lacto-vegetarian' || diet === 'ovo-vegetarian' ? 'vegetarian' : null);
+export const plantLevel = (diet?: Diet): 'vegan' | 'vegetarian' | null => (diet === 'vegan' || diet === 'plant-based' ? 'vegan' : diet === 'vegetarian' || diet === 'lacto-vegetarian' || diet === 'ovo-vegetarian' || diet === 'jain' ? 'vegetarian' : null);
 
 /** "Vegan" / "Vegetarian" label for a food, or null. */
 export const dietLabel = (food: Parameters<typeof fitsDiet>[0]): 'Vegan' | 'Vegetarian' | null =>

@@ -10,7 +10,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BackButton } from '@/components/BackHeader';
 import { goBack } from '@/lib/back';
 import { useEffect } from 'react';
-import { Beef, UserRound, Bell, Type, CalendarHeart, Target, Utensils, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, XCircle, Plus } from 'lucide-react';
+import { Beef, UserRound, Bell, Type, CalendarHeart, Target, Utensils, CalendarDays, Palette, ChevronRight, Cloud, CreditCard, Crown, Database, Download, FileText, Flame, GlassWater, HeartHandshake, LifeBuoy, Lightbulb, Lock, LogOut, Mail, Moon, Receipt, RefreshCw, RotateCcw, Scale, ShieldCheck, SlidersHorizontal, Smartphone, Sun, Table, Trash2, Upload, XCircle, Plus } from 'lucide-react';
 import { useStore, exportData } from '@/store/useStore';
 import { cancelSubscription, fetchBilling, isPremiumActive, manageSubscription, type Billing } from '@/lib/premium';
 import { SUPPORT_EMAIL } from '@/lib/support';
@@ -27,7 +27,7 @@ import { ProfileForm } from '@/components/ProfileForm';
 import { MyNumbers } from '@/components/MyNumbers';
 import { InviteCard, InviteRow, TrialCard } from '@/components/FreePro';
 import { CreditsCard } from '@/components/CreditsCard';
-import { Segmented, Sheet, cx, fmt } from '@/components/ui';
+import { Segmented, Sheet, cx, fmt, Toggle } from '@/components/ui';
 import { MealSectionsSheet } from '@/components/MealSections';
 import { ReminderSettings } from '@/components/Notifications';
 import { calorieGoal } from '@/lib/energy';
@@ -179,7 +179,16 @@ export default function SettingsPage() {
 
       {show('tracking') && <><Group title="Tracking">
         <Row icon={<Scale size={18} />} label="Weight unit">
-          <Segmented value={settings.bodyUnit} onChange={(u) => updateSettings({ bodyUnit: u })} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} />
+          <Segmented<'kg' | 'lb' | 'st'> value={settings.bodyUnit === 'kg' ? 'kg' : settings.stone ? 'st' : 'lb'} onChange={(u) => updateSettings({ bodyUnit: u === 'kg' ? 'kg' : 'lb', stone: u === 'st' })} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }, { value: 'st', label: 'stone' }]} />
+        </Row>
+        <Row icon={<Flame size={18} />} label="Energy">
+          <Segmented<'kcal' | 'kJ'> value={settings.energyUnit ?? 'kcal'} onChange={(u) => updateSettings({ energyUnit: u })} options={[{ value: 'kcal', label: 'kcal' }, { value: 'kJ', label: 'kJ' }]} />
+        </Row>
+        <Row icon={<GlassWater size={18} />} label="Water">
+          <Segmented<'ml' | 'oz'> value={settings.waterUnit ?? 'ml'} onChange={(u) => updateSettings({ waterUnit: u })} options={[{ value: 'ml', label: 'ml' }, { value: 'oz', label: 'fl oz' }]} />
+        </Row>
+        <Row icon={<CalendarDays size={18} />} label="Week starts">
+          <Segmented value={String(settings.weekStart ?? 1)} onChange={(d) => updateSettings({ weekStart: Number(d) })} options={[{ value: '6', label: 'Sat' }, { value: '0', label: 'Sun' }, { value: '1', label: 'Mon' }]} />
         </Row>
         <Row icon={<SlidersHorizontal size={18} />} label="Tracking style" />
         <div className="px-3 pb-2">
@@ -338,15 +347,6 @@ function Row({ icon, label, children, chevron, danger }: { icon: React.ReactNode
     </div>
   );
 }
-
-export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
-  return (
-    <button role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={cx('relative h-8 w-[52px] rounded-full transition', on ? 'bg-accent' : 'bg-line')}>
-      <span className={cx('absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all', on ? 'left-[24px]' : 'left-1')} />
-    </button>
-  );
-}
-
 
 function AccountCard() {
   const session = useSession();

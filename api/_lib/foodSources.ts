@@ -25,7 +25,7 @@ export type Kind = 'generic' | 'branded' | 'restaurant' | 'meal';
 export interface ExtFood {
   id: string;
   /** Ingredient list and vegan/vegetarian labels from the pack. */
-  label?: { ingredients?: string; tags?: string[]; allergens?: string[]; traces?: string[] };
+  label?: { ingredients?: string; tags?: string[]; allergens?: string[]; traces?: string[]; nova?: number };
   /** Countries it is sold in, by name. */
   soldIn?: string[];
   /** Which version of our label reading made this copy. */
@@ -155,23 +155,28 @@ const OFF = 'https://world.openfoodfacts.org';
 const OFF_SEARCH = 'https://search.openfoodfacts.org';
 /** First brand, without the language tag some entries carry ("xx:Arnott's"). */
 export const cleanBrand = packBrand;
-const OFF_FIELDS = 'code,product_name,generic_name,brands,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags,countries_tags,image_front_small_url,obsolete';
+const OFF_FIELDS = 'code,product_name,generic_name,brands,serving_size,serving_quantity,categories_tags,nutriments,last_modified_t,ingredients_text,ingredients_text_en,labels_tags,ingredients_analysis_tags,allergens_tags,traces_tags,countries_tags,image_front_small_url,obsolete,nova_group,product_quantity,product_quantity_unit';
 /** The search service keeps the same lists without "_tags" in the name. */
 const OFF_LISTS = ['categories', 'labels', 'allergens', 'traces', 'countries'] as const;
-/** Saved copies from before allergens were kept (no `v`) are asked for again. */
-export const LABEL_VERSION = 2;
-interface OffProduct { /** "on" (or true from the search service) when no longer sold. */ obsolete?: string | boolean; /** Declared allergens, "may contain" traces and where it is sold, as tags like "en:milk". */ allergens_tags?: string[]; traces_tags?: string[]; countries_tags?: string[]; image_front_small_url?: string; ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[]; code: string; last_modified_t?: number; product_name?: string; generic_name?: string; brands?: string; serving_size?: string; serving_quantity?: number | string; categories_tags?: string[]; nutriments?: Record<string, number | string | undefined> }
+/** Saved copies from before allergens (1) or the processing level (2) were kept are asked for again. */
+export const LABEL_VERSION = 3;
+interface OffProduct { /** How processed it is, 1 to 4 (NOVA), worked out from its ingredient list. */ nova_group?: number | string; /** What the whole pack holds. */ product_quantity?: number | string; product_quantity_unit?: string; /** "on" (or true from the search service) when no longer sold. */ obsolete?: string | boolean; /** Declared allergens, "may contain" traces and where it is sold, as tags like "en:milk". */ allergens_tags?: string[]; traces_tags?: string[]; countries_tags?: string[]; image_front_small_url?: string; ingredients_text?: string; ingredients_text_en?: string; labels_tags?: string[]; ingredients_analysis_tags?: string[]; code: string; last_modified_t?: number; product_name?: string; generic_name?: string; brands?: string; serving_size?: string; serving_quantity?: number | string; categories_tags?: string[]; nutriments?: Record<string, number | string | undefined> }
 const isDrinkWithAlcohol = (p: OffProduct) => alcoholTags(p.categories_tags) || Number(p.nutriments?.alcohol_100g ?? 0) > 0;
 
 /** Ingredient list and diet labels from the pack, for the "Is this vegan?" check. */
 const tagNames = (t?: string[]) => (t ?? []).map((x) => x.replace(/^[a-z]{2}:/, '')).filter(Boolean).slice(0, 20);
-const lbl = (p: Pick<OffProduct, 'ingredients_text_en' | 'ingredients_text' | 'labels_tags' | 'ingredients_analysis_tags' | 'allergens_tags' | 'traces_tags'>) => {
+const lbl = (p: Pick<OffProduct, 'ingredients_text_en' | 'ingredients_text' | 'labels_tags' | 'ingredients_analysis_tags' | 'allergens_tags' | 'traces_tags' | 'nova_group'>) => {
   const ingredients = (p.ingredients_text_en || p.ingredients_text || '').slice(0, 2000) || undefined;
   const tags = [...(p.labels_tags ?? []), ...(p.ingredients_analysis_tags ?? [])].filter((t) => /vegan|vegetarian/.test(t)).slice(0, 10);
-  const allergens = tagNames(p.allergens_tags), traces = tagNames(p.traces_tags);
-  return ingredients || tags.length || allergens.length || traces.length
-    ? { ...(ingredients && { ingredients }), ...(tags.length && { tags }), ...(allergens.length && { allergens }), ...(traces.length && { traces }) }
+  const allergens = tagNames(p.allergens_tags), traces = tagNames(p.traces_tags), nova = [1, 2, 3, 4].find((x) => x === Number(p.nova_group));
+  return ingredients || nova || tags.length || allergens.length || traces.length
+    ? { ...(ingredients && { ingredients }), ...(tags.length && { tags }), ...(allergens.length && { allergens }), ...(traces.length && { traces }), ...(nova && { nova }) }
     : undefined;
+};
+/** The whole pack, offered after one serving and never on its own, so nobody logs a full pack by accident. */
+const wholePack = (p: OffProduct, serving: number) => {
+  const g = Number(p.product_quantity), u = (p.product_quantity_unit ?? 'g').toLowerCase();
+  return (u === 'g' || u === 'ml') && g > serving * 1.2 && g <= 5000 ? [{ label: `The whole pack (${Math.round(g)} ${u})`, grams: Math.round(g) }] : [];
 };
 export function offToFood(p: OffProduct): ExtFood | null {
   const nu = p.nutriments ?? {};
@@ -197,7 +202,7 @@ export function offToFood(p: OffProduct): ExtFood | null {
       monoFat: r2(nu['monounsaturated-fat_100g']), polyFat: r2(nu['polyunsaturated-fat_100g']), transFat: r2(nu['trans-fat_100g']), omega3: r2(nu['omega-3-fat_100g']), omega6: r2(nu['omega-6-fat_100g']), starch: r2(nu.starch_100g),
       ...labelDetails(nu),
     },
-    portions: serving ? [{ label: p.serving_size ? `1 serving (${p.serving_size})` : '1 serving', grams: serving }] : [],
+    portions: serving ? [{ label: p.serving_size ? `1 serving (${p.serving_size})` : '1 serving', grams: serving }, ...wholePack(p, serving)] : [],
     source: 'off', v: LABEL_VERSION,
     ...((p.obsolete === 'on' || p.obsolete === true) && { gone: true }),
     ...(countryNames(p.countries_tags).length && { soldIn: countryNames(p.countries_tags) }),

@@ -1,3 +1,4 @@
+import { energy, energyNum, energyUnit } from '@/lib/show';
 import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { Dumbbell, Trash2 } from 'lucide-react';
@@ -63,14 +64,14 @@ export function ActivitySummary() {
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-2xl bg-raised py-3"><p className="num text-[22px] font-extrabold">{s.count}</p><p className="text-xs text-silver">{s.count === 1 ? 'workout' : 'workouts'} this week</p></div>
         <div className="rounded-2xl bg-raised py-3"><p className="num text-[22px] font-extrabold">{s.minutes}</p><p className="text-xs text-silver">minutes</p></div>
-        <div className="rounded-2xl bg-raised py-3"><p className="num text-[22px] font-extrabold">{s.km ? dist(s.km) : `~${fmt(s.kcal)}`}</p><p className="text-xs text-silver">{s.km ? 'distance' : 'kcal (estimate)'}</p></div>
+        <div className="rounded-2xl bg-raised py-3"><p className="num text-[22px] font-extrabold">{s.km ? dist(s.km) : `~${fmt(energyNum(s.kcal))}`}</p><p className="text-xs text-silver">{s.km ? 'distance' : `${energyUnit()} (estimate)`}</p></div>
       </div>
 
       {s.active && s.rest && (
         <div className="mt-4">
           <p className="text-sm font-semibold">Workout days vs rest days <span className="font-normal text-silver">(4 weeks, average)</span></p>
           <div className="mt-2 overflow-hidden rounded-2xl border border-line text-sm">
-            {[['', 'Workout days', 'Rest days'], ['Calories', `${fmt(s.active.kcal)}`, `${fmt(s.rest.kcal)}`], ['Protein', `${fmt(s.active.protein)} g`, `${fmt(s.rest.protein)} g`], ['Carbs', `${fmt(s.active.carbs)} g`, `${fmt(s.rest.carbs)} g`], ['Days', `${s.active.days}`, `${s.rest.days}`]].map((r, i) => (
+            {[['', 'Workout days', 'Rest days'], ['Calories', energy(s.active.kcal), energy(s.rest.kcal)], ['Protein', `${fmt(s.active.protein)} g`, `${fmt(s.rest.protein)} g`], ['Carbs', `${fmt(s.active.carbs)} g`, `${fmt(s.rest.carbs)} g`], ['Days', `${s.active.days}`, `${s.rest.days}`]].map((r, i) => (
               <div key={i} className={cx('grid grid-cols-3 px-3 py-2', i === 0 ? 'bg-raised text-xs font-semibold text-silver' : 'border-t border-line')}>
                 <span className={i ? 'text-silver' : ''}>{r[0]}</span><span className="num text-right font-semibold">{r[1]}</span><span className="num text-right font-semibold">{r[2]}</span>
               </div>

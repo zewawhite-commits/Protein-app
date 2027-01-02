@@ -1,3 +1,4 @@
+import { mins, ramadanMeals, ramadanOf } from '@/lib/ramadan';
 import { activeOf } from '@/lib/planShelf';
 import { NATIVE } from '@/lib/web';
 import { useEffect, useMemo, useState } from 'react';
@@ -87,6 +88,7 @@ export function useNudges(): Nudge[] {
   const routineTimes = useStore((s) => s.settings.routineTimes), routineDays = useStore((s) => s.routineDays), lists = useStore((s) => s.groceryLists);
   const plans = useMemo(() => [...planItems([date], { entries: all, plans: scheduled, exercises: moves, workoutLogs: logs }, mealLabel, (m) => reminders?.[m as 'lunch']), ...routineItems([date], routineTimes, routineDays)], [date, all, scheduled, moves, logs, reminders, routineTimes, routineDays]);
   const savedPlans = useStore((s) => s.savedPlans), workoutPlans = useStore((s) => s.workoutPlans), marks = useStore((s) => s.settings.coachCreations);
+  const ramadanSet = useStore((s) => s.settings.ramadan), ramadan = useMemo(() => ramadanOf(ramadanSet), [ramadanSet]);
   const planNews = useMemo(() => {
     const live = [...savedPlans.map((p) => ({ p, link: `/coach?view=plan&sub=ai&open=${p.id}`, on: activeOf(savedPlans)?.id === p.id })), ...workoutPlans.map((p) => ({ p, link: `/coach?view=workouts&open=${p.id}`, on: activeOf(workoutPlans)?.id === p.id }))].filter((x) => !marks?.[x.p.id]?.archived);
     const row = (x: (typeof live)[number]) => ({ id: x.p.id, title: x.p.title, link: x.link });
@@ -94,7 +96,7 @@ export function useNudges(): Nudge[] {
   }, [savedPlans, workoutPlans, marks, date]);
   const loggedWeek = useMemo(() => new Set(all.filter((e) => !e.planned && !e.skipped && e.date > addDays(date, -7) && e.date <= date).map((e) => e.date)).size, [all, date]);
   return useMemo(() => {
-    const list = computeNudges({ date, now, ...planNews, loggedWeek, entries, totals, proteinGoal: goal, targets, streak, week, times: reminders, workedOut, weighed, gentle, plans, water: { ml: waterMl, goal: waterGoal(weightKg, waterGoalMl), tracks: tracksWater } });
+    const list = computeNudges({ date, now, ramadan, ...planNews, loggedWeek, entries, totals, proteinGoal: goal, targets, streak, week, times: reminders, workedOut, weighed, gentle, plans, water: { ml: waterMl, goal: waterGoal(weightKg, waterGoalMl), tracks: tracksWater } });
     // Free Plus time ending: say so a day ahead. Nothing is ever charged when it ends.
     const left = perks?.until ? perks.until - now.getTime() : 0;
     if (!paid && left > 0 && left < 36 * 3600e3) {
@@ -289,7 +291,14 @@ export function useMealReminders() {
         try { localStorage.setItem(key, JSON.stringify(sent)); } catch { /* ignore */ }
         await say(now[0].id, now.length === 1 ? dueTitle(now[0]) : `${now.length} things planned now`, now.length === 1 ? now[0].detail || 'Open Nutivili to mark it done.' : now.map((p) => p.title).join(', '), now[0].link);
       }
-      const meal = r.enabled ? dueReminder(new Date(), entries, r, sent) : null;
+      const fast = ramadanOf(st.settings.ramadan), min = new Date().getHours() * 60 + new Date().getMinutes();
+      const rama = r.enabled && fast ? ramadanMeals(fast).find((m) => !sent.includes(m.meal) && !entries.some((e) => e.meal === m.meal) && min >= mins(m.time) && min < mins(m.time) + 60) : undefined;
+      if (rama) {
+        try { localStorage.setItem(key, JSON.stringify([...sent, rama.meal])); } catch { /* ignore */ }
+        await say(rama.meal, rama.title, rama.body, '/add');
+        return;
+      }
+      const meal = r.enabled && !fast ? dueReminder(new Date(), entries, r, sent) : null;
       const extra = meal ? null : dueExtra(new Date(), r, { workedOut: st.exercises.some((e) => e.date === date), weighed: st.weights.some((w) => w.date === date) }, sent);
       const what = meal ?? extra;
       if (!what) return;

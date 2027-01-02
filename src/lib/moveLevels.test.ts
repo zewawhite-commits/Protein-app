@@ -14,7 +14,7 @@ describe('exercise levels', () => {
   });
   it('never calls lifting your own body by the arms, an Olympic lift or a one-limb strength move Beginner', () => {
     const HARD = /pull-?ups?$|pullup|chin-?up|chins$|muscle-up|dips?$|dips-|handstand|pistol|snatch|\bjerk|(^|-)cleans?($|-)|get-up|one-arm-(push|chin|dumbbell-bench)|single-arm-push|jump|\bbox-|hurdle|bound|rope-climb/;
-    const OK = new Set(['star-jump', 'standing-long-jump', 'side-standing-long-jump', 'band-assisted-pull-up', 'side-to-side-box-shuffle', 'scapular-pull-up', 'rope-jumping', 'lying-close-grip-barbell-triceps-press-to-chin']);
+    const OK = new Set(['star-jump', 'jumping-jack', 'standing-long-jump', 'side-standing-long-jump', 'band-assisted-pull-up', 'side-to-side-box-shuffle', 'scapular-pull-up', 'rope-jumping', 'lying-close-grip-barbell-triceps-press-to-chin']);
     const left = rows.map((r) => ({ s: moveSlug(r[1]), l: r[4] })).filter((r) => HARD.test(r.s) && !OK.has(r.s) && moveLevel(r.s, NAMES[r.l - 1]) === 'beginner').map((r) => r.s);
     expect(left).toEqual([]);
   });

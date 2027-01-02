@@ -1,3 +1,4 @@
+import { energy, energyNum, energyUnit } from '@/lib/show';
 import { useState } from 'react';
 import { useStore } from '@/store/useStore';
 import { todayKey } from '@/lib/dates';
@@ -26,7 +27,7 @@ export function QuickCalories({ open, onClose, date = todayKey() }: { open: bool
   const [unit, setUnit] = useState<keyof typeof UNITS>('g');
   const [basis, setBasis] = useState<'total' | '100'>('total');
   const num = (s: string) => (s.trim() === '' ? null : Math.max(0, Number(s.replace(',', '.'))));
-  const kcal = num(v.kcal);
+  const kcal = num(v.kcal) == null ? num(v.kcal) : num(v.kcal)! / energyNum(1000) * 1000;
   const q = num(qty);
   const g = q != null && q > 0 && UNITS[unit] ? q * UNITS[unit]! : null;
   const per100Basis = basis === '100' && g != null;
@@ -50,7 +51,7 @@ export function QuickCalories({ open, onClose, date = todayKey() }: { open: bool
     if (!meal) { toast('Choose which meal first'); return; }
     if (tappedTwice('manual')) return;
     addEntry({ date, meal, food, grams: Math.round(grams * 10) / 10, note: num(v.protein) == null ? 'Protein not entered' : undefined });
-    haptic(15); toast(`Added ${Math.round(eaten(kcal)!)} kcal to ${meals.find((m) => m.value === meal)?.label ?? 'your diary'}`);
+    haptic(15); toast(`Added ${energy(eaten(kcal))} to ${meals.find((m) => m.value === meal)?.label ?? 'your diary'}`);
     setName(''); setV({ kcal: '', protein: '', carbs: '', fat: '' }); setQty(''); setBasis('total'); onClose();
   };
   return (
@@ -69,7 +70,7 @@ export function QuickCalories({ open, onClose, date = todayKey() }: { open: bool
         </div>
       )}
       <div className="mt-3 grid grid-cols-2 gap-2">
-        {([['kcal', 'Calories', 'kcal'], ['protein', 'Protein', 'g'], ['carbs', 'Carbs', 'g'], ['fat', 'Fat', 'g']] as const).map(([k, l, u]) => (
+        {([['kcal', 'Calories', energyUnit()], ['protein', 'Protein', 'g'], ['carbs', 'Carbs', 'g'], ['fat', 'Fat', 'g']] as const).map(([k, l, u]) => (
           <label key={k} className="rounded-2xl bg-raised px-3 py-2">
             <span className="block text-xs font-semibold text-silver">{l} ({u}){k === 'kcal' ? '' : ' · optional'}</span>
             <input inputMode="decimal" autoFocus={k === 'kcal'} aria-label={l} className="num mt-0.5 w-full bg-transparent text-[22px] font-bold outline-none" placeholder="—" value={v[k]} onChange={(e) => setV((x) => ({ ...x, [k]: e.target.value.replace(/[^\d.,]/g, '').slice(0, 6) }))} />
@@ -79,9 +80,9 @@ export function QuickCalories({ open, onClose, date = todayKey() }: { open: bool
       <div className="mt-3"><MealPicker value={meal} onChange={(m) => setMeal(m)} options={meals} /></div>
       <p className="mt-2 text-xs text-dim">Macros you leave empty stay unknown in your totals, not zero.</p>
       {ok && (
-        <p className="num mt-3 rounded-2xl bg-raised px-3 py-2 text-[13px]" data-testid="quick-preview">You’re adding{q ? ` ${q} ${UNIT_LABEL[unit]}` : ''}: <b>{Math.round(eaten(kcal)!)} kcal</b>{num(v.protein) != null ? ` · Protein ${Math.round(eaten(num(v.protein))! * 10) / 10} g` : ''}{num(v.carbs) != null ? ` · Carbs ${Math.round(eaten(num(v.carbs))! * 10) / 10} g` : ''}{num(v.fat) != null ? ` · Fat ${Math.round(eaten(num(v.fat))! * 10) / 10} g` : ''}</p>
+        <p className="num mt-3 rounded-2xl bg-raised px-3 py-2 text-[13px]" data-testid="quick-preview">You’re adding{q ? ` ${q} ${UNIT_LABEL[unit]}` : ''}: <b>{energy(eaten(kcal))}</b>{num(v.protein) != null ? ` · Protein ${Math.round(eaten(num(v.protein))! * 10) / 10} g` : ''}{num(v.carbs) != null ? ` · Carbs ${Math.round(eaten(num(v.carbs))! * 10) / 10} g` : ''}{num(v.fat) != null ? ` · Fat ${Math.round(eaten(num(v.fat))! * 10) / 10} g` : ''}</p>
       )}
-      <button onClick={save} disabled={!ok} className="btn-primary mt-4 w-full">Add{ok ? ` ${Math.round(eaten(kcal)!)} kcal` : ''}</button>
+      <button onClick={save} disabled={!ok} className="btn-primary mt-4 w-full">Add{ok ? ` ${energy(eaten(kcal))}` : ''}</button>
     </Sheet>
   );
 }

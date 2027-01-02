@@ -1,3 +1,4 @@
+import { energy, inUnits } from '@/lib/show';
 import { useState } from 'react';
 import { Check, Scale } from 'lucide-react';
 import type { PortionKind, PortionPlan, PortionRow } from '@/lib/portion';
@@ -37,7 +38,7 @@ function Plate({ rows, field, scale, color, label, kcal }: { rows: PortionRow[];
       </svg>
       <figcaption className="mt-1 text-center">
         <p className="text-[13px] font-semibold text-silver">{label}</p>
-        <p className="num text-[17px] font-extrabold">{fmt(kcal)} kcal</p>
+        <p className="num text-[17px] font-extrabold">{energy(kcal)}</p>
       </figcaption>
     </figure>
   );
@@ -68,7 +69,7 @@ export function PortionCoach({ plan, onApply, applied }: { plan: PortionPlan; on
 
       {open && (
         <>
-          <p className="mt-3 text-[15px] leading-relaxed">{plan.message}</p>
+          <p className="mt-3 text-[15px] leading-relaxed">{inUnits(plan.message)}</p>
 
           {!keep && (
             <div className="mt-4 flex items-end gap-2">
@@ -114,7 +115,7 @@ export function PortionCoach({ plan, onApply, applied }: { plan: PortionPlan; on
           )}
 
           <p className="mt-3 text-xs leading-relaxed text-dim">
-            Based on what’s left of your day: about {fmt(plan.budget.kcal)} kcal{plan.budget.protein ? ` and ${fmt(plan.budget.protein)} g protein` : ''} fits this meal. The plates are an illustration drawn to scale by weight, not an edited photo. General guidance, not medical advice.
+            Based on what’s left of your day: about {energy(plan.budget.kcal)}{plan.budget.protein ? ` and ${fmt(plan.budget.protein)} g protein` : ''} fits this meal. The plates are an illustration drawn to scale by weight, not an edited photo. General guidance, not medical advice.
           </p>
 
           {!keep && (
