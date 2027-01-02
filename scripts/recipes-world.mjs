@@ -1,6 +1,6 @@
 /**
  * More world dishes and the plates people actually eat (Nov 2026 global audit).
- * Same rules as recipes.mjs: every ingredient is an exact USDA / FAO record by name.
+ * Same rules as recipes.mjs: every ingredient is an exact USDA record by name.
  *  - a(...)    a dish assembled from cooked records; its weight is the sum of what goes in.
  *  - plate(...) a combination plate built from other dishes in this list plus cooked records:
  *              each dish contributes its own ingredients in proportion, so it stays exact.

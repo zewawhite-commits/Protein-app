@@ -1,3 +1,4 @@
+import { noteItems } from './recordTags';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ALL_KEYS, AMINO_KEYS, DETAIL_KEYS, NOT_MEASURED, NUTRIENTS } from './nutrients';
@@ -13,7 +14,7 @@ const file = read('nutrient-details') as { keys: string[]; rows: Record<string, 
 const foods = read('foods'), more = read('foods-more');
 type Row = [string, string, number, string, number, number, number, number, number, unknown, string, (number | null)[] | null, string?];
 const all = [...foods.foods, ...more.foods] as Row[];
-const PRE: Record<string, string> = { s: 'usda', f: 'usda', w: 'wafct', n: 'ngfct', u: 'cofid', a: 'afcd', r: 'recipe' };
+const PRE: Record<string, string> = { s: 'usda', f: 'usda', d: 'usda', n: 'ngfct', u: 'cofid', a: 'afcd', r: 'recipe' };
 const per = (r: Row): Per100 => ({ protein: r[4], kcal: r[5], fat: r[6], carbs: r[7], fiber: r[8] });
 const food = (id: string) => { const r = all.find((x) => `${PRE[x[10]]}:${x[0]}` === id)!; return { id, per100: per(r), sourceNote: r[12] }; };
 const entry = (id: string, grams: number, extra: Partial<LogEntry> = {}): LogEntry => { const f = food(id); return { id, date: '2026-12-31', loggedAt: 0, meal: 'lunch', foodId: id, food: { name: id, state: 'cooked', per100: f.per100, source: 'usda-sr', sourceNote: f.sourceNote }, grams, ...extra } as LogEntry; };
@@ -42,7 +43,7 @@ describe('the detailed nutrient table', () => {
   it('really covers what the app says it does', () => {
     const measured = all.filter((r) => r[10] !== 'r').map((r) => ({ id: `${PRE[r[10]]}:${r[0]}`, per100: per(r) }));
     const n = (k: (typeof DETAIL_KEYS)[number]) => measured.filter((f) => valueOf(f, k) != null).length;
-    for (const [k, least] of [['choline', 9000], ['leucine', 5000], ['epa', 12000], ['dha', 12000], ['ala', 14000], ['glucose', 5000], ['lycopene', 10000], ['lutein', 10000], ['betaCarotene', 12000], ['caffeine', 11000], ['chloride', 3000], ['fluoride', 900], ['phytate', 700], ['flavonoids', 7000], ['isoflavones', 7000], ['anthocyanins', 7000]] as const) expect(n(k), k).toBeGreaterThan(least);
+    for (const [k, least] of [['choline', 9000], ['leucine', 5000], ['epa', 12000], ['dha', 12000], ['ala', 13500], ['glucose', 5000], ['lycopene', 10000], ['lutein', 10000], ['betaCarotene', 12000], ['caffeine', 11000], ['chloride', 3000], ['fluoride', 900], ['flavonoids', 7000], ['isoflavones', 7000], ['anthocyanins', 7000]] as const) expect(n(k), k).toBeGreaterThan(least);
   });
 });
 
@@ -80,7 +81,7 @@ describe('dishes and recipes', () => {
     let checked = 0;
     for (const r of all.filter((x) => x[10] === 'r').slice(0, 4000)) {
       const m = /per ([\d.]+) g[^:]*: ([\s\S]*)/.exec(r[12] ?? ''); if (!m) continue;
-      const parts = [...m[2].matchAll(/(?:^|; )([\d.]+) g .+? \[(USDA|FAO) ([^\]]+)\]/g)].map((x) => ({ g: +x[1], v: valueOf({ id: `${x[2] === 'USDA' ? 'usda' : 'wafct'}:${x[3]}`, per100: { protein: 0 } as Per100 }, 'choline') }));
+      const parts = noteItems(m[2]).map((x) => ({ g: x.grams, v: valueOf({ id: x.id, per100: { protein: 0 } as Per100, sourceNote: x.id.startsWith('recipe:') ? food(x.id).sourceNote : undefined }, 'choline') }));
       const got = valueOf({ id: `recipe:${r[0]}`, per100: per(r), sourceNote: r[12] }, 'choline');
       if (!parts.length || parts.some((p) => p.v == null)) continue;
       expect(got, r[1]).toBeCloseTo(parts.reduce((a, p) => a + p.g * p.v!, 0) / +m[1], 5); checked++;

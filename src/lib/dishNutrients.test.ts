@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 type Row = [string | number, string, number, string, number, number, number, number, number, unknown, string, (number | null)[]?, string?];
 const main = JSON.parse(readFileSync('public/data/foods.json', 'utf8')) as { extraFields: string[]; foods: Row[] };
 const rows = [...main.foods, ...(JSON.parse(readFileSync('public/data/foods-more.json', 'utf8')) as { foods: Row[] }).foods];
-const X = main.extraFields, byId = new Map(rows.filter((r) => r[10] !== 'r').map((r) => [String(r[0]), r]));
+const X = main.extraFields, byId = new Map([...rows].sort((a, b) => Number(a[10] !== 'r') - Number(b[10] !== 'r')).map((r) => [String(r[0]), r]));
 
 describe('nutrients of every food on the phone', () => {
   it('every dish equals the sum of its ingredients, for every nutrient, and hides what is mostly unknown', () => {
@@ -14,7 +14,7 @@ describe('nutrients of every food on the phone', () => {
       if (r[10] !== 'r') continue;
       const m = /per ([\d.]+) g[^:]*: ([\s\S]*)/.exec(r[12] ?? '');
       if (!m) continue;
-      const list = [...m[2].matchAll(/(?:^|; )([\d.]+) g .+?\[(?:USDA|FAO) ([^\]]+)\]/g)].map((x) => ({ g: +x[1], f: byId.get(x[2])! }));
+      const list = [...m[2].matchAll(/(?:^|; )([\d.]+) g .+?\[(?:USDA|UK|AU|MADE|NG) ([^\]]+)\]/g)].map((x) => ({ g: +x[1], f: byId.get(x[2])! }));
       if (!list.length || list.some((x) => !x.f)) { off.push(`${r[1]}: ingredient missing`); continue; }
       const all = list.reduce((t, x) => t + x.g, 0);
       [[r[4], 4], [r[5], 5], [r[6], 6], [r[7], 7]].forEach(([have, i]) => {

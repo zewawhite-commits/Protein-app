@@ -1,4 +1,4 @@
-import { ALL_KEYS, isDetail, NOT_MEASURED, NUTRIENTS, type ExtraKey } from '@/lib/nutrients';
+import { ALL_KEYS, isDetail, NO_FIGURES, NOT_MEASURED, NUTRIENTS, type ExtraKey } from '@/lib/nutrients';
 import { reference } from '@/lib/references';
 import { cx, fmt } from './ui';
 import { useStore } from '@/store/useStore';
@@ -109,7 +109,7 @@ export function RefNote() {
 
 const GROUP_ORDER = ['carbs', 'fat', 'vitamins', 'minerals', 'amino', 'other'] as const;
 export const GROUP_TITLE = { carbs: 'Carbs, fibre & sugars', fat: 'Fats & fatty acids', vitamins: 'Vitamins', minerals: 'Minerals', amino: 'Amino acids', other: 'Other compounds' } as const;
-export const keysIn = (g: (typeof GROUP_ORDER)[number]) => ALL_KEYS.filter((k) => NUTRIENTS[k].group === g);
+export const keysIn = (g: (typeof GROUP_ORDER)[number]) => ALL_KEYS.filter((k) => NUTRIENTS[k].group === g && !NO_FIGURES.has(k));
 
 /**
  * The full breakdown of one food or plate, the person's priority nutrients first (highlighted), then everything else by group.

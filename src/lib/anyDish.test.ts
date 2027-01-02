@@ -42,8 +42,8 @@ describe('any dish opens down to its ingredients', () => {
       const said = foodAllergens({ ...p.food, name: p.name }, avoid);
       hidden.push(...foodAllergens(p.food, avoid).filter((a) => !said.includes(a)).map((a) => `${p.name} hides ${a} (${p.food.name})`));
     }
-    // "Sesame butter" is not butter, and bambara groundnuts are beans.
-    expect(hidden.filter((x) => !/^Tahini .*Dairy|^Bambara/.test(x))).toEqual([]);
+    // "Sesame butter" is not butter, bambara groundnuts are beans, and fermented locust beans are only shown with natto's figures.
+    expect(hidden.filter((x) => !/^Tahini .*Dairy|^Bambara|^Fermented locust beans hides Soy/.test(x))).toEqual([]);
   }, 60_000);
   it('the examples from around the world are all there and can all be changed inside', () => {
     for (const q of ['Salmon sushi roll', 'Shoyu ramen', 'Chicken biryani', 'Chicken risotto', 'Lasagne', 'Greek salad', 'Jollof rice', 'Egusi soup', 'Cheeseburger', 'Mapo tofu', 'Chicken empanadas', 'Arepa with cheese', 'Beef tacos', 'Falafel', 'Couscous', 'Chicken shawarma', 'Beef bibimbap', 'Burrito bowl', 'Japanese bento', 'Paneer thali', 'Seafood pasta', 'Lebanese mixed grill', 'Turkish mixed grill']) {

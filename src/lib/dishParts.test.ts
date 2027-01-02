@@ -65,7 +65,7 @@ describe('dish parts', () => {
     const avoid = ['Fish', 'Shellfish', 'Eggs', 'Gluten', 'Wheat', 'Soy', 'Milk', 'Peanuts', 'Tree nuts', 'Sesame'];
     const hidden: string[] = [];
     for (const [key, name] of Object.entries(PART_NAMES)) {
-      const f = foodById(`usda:${key}`) ?? foodById(`cofid:${key}`) ?? foodById(`wafct:${key}`);
+      const f = foodById(`usda:${key}`) ?? foodById(`cofid:${key}`) ?? foodById(`afcd:${key}`) ?? foodById(`recipe:${key}`);
       if (!f) { hidden.push(`${key} ${name}: no record`); continue; }
       const short = foodAllergens({ ...f, name }, avoid);
       for (const a of foodAllergens(f, avoid)) if (!short.includes(a)) hidden.push(`${name} hides ${a} (${f.name})`);

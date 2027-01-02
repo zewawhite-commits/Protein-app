@@ -2,7 +2,7 @@
  * Standard recipes for world dishes that the official tables don't list as a dish.
  *
  * Every number still comes from an official record: each ingredient points at an exact
- * USDA (SR Legacy / FNDDS) or FAO/INFOODS West Africa record by name, and the dish's
+ * official record by name, and the dish's
  * values per 100 g are the weighted sum of those records divided by the cooked weight
  * (`yield`, which accounts for water lost or gained in cooking). Recipes follow common
  * home versions; the app shows the full ingredient list on every dish so it's checkable.
@@ -528,7 +528,7 @@ RECIPES.push(
 );
 
 // ---------------------------------------------------------------------------
-// Nigerian swallows and the soups eaten with them. Full record names (USDA / FAO West Africa).
+// Nigerian swallows and the soups eaten with them. Full record names (USDA; old West African names go through free-ingredients.json).
 // Leaves with no official record of their own (oha, bitter leaf, okazi) use the closest
 // listed leaf, named in the ingredients so it's checkable.
 const n = (name, yieldG, ingredients, portions, aliases = []) => ({ name, cuisine: 'West African', yield: yieldG, aliases, portions, ingredients });

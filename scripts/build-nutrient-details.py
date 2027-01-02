@@ -4,12 +4,12 @@ Builds public/data/nutrient-details.json: the detailed nutrients (amino acids, s
 carotenoids, choline, trace minerals and more) for the foods in the app, copied from the same official tables
 the foods came from. Nothing is estimated: a value a table doesn't give is left out, never written as 0.
 
-  python3 scripts/build-nutrient-details.py <SR Legacy> <FNDDS> <Foundation Foods> <CoFID.xlsx> <AFCD profiles.xlsx> <WAFCT.xlsx>
+  python3 scripts/build-nutrient-details.py <SR Legacy> <FNDDS> <Foundation Foods> <CoFID.xlsx> <AFCD profiles.xlsx>
 
 Dishes aren't listed: the app works theirs out from their ingredients (src/lib/nutrientDetails.ts).
 18:3 and 18:2 that a USDA record doesn't split are counted as ALA and linoleic acid, as USDA's own food pages do.
 Lutein is USDA's lutein + zeaxanthin; tables that list lutein alone are left out so the two never mix.
-Vitamin K2 is menaquinone-4, the only form USDA measures. Phytate comes from the FAO West African table.
+Vitamin K2 is menaquinone-4, the only form USDA measures. No table we may use gives phytate.
 """
 import csv, json, re, sys
 import openpyxl
@@ -118,15 +118,6 @@ def afcd(path):
     return out
 
 
-def wafct(path):
-    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    rows = list(wb['03 NV_sum_39 (per 100g EP)'].iter_rows(values_only=True))
-    tags = [str(c or '').strip() for c in rows[2]]
-    cols = {'retinol': ('RETOL', 1), 'tryptophan': ('TRP', 1), 'ala': ('F18D3CN3', 1), 'linoleic': ('F18D2CN6', 1), 'phytate': ('PHYTCPP', 1), 'foodWater': ('WATER', 1)}
-    print('WAFCT units:', {k: rows[0][tags.index(t)] for k, (t, _) in cols.items()})
-    return {f'wafct:{str(r[0]).strip()}': {k: v * m for k, (t, m) in cols.items() if (v := num(r[tags.index(t)])) is not None} for r in rows[3:] if r[0] and r[1]}
-
-
 def short(v):
     if v is None:
         return ''
@@ -134,15 +125,15 @@ def short(v):
     return s or '0'
 
 
-def main(sr, fn, fd, cof, afc, waf):
+def main(sr, fn, fd, cof, afc):
     foundation = {r['fdc_id'] for r in csv.DictReader(open(f'{fd}/foundation_food.csv'))}
     data = usda(sr, USDA)
     data.update(usda(fn, {k: ([i], 1) for k, i in FNDDS.items()}))
     extra = usda(fd, USDA, foundation)
     # The other tables use the short "PHYTO" total only where every sterol was measured.
-    for t in (cofid(cof), afcd(afc), wafct(waf)):
+    for t in (cofid(cof), afcd(afc)):
         data.update(t)
-    prefix = {'s': 'usda', 'f': 'usda', 'w': 'wafct', 'n': 'ngfct', 'u': 'cofid', 'a': 'afcd'}
+    prefix = {'s': 'usda', 'f': 'usda', 'd': 'usda', 'n': 'ngfct', 'u': 'cofid', 'a': 'afcd'}
     ids = [f'{prefix[r[10]]}:{r[0]}' for f in ('foods', 'foods-more') for r in json.load(open(f'public/data/{f}.json'))['foods'] if r[10] in prefix]
     # A record whose parts clearly add up to more than the whole has a mistake in the source: those parts are left out.
     listed = {f'{prefix[r[10]]}:{r[0]}': r for f in ('foods', 'foods-more') for r in json.load(open(f'public/data/{f}.json'))['foods'] if r[10] in prefix}
@@ -166,11 +157,11 @@ def main(sr, fn, fd, cof, afc, waf):
             if i in listed:
                 count[k] += 1
         rows[i] = ','.join(short(row.get(k)) for k in KEYS).rstrip(',')
-    json.dump({'about': 'Detailed nutrients per 100 g from USDA FoodData Central, UK CoFID, Australian AFCD and the FAO West African table. Blank = not measured.',
+    json.dump({'about': 'Detailed nutrients per 100 g from USDA FoodData Central, UK CoFID and Australian AFCD. Blank = not measured.',
                'keys': KEYS, 'rows': rows}, open('public/data/nutrient-details.json', 'w'), separators=(',', ':'), ensure_ascii=False)
     print(f'{len(rows)} of {len(ids)} foods + {len(extra)} foundation foods')
     print(count)
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:7])
+    main(*sys.argv[1:6])

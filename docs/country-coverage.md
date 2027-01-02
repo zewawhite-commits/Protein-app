@@ -1,6 +1,6 @@
 # Country and cuisine coverage
 
-Generated from `scripts/recipes-countries.mjs`. Every dish is built from official USDA / UK / Australian / FAO ingredient records (standard recipe, shown in the app). Searching a country or nationality in Add food shows its dishes.
+Generated from `scripts/recipes-countries.mjs`. Every dish is built from official USDA / UK / Australian ingredient records (standard recipe, shown in the app). Searching a country or nationality in Add food shows its dishes.
 
 **195 countries, 18 territories, 2256 world dishes in total.** Every country has at least 4; countries under 8 still need more.
 

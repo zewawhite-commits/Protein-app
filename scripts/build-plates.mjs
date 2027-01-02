@@ -11,7 +11,7 @@ import { K, RECIPES } from './recipes-world.mjs';
 
 const ids = JSON.parse(readFileSync('scripts/recipe-ids.json', 'utf8')).ids;
 const { foods } = JSON.parse(readFileSync('public/data/foods.json', 'utf8'));
-const PREFIX = { s: 'usda', f: 'usda', w: 'wafct', c: 'cofid' };
+const PREFIX = { s: 'usda', f: 'usda', d: 'usda', u: 'cofid', a: 'afcd', r: 'recipe' };
 const rowOf = new Map();
 for (const r of foods) if (!rowOf.has(r[1])) rowOf.set(r[1], r);
 const dishes = new Set(RECIPES.map((r) => r.name));

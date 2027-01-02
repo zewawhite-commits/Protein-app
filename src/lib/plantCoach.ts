@@ -9,7 +9,7 @@ import type { Diet, Food } from './types';
 
 /** Everyday, low-cost protein staples by region (searched in the database). */
 const STAPLES: Record<string, string[]> = {
-  'West Africa': ['cowpeas boiled', 'moi moi', 'akara', 'groundnuts roasted', 'beans porridge', 'soy milk', 'tofu', 'melon seeds egusi', 'kuli kuli', 'bambara groundnut'],
+  'West Africa': ['cowpeas boiled', 'moi moi', 'akara', 'groundnuts roasted', 'beans porridge', 'soy milk', 'tofu', 'melon seeds egusi', 'kuli kuli'],
   'East Africa': ['beans boiled', 'githeri', 'lentils boiled', 'groundnuts roasted', 'green grams mung beans', 'chickpeas boiled', 'soy milk', 'peas boiled'],
   'Southern Africa': ['beans boiled', 'peanut butter', 'lentils boiled', 'samp and beans', 'soy mince', 'chickpeas boiled', 'peas boiled'],
   'North Africa & Middle East': ['chickpeas boiled', 'lentils boiled', 'fava beans ful', 'hummus', 'falafel', 'tahini', 'bulgur', 'peanuts'],

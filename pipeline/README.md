@@ -39,7 +39,7 @@ Run locally: `pip install -r requirements.txt && uvicorn main:app`.
 ## Licences to respect
 
 * Open Food Facts: Open Database License. Show "Food data from Open Food Facts" somewhere in the app.
-* USDA, FAO/INFOODS, UK CoFID, Australian AFCD: public / open government data; keep the source names.
+* USDA, UK CoFID, Australian AFCD: public / open government data; keep the source names.
 * RecipeNLG: check its terms before using recipes in a paid plan (Plus). Food.com recipe text is
   copyrighted by its authors; the importer keeps ingredients and steps as given, so get advice before selling them.
 * Pictures: only CC0 / public domain or AI-made (marked `open_ai_free`). Use `--no-ai` for real photos only.

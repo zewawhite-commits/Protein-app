@@ -28,6 +28,7 @@ import { DIETS, KCAL, LIMITS_NOTE, NUTRITION, SORTS, dietFilter, fitsNutrition }
 import { haptic, toast } from '@/components/fx';
 import type { Food } from '@/lib/types';
 import type { CookSave } from '@/lib/schedule';
+import { standInNote } from '@/lib/recordTags';
 import { RecipeCost } from '@/components/RecipeCost';
 import { AddToCollection, CollectionList } from '@/components/Collections';
 
@@ -251,6 +252,7 @@ function DishSheet({ r, onClose, saved, onSave }: { r: IndexedRecipe; onClose: (
       <ul className="mt-2 divide-y divide-line text-[15px]">
         {r.ingredients.map((i, k) => <li key={k} className="flex justify-between gap-3 py-2"><span className="min-w-0">{i.name.split(',').slice(0, 3).join(',')}</span><span className="num shrink-0 text-silver">{fmt(i.grams)} g</span></li>)}
       </ul>
+      {standInNote(r.food.sourceNote) && <p className="mt-2 text-[13px] leading-relaxed text-silver">{standInNote(r.food.sourceNote)}</p>}
       {r.yieldGrams && <RecipeCost ingredients={r.ingredients} servings={r.yieldGrams / serv.grams} />}
       <button onClick={() => {
         const f = r.yieldGrams ? (serv.grams * count) / r.yieldGrams : 1;

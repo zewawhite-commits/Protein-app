@@ -88,8 +88,8 @@ describe('how it was cooked picks the right food (audit fixes)', () => {
     ['raw rice', /^Rice, white, long.?grain.*raw/],
     ['beans', /^Beans, NFS/],
     ['brown beans', /^Cowpeas.*cooked, boiled/],
-    ['pap', /ogi/],
-    ['goat meat', /^Goat meat.*(boiled|grilled|stewed)/],
+    ['pap', /^Pap$/],
+    ['goat meat', /^Goat, meat.*(baked|stewed)/],
     ['turkey', /roasted|grilled|cooked/],
     ['chicken breast raw', /raw/],
     ['apple', /^Apple, raw/],
@@ -164,17 +164,14 @@ describe('alcohol', () => {
 describe('world dishes can be made your way', () => {
   it('every standard recipe parses and every ingredient is found again', async () => {
     const db = await loadFoodDb();
-    // First record with each name, as the build uses.
-    const byName = new Map<string, (typeof db.foods)[number]>();
-    for (const f of db.foods) if (!byName.has(f.name)) byName.set(f.name, f);
-    const dishes = db.foods.filter((f) => f.source === 'recipe');
+    const dishes = db.foods.filter((f) => f.source === 'recipe' && !/^Worked out from/.test(f.sourceNote ?? '')); // yam flour, kenkey…: ingredients themselves
     expect(dishes.length).toBeGreaterThan(150);
     for (const d of dishes) {
       const std = standardRecipe(d.sourceNote);
       expect(std, d.name).not.toBeNull();
-      for (const i of std!.items) expect(byName.has(i.name), `${d.name}: ${i.name}`).toBe(true);
+      for (const i of std!.items) expect(foodById(i.id), `${d.name}: ${i.name}`).toBeTruthy();
       // Rebuilding from the ingredients gives the same calories as the stored dish.
-      const kcal = std!.items.reduce((s, i) => s + ((byName.get(i.name)!.per100.kcal ?? 0) * i.grams) / 100, 0) / std!.yieldGrams * 100;
+      const kcal = std!.items.reduce((s, i) => s + ((foodById(i.id)!.per100.kcal ?? 0) * i.grams) / 100, 0) / std!.yieldGrams * 100;
       expect(Math.abs(kcal - (d.per100.kcal ?? 0)), d.name).toBeLessThan(Math.max(1.5, (d.per100.kcal ?? 0) * 0.01));
     }
   });
@@ -184,7 +181,7 @@ describe('duplicate foods', () => {
   it('identical twins were merged, and their old ids still find the food', async () => {
     const file = JSON.parse(readFileSync('public/data/foods.json', 'utf8')) as { redirects: Record<string, string> };
     const [from, to] = Object.entries(file.redirects)[0];
-    const prefix = (k: string) => ({ s: 'usda', f: 'usda', w: 'wafct', u: 'cofid', a: 'afcd', r: 'recipe' } as Record<string, string>)[k.split(':')[0]] + ':' + k.split(':')[1];
+    const prefix = (k: string) => ({ s: 'usda', f: 'usda', d: 'usda', w: 'wafct', n: 'ngfct', u: 'cofid', a: 'afcd', r: 'recipe' } as Record<string, string>)[k.split(':')[0]] + ':' + k.split(':')[1];
     expect(foodById(prefix(from))?.id).toBe(prefix(to));
   });
   it('foods that differ are all kept', () => {

@@ -4,10 +4,11 @@
  * storage doesn't fill up. A food that carries its own value (a pack label, an adjusted recipe) always wins.
  * Nothing is guessed: no value in the table means unknown (null), never 0.
  */
+import { noteItems } from './recordTags';
 import { useEffect, useSyncExternalStore } from 'react';
 import { DETAIL_KEYS, isDetail, type DetailKey } from './nutrients';
 import { keeps, kindOf } from './cookingLoss';
-import { loadedFoods } from './foods';
+import { foodById, loadedFoods } from './foods';
 import type { Per100, RecipeDef } from './types';
 
 type Values = Partial<Record<DetailKey, number | null>>;
@@ -67,12 +68,11 @@ function combine(parts: { grams: number; values: Values | null; water?: boolean 
   return out;
 }
 
-const PREFIX = { USDA: 'usda', FAO: 'wafct' } as const;
 function fromNote(note: string): Values | null {
   const m = /per ([\d.]+) g[^:]*: ([\s\S]*)/.exec(note);
   if (!m) return null;
-  const parts = [...m[2].matchAll(/(?:^|; )([\d.]+) g (.+?) \[(USDA|FAO) ([^\]]+)\]/g)].map((x) => ({
-    grams: Number(x[1]), values: read(`${PREFIX[x[3] as 'USDA' | 'FAO']}:${x[4]}`), water: /^(beverages, )?water\b/i.test(x[2]),
+  const parts = noteItems(m[2]).map((x) => ({
+    grams: x.grams, values: read(x.id, x.id.startsWith('recipe:') ? foodById(x.id)?.sourceNote : undefined), water: /^(beverages, )?water\b/i.test(x.name),
   }));
   return parts.length ? combine(parts, Number(m[1])) : null;
 }

@@ -16,7 +16,7 @@ export const DISH_PLATES: Record<string, [string, number][]> = {
   'recipe:r280': [["recipe:r137",250],["recipe:r043",300]],
   'recipe:r281': [["recipe:r137",250],["recipe:r001",250]],
   'recipe:r282': [["recipe:r138",250],["recipe:r148",250]],
-  'recipe:r302': [["wafct:02_056",250],["recipe:r301",244]],
+  'recipe:r302': [["usda:168486",250],["recipe:r301",244]],
   'recipe:r283': [["recipe:r038",300],["usda:175177",200],["recipe:r041",20]],
   'recipe:r284': [["recipe:r013",350],["usda:173424",50],["usda:175177",100],["recipe:r041",20]],
   'recipe:r290': [["usda:168878",300],["recipe:r027",150],["usda:172388",100],["usda:170173",30]],

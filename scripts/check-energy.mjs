@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from 'fs';
 
 const db = JSON.parse(readFileSync('public/data/foods.json', 'utf8'));
 const ix = Object.fromEntries(db.fields.map((k, i) => [k, i]));
-const SRC = { s: 'USDA SR Legacy', f: 'USDA FNDDS', w: 'FAO West Africa', u: 'UK CoFID', a: 'Australia AFCD', r: 'standard recipe' };
+const SRC = { s: 'USDA SR Legacy', f: 'USDA FNDDS', d: 'USDA Foundation', u: 'UK CoFID', a: 'Australia AFCD', r: 'standard recipe' };
 const ALCOHOL = /\b(beer|lager|stout|ale|cider|wine|champagne|vodka|gin|rum|whisk(e)?y|scotch|brandy|cognac|tequila|liqueur|spirits?|alcoholic|martini|cocktail|sherry|port|sake|daiquiri|margarita|mojito|pina colada|bourbon|schnapps|vermouth|cooking wine|liqueurs?|malt liquor|black russian|bloody mary|irish coffee|mirin|vanilla (bean )?extract|sangria|cosmopolitan|manhattan|screwdriver|gimlet|mai tai|tom collins|whiskey sour|mudslide|kahlua|amaretto|eggnog with alcohol|creme de menthe|grasshopper|white russian|long island|tom and jerry|hot toddy|mint julep|piña colada|pina colada|sake|soju|shochu|ouzo|absinthe|cognac|armagnac|pimms|alcopop|hard lemonade|hard seltzer|wine cooler|cape cod|coffee, irish)\b/i;
 const POLYOL = /\b(sugar[- ]free|sugarless|no sugar added|reduced sugar|polyol|sorbitol|xylitol|maltitol|erythritol|isomalt|diabetic|low calorie|diet)\b/i;
 const ACID = /\b(vinegar|lemon(?! sole)|lime|citric|tamarind|sour|pickle)\b/i;

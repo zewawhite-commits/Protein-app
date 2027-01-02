@@ -8,7 +8,7 @@ interface Coverage { target: number; everyday: number; countries: Row[] }
 
 /**
  * Owner-only completion tracker: how many dishes each country has toward the 1,000 goal.
- * A dish counts only when every ingredient is a measured USDA / FAO record (the data build
+ * A dish counts only when every ingredient is a official food record (the data build
  * refuses anything else); versions are the vegan, vegetarian and other-protein forms of those dishes.
  * Photos count only once you've approved one in the photo review below.
  */

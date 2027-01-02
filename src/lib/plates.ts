@@ -2,6 +2,7 @@
  * "Build your plate": a dish opened as its separate parts. All pure functions, shared by the plate
  * builder, the diary and saved meals. Every total is the sum of the parts, using the diary's own maths.
  */
+import { noteItems, standInFor } from './recordTags';
 import { EVERYDAY_MEATS, MEATS, MEAT_DISHES, PLATES, type MeatChoice, type MeatKind, type PlatePart, type PlateProfile } from '@/data/plates';
 import { dishProfile, everydayName, ingredientParts, partFood } from './dishParts';
 import { loadedFoods } from './foods';
@@ -199,10 +200,10 @@ function kitchen() {
   const all = loadedFoods();
   if (used?.size === all.length) return used.list;
   const n = new Map<string, number>();
-  for (const f of all) if (f.source === 'recipe') for (const m of (f.sourceNote ?? '').matchAll(/\[(?:USDA|FAO) ([^\]]+)\]/g)) n.set(m[1], (n.get(m[1]) ?? 0) + 1);
+  for (const f of all) if (f.source === 'recipe') for (const m of noteItems(f.sourceNote ?? '')) if (!standInFor(m.name)) n.set(m.id, (n.get(m.id) ?? 0) + 1);
   const seen = new Set<string>();
-  const list = [...n].sort((a, b) => b[1] - a[1]).flatMap(([key, count]) => {
-    const food = ['usda', 'wafct', 'cofid', 'afcd'].map((p) => partFood(`${p}:${key}`)).find(Boolean);
+  const list = [...n].sort((a, b) => b[1] - a[1]).flatMap(([id, count]) => {
+    const food = partFood(id);
     const name = food && everydayName(food);
     if (!food || !name || seen.has(name)) return [];
     seen.add(name);

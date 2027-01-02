@@ -46,7 +46,7 @@ export const MEATS: MeatChoice[] = [
   { kind: 'chicken', label: 'Chicken', ways: [w('Grilled', 'usda:2706039', 'Grilled chicken thigh', 80, '1 medium thigh'), w('Fried', 'usda:2706018', 'Fried chicken drumstick', 85, '1 medium drumstick'), w('Stewed', 'usda:2706037', 'Stewed chicken thigh', 90, '1 medium thigh'), w('Roast', 'usda:2706029', 'Roast chicken thigh', 80, '1 medium thigh')] },
   { kind: 'beef', label: 'Beef', ways: [w('Grilled', 'usda:171228', 'Grilled beef steak', 85), w('Stewed', 'usda:171203', 'Stewed beef', 85), w('Roast', 'usda:2705847', 'Roast beef', 90, '1 thick slice'), w('Minced', 'usda:2705854', 'Minced beef', 85)] },
   { kind: 'fish', label: 'Fish', ways: [w('Grilled', 'usda:2706320', 'Grilled tilapia', 90, '1 small/regular fillet'), w('Fried', 'usda:2706322', 'Fried tilapia', 90, '1 small/regular fillet'), w('Steamed', 'usda:2706323', 'Steamed tilapia', 90, '1 small/regular fillet'), w('Salmon', 'usda:2706287', 'Grilled salmon', 140, '1 small/regular fillet')] },
-  { kind: 'goat', label: 'Goat', ways: [w('Grilled', 'wafct:07_048', 'Grilled goat', 85), w('Stewed', 'wafct:07_112', 'Stewed goat', 85)] },
+  { kind: 'goat', label: 'Goat', ways: [w('Grilled', 'afcd:F004238', 'Grilled goat', 85), w('Stewed', 'afcd:F004239', 'Stewed goat', 85)] },
   { kind: 'lamb', label: 'Lamb', ways: [w('Grilled', 'usda:2705906', 'Lamb chop', 90, '1 chop, any size'), w('Stewed', 'cofid:18-187', 'Stewed lamb', 85), w('Roast', 'cofid:18-480', 'Roast lamb', 85)] },
   { kind: 'prawns', label: 'Prawns', ways: [w('Grilled', 'usda:2706362', 'Grilled prawns (shrimp)', 80, '1 prawn'), w('Fried', 'usda:2706364', 'Fried prawns (shrimp)', 80, '1 prawn')] },
   { kind: 'pork', label: 'Pork', ways: [w('Grilled', 'usda:2705867', 'Pork chop', 120), w('Roast', 'usda:2705882', 'Roast pork', 90, '1 thick slice'), w('Pulled', 'usda:2705864', 'Pulled pork (carnitas)', 85)] },
@@ -63,7 +63,7 @@ const WAAKYE = (grams: number): PlatePart => ({ foodId: 'recipe:r013', name: 'Wa
 const SPAGHETTI: PlatePart = { foodId: 'usda:169737', name: 'Spaghetti', grams: 62, unit: '1 cup spaghetti not packed' };
 /** Boiled cow skin, as sold with waakye. */
 const WELE: PlatePart = { foodId: 'ngfct:08_01_02', name: 'Cow skin (wele)', grams: 30, unit: 'g' };
-const GARI: PlatePart = { foodId: 'wafct:02_039', name: 'Gari', grams: 20, unit: '1 tbsp' };
+const GARI: PlatePart = { foodId: 'cofid:11-899', name: 'Gari', grams: 20, unit: '1 tbsp' };
 const SHITO = (grams: number): PlatePart => ({ foodId: 'recipe:r041', name: 'Shito', grams, unit: '1 tbsp' });
 const STEW: PlatePart = { foodId: 'recipe:r030', name: 'Tomato stew', grams: 75, unit: '1 cooking spoon' };
 const SALAD: PlatePart = { foodId: 'usda:2709822', name: 'Salad', grams: 73, unit: '1 cup' };
@@ -197,7 +197,7 @@ export const PLATES: PlateProfile[] = [
     parts: [x('recipe:r038', 'Banku', 250, '1 ball'), meat('fish', 'Grilled', 135), SHITO(15), SALAD],
     sides: [x('recipe:r8060', 'Okro stew', 132.5, '1 bowl'), EGG, STEW] },
   { ...typical, dish: 'recipe:r1154', family: 'kenkey', name: 'Kenkey and fish', way: 'Fried', meats: ['fish', 'chicken', 'beef', 'goat', 'prawns', 'tofu'],
-    parts: [x('wafct:01_099', 'Kenkey', 250), meat('fish', 'Fried'), SHITO(15), SALAD],
+    parts: [x('recipe:r14872', 'Kenkey', 250), meat('fish', 'Fried'), SHITO(15), SALAD],
     sides: [EGG, STEW, AVOCADO] },
   { ...typical, dish: 'recipe:r324', family: 'red-red', name: 'Red red with plantain', way: 'Fried', meats: ['fish', 'chicken', 'beef', 'goat', 'prawns', 'tofu'],
     parts: [x('recipe:r040', 'Red red (bean stew)', 300, '1 cooking spoon'), { ...PLANTAIN, grams: 100 }],

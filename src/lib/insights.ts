@@ -3,6 +3,7 @@
  * and habits that are easy to act on. Pure functions so they can be tested.
  * Everything here is general information from US FDA daily values, not medical advice.
  */
+import { realNames } from './recordTags';
 import { EXTRA_KEYS, NUTRIENTS, type ExtraKey } from './nutrients';
 import { reference, type Person } from './references';
 import type { Food, LogEntry, Profile } from './types';
@@ -143,7 +144,7 @@ export function plantsEaten(entries: LogEntry[]): Set<string> {
   const out = new Set<string>();
   for (const e of entries) {
     if (e.planned) continue;
-    const note = e.food.sourceNote ?? '';
+    const note = realNames(e.food.sourceNote ?? '');
     const recipe = (e.food as { recipe?: { ingredients: { name: string }[] } }).recipe;
     const parts = recipe ? recipe.ingredients.map((i) => i.name) : /standard recipe/i.test(note) ? note.split(':').slice(1).join(':').split(';').map((s) => s.replace(/^\s*[\d.]+\s*g\s*/, '')) : [e.food.name];
     for (const p of parts) { const n = plantName(p); if (n) out.add(n); }

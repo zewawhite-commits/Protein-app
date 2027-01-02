@@ -44,7 +44,7 @@ for (const r of all) {
   if (r[10] !== 'r') continue;
   const m = /per ([\d.]+) g[^:]*: ([\s\S]*)/.exec(r[12] ?? '');
   if (!m) continue;
-  const list = [...m[2].matchAll(/(?:^|; )([\d.]+) g .+?\[(?:USDA|FAO) ([^\]]+)\]/g)].map((x) => ({ g: +x[1], rec: byId.get(x[2]) }));
+  const list = [...m[2].matchAll(/(?:^|; )([\d.]+) g .+?\[(?:USDA|UK|AU|MADE|NG) ([^\]]+)\]/g)].map((x) => ({ g: +x[1], rec: byId.get(x[2]) }));
   if (!list.length || list.some((x) => !x.rec)) continue;
   const total = list.reduce((t, x) => t + x.g, 0), weight = +m[1];
   r[11] ??= X.map(() => null);

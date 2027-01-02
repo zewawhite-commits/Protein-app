@@ -1,7 +1,7 @@
 /**
  * Food-specific measurements. A cup of rice and a cup of chicken don't weigh the same, so every
  * household measure comes from the food itself:
- *  - measures in the food's own record (USDA, FAO/INFOODS, UK, Australia…) are "verified":
+ *  - measures in the food's own record (USDA, UK, Australia…) are "verified":
  *    the agency weighed that measure of that food;
  *  - "(typical)" sizes and standard-recipe portions are "estimated" (a sensible reference size);
  *  - volume units (ml, L, tsp, tbsp, cup, glass, can, bottle) are only offered for liquids,

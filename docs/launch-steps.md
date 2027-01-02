@@ -106,13 +106,3 @@ The owner photo picker (Profile → Owner dashboard → Food photos) shows Unspl
 1. Get free keys: https://www.pexels.com/api/ (sign up → your API key) and https://pixabay.com/api/docs/ (sign up → your key is shown on that page).
 2. Vercel → your project → Settings → Environment Variables → add `PEXELS_API_KEY` and `PIXABAY_API_KEY` (Production) → Save → Create Deployment.
 3. Open the Owner dashboard → Food photos and tap the photo that clearly shows each food. A picked photo replaces the built-in one.
-
-## Before taking payments: ask FAO about the West African food table
-
-1,018 foods (and the dishes made from them) use the FAO/INFOODS West Africa table, which is free for non-commercial use only. Ask for permission at https://www.fao.org/contact-us/licence-request or copyright@fao.org before selling Plus. If FAO says no, those records have to be replaced.
-
-> Hello,
->
-> I run Nutivili AI, a nutrition tracking app. It uses nutrient values from the FAO/INFOODS Food Composition Table for Western Africa (2019), credited beside each food. The app will have a free version and a paid subscription, so I'd like permission for commercial use of this data. Could you tell me the terms, the credit wording you need and any fee?
->
-> Thank you

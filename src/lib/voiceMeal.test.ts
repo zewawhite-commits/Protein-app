@@ -123,7 +123,7 @@ describe('never invents', () => {
 
 describe('the right record', () => {
   it.each([
-    ['kenkey', /^Maize dough, fermented \(kenkey\)/], ['gari', /^Cassava, grated/], ['naan', /^Bread, naan$/], ['paneer', /^Cheese, paneer/], ['tea', /^Tea, hot, leaf, black$/], ['akamu', /\(ogi\)/],
+    ['kenkey', /^Kenkey$/], ['gari', /^Flour, gari/], ['naan', /^Bread, naan$/], ['paneer', /^Cheese, paneer/], ['tea', /^Tea, hot, leaf, black$/], ['akamu', /^Pap$/],
     ['black beans', /^Beans, black.*boiled/], ['basmati rice', /white, basmati, boiled/], ['fried tilapia', /^Fish, tilapia, fried/], ['macaroni and cheese', /macaroni.*cheese/i], ['quinoa', /^Quinoa, cooked/], ['dodo', /^Plantains, yellow, fried/],
     ['pounded yam', /^Pounded yam/], ['doro wat', /^Doro wat/], ['nyama choma', /^Nyama choma/], ['waakye', /^Waakye/], ['suya', /^Suya/],
   ])('%s', (s, re) => { const l = hear(`I had ${s}`)[0]; expect(l.food?.name).toMatch(re); expect(l.unsure).toBeFalsy(); });

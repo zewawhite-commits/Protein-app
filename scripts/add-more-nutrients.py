@@ -12,9 +12,8 @@ Omega-3 and omega-6 are the sums of the fatty acids each table lists:
   AFCD      omega-3 = 18:3w3 + 18:4w3 + long-chain omega-3 total, omega-6 = every listed w6 acid
 They stay null when the main fatty acid (18:3 or 18:2) isn't analysed, and for fish when the
 long-chain values (EPA, DPA, DHA) aren't, so an oily fish is never shown with plant-level omega-3.
-WAFCT (West Africa) lists copper only from this set; its omega values are left out (ALA only).
 
-  python3 scripts/add-more-nutrients.py <SR Legacy folder> <FNDDS folder> <CoFID.xlsx> <AFCD Nutrient profiles.xlsx> <WAFCT_2019.xlsx>
+  python3 scripts/add-more-nutrients.py <SR Legacy folder> <FNDDS folder> <CoFID.xlsx> <AFCD Nutrient profiles.xlsx>
   node scripts/build-recipes.mjs   # recompute standard recipes with the new values
 
 Run scripts/add-nutrients.py first. Safe to re-run: the new values are rebuilt from the sources each time.
@@ -132,23 +131,15 @@ def afcd(path):
     return out
 
 
-def wafct(path):
-    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    rows = list(wb['03 NV_sum_39 (per 100g EP)'].iter_rows(values_only=True))
-    tags = [str(c or '').strip() for c in rows[2]]
-    cu = tags.index('CU')
-    return {str(r[0]).strip(): [None, None, None, num(r[cu]), None, None, None, None, None, None] for r in rows[3:] if r[0] and r[1]}
-
-
-def main(sr, fndds, cofid_path, afcd_path, wafct_path):
+def main(sr, fndds, cofid_path, afcd_path):
     dest = 'public/data/foods.json'
     file = json.load(open(dest))
     assert file['extraFields'][:len(FIRST)] == FIRST, file['extraFields']
     cats = file['categories']
     sr_data, sr_vals = usda_sr(sr)
     fn_data, fn_vals = usda_fndds(fndds)
-    tables = {'u': cofid(cofid_path), 'a': afcd(afcd_path), 'w': wafct(wafct_path)}
-    found = {k: 0 for k in 'sfuaw'}
+    tables = {'u': cofid(cofid_path), 'a': afcd(afcd_path)}
+    found = {k: 0 for k in 'sfua'}
     for row in file['foods']:
         kind, key = row[10], str(row[0])
         fish = bool(FISH.search(str(cats.get(str(row[2]), '')))) or bool(FISH.search(row[1].split(',')[0]))
@@ -172,4 +163,4 @@ def main(sr, fndds, cofid_path, afcd_path, wafct_path):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:6])
+    main(*sys.argv[1:5])

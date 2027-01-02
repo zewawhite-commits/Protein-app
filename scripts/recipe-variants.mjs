@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
  * The versions of each dish that people actually cook: the same dish with another protein
  * (jollof rice with chicken → with beef, goat, fish, shrimp), a vegetarian version and a vegan version.
  * Every version is a real ingredient list (same grams, one swap), so its numbers come from the same
- * USDA / FAO records as the original. A version is only made when the swap is plain and safe:
+ * USDA records as the original. A version is only made when the swap is plain and safe:
  * desserts and drinks keep their recipe, and a vegan version is dropped if any animal ingredient is left.
  */
 

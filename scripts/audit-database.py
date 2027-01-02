@@ -8,7 +8,6 @@ source row and for plausibility. Read-only: it never changes the database.
 <src dir> must hold the original source files (see scripts/build-foods.mjs, build-national.py):
   sr/*/food_nutrient.csv            USDA SR Legacy 2018-04
   fndds/*/food_nutrient.csv         USDA FNDDS 2024-10-31
-  wafct.json                        FAO/INFOODS West Africa 2019 (scripts/convert-wafct.py)
   cofid.xlsx                        UK CoFID 2021
   afcd-Nutrient profiles.xlsx, afcd-groups.xlsx   Australia AFCD Release 3
 
@@ -25,7 +24,7 @@ SRC = sys.argv[1]
 db = json.load(open('public/data/foods.json'))
 F = db['fields']; ix = {k: i for i, k in enumerate(F)}
 EXTRA = db['extraFields']
-SOURCE = {'s': 'USDA SR Legacy (US)', 'f': 'USDA FNDDS (US)', 'w': 'FAO West Africa', 'u': 'UK CoFID', 'a': 'Australia AFCD', 'r': 'Standard recipe (world dishes)'}
+SOURCE = {'s': 'USDA SR Legacy (US)', 'f': 'USDA FNDDS (US)', 'd': 'USDA Foundation (US)', 'u': 'UK CoFID', 'a': 'Australia AFCD', 'r': 'Standard recipe (world dishes)'}
 CORE = ['protein', 'kcal', 'fat', 'carbs', 'fiber']
 
 # ---------------------------------------------------------------- source rows
@@ -41,7 +40,6 @@ def usda(kind, ids, extra_ids):
 
 sr = usda('sr', ['1003', '1008', '1004', '1005', '1079'], ['2000', '1258', '1253', '1093', '1092', '1087', '1089', '1090', '1095', '1106', '1162', '1114', '1178', '1190'])
 fn = usda('fndds', ['203', '208', '204', '205', '291'], ['269', '606', '601', '307', '306', '301', '303', '304', '309', '320', '401', '328', '418', '435'])
-waf = {f['code']: f for f in json.load(open(os.path.join(SRC, 'wafct.json')))['foods']}
 spec = importlib.util.spec_from_file_location('national', 'scripts/build-national.py'); nat = importlib.util.module_from_spec(spec); spec.loader.exec_module(nat)
 cof = {f['key']: f for f in nat.cofid(os.path.join(SRC, 'cofid.xlsx'))}
 afc = {f['key']: f for f in nat.afcd(os.path.join(SRC, 'afcd-Nutrient profiles.xlsx'), os.path.join(SRC, 'afcd-groups.xlsx'))}
@@ -53,12 +51,6 @@ def source_values(r):
     if src in ('s', 'f'):
         v = (sr if src == 's' else fn).get(key)
         return v
-    if src == 'w':
-        w = waf.get(key)
-        if not w: return None
-        out = {k: w.get(k) for k in CORE}
-        out.update({k: w.get(k) for k in EXTRA if k in w})
-        return out
     if src in ('u', 'a'):
         n = (cof if src == 'u' else afc).get(key)
         if not n: return None
@@ -69,7 +61,7 @@ def source_values(r):
         m = re.search(r'per (\d+(?:\.\d+)?) g cooked:', note or '')
         if not m: return None
         y = float(m.group(1)); tot = defaultdict(float); miss = defaultdict(float); total = 0
-        for g, name in re.findall(r'(\d+(?:\.\d+)?) g (.+?) \[(?:FAO|USDA)[^\]]*\]', note[m.end():]):
+        for g, name in re.findall(r'(\d+(?:\.\d+)?) g (.+?) \[[A-Z]+ [^\]]*\]', note[m.end():]):
             ing = by_name.get(name.strip()); g = float(g); total += g
             if not ing: return None
             for k in CORE:
@@ -139,7 +131,7 @@ for r in db['foods']:
         simple = 4 * p + 4 * c + 9 * fat
         if abs(k - simple) / k > 0.25:
             alc = ALCOHOL.search(name) or DRINK_CATS.match(cat)
-            fibre_adj = simple + 2 * (fib or 0) if src in ('u', 'a', 'w', 'r') else simple - 2 * (fib or 0)
+            fibre_adj = simple + 2 * (fib or 0) if src in ('u', 'a', 'r') else simple - 2 * (fib or 0)
             special = re.search(r'\b(sugar[- ]free|sugarless|low calorie|diet|reduced calorie|cocoa|carob|bran|baking chocolate|psyllium|gelatin|baking powder|leavening)\b', name, re.I)
             if alc: flags['energy explained: alcohol'] += 1
             elif abs(k - fibre_adj) / k <= 0.25: flags['energy explained: fibre counted at 2 kcal/g'] += 1

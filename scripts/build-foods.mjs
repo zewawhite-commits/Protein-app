@@ -8,11 +8,7 @@
  *     international dishes (curries, biryani, falafel, dumplings, enchiladas, pho, sushi…)
  *     https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_survey_food_csv_2024-10-31.zip
  *
- *   FAO/INFOODS West African Food Composition Table 2019 (WAFCT) — ~1,000 West African
- *     foods and dishes. Convert first: python3 scripts/convert-wafct.py WAFCT_2019.xlsx wafct.json
- *     https://www.fao.org/fileadmin/user_upload/faoweb/2020/WAFCT_2019.xlsx
- *
- *   npm run build:foods -- --sr <SR folder> --fndds <FNDDS folder> --wafct <wafct.json>
+ *   npm run build:foods -- --sr <SR folder> --fndds <FNDDS folder>
  *
  * Every nutrient value is copied verbatim from USDA's food_nutrient.csv (per 100 g).
  * Nothing is estimated or filled in: missing values stay null.
@@ -65,7 +61,6 @@ const EXTRA_IDS = {
   sr: ['2000', '1258', '1253', '1093', '1092', '1087', '1089', '1090', '1095', '1106', '1162', '1114', '1178', '1190'],
   fndds: ['269', '606', '601', '307', '306', '301', '303', '304', '309', '320', '401', '328', '418', '435'],
 };
-const WAFCT_EXTRA = [null, 'satFat', 'cholesterol', 'sodium', 'potassium', 'calcium', 'iron', 'magnesium', 'zinc', 'vitA', 'vitC', 'vitD', 'vitB12', 'folate'];
 const r1 = (v) => (v == null || Number.isNaN(v) ? null : Math.round(v * 100) / 100);
 
 /**
@@ -157,21 +152,6 @@ function loadDataset(dir, kind) {
 
 const sets = [loadDataset(args.sr, 'sr')];
 if (args.fndds) sets.push(loadDataset(args.fndds, 'fndds'));
-if (args.wafct) {
-  // WAFCT rows use the table's own food code as id; categories are the table's food groups.
-  const w = JSON.parse(readFileSync(args.wafct, 'utf8'));
-  const groups = [...new Set(w.foods.map((f) => f.group))];
-  const categories = Object.fromEntries(groups.map((g, i) => [String(9000 + i), `${g} (West Africa)`]));
-  const catId = (g) => 9000 + groups.indexOf(g);
-  sets.push({
-    missing: 0,
-    categories,
-    out: w.foods.map((f) => [
-      f.code, f.name, catId(f.group), prepState(f.name, ''), r1(f.protein), r1(f.kcal), r1(f.fat), r1(f.carbs), r1(f.fiber), [], 'w',
-      WAFCT_EXTRA.map((k) => (k ? r1(f[k]) : null)),
-    ]),
-  });
-}
 const out = sets.flatMap((d) => d.out).sort((a, b) => a[1].localeCompare(b[1]));
 const allCategories = Object.assign({}, ...sets.map((d) => d.categories));
 
@@ -196,11 +176,6 @@ const payload = {
       name: 'USDA FoodData Central — FNDDS',
       release: '2024-10-31',
       citation: 'U.S. Department of Agriculture, Agricultural Research Service. Food and Nutrient Database for Dietary Studies 2021–2023, 2024.',
-    },
-    w: {
-      name: 'FAO/INFOODS West African Food Composition Table',
-      release: '2019',
-      citation: 'Vincent A. et al. 2020. FAO/INFOODS Food Composition Table for Western Africa (2019). Rome, FAO. © FAO 2020 — non-commercial use with acknowledgement; commercial use requires FAO permission.',
     },
   },
   basis: 'per 100 g edible portion',

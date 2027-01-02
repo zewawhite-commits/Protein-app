@@ -23,12 +23,21 @@ const file = JSON.parse(readFileSync(dest, 'utf8'));
 const RECIPE_CAT = '9900';
 file.categories[RECIPE_CAT] = 'World dishes (standard recipes)';
 file.sources.r = {
-  name: 'Standard recipes from USDA and FAO ingredient records',
+  name: 'Standard recipes from official ingredient records',
   release: '2026',
-  citation: 'Dish values calculated from the listed USDA FoodData Central and FAO/INFOODS ingredient records, weighted by grams and divided by cooked weight.',
+  citation: 'Dish values worked out from the listed USDA, UK and Australian ingredient records, weighted by grams and divided by cooked weight.',
 };
 file.foods = file.foods.filter((row) => row[10] !== 'r');
 
+// Foods worked out from other records (yam flour, kenkey…) are ingredients too: they stay.
+const MADE = JSON.parse(readFileSync(join(root, 'scripts', 'free-ingredients.json'), 'utf8'));
+const madeIds = new Set(MADE.made.map((m) => m.id));
+const made = JSON.parse(readFileSync(dest, 'utf8')).foods.filter((row) => madeIds.has(row[0]));
+file.foods.push(...made);
+/** Ingredient names from the old West African table → what the app uses in their place. */
+const STAND_INS = MADE.names;
+const TAG = { s: 'USDA', f: 'USDA', d: 'USDA', u: 'UK', a: 'AU', r: 'MADE', n: 'NG' };
+const byKey = new Map(file.foods.map((row) => [String(row[0]), row]));
 const byName = new Map();
 for (const row of file.foods) if (!byName.has(row[1])) byName.set(row[1], row);
 
@@ -46,10 +55,12 @@ const kept = ADD_ONLY ? JSON.parse(readFileSync(dest, 'utf8')) : null;
 const round = (v, d) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
 function rowFor(r) {
   const parts = r.ingredients.map(([name, grams]) => {
+    const old = STAND_INS[name];
+    if (old) return old.map(([key, per, label]) => ({ row: byKey.get(key), grams: Math.round(grams * per * 10) / 10, label }));
     const row = byName.get(name);
     if (!row) throw new Error(`${r.name}: no record named "${name}"`);
     return { row, grams };
-  });
+  }).flat();
   const total = parts.reduce((s, p) => s + p.grams, 0);
   const value = (get) => {
     let sum = 0;
@@ -64,7 +75,7 @@ function rowFor(r) {
   const base = [4, 5, 6, 7, 8].map((idx) => value((row) => row[idx]));
   const extra = Array.from({ length: file.extraFields.length }, (_, k) => value((row) => (row[11] ? row[11][k] : null)));
   const name = `${r.name}${r.aliases?.length ? ` (${r.aliases.join(', ')})` : ''}`;
-  const note = `${r.cuisine} standard recipe, per ${r.yield} g cooked: ${parts.map((p) => `${p.grams} g ${p.row[1]} [${p.row[10] === 'w' ? 'FAO' : 'USDA'} ${p.row[0]}]`).join('; ')}`;
+  const note = `${r.cuisine} standard recipe, per ${r.yield} g cooked: ${parts.map((p) => `${p.grams} g ${p.label ?? p.row[1]} [${TAG[p.row[10]]} ${p.row[0]}]`).join('; ')}`;
   return [
     idFor(r.name), name, Number(RECIPE_CAT), 'cooked',
     round(base[0], 2), round(base[1], 0), round(base[2], 2), round(base[3], 2), round(base[4], 2),
@@ -114,7 +125,7 @@ writeFileSync(join(root, 'public', 'data', 'foods-more.json'), JSON.stringify({ 
 console.log(`Second file: ${later.length} newer dishes + ${more.length} versions.`);
 
 // Completion tracker (Owner page): per country, its dishes and the versions made from them.
-// Every dish counted here has a full ingredient list of measured USDA/FAO records (the build stops otherwise).
+// Every dish counted here has a full ingredient list of official records (the build stops otherwise).
 const kindsOf = new Map();
 for (const v of variants) { const k = kindsOf.get(v.of) ?? { protein: 0, vegetarian: 0, vegan: 0, meal: 0 }; k[v.kind] += 1; kindsOf.set(v.of, k); }
 const recipeByShown = new Map(RECIPES.map((r) => [r.name.split(' (')[0], r]));

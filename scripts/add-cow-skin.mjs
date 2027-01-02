@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Adds boiled cow skin (wele) to public/data/foods.json. USDA, FAO, UK and Australian tables don't have it.
+ * Adds boiled cow skin (wele) to public/data/foods.json. USDA, UK and Australian tables don't have it.
  * Source: Nigeria Food Composition Table, Version 1.0, University of Ibadan, 2017, code 08_01_02
  * "Cow skin, thick, boiled, no salt": 953.39 kJ, 224.65 kcal, water 43.90, protein 46.90, fat 1.09,
  * carbohydrate 6.80, fibre 0.02, ash 1.20 g per 100 g. The parts add up to 99.91 g and the energy matches

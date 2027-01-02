@@ -13,7 +13,7 @@ const CASES: [string, RegExp][] = [
   ['semovita', /semovita/i], ['semo', /semovita/i], ['tuwo shinkafa', /tuwo shinkafa/i], ['tuwon shinkafa', /tuwo shinkafa/i],
   ['fufu', /fufu/i], ['akpu', /fufu/i], ['banku', /banku/i], ['amala', /amala/i], ['eba', /eba/i], ['pounded yam', /pounded yam/i],
   ['poundo', /poundo/i], ['ogbono', /ogbono/i], ['egusi', /egusi/i], ['zobo', /zobo/i], ['kunu', /kunu/i], ['chapman', /chapman/i],
-  ['agbalumo', /star apple/i], ['udara', /star apple/i], ['garden egg', /eggplant/i], ['pawpaw', /papaya/i], ['kilishi', /jerky|suya/i],
+  ['garden egg', /eggplant/i], ['pawpaw', /papaya/i], ['kilishi', /jerky|suya/i],
   ['gooseberry', /gooseberr/i], ['elderberry', /elderberr/i], ['blackberry', /blackberr/i], ['mango', /mango/i], ['soursop', /soursop/i],
   ['tiger nut', /tiger ?nut|chufa/i], ['kuli kuli', /kuli/i], ['agidi', /agidi/i], ['coconut rice', /coconut rice/i], ['fried yam', /fried yam|yam/i],
   ['peppered snail', /snail/i], ['nkwobi', /nkwobi/i], ['isi ewu', /isi ewu/i], ['okpa', /okpa/i], ['fura', /fura/i], ['puff puff', /puff/i],

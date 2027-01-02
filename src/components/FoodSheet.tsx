@@ -45,6 +45,7 @@ import { useStore } from '@/store/useStore';
 import { boneInQuery, foodHistory, gramsFor, lastAmount, parseAmount } from '@/lib/describe';
 import { poultryVariants, weighGuide } from '@/lib/variants';
 import { allFoods } from '@/lib/foods';
+import { standInNote } from '@/lib/recordTags';
 import { standardRecipe } from '@/lib/recipe';
 import { AllergyBanner } from './Allergy';
 import { ironRich, isHaem } from '@/lib/iron';
@@ -594,7 +595,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
       {/* World dishes are worked out from one standard recipe: say so, and let people use their own. */}
       {food.source === 'recipe' && standardRecipe(food.sourceNote) && (
         <div className="rounded-2xl bg-raised px-4 py-3 text-[14px] leading-relaxed">
-          <p><b>Estimate from a standard recipe.</b> <span className="text-silver">Home cooking varies, especially oil and meat. If yours is different, make it your way and log your own version.</span></p>
+          <p><b>Estimate from a standard recipe.</b> <span className="text-silver">Home cooking varies, especially oil and meat. If yours is different, make it your way and log your own version.{standInNote(food.sourceNote) && ` ${standInNote(food.sourceNote)}`}</span></p>
           <Link to={`/recipe?from=${encodeURIComponent(food.id)}`} onClick={onClose} className="mt-1 inline-block font-semibold text-accent">Make it your way →</Link>
         </div>
       )}

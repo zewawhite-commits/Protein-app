@@ -21,7 +21,7 @@ describe('standard-recipe dishes', () => {
     const egusi = db.foods.find((f) => f.name === 'Egusi soup')!;
     expect(egusi.source).toBe('recipe');
     expect(egusi.aliases).toContain('egushi');
-    expect(egusi.sourceNote).toMatch(/Melon seed.*\[FAO 06_013\]/);
+    expect(egusi.sourceNote).toMatch(/elon seed.*shown as.*\[USDA /);
     expect(egusi.per100.protein).toBeGreaterThan(5);
     expect(egusi.per100.kcal).toBeGreaterThan(100);
   });
@@ -35,7 +35,6 @@ describe('international database coverage', () => {
     ['falafel', 'Falafel'],
     ['sushi', 'Sushi'],
     ['fufu', 'fufu'],
-    ['bambara groundnut', 'Bambara'],
     ['egusi', 'Egusi soup'],
     ['egushi', 'Egusi soup'], // spelling slip
     ['jollof rice', 'Jollof rice'],
@@ -80,7 +79,7 @@ describe('matching AI suggestions to records', () => {
 
   it('never carries nutrient numbers from the AI: candidates are database records', () => {
     const [m] = matchItems(sanitize({ isFood: true, note: '', items: [item({ name: 'Egg', searchQueries: ['egg whole cooked'] })] }), []);
-    for (const f of m.candidates) expect(['usda-sr', 'usda-fndds', 'fao-wafct', 'uk-cofid', 'au-afcd', 'recipe', 'custom']).toContain(f.source);
+    for (const f of m.candidates) expect(['usda-sr', 'usda-fndds', 'usda-foundation', 'uk-cofid', 'au-afcd', 'recipe', 'custom']).toContain(f.source);
   });
 
   it('sanitizes model output', () => {

@@ -5,7 +5,7 @@ Nutivili worldwide food import (V1).
 Loads, in one streaming run:
   * Open Food Facts   packaged groceries and drinks with barcodes (no alcohol, macros only)
   * USDA FoodData Central   raw ingredients, cooked items, restaurant and mixed foods (+ branded, optional)
-  * FAO/INFOODS tables   regional staples and dishes (JSON from scripts/convert-wafct.py, or a CSV)
+  * FAO/INFOODS tables   regional staples and dishes (JSON or CSV; only tables whose licence allows commercial use)
   * Recipes   up to 50,000 dishes from RecipeNLG (optionally enriched with Food.com tags and times),
               split by meal: 11,000 lunch, 11,000 dinner, 8,000 breakfast, 7,000 starter, 6,000 snack,
               4,500 dessert, 2,500 drink. Balanced across regions as far as the data allows.
@@ -20,7 +20,7 @@ Usage (all inputs optional; give the ones you have):
   python etl_worldwide.py --db "$DATABASE_URL" \\
       --off https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz \\
       --usda FoodData_Central_csv_2025-04-24.zip \\
-      --infoods wafct.json --infoods-region Africa \\
+      --infoods table.json --infoods-region Africa \\
       --recipes RecipeNLG_dataset.csv --foodcom RAW_recipes.csv
 
   --dry-run      read and check everything, write nothing (prints the counts)
@@ -482,7 +482,6 @@ def load_usda(path: str, w: Writer, seen: dict[str, str], branded: bool, generic
 
 # ---------------------------------------------------------------- the app's own checked tables
 APP_TABLES = {  # source letter in public/data/foods*.json -> (source name, region, official table?)
-    'w': ('infoods:wafct_2019', 'Africa', True),        # FAO/INFOODS West African Food Composition Table 2019
     'u': ('cofid_uk', 'Europe', True),                   # McCance and Widdowson's CoFID (UK)
     'a': ('afcd_au', 'Oceania', True),                   # Australian Food Composition Database
     'r': ('world_dishes', None, False),                  # standard recipes worked out from official ingredient records
@@ -491,7 +490,7 @@ APP_TABLES = {  # source letter in public/data/foods*.json -> (source name, regi
 
 def load_app_foods(path: str, w: 'Writer', categories: dict | None = None) -> dict:
     """Foods the Nutivili app already ships (public/data/foods.json and foods-more.json, path or URL):
-    the FAO/INFOODS West African table, UK and Australian tables, and about 12,000 world dishes.
+    UK and Australian tables, and about 12,000 world dishes.
     USDA rows in those files are skipped here because --usda loads them from USDA directly."""
     log('App food tables:', path)
     if path.startswith('http'):
@@ -1224,7 +1223,7 @@ def main(argv: list[str] | None = None):
     ap.add_argument('--off-limit', type=int, help='stop after this many Open Food Facts products')
     ap.add_argument('--usda', action='append', default=[], help='USDA FoodData Central CSV zip (repeat for several)')
     ap.add_argument('--usda-branded', action='store_true', help='also load USDA branded foods (deduplicated against Open Food Facts by barcode)')
-    ap.add_argument('--infoods', action='append', default=[], help='FAO/INFOODS table as JSON (scripts/convert-wafct.py) or CSV (repeat)')
+    ap.add_argument('--infoods', action='append', default=[], help='FAO/INFOODS table as JSON or CSV (repeat)')
     ap.add_argument('--app-foods', action='append', default=[],
                     help="the app's public/data/foods.json and foods-more.json (path or URL): regional tables and world dishes")
     ap.add_argument('--infoods-region', choices=REGIONS, help='region for the INFOODS tables given')

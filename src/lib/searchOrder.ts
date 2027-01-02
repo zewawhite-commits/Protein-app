@@ -28,7 +28,7 @@ interface Group { basic: string[]; varieties: string[]; dishes: string[]; world:
 /** Types from varieties.ts whose record has another name in the food tables. */
 const TABLE_NAME: Record<string, string> = { pawpaw: 'Pawpaw (papaya), peeled, raw',
   'beef steak': 'Beef, steak, NFS', 'black-eyed beans': 'Blackeyed peas, from dried', 'rye bread': 'Bread, rye', cola: 'Soft drink, cola', 'soft drink': 'Soft drink, NFS', 'iced tea': 'Tea, iced, bottled, black', 'energy drink': 'Energy Drink', 'sports drink': 'Sports drink (Gatorade G)',
-  spaghetti: 'Pasta, white, spaghetti, dried, boiled in unsalted water', fusilli: 'Pasta, white,  twists, fusilli, dried, boiled in unsalted water', ravioli: 'Ravioli, cheese-filled, no sauce', 'instant noodles': 'Instant noodles (Indomie), made from wheat flour, previously fried and dried, without flavouring, boiled and drained*', 'pad thai': 'Pad Thai, NFS',
+  spaghetti: 'Pasta, white, spaghetti, dried, boiled in unsalted water', fusilli: 'Pasta, white,  twists, fusilli, dried, boiled in unsalted water', ravioli: 'Ravioli, cheese-filled, no sauce', 'instant noodles': 'Noodle, wheat, instant, unflavoured, boiled, drained', 'pad thai': 'Pad Thai, NFS',
   'soy milk': 'Soy milk, unsweetened', 'almond milk': 'Almond milk, unsweetened', 'oat milk': 'Oat milk', 'boiled yam': 'Yam, cooked, boiled, drained, or baked, without salt', 'mashed potato': 'Potato, mashed, NFS', chips: 'Potato, french fries, NFS',
   smoothie: 'Fruit and vegetable smoothie, no dairy', sriracha: 'Sauce, hot chile, sriracha', 'whey protein': 'Beverages, Whey protein powder isolate', 'protein shake': 'Nutritional drink or shake, high protein, light, ready-to-drink, NFS', 'grilled cheese': 'Grilled cheese sandwich, NFS', stockfish: 'Cod, dried, salted, boiled', bagel: 'Bagel', ketchup: 'Ketchup', cheesecake: 'Cheesecake, plain', brownie: 'Cookie, brownie, NS as to icing', croissant: 'Croissant',
   cheddar: 'Cheese, Cheddar', mozzarella: 'Cheese, Mozzarella, NFS', feta: 'Cheese, Feta', parmesan: 'Cheese, Parmesan, hard', 'cream cheese': 'Cheese, cream', halloumi: 'Cheese, Halloumi',
@@ -67,7 +67,7 @@ const G: Record<string, Group> = {
   },
   yam: {
     basic: ['Yam=Yam, cooked, boiled, drained, or baked, without salt'],
-    varieties: ['Poundo yam', 'Water yam=Water yam, tuber, boiled* (without salt), drained', 'Baked yam=Yam, baked', 'Steamed yam=Yam, steamed', 'Pounded yam'],
+    varieties: ['Poundo yam', 'Baked yam=Yam, baked', 'Steamed yam=Yam, steamed', 'Pounded yam'],
     dishes: ['Fried yam', 'Yam and egg sauce', 'Fried yam, plantain and egg', 'Yam porridge', 'Pounded yam and egusi soup'],
     world: ['Yam balls', 'Shito with fried yam', 'Nkontomire stew with yam', 'Candied yams', 'Kanak yam with coconut', 'Pohnpei yam with coconut', 'Lu pulu with yam', 'Yam pottage with fish'],
     main: /^yam\b/i,
@@ -87,7 +87,7 @@ const G: Record<string, Group> = {
   },
   fish: {
     basic: ['Fish=Fish, NFS'],
-    varieties: ['Salmon=Fish, salmon, grilled', 'Tilapia=Tilapia, fillet, steamed* (without salt)', 'Catfish', 'Mackerel=Mackerel, flesh only, grilled', 'Tuna=Fish, tuna, NFS', 'Cod=Cod, flesh only, baked', 'Sardines=Fish, sardines, canned', 'Croaker=Fish, croaker', 'Hake=Hake, flesh only, grilled', 'Trout=Fish, trout, grilled', 'Smoked fish=Fish, smoked', 'Stockfish=Cod, dried, salted, boiled'],
+    varieties: ['Salmon=Fish, salmon, grilled', 'Tilapia=Fish, tilapia, steamed', 'Catfish', 'Mackerel=Mackerel, flesh only, grilled', 'Tuna=Fish, tuna, NFS', 'Cod=Cod, flesh only, baked', 'Sardines=Fish, sardines, canned', 'Croaker=Fish, croaker', 'Hake=Hake, flesh only, grilled', 'Trout=Fish, trout, grilled', 'Smoked fish=Fish, smoked', 'Stockfish=Cod, dried, salted, boiled'],
     dishes: ['Fried fish=Fish, cod, fried', 'Grilled fish=Fish, cod, grilled', 'Fish curry', 'Fish soup', 'Fish pie', 'Fish cakes=Fishcakes, white fish, coated in breadcrumbs, baked', 'Fish fingers=Fish fingers, cod, grilled/baked'],
     world: ['Fish and chips', 'Banku and tilapia', 'Kenkey with fried fish and shito', 'Thieboudienne', 'Escovitch fish', 'Ceviche', 'Fish amok', 'Kerala fish curry', 'Fisherman soup', 'Attiéké with grilled fish', 'Fish tacos', 'Moqueca', 'Cou-cou and flying fish', 'Chambo with nsima and greens', 'Fijian fish curry', 'Bouillabaisse'],
     main: /^fish\b/i,
@@ -96,12 +96,12 @@ const G: Record<string, Group> = {
     basic: ['Pasta=Pasta, cooked'],
     varieties: ['Spaghetti=Pasta, white, spaghetti, dried, boiled in unsalted water', 'Macaroni', 'Penne~Pasta, cooked', 'Wholewheat pasta=Pasta, whole grain, cooked', 'Vegetable pasta=Pasta, vegetable, cooked', 'Fresh pasta=Pasta, fresh-refrigerated, plain, cooked', 'Egg pasta=Pasta, homemade, made with egg, cooked', 'Gluten-free pasta=Pasta, gluten free'],
     dishes: ['Spaghetti bolognese', 'Mac and cheese', 'Pasta with tomato sauce', 'Lasagne', 'Chicken pasta', 'Tuna pasta', 'Pasta salad', 'Creamy chicken pasta'],
-    world: ['Spaghetti carbonara', 'Pasta al pesto', 'Pasta aglio e olio', 'Pastitsio', 'Koshari', 'Pasta e fagioli', 'Pancit', 'Käsespätzle', 'Pasta alla norma', 'Jollof spaghetti=Jollof spaghetti (Burkina Faso)*: spaghetti in vegetable sauce'],
+    world: ['Spaghetti carbonara', 'Pasta al pesto', 'Pasta aglio e olio', 'Pastitsio', 'Koshari', 'Pasta e fagioli', 'Pancit', 'Käsespätzle', 'Pasta alla norma'],
     main: /^(pasta|spaghetti|macaroni)\b/i,
   },
   noodles: {
     basic: ['Noodles=Noodles, cooked'],
-    varieties: ["Instant noodles=Instant noodles (Indomie), made from wheat flour, previously fried and dried, without flavouring, boiled and drained*", 'Egg noodles=Noodles, egg, enriched, cooked', 'Rice noodles=Rice noodles, cooked', 'Udon noodles', 'Soba noodles=Noodles, japanese, soba, cooked', 'Wholegrain noodles=Noodles, whole grain, cooked', 'Glass noodles=Noodles, chinese, cellophane or long rice (mung beans), dehydrated'],
+    varieties: ["Instant noodles=Noodle, wheat, instant, unflavoured, boiled, drained", 'Egg noodles=Noodles, egg, enriched, cooked', 'Rice noodles=Rice noodles, cooked', 'Udon noodles', 'Soba noodles=Noodles, japanese, soba, cooked', 'Wholegrain noodles=Noodles, whole grain, cooked', 'Glass noodles=Noodles, chinese, cellophane or long rice (mung beans), dehydrated'],
     dishes: ['Chicken noodle soup', 'Vegetable stir fry with noodles', 'Chow mein=Noodles, chow mein', 'Noodle salad', 'Buttered noodles'],
     world: ['Pad thai=Pad Thai, NFS', 'Ramen=Ramen bowl, NFS', 'Pho ga', 'Japchae', 'Pancit', 'Mie goreng', 'Dan dan noodles', 'Laksa', 'Hakka noodles', 'Lagman', 'Boat noodles', 'Lanzhou beef noodle soup', 'Mauritian fried noodles'],
     main: /^(noodles|rice noodles)\b/i,
@@ -115,7 +115,7 @@ const G: Record<string, Group> = {
   },
   beef: {
     basic: ['Beef=Beef, NFS'],
-    varieties: ['Beef steak=Beef, steak, NFS', 'Minced beef=Beef, mince, stewed', 'Roast beef=Beef, roast', 'Corned beef=Beef, corned beef, canned', 'Beef ribs=Beef, shortribs', 'Beef liver', 'Tripe'],
+    varieties: ['Beef steak=Beef, steak, NFS', 'Minced beef=Beef, mince, stewed', 'Roast beef=Beef, roast', 'Corned beef=Beef, cured, corned beef, canned', 'Beef ribs=Beef, shortribs', 'Beef liver', 'Tripe'],
     dishes: ['Beef stew with potatoes', 'Beef burger=Hamburger, NFS', 'Beef curry', 'Cottage pie', 'Beef stir-fry', 'Chili con carne=Chilli con carne, homemade'],
     world: ['Bulgogi', 'Beef rendang', 'Beef bourguignon', 'Bobotie', 'Lomo saltado', 'Beef stroganoff', 'Ropa vieja', 'Beef pho', 'Goulash', 'Nyama choma', 'Kitfo', 'Carne asada plate', 'Beef tagine', 'Sauerbraten', 'Suya'],
     main: /^beef\b/i,
@@ -311,8 +311,8 @@ const PLAIN_MORE = [
   'Golden syrup=Syrup, golden', 'Treacle=Treacle, black', 'Sushi rice=Rice, white, short-grain, enriched, cooked', 'Iced tea=Tea, iced, bottled, black', 'Scallops=Scallops, steamed or boiled', 'Leek=Leeks, (bulb and lower leaf-portion), cooked, boiled, drained, without salt', 'Leeks=Leeks, (bulb and lower leaf-portion), cooked, boiled, drained, without salt',
   'Snow peas=Peas, edible-podded, boiled, drained, without salt', 'Cheesecake=Cheesecake, plain', 'Cookies=Cookie, NFS', 'Potato salad=Potato salad, home-prepared', 'Pate=Pate, liver',
   // The ordinary kind first, not a fish, goat or lamb version (743 searches, 1 January 2027).
-  'Caesar salad=Chicken Caesar salad', 'Greek salad=Greek salad', 'Fried rice=Egg fried rice', 'Spring rolls=Spring rolls, vegetable', 'Spring roll=Spring rolls, vegetable', 'Chow mein=Chicken chow mein', 'Ramen=Shoyu ramen', 'Pad thai=Pad Thai, NFS', 'Jamaican patty=Jamaican beef patty', 'Meat pie=Aussie meat pie', 'Crepe=Crepe, plain', 'Crepes=Crepe, plain', 'Quark=Cheese, Quark', 'Kofte=Kofta, beef, homemade', 'Kofta=Kofta, beef, homemade', 'Green curry=Thai green curry with chicken', 'Thai green curry=Thai green curry with chicken', 'Schnitzel=Wiener schnitzel', 'Tempura=Shrimp tempura', 'Khao niao=Rice, white, cooked, glutinous', 'Yorkshire pudding=Yorkshire pudding, made with semi-skimmed milk, homemade', 'Yorkshire puddings=Yorkshire pudding, made with semi-skimmed milk, homemade', 'Machboos=Machboos, Qatar', 'Roti trinidad=Chicken roti, Trinidad', 'Vegemite=Spread, yeast, vegemite', 'Expresso=Espresso', 'Picanha=Picanha steak', 'Poke bowl=Poke bowl, Hawaiian', 'Ceasar salad=Chicken Caesar salad', 'Milo=Milo drink', 'Weet bix=Weet-Bix (breakfast cereal), unfortified', 'Weet-bix=Weet-Bix (breakfast cereal), unfortified',
-  'Sorghum=Sorghum, whole grains, boiled* (as part of a recipe)',
+  'Caesar salad=Chicken Caesar salad', 'Greek salad=Greek salad', 'Fried rice=Egg fried rice', 'Spring rolls=Spring rolls, vegetable', 'Spring roll=Spring rolls, vegetable', 'Chow mein=Chicken chow mein', 'Ramen=Shoyu ramen', 'Pad thai=Pad Thai, NFS', 'Jamaican patty=Jamaican beef patty', 'Meat pie=Aussie meat pie', 'Crepe=Crepe, plain', 'Crepes=Crepe, plain', 'Quark=Cheese, Quark', 'Kofte=Kofta, beef, homemade', 'Kofta=Kofta, beef, homemade', 'Green curry=Thai green curry with chicken', 'Thai green curry=Thai green curry with chicken', 'Schnitzel=Wiener schnitzel', 'Tempura=Shrimp tempura', 'Khao niao=Rice, white, cooked, glutinous', 'Yorkshire pudding=Yorkshire pudding, made with semi-skimmed milk, homemade', 'Yorkshire puddings=Yorkshire pudding, made with semi-skimmed milk, homemade', 'Machboos=Machboos, Qatar', 'Roti trinidad=Chicken roti, Trinidad', 'Vegemite=Spread, yeast, vegemite', 'Expresso=Espresso', 'Picanha=Picanha steak', 'Poke bowl=Poke bowl, Hawaiian', 'Ceasar salad=Chicken Caesar salad', 'Milo=Milo drink', 'Weet bix=Breakfast cereal, wheat biscuits, Weetabix type, unfortified', 'Weet-bix=Breakfast cereal, wheat biscuits, Weetabix type, unfortified',
+  'Sorghum=Sorghum grain',
   'Olives=Olives, NFS', 'Fries=Potato, french fries, NFS', 'French fries=Potato, french fries, NFS', 'Mince=Beef, ground', 'Beef mince=Beef, ground', 'Clementine=Clementine, raw', 'Crisps=Potato chips, plain',
 ];
 let plainNames: Map<string, string> | undefined;

@@ -159,8 +159,8 @@ def test_app_foods_tables(tmp_path):
     import json
     import etl_worldwide as E
     p = tmp_path / 'foods.json'
-    p.write_text(json.dumps({'categories': {'9013': 'Soups and sauces (West Africa)', '9900': 'World dishes (standard recipes)'}, 'foods': [
-        ['13_001', 'Egusi soup', 9013, 'cooked', 8.1, 190, 15.0, 5.0, 2.0, [['1 bowl', 250]], 'w'],
+    p.write_text(json.dumps({'categories': {'10005': 'Soups, sauces and miscellaneous (UK)', '9900': 'World dishes (standard recipes)'}, 'foods': [
+        ['17-001', 'Lentil soup', 10005, 'cooked', 8.1, 190, 15.0, 5.0, 2.0, [['1 bowl', 250]], 'u'],
         ['r1', 'Jollof rice with chicken', 9900, 'cooked', 7.0, 160, 4.5, 22.0, 1.0, [['1 plate', 350]], 'r'],
         ['r2', 'Coq au vin, alcohol-free', 9900, 'cooked', 15.0, 150, 6.0, 4.0, 1.0, [], 'r'],
         ['171287', 'Egg, whole, raw, fresh', 1, 'raw', 12.6, 143, 9.5, 0.7, 0, [], 's']]}))
@@ -168,4 +168,4 @@ def test_app_foods_tables(tmp_path):
     E.stats.clear()
     E.load_app_foods(str(p), w)
     assert E.stats['app_read'] == 3 and E.stats['app_skip_alcohol'] == 1   # USDA rows come from --usda instead
-    assert E.stats['app_loaded_infoods:wafct_2019'] == 1 and E.stats['app_loaded_world_dishes'] == 1
+    assert E.stats['app_loaded_cofid_uk'] == 1 and E.stats['app_loaded_world_dishes'] == 1

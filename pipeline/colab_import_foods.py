@@ -10,7 +10,7 @@
 # What it loads (every source is free and open, no alcohol at all):
 #   * Open Food Facts                  packaged groceries with barcodes, worldwide (macros only)
 #   * USDA FoodData Central            raw ingredients, cooked foods, mixed dishes, restaurant meals (+ US branded products)
-#   * FAO/INFOODS, UK and Australian   regional tables and about 12,000 world dishes already checked for the app
+#   * UK and Australian   regional tables and about 12,000 world dishes already checked for the app
 #   * RecipeNLG (+ Food.com, optional) 50,000 recipes, only if you put the files in Google Drive (see RECIPES below)
 
 # ------------------------------------------------------------------ settings you can change

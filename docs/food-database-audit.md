@@ -1,5 +1,7 @@
 # Food database audit
 
+> **Since 2 January 2027:** the FAO West African table counted below has been removed (non-commercial licence). Its dishes now use USDA, UK and Australian records; see `scripts/free-ingredients.json`.
+
 Counted from `public/data/foods.json` and `public/data/foods-more.json` by script. Nothing is estimated by hand.
 
 ## Counts

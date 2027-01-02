@@ -1,5 +1,5 @@
 // Builds public/data/recipes.json: the world recipe library (free for everyone).
-// Ingredients and amounts come from recipes.mjs (official USDA/FAO records); method from recipe-steps.mjs.
+// Ingredients and amounts come from recipes.mjs (official USDA records); method from recipe-steps.mjs.
 // Nutrition is read in the app from each dish's food record (same id), so numbers always match the diary.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { RECIPES } from './recipes-countries.mjs';

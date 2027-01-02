@@ -6,7 +6,7 @@ tables the records came from (nothing estimated: missing stays null).
   added sugar (AFCD only), vitamin E, vitamin K, thiamin (B1), riboflavin (B2), niacin (B3),
   vitamin B6, phosphorus, monounsaturated fat, polyunsaturated fat
 
-  python3 scripts/add-nutrients.py <SR Legacy folder> <FNDDS folder> <CoFID.xlsx> <AFCD Nutrient profiles.xlsx> <WAFCT_2019.xlsx>
+  python3 scripts/add-nutrients.py <SR Legacy folder> <FNDDS folder> <CoFID.xlsx> <AFCD Nutrient profiles.xlsx>
   node scripts/build-recipes.mjs   # recompute standard recipes with the new values
 
 Safe to re-run: the new values are rebuilt from the sources each time.
@@ -78,21 +78,11 @@ def afcd(path):
     return {str(r[0]).strip(): [None if c is None else num(r[c]) for c in C] for r in rows[3:] if r[0]}
 
 
-def wafct(path):
-    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    rows = list(wb['03 NV_sum_39 (per 100g EP)'].iter_rows(values_only=True))
-    tags = [str(c or '').strip() for c in rows[2]]
-    def col(tag):
-        return tags.index(tag) if tag in tags else None
-    C = [None, col('VITE'), None, col('THIA'), col('RIBF'), col('NIA'), col('VITB6C'), col('P'), col('FAMS'), col('FAPU')]
-    return {str(r[0]).strip(): [None if c is None else num(r[c]) for c in C] for r in rows[3:] if r[0] and r[1]}
-
-
-def main(sr, fndds, cofid_path, afcd_path, wafct_path):
+def main(sr, fndds, cofid_path, afcd_path):
     dest = 'public/data/foods.json'
     file = json.load(open(dest))
     assert file['extraFields'][:len(BASE)] == BASE, file['extraFields']
-    src = {'s': usda(sr), 'f': usda(fndds, FNDDS), 'u': cofid(cofid_path), 'a': afcd(afcd_path), 'w': wafct(wafct_path)}
+    src = {'s': usda(sr), 'f': usda(fndds, FNDDS), 'u': cofid(cofid_path), 'a': afcd(afcd_path)}
     found = {k: 0 for k in src}
     for row in file['foods']:
         kind = row[10]
@@ -107,4 +97,4 @@ def main(sr, fndds, cofid_path, afcd_path, wafct_path):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:6])
+    main(*sys.argv[1:5])

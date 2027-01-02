@@ -6,12 +6,12 @@ import { WORLD_NAMES, plainName } from '../data/worldNames';
 import { isAlcoholic } from './alcohol';
 /**
  * Food database: loads public/data/foods.json (USDA SR Legacy + USDA FNDDS +
- * FAO/INFOODS West Africa, built by scripts/build-foods.mjs) and merges custom
+ * UK CoFID and Australian AFCD, built by scripts/build-foods.mjs) and merges custom
  * records. Search is local and offline.
  */
 import type { CustomFood, Food, FoodSource, PrepState } from './types';
 
-type SourceCode = 's' | 'f' | 'w' | 'n' | 'u' | 'a' | 'r';
+type SourceCode = 's' | 'f' | 'd' | 'w' | 'n' | 'u' | 'a' | 'r';
 interface SourceInfo { name: string; release: string; citation: string }
 
 interface FoodsFile {
@@ -36,8 +36,8 @@ export interface FoodDb {
   categories: string[];
 }
 
-const SOURCE_OF: Record<SourceCode, FoodSource> = { s: 'usda-sr', f: 'usda-fndds', w: 'fao-wafct', n: 'ng-fct', u: 'uk-cofid', a: 'au-afcd', r: 'recipe' };
-const ID_PREFIX: Record<SourceCode, string> = { s: 'usda', f: 'usda', w: 'wafct', n: 'ngfct', u: 'cofid', a: 'afcd', r: 'recipe' };
+const SOURCE_OF: Record<SourceCode, FoodSource> = { s: 'usda-sr', f: 'usda-fndds', d: 'usda-foundation', w: 'fao-wafct', n: 'ng-fct', u: 'uk-cofid', a: 'au-afcd', r: 'recipe' };
+const ID_PREFIX: Record<SourceCode, string> = { s: 'usda', f: 'usda', d: 'usda', /* old ids only: this table was replaced */ w: 'wafct', n: 'ngfct', u: 'cofid', a: 'afcd', r: 'recipe' };
 
 /** Human-readable source line and link for a record. */
 /** How trustworthy a food's numbers are, in plain words, plus how many nutrients the source doesn't list. */
@@ -68,7 +68,7 @@ export function sourceInfo(food: Pick<Food, 'source' | 'fdcId' | 'ref' | 'source
     case 'fao-wafct': return { label: `FAO/INFOODS West Africa 2019 · ${food.ref}`, url: 'https://www.fao.org/infoods/infoods/tables-and-databases/faoinfoods-databases/en/' };
     case 'uk-cofid': return { label: `UK CoFID 2021 (McCance & Widdowson) · ${food.ref}`, url: 'https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid' };
     case 'au-afcd': return { label: `Australian Food Composition Database · ${food.ref}`, url: 'https://www.foodstandards.gov.au/science-data/food-nutrient-databases/afcd' };
-    case 'recipe': return { label: `Standard recipe from USDA/FAO ingredients · ${food.sourceNote ?? ''}` };
+    case 'recipe': return { label: `Standard recipe from official ingredient records · ${food.sourceNote ?? ''}` };
     case 'off': return { label: `Open Food Facts · ${food.ref} (product label) · ODbL`, url: `https://world.openfoodfacts.org/product/${food.ref}` };
     default: return { label: `Custom · ${food.sourceNote ?? ''}` };
   }
@@ -145,7 +145,7 @@ export function loadFoodDb(): Promise<FoodDb> {
       })
       .then(async (file) => {
         const toFood = ([key, name, cat, state, protein, kcal, fat, carbs, fiber, portions, src, extra, note]: FoodsFile['foods'][number]): Food => {
-          const usda = src === 's' || src === 'f';
+          const usda = src === 's' || src === 'f' || src === 'd';
           // Recipe rows carry their other names in brackets: "Egusi soup (egushi, melon seed soup)".
           const m = src === 'r' ? /^(.*?) \((.*)\)$/.exec(name) : null;
           const category = file.categories[cat] ?? 'Other';
@@ -236,13 +236,13 @@ const PHRASES: [RegExp, string][] = [
   [/\blechon\b/, 'pork roasted'], [/\blumpia\b/, 'spring roll'], [/\bdim sum\b/, 'dumpling'], [/\bfried noodles\b/, 'chow mein'],
   [/\b(dodo|alloco|maduros|platanos)\b/, 'plantain cooked with oil'], [/\bofada rice\b/, 'rice brown'],
   [/\bchips\b(?! and)/, 'french fries'], [/\bcrisps\b/, 'potato chips'], [/\baubergine\b/, 'eggplant'], [/\bcoriander\b/, 'cilantro'],
-  [/\b(agbalumo|udara|alasa)\b/, 'african star apple'], [/\bgarden eggs?\b/, 'eggplant fruit raw'], [/\bkilishi\b/, 'beef jerky'],
-  [/\bsmall chops\b/, 'puff puff'], [/\bpawpaw\b/, 'papaya'], [/\bgroundnuts?\b(?! (soup|flour|oil))/, 'peanuts'], [/\bbambara nuts?\b/, 'bambara groundnut'],
+  [/\bgarden eggs?\b/, 'eggplant raw'], [/\bkilishi\b/, 'beef jerky'],
+  [/\bsmall chops\b/, 'puff puff'], [/\bpawpaw\b/, 'papaya'], [/\bgroundnuts?\b(?! (soup|flour|oil))/, 'peanuts'],
   [/\b(red |green |yellow |orange )?bell peppers?\b/, 'pepper sweet $1'], [/\bcapsicums?\b/, 'pepper sweet'], [/\bswede\b/, 'rutabaga'], [/\bgarbanzo\b/, 'chickpeas'], [/\brocket\b/, 'arugula'], [/\bspring onions?\b/, 'scallions'],
 ];
 
 /** One-word everyday names that mean a specific food. */
-const EXACT: Record<string, string> = { wele: 'cow skin boiled', ponmo: 'cow skin boiled', kpomo: 'cow skin boiled', pomo: 'cow skin boiled', 'cow hide': 'cow skin boiled', jollof: 'jollof rice', dodo: 'plantain cooked with oil', 'garden egg': 'eggplant fruit raw', 'garden eggs': 'eggplant fruit raw', toast: 'bread white toasted', steak: 'beef steak lean', mash: 'potato mashed', chips: 'french fries', eggs: 'egg whole cooked', rice: 'rice white cooked', pasta: 'pasta cooked', chicken: 'chicken breast', 'pepper soup': 'goat pepper soup', 'boiled rice': 'rice white cooked', 'white rice': 'rice white cooked', 'plain rice': 'rice white cooked', 'ofada rice': 'rice brown cooked', 'ofada': 'rice brown cooked', 'plantain': 'plantain cooked', 'boiled plantain': 'plantain boiled', 'fried plantain': 'plantain cooked with oil' };
+const EXACT: Record<string, string> = { wele: 'cow skin boiled', ponmo: 'cow skin boiled', kpomo: 'cow skin boiled', pomo: 'cow skin boiled', 'cow hide': 'cow skin boiled', jollof: 'jollof rice', dodo: 'plantain cooked with oil', 'garden egg': 'eggplant raw', 'garden eggs': 'eggplant raw', toast: 'bread white toasted', steak: 'beef steak lean', mash: 'potato mashed', chips: 'french fries', eggs: 'egg whole cooked', rice: 'rice white cooked', pasta: 'pasta cooked', chicken: 'chicken breast', 'pepper soup': 'goat pepper soup', 'boiled rice': 'rice white cooked', 'white rice': 'rice white cooked', 'plain rice': 'rice white cooked', 'ofada rice': 'rice brown cooked', 'ofada': 'rice brown cooked', 'plantain': 'plantain cooked', 'boiled plantain': 'plantain boiled', 'fried plantain': 'plantain cooked with oil' };
 
 /**
  * How it was cooked changes the numbers, so these phrases go straight to the matching record
@@ -271,7 +271,7 @@ const COOKED: [RegExp, string][] = [
   [/^((salt (and|&) vinegar|sour cream|cheese (and|&) onion|prawn cocktail) (chips|crisps))$/, '=Potato chips, other flavored'],
   [/^((plain |cooked )?sushi rice|short[- ]grain rice)$/, '=Rice, white, short-grain, enriched, cooked'], [/^(daikon( radish)?|mooli|white radish)$/, '=Radishes, oriental, raw'],
   [/^(ice cream )?sundae$/, '=Ice cream sundae, NFS'], [/^(beef )?stroganoff$/, '=Beef stroganoff'],
-  [/^((whole )?milk powder|powdered milk)$/, "=Milk, cow, powder, whole, unfortified"],
+  [/^((whole )?milk powder|powdered milk)$/, "=Milk, cow, powder, regular fat, unfortified"],
   [/^((skimmed|skim) milk powder)$/, "=Milk, cow, powder, skim"],
   [/^((apple )?cider vinegar)$/, "=Vinegar, cider"],
   [/^(tomato sauce|pasta sauce|marinara( sauce)?)$/, "=Sauce, tomato based, homemade"],
@@ -303,7 +303,7 @@ const COOKED: [RegExp, string][] = [
   [/^(garlic bread)$/, "=Garlic bread, NFS"],
   [/^(tortilla (chips|crisps))$/, "=Tortilla chips, plain"],
   [/^(rice cakes?)$/, "=Rice cake"],
-  [/^((marmite|yeast extract))$/, "=Yeast extract, Marmite"],
+  [/^((marmite|yeast extract))$/, "=Spread, yeast, marmite"],
   [/^((nutella|(chocolate )?hazelnut spread|chocolate spread))$/, "=Chocolate hazelnut spread"],
   [/^(rice (krispies|crispies))$/, "=Cereal, rice crispy, plain"],
   [/^((vegetable|veg|veggie) soup)$/, "=Soup, vegetable"],
@@ -345,7 +345,7 @@ const COOKED: [RegExp, string][] = [
   [/^(roast(ed)? )?duck$/, '=Duck, roasted, meat only'],
   [/^((grilled|baked|cooked) )?trout$/, '=Trout, rainbow, flesh only, baked'],
   [/^(grilled |cooked )?mackerel$/, '=Mackerel, grilled, no added fat'],
-  [/^((canned|tinned) )?tuna( fish)?$/, '=Tuna, canned in water, drained'],
+  [/^((canned|tinned) )?tuna( fish)?$/, '=Tuna, unflavoured, canned in water, drained'],
   [/^((canned|tinned) )?sardines?$/, '=Sardines, canned in brine, drained'],
   [/^((grilled|baked|cooked) )?tilapia$/, '=Fish, tilapia, cooked, dry heat'],
   [/^greek yog(h)?urt$/, '=Yogurt, Greek, plain, whole milk'],
@@ -359,7 +359,7 @@ const COOKED: [RegExp, string][] = [
   [/^egg whites?$/, '=Egg, white, cooked, no added fat'], [/^egg yolks?$/, '=Egg, yolk only, cooked, no added fat'],
   [/^((boiled|steamed|cooked) )?green beans?$/, '=Beans, snap, green, cooked, boiled, drained, without salt'],
   [/^(boiled )?(corn on the cob|corn cobs?|sweetcorn cob)$/, '=Corn, fresh, cooked, no added fat'],
-  [/^(raw )?onions?$/, '=Onion, fresh, raw'],
+  [/^(raw )?onions?$/, '=Onions, raw'],
   [/^granola$/, '=Cereal, granola'],
   [/^mozz?arella( cheese)?$/, '=Cheese, Mozzarella, NFS'],
   [/^mayo(nnaise)?$/, '=Mayonnaise, regular'],
@@ -385,7 +385,8 @@ const COOKED: [RegExp, string][] = [
   [/^(cajun (garlic )?butter( sauce)?|(seafood )?boil sauce|cajun sauce)$/, '=Cajun butter sauce'],
   [/^((spicy|hot) garlic( butter)?( sauce)?)$/, '=Spicy garlic butter sauce'],
   [/^(lemon butter( sauce)?)$/, '=Lemon-butter sauce'],
-  [/^(balsamic |red wine |olive oil )?vinaigrette( dressing)?$/, '=Salad dressing, home recipe, vinegar and oil'], [/^(cooked |boiled )?wheat ?berr(y|ies)$/, '=Wheat, whole grains, boiled* (without salt), drained'],
+  [/^(balsamic |red wine |olive oil )?vinaigrette( dressing)?$/, '=Salad dressing, home recipe, vinegar and oil'],
+  [/^(fresh |plain )?coconut water$/, '=Coconut water, unsweetened'], [/^(indomie|indomie noodles?|dry instant noodles?)$/, '=Noodle, wheat, instant, flavoured, dry, uncooked'], [/^(cooked |boiled |plain )?instant noodles?$/, '=Noodle, wheat, instant, unflavoured, boiled, drained'],
   [/^beef stew$/, '=Stew, beef'],
   [/^(fried (ripe )?plantains?|plantains? fried|dodo)$/, '=Plantains, yellow, fried, Latino restaurant'],
   [/^(cooked |white )?fish( fillets?)?$/, '=Fish, white, mixed species, NFS'],
@@ -414,7 +415,7 @@ const COOKED: [RegExp, string][] = [
   // Plain "beans" means beans in general (international); the Nigerian brown/black-eyed beans when named.
   [/^black[- ]?eyed? (beans?|peas?)$/, '=Blackeyed peas, NFS'],
   [/^(brown beans|ewa)$/, 'cowpeas common mature seeds cooked boiled'],
-  [/^(pap|akamu|ogi|koko)$/, 'maize porridge fermented ogi'],
+  [/^(pap|akamu|ogi|koko)$/, '=Pap (akamu, ogi, koko, soft corn porridge)'],
   [/^stockfish$|^panla$/, 'fish cod dried salted'],
   [/^titus( fish)?$/, 'mackerel'],
   // Everyday Nigerian names that otherwise land on a different food.
@@ -440,7 +441,7 @@ const COOKED: [RegExp, string][] = [
   [/^(naan|nan|naan bread)$/, 'bread naan'], [/^(rotis?|chapp?att?is?)$/, 'bread chapati roti plain'], [/^paneer$/, 'cheese paneer'],
   [/^basmati( rice)?$/, 'rice white basmati boiled unsalted water'], [/^mushy peas$/, 'peas mushy canned'],
   [/^(coffee|black coffee|cup of coffee)$/, 'coffee brewed'], [/^quinoa$/, 'quinoa cooked'], [/^(mac|macaroni) (and|n|'n') cheese$/, 'macaroni noodles with cheese'],
-  [/^(gari|garri|dry gari|soaked gari)$/, 'white gari'], [/^kenkey$/, 'maize dough fermented kenkey'],
+  [/^(gari|garri|dry gari|soaked gari)$/, '=Flour, gari (cassava flour)'], [/^kenkey$/, '=Kenkey'],
   [/^(beef|cooked beef|boiled beef|stewed beef)$/, 'beef nfs'],
   [/^gala( sausage roll)?$/, 'sausage roll'],
   [/^(shaki|tripe|assorted|assorted meat|roundabout)$/, 'beef tripe cooked'],
@@ -719,8 +720,9 @@ const PREP = /\b(raw|cooked|uncooked|dry|roasted|boiled|baked|grilled|broiled|fr
 export function splitName(name: string): { title: string; detail: string } {
   const clean = name
     .replace(/\s*\(Includes foods for USDA's Food Distribution Program\)/i, '')
-    .replace(/\*/g, '') // FAO marks recipe-calculated foods with *
-    .replace(/,\s*n=\d+$/i, ''); // FAO sample counts
+    .replace(/^Flour, gari \(cassava flour\)$/, 'Gari (toasted cassava)')
+    .replace(/\*/g, '') // old West African records marked recipe-calculated foods with *
+    .replace(/,\s*n=\d+$/i, ''); // and gave sample counts
   let parts = clean.split(/,\s*/).filter((p) => p && !FILLER.test(p));
   if (parts.length > 1 && GROUP_PREFIX.test(parts[0])) parts = parts.slice(1);
   // A leading dish name that starts with a cooking word ("Grilled sardines, Portuguese") is the food, not a preparation note.

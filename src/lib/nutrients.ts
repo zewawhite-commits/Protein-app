@@ -1,6 +1,6 @@
 /**
  * Extra nutrients tracked beyond the macros. Values are copied from the source tables
- * (USDA FoodData Central, FAO/INFOODS WAFCT, Open Food Facts); missing stays null.
+ * (USDA FoodData Central, UK CoFID, AFCD, Open Food Facts); missing stays null.
  * Daily values: US FDA reference daily values for adults (21 CFR 101.9), used only to show
  * "% of daily value" — they are general references, not personal targets.
  */
@@ -154,7 +154,9 @@ export const NUTRIENTS: Record<ExtraKey, NutrientInfo> = {
 };
 
 /** Asked for, but no official food table we can use measures them, so the app doesn't show a number for them. */
-export const NOT_MEASURED = ['Creatine', 'Taurine', 'Total polyphenols', 'Prebiotics'] as const;
+export const NOT_MEASURED = ['Creatine', 'Taurine', 'Total polyphenols', 'Prebiotics', 'Phytates'] as const;
+/** Kept so an old choice or a person's own food still reads, but not offered: no table we may use has figures for it. */
+export const NO_FIGURES = new Set<string>(['phytate']);
 
 /**
  * Added sugar, when it can honestly be known without a label: plain, single-ingredient foods

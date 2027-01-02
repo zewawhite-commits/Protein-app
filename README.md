@@ -7,7 +7,7 @@ A premium, mobile-first protein tracker. Weigh your food, pick it from the USDA 
 - **International food database** — 13,656 foods searched locally and offline:
   - USDA FoodData Central **SR Legacy** (7,282 ingredients and basic foods)
   - USDA **FNDDS** (5,347 foods and mixed dishes as eaten, including curries, biryani, pad thai, sushi, ramen, falafel, dumplings, enchiladas…)
-  - **FAO/INFOODS West African Food Composition Table 2019** (1,027 foods: fufu, jollof dishes, bambara groundnut, plantain dishes…)
+  - **UK CoFID** and the **Australian Food Composition Database**
 - **Packaged products worldwide** — live search of Open Food Facts (3M+ products, label values per 100 g).
 - **Snap your food** — in-app camera (or gallery). Claude vision identifies each food in the photo, from any cuisine, and suggests matching database records plus a rough portion estimate. You pick the match and weigh it. The AI never supplies nutrient values.
 - **Raw / cooked / dry kept separate** — every record is tagged, filterable, and the add sheet tells you when to weigh. It offers the cooked (or raw) version of the same food in one tap.
@@ -41,12 +41,10 @@ A premium, mobile-first protein tracker. Weigh your food, pick it from the USDA 
 ```bash
 curl -LO https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip
 curl -LO https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_survey_food_csv_2024-10-31.zip
-curl -LO https://www.fao.org/fileadmin/user_upload/faoweb/2020/WAFCT_2019.xlsx
 unzip FoodData_Central_sr_legacy_food_csv_2018-04.zip -d /tmp/usda
 unzip FoodData_Central_survey_food_csv_2024-10-31.zip -d /tmp/usda
-pip install openpyxl && python3 scripts/convert-wafct.py WAFCT_2019.xlsx /tmp/wafct.json
 npm run build:foods -- --sr /tmp/usda/FoodData_Central_sr_legacy_food_csv_2018-04 \
-  --fndds /tmp/usda/FoodData_Central_survey_food_csv_2024-10-31 --wafct /tmp/wafct.json
+  --fndds /tmp/usda/FoodData_Central_survey_food_csv_2024-10-31
 ```
 
 ## AI features (all server-side)
@@ -125,8 +123,7 @@ npm run build      # type-check + production build with service worker
 React 18 + TypeScript, Vite 5, Tailwind CSS 3 (design tokens in `src/index.css`), Zustand (persisted to localStorage), idb-keyval (photos), vite-plugin-pwa (Workbox), lucide-react icons, Plus Jakarta Sans, Anthropic TypeScript SDK (photo recognition), Vercel Functions (`api/`).
 
 ```
-scripts/build-foods.mjs   USDA + FAO tables → public/data/foods.json
-scripts/convert-wafct.py  FAO West Africa xlsx → JSON
+scripts/build-foods.mjs   USDA tables → public/data/foods.json
 api/recognize.ts          serverless photo recognition endpoint
 src/lib/                  types, nutrition maths, food search, dates, photos, hooks
 src/store/useStore.ts     single data layer (swap for a backend later)
@@ -137,7 +134,8 @@ src/pages/                Today, AddFood, Snap (camera + AI), History, Insights,
 ## Data sources and licences
 
 - U.S. Department of Agriculture, Agricultural Research Service. FoodData Central: SR Legacy (2018) and FNDDS 2021–2023 (2024). Public domain. https://fdc.nal.usda.gov/
-- Vincent A. et al. 2020. FAO/INFOODS Food Composition Table for Western Africa (2019). Rome, FAO. © FAO 2020. Reuse is permitted for non-commercial products with acknowledgement; **commercial use requires permission from FAO** (copyright@fao.org).
+- McCance and Widdowson's Composition of Foods Integrated Dataset 2021 (UK). Open Government Licence v3.0.
+- Food Standards Australia New Zealand. Australian Food Composition Database, Release 3. Creative Commons Attribution.
 - Open Food Facts, https://world.openfoodfacts.org — Open Database License (ODbL); product data contributed by its community.
 
 ### Groups journey

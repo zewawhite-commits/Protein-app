@@ -15,18 +15,21 @@ import { INGREDIENT_NAMES } from '@/data/ingredientNames';
 import { PART_NAMES } from '@/data/partNames';
 import type { PlatePart, PlateProfile } from '@/data/plates';
 import { foodById, loadedFoods, splitName } from './foods';
+import { noteItems, standInFor, TAG_PREFIX, type NoteItem } from './recordTags';
 import type { CustomFood, Food } from './types';
 import { unitOptions } from './units';
 
-interface Ingredient { grams: number; name: string; key: string }
+type Ingredient = NoteItem;
 /** "… per 420 g cooked: 187.5 g Rice, white [USDA 168878]; …" → cooked weight and each ingredient with its record. */
 function recipeOf(food: Food): { yieldG: number; items: Ingredient[] } | null {
   const m = /per ([\d.]+) g[^:]*: (.*)$/s.exec(food.sourceNote ?? '');
   if (!m) return null;
-  const items = [...m[2].matchAll(/([\d.]+) g (.+?) \[(?:USDA|FAO) ([^\]]+)\](?:;|$)/g)].map((x) => ({ grams: Number(x[1]), name: x[2].trim(), key: x[3] }));
+  const items = noteItems(m[2]);
   return items.length ? { yieldG: Number(m[1]), items } : null;
 }
-const recordOf = (key: string): Food | undefined => { for (const p of ['usda', 'wafct', 'cofid', 'afcd']) { const f = foodById(`${p}:${key}`); if (f) return f; } return undefined; };
+/** Notes saved before the tables were told apart say USDA for all of them, so the other tables are tried too. */
+const recordOf = (i: Ingredient): Food | undefined => { for (const id of [i.id, ...Object.values(TAG_PREFIX).map((p) => `${p}:${i.key}`)]) { const f = foodById(id); if (f) return f; } return undefined; };
+const TAG_OF = Object.fromEntries(Object.entries(TAG_PREFIX).map(([t, p]) => [p, t]));
 /** Named on a stored plate, but too small or too plain to be split out of other dishes. */
 const SMALL_NAMES: Record<string, string> = { '170000': 'Onions', '170189': 'Tahini (sesame)', '170173': 'Coconut milk' };
 const nameOf = (key: string, f: Food) => PART_NAMES[key] ?? SMALL_NAMES[key] ?? splitName(f.name).title;
@@ -56,7 +59,7 @@ const SAUCY = /\b(sauce|stock|broth|soup|gravy|milk|cream|yogurt|tomato|water|bu
 
 /** Oil, spices, sauce and small amounts, as one food with the values of its own ingredient records. */
 function restOf(dish: Food, items: Ingredient[]): Food | null {
-  const list = items.map((i) => ({ ...i, food: recordOf(i.key) }));
+  const list = items.map((i) => ({ ...i, food: recordOf(i) }));
   if (list.some((x) => !x.food)) return null;
   const total = list.reduce((t, x) => t + x.grams, 0);
   const keys = Object.keys(dish.per100) as (keyof Food['per100'])[];
@@ -70,7 +73,7 @@ function restOf(dish: Food, items: Ingredient[]): Food | null {
   const saucy = list.some((x) => SAUCY.test(x.name) && x.grams / total > 0.15);
   return {
     id: `${dish.id}#rest`, name: saucy ? 'Sauce and seasoning' : 'Oil and seasoning', category: dish.category, state: dish.state, portions: [], source: 'recipe', per100,
-    sourceNote: `Rest of ${dish.name}: standard recipe, per ${round1(total)} g: ${list.map((x) => `${round1(x.grams)} g ${x.name} [USDA ${x.key}]`).join('; ')}`,
+    sourceNote: `Rest of ${dish.name}: standard recipe, per ${round1(total)} g: ${list.map((x) => `${round1(x.grams)} g ${x.name} [${TAG_OF[x.id.split(':')[0]]} ${x.key}]`).join('; ')}`,
   };
 }
 
@@ -107,7 +110,7 @@ function served(f: Food, byName: Map<string, Food>): [PlatePart, PlatePart] | nu
   if (!m || !main || !r) return null;
   const swallow = m[2] in SWALLOW || SWALLOWS.test(m[2]) ? byName.get(SWALLOW[m[2]] ?? m[2]) : undefined;
   const last = r.items[r.items.length - 1];
-  const staple = swallow ?? recordOf(last.key);
+  const staple = swallow ?? recordOf(last);
   if (!staple) return null;
   const label = m[2].charAt(0).toUpperCase() + m[2].slice(1);
   // A swallow is stored as 250 g of its own recipe; a bread or rice as its record's grams.
@@ -152,9 +155,9 @@ export function ingredientParts(food: Food, grams: number): { food: Food; name: 
     const r = food.source === 'recipe' ? recipeOf(food) : null;
     if (!r) return null;
     whole = r.yieldG;
-    const found = r.items.map((i) => ({ i, f: recordOf(i.key) }));
+    const found = r.items.map((i) => ({ i, f: recordOf(i) }));
     if (found.some((x) => !x.f)) return null;
-    list = found.filter(({ i }) => !WATER.has(i.key)).map(({ i, f }) => ({ food: f!, name: everydayName(f!), grams: i.grams }));
+    list = found.filter(({ i }) => !WATER.has(i.key)).map(({ i, f }) => ({ food: f!, name: standInFor(i.name) ?? everydayName(f!), grams: i.grams }));
   }
   if (!whole || !list.length) return null;
   const kcal = (list.reduce((t, x) => t + ((x.food.per100.kcal ?? 0) * x.grams) / 100, 0) * 100) / whole;
@@ -202,12 +205,12 @@ function build(f: Food | undefined, byName: Map<string, Food>, sides: Map<string
   if (ONE_THING.test(f.name) || Math.abs(raw - r.yieldG) > 0.03 * r.yieldG) return alone();
   const k = (f.portions[0]?.grams ?? r.yieldG) / r.yieldG;
   const items = r.items.map((i) => ({ ...i, grams: i.grams * k }));
-  const own = items.filter((i) => (i.grams >= 25 || DIPS.has(i.key)) && PART_NAMES[i.key] && recordOf(i.key));
+  const own = items.filter((i) => (i.grams >= 25 || DIPS.has(i.key)) && PART_NAMES[i.key] && recordOf(i));
   const rest = items.filter((i) => !own.includes(i));
   const restG = rest.reduce((t, i) => t + i.grams, 0);
   if (own.length < 2 || restG > 0.6 * raw * k || rest.some((i) => i.grams >= 10 && DOUGH.test(i.name))) return alone();
   if (WET.test(f.name) && !own.some((i) => i.grams >= 60 && STAPLE.test(PART_NAMES[i.key]))) return alone();
-  const parts = own.map((i) => part(recordOf(i.key)!, PART_NAMES[i.key], i.grams));
+  const parts = own.map((i) => part(recordOf(i)!, standInFor(i.name) ?? PART_NAMES[i.key], i.grams));
   if (new Set(parts.map((p) => p.foodId)).size !== parts.length) return alone();
   if (restG >= 1) {
     const food = restOf(f, rest);

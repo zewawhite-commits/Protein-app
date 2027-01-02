@@ -3,6 +3,7 @@
  * and the method. It never states nutrition: the app matches every ingredient to a
  * database record and calculates calories, macros and micronutrients itself.
  */
+import { noteItems } from './recordTags.js';
 import type Anthropic from '@anthropic-ai/sdk';
 import { CHAT_MODEL } from './coach.js';
 import { AI_TASTE } from './tastes.js';
@@ -85,12 +86,12 @@ export function sanitizeRecipe(raw: unknown): Recipe {
 }
 
 /**
- * The standard recipe behind a world dish ("per 1000 g cooked: 100 g Melon seed… [FAO 06_013]; 60 g Oil, palm…"),
+ * The standard recipe behind a world dish ("per 1000 g cooked: 100 g Melon seed… [USDA 169407]; 60 g Oil, palm…"),
  * so someone can start from it and change the oil, meat, fish or vegetables to how they cook.
  */
-export function standardRecipe(sourceNote: string | undefined): { yieldGrams: number; items: { name: string; grams: number }[] } | null {
+export function standardRecipe(sourceNote: string | undefined): { yieldGrams: number; items: { name: string; grams: number; id: string }[] } | null {
   const y = /per (\d+(?:\.\d+)?) g cooked:/.exec(sourceNote ?? '');
   if (!y) return null;
-  const items = [...sourceNote!.slice(y.index + y[0].length).matchAll(/(\d+(?:\.\d+)?) g (.+?) \[(?:FAO|USDA)[^\]]*\]/g)].map((m) => ({ name: m[2].trim(), grams: Number(m[1]) }));
+  const items = noteItems(sourceNote!.slice(y.index + y[0].length)).map(({ name, grams, id }) => ({ name, grams, id }));
   return items.length ? { yieldGrams: Number(y[1]), items } : null;
 }

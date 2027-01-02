@@ -71,7 +71,7 @@ export interface Food {
   /** "usda:<fdcId>" or "custom:<uuid>" */
   id: string;
   fdcId?: number;
-  /** Source-specific reference: WAFCT food code, Open Food Facts barcode. */
+  /** Source-specific reference: the table's own food code, Open Food Facts barcode. */
   ref?: string;
   name: string;
   category: string;

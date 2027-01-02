@@ -12,7 +12,8 @@ import { Lock, Plus, Search, Trash2, Share2, TriangleAlert } from 'lucide-react'
 import { useHasTier } from '@/lib/perks';
 import { useStore } from '@/store/useStore';
 import { useAllFoods, useFoodDb } from '@/lib/hooks';
-import { searchFoods, splitName } from '@/lib/foods';
+import { foodById, searchFoods, splitName } from '@/lib/foods';
+import { standInFor } from '@/lib/recordTags';
 import { searchInOrder } from '@/lib/searchOrder';
 import type { Food, RecipeDef } from '@/lib/types';
 import { cx, fmt } from '@/components/ui';
@@ -70,10 +71,8 @@ export default function RecipeBuilder() {
     const dish = db.byId.get(from);
     const std = dish && standardRecipe(dish.sourceNote);
     if (!dish || !std) return;
-    const byName = new Map<string, Food>();
-    for (const f of db.foods) if (!byName.has(f.name)) byName.set(f.name, f); // the record the dish was built from
-    const found = std.items.map((i) => ({ i, f: byName.get(i.name) })).filter((x) => x.f);
-    setItems(found.map(({ i, f }) => ({ foodId: f!.id, name: splitName(f!.name).title, grams: i.grams, per100: f!.per100 })));
+    const found = std.items.map((i) => ({ i, f: foodById(i.id) ?? foodById(i.id.replace('usda:', 'cofid:')) ?? foodById(i.id.replace('usda:', 'afcd:')) })).filter((x) => x.f);
+    setItems(found.map(({ i, f }) => ({ foodId: f!.id, name: standInFor(i.name) ?? splitName(f!.name).title, grams: i.grams, per100: f!.per100 })));
     const title = splitName(dish.name).title.replace(/\s*\(.*$/, '');
     setName(`My ${title.toLowerCase()}`);
     setCooked(String(std.yieldGrams));

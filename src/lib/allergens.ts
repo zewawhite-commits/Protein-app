@@ -7,6 +7,7 @@
  * towards warning: e.g. suya is flagged for peanuts because the spice mix (yaji) usually
  * contains groundnut.
  */
+import { realNames } from './recordTags.js';
 
 type Rule = { words: string[]; except?: string[] };
 
@@ -30,7 +31,7 @@ const RULES: Record<string, Rule> = {
   Molluscs: { words: ['oyster', 'mussel', 'clam', 'scallop', 'squid', 'calamari', 'octopus', 'cuttlefish', 'periwinkle', 'cockle', 'whelk', 'snail', 'escargot', 'abalone', 'conch', 'igbin', 'isam', 'shellfish', 'seafood', 'paella', 'bouillabaisse', 'cioppino'] },
   Gluten: {
     words: ['wheat', 'bread', 'barley', 'rye', 'pasta', 'spaghetti', 'macaroni', 'noodle', 'couscous', 'semolina', 'seitan', 'bulgur', 'cracker', 'biscuit', 'cake', 'pastry', 'pizza', 'bun', 'bagel', 'croissant', 'chin chin', 'puff puff', 'puff-puff', 'meat pie', 'doughnut', 'donut', 'pancake', 'waffle', 'beer', 'soy sauce', 'malt', 'flour', 'dumpling', 'tortilla', 'pita', 'chapati', 'roti', 'naan', 'samosa', 'spelt', 'farro', 'breadcrumb', 'crouton', 'cookie', 'muffin', 'brownie', 'cereal', 'shawarma', 'burger', 'sandwich', 'wrap', 'semovita', 'udon', 'ramen', 'atta', 'maida', 'suji', 'sooji', 'durum', 'paratha', 'puri', 'freekeh', 'kamut', 'triticale'],
-    except: ['gluten-free', 'gluten free', 'rice noodle', 'rice noodles', 'glass noodle', 'buckwheat', 'corn tortilla', 'tortilla, corn', 'cassava flour', 'flour, almond', 'rice flour', 'corn flour', 'maize flour', 'plantain flour', 'yam flour', 'almond flour', 'coconut flour', 'chickpea flour', 'gram flour', 'tapioca flour', 'sorghum flour', 'millet flour', 'teff flour', 'breadfruit', 'rice cake', 'corn bread', 'cornbread'],
+    except: ['gluten-free', 'gluten free', 'rice noodle', 'rice noodles', 'glass noodle', 'buckwheat', 'corn tortilla', 'tortilla, corn', 'cassava flour', 'flour, gari', 'flour, rice', 'flour, gram', 'flour, chickpea', 'flour, arrowroot', 'flour, gluten free', 'flour, almond', 'rice flour', 'corn flour', 'maize flour', 'plantain flour', 'yam flour', 'almond flour', 'coconut flour', 'chickpea flour', 'gram flour', 'tapioca flour', 'sorghum flour', 'millet flour', 'teff flour', 'breadfruit', 'rice cake', 'corn bread', 'cornbread'],
   },
   Soy: { words: ['soy', 'soya', 'tofu', 'tempeh', 'edamame', 'miso', 'natto', 'soy sauce', 'teriyaki', 'tamari', 'beske', 'awara', 'shoyu', 'doenjang', 'yuba', 'okara', 'soybean', 'soybeans', 'soyabean', 'soyabeans', 'soya bean', 'soya beans', 'soy bean', 'soy beans', 'soy protein', 'soy lecithin', 'tvp', 'textured vegetable protein', 'koya', 'tauchu', 'tauco', 'gochujang', 'ssamjang', 'hoisin'], except: ['soy-free', 'soy free', 'soybean oil', 'soyabean oil', 'oil, soybean', 'vegetable, soybean', 'oil, soya', 'soya oil', 'soy oil'] },
   Sesame: { words: ['sesame', 'tahini', 'hummus', 'houmous', 'halva', 'halwa', 'benne', 'beniseed', 'gomasio', 'za\'atar', 'zaatar', 'gingelly', 'tahina', 'sesame oil', 'simsim', 'furikake', 'dukkah'] },
@@ -118,7 +119,7 @@ export function foodTraces(food: Checked, avoid: string[]): string[] {
 export function foodAllergens(food: Checked, avoid: string[]): string[] {
   if (!avoid.length) return [];
   // Standard recipes list their ingredients in the source note ("…: 100 g Melon seed…; 20 g Shrimp, dried…").
-  const note = food.source === 'recipe' && food.sourceNote ? food.sourceNote.replace(/\([^)]*(version of|served with) [^)]*\)/, '').replace(/\[[^\]]*\]/g, '').split(/[;:]/) : [];
+  const note = food.source === 'recipe' && food.sourceNote ? realNames(food.sourceNote).replace(/\([^)]*(version of|served with) [^)]*\)/, '').replace(/\[[^\]]*\]/g, '').split(/[;:]/) : [];
   // Pack ingredients: split on commas so "may contain" statements inside them are read as separate items too.
   const pack = food.label?.ingredients ? food.label.ingredients.split(/[,;()[\]]/) : [];
   const parts = [food.name, ...(food.recipe?.ingredients ?? []).map((i) => i.name ?? ''), ...note, ...pack];

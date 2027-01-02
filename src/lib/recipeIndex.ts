@@ -3,6 +3,7 @@
  * recipes with step-by-step methods. Ingredients and amounts come from each dish's measured recipe; the
  * nutrition is the same record the diary logs.
  */
+import { realNames } from './recordTags';
 import { COUNTRY_DISHES } from '@/data/countryDishes';
 import type { Food } from './types';
 
@@ -73,7 +74,7 @@ export interface IndexedRecipe { food: Food; name: string; country?: string; reg
 export function parseNote(note = ''): { cuisine: string; yieldGrams?: number; ingredients: { grams: number; name: string }[] } {
   const m = /^(.*?) standard recipe.*?per ([\d.]+) g[^:]*:(.*)$/s.exec(note);
   if (!m) return { cuisine: '', ingredients: [] };
-  const ingredients = m[3].split(';').map((s) => /([\d.]+)\s*g\s+(.+)/.exec(s.trim())).filter(Boolean).map((x) => ({ grams: Number(x![1]), name: x![2].replace(/\s*\[[^\]]*\]\s*$/, '').trim() }));
+  const ingredients = realNames(m[3]).split(';').map((s) => /([\d.]+)\s*g\s+(.+)/.exec(s.trim())).filter(Boolean).map((x) => ({ grams: Number(x![1]), name: x![2].replace(/\s*\[[^\]]*\]\s*$/, '').trim() }));
   return { cuisine: m[1].trim(), yieldGrams: Number(m[2]), ingredients };
 }
 

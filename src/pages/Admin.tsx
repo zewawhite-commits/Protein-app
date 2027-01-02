@@ -95,7 +95,7 @@ export default function Admin() {
         <div className="mt-4">
           <p className="mb-3 flex items-start gap-2 rounded-3xl bg-raised p-3.5 text-xs font-medium leading-relaxed text-silver">
             <Lock size={14} className="mt-0.5 shrink-0" />
-            USDA and FAO records are read-only so they always match the published source. To correct or add a food, create a custom record and cite its source.
+            Official records are read-only so they always match the published source. To correct or add a food, create a custom record and cite its source.
           </p>
           <div className="relative mb-3">
             <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-dim" />
@@ -223,7 +223,7 @@ function CustomFoodForm({ initial, categories, onDone }: { initial?: CustomFood;
 
       <div>
         <label className="label" htmlFor="cf-src">Source *</label>
-        <textarea id="cf-src" rows={2} className="field !h-auto py-3" value={sourceNote} onChange={(e) => setSourceNote(e.target.value)} placeholder="e.g. Product label, photographed 2026-11-12; or FAO/INFOODS table, record ID…" />
+        <textarea id="cf-src" rows={2} className="field !h-auto py-3" value={sourceNote} onChange={(e) => setSourceNote(e.target.value)} placeholder="e.g. Product label, photographed 2026-11-12; or a national food table, record ID…" />
       </div>
 
       {errors.length > 0 && (

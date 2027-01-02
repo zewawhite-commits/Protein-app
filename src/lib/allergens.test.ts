@@ -20,8 +20,11 @@ describe('allergen checks', () => {
     expect(allergensIn('Kale, raw', ['Alcohol'])).toEqual([]);
   });
   it('checks recipe ingredients and diet preferences', () => {
-    const egusi = { name: 'Egusi soup', source: 'recipe', sourceNote: 'West African standard recipe: 100 g Melon seed [FAO]; 20 g Shrimp, dried [USDA 1]; 250 g Beef, round [USDA 2]' };
+    const egusi = { name: 'Egusi soup', source: 'recipe', sourceNote: 'West African standard recipe: 100 g Melon seeds (egusi), shown as watermelon seed kernels [USDA 169407]; 20 g Shrimp, dried [USDA 1]; 250 g Beef, round [USDA 2]' };
     expect(foodAllergens(egusi, ['Shellfish', 'Beef', 'Dairy'])).toEqual(['Shellfish', 'Beef']);
+    // Shown with another food's figures: only what is really in the dish counts.
+    const iru = { name: 'Seasoning', source: 'recipe', sourceNote: 'Standard recipe, per 100 g cooked: 50 g Locust beans, shown as natto (soy) [USDA 172443]; 5 g Milk [USDA 1]' };
+    expect(foodAllergens(iru, ['Soy', 'Milk'])).toEqual(['Milk']);
     expect(avoidSet({ avoid: ['Peanuts'], dietPrefs: ['Halal'] }).sort()).toEqual(['Alcohol', 'Peanuts', 'Pork']);
   });
 });

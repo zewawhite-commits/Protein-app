@@ -30,7 +30,7 @@ const KINDS = [
 const PACKS = [
   // USDA lists a slice of fried plantain at 25 g ("Plantain, cooked with oil"); its fried plantain record only has a cup.
   { is: /^Plantains, yellow, fried, Latino restaurant$/, portions: [['1 slice (typical)', 25]], always: true },
-  { is: /indomie/i, portions: [['1 pack (as sold)', 70], ['1 super pack (as sold)', 120]] },
+  { is: /^Noodle, wheat, instant, (un)?flavoured, dry/i, portions: [['1 pack (as sold)', 70], ['1 super pack (as sold)', 120]] },
 ];
 // Plain cooked rice the way it's served in West Africa (Accra photographic food atlas, IFPRI 2022:
 // about 100 g per cooking spoon / ladle step; see docs/portions.md). Added alongside the cup.
@@ -75,7 +75,7 @@ for (const k of [PLATE, BOWL, PORRIDGE, FRIES]) for (const f of db.foods) {
 }
 for (const k of PACKS) for (const f of db.foods) if (k.is.test(f[NAME]) && (k.always || !(f[PORTIONS] ?? []).length)) { f[PORTIONS] = [...k.portions.map(([l, g]) => [l, g]), ...(f[PORTIONS] ?? [])]; added++; }
 
-// UK, Australian and West African tables list no household servings. Borrow them from the US
+// UK and Australian tables list no household servings. Borrow them from the US
 // record for the same food in the same state (raw/cooked/dry/as eaten), matched by name:
 // "Carrot, raw" ← "Carrots, raw"; "Apples, eating, raw" ← "Apples, raw". Only household measures
 // (cup, tbsp, tsp, slice, piece, medium…) are copied, labelled "(typical)". No match → no serving.
@@ -97,7 +97,7 @@ for (const f of db.foods) {
 }
 let borrowed = 0; const bySource = {};
 for (const f of db.foods) {
-  if (!['u', 'a', 'w'].includes(f[SOURCE]) || (f[PORTIONS] ?? []).length) continue;
+  if (!['u', 'a'].includes(f[SOURCE]) || (f[PORTIONS] ?? []).length) continue;
   const ps = donorsBy.get(`${f[STATE]}|${key(f[NAME])}`);
   if (!ps) continue;
   f[PORTIONS] = ps.slice(0, 4).map(([l, g]) => [`${l} (typical)`, g]);
@@ -133,7 +133,7 @@ const GUIDE = [
 function isFV(f) { return usFruitVeg.has(norm(f[NAME])[0]) && (/Fruit|Vegetable/i.test(catName(f)) || f[SOURCE] === 'a'); }
 let guided = 0; const guidedBy = {};
 for (const f of db.foods) {
-  if (!['u', 'a', 'w'].includes(f[SOURCE]) || (f[PORTIONS] ?? []).length) continue;
+  if (!['u', 'a'].includes(f[SOURCE]) || (f[PORTIONS] ?? []).length) continue;
   const g = GUIDE.find((x) => x.when(f));
   if (!g) continue;
   f[PORTIONS] = g.portions.map(([l, w]) => [l, w]);

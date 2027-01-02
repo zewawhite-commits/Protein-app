@@ -4,7 +4,7 @@
  * cooking water. A bowl held the right calories, but 100 g of it held too many, which matters when food is
  * weighed or scanned. Also replaces raw pork belly with cooked, and crispy noodles with boiled ones.
  *
- * Moisture floors come from measured records of the same kind (USDA, UK CoFID, Australia, FAO West Africa).
+ * Moisture floors come from measured records of the same kind (USDA, UK CoFID, Australia).
  * On a plate such as "egusi soup with rice" only the soup gains water; the rice keeps its own.
  * Safe to run again. `--write` saves, `--list` prints every change.
  */
@@ -35,7 +35,7 @@ const solidsOf = (f) => (f[4] ?? 0) + (f[6] ?? 0) + (f[7] ?? 0) + 1.3;
 const log = [];
 const parse = (f) => {
   const m = /per ([\d.]+) g cooked: (.*)$/s.exec(f[12] ?? ''); if (!m) return null;
-  return { weight: Number(m[1]), parts: [...m[2].matchAll(/(?:^|; )([\d.]+) g (.+?) \[(?:USDA|FAO|[A-Za-z ]+) ([^\]]+)\]/g)].map((x) => ({ g: Number(x[1]), name: x[2], key: x[3], rec: byKey.get(x[3]) })) };
+  return { weight: Number(m[1]), parts: [...m[2].matchAll(/(?:^|; )([\d.]+) g (.+?) \[[A-Za-z]+ ([^\]]+)\]/g)].map((x) => ({ g: Number(x[1]), name: x[2], key: x[3], rec: byKey.get(x[3]) })) };
 };
 
 /** Ingredients that were the wrong record: [recorded key, right key, only where the dish name matches]. */
@@ -47,7 +47,7 @@ const SWAPS = [
 ];
 const crispy = all.find((f) => f[10] === 's' && /^Noodles, chinese, chow mein$/i.test(f[1])), egg = all.find((f) => f[10] === 's' && /^Noodles, egg, cooked, enriched, with added salt$/i.test(f[1]));
 const NAMED = { CHOW: crispy, EGG: egg, RICE: all.find((f) => f[10] === 's' && /^Rice noodles, cooked$/i.test(f[1])), MEAL: all.find((f) => f[10] === 's' && /^Cornmeal, degermed, enriched, white$/i.test(f[1])), KENKEY: all.find((f) => f[10] === 'w' && /^Maize dough, fermented \(kenkey\)/i.test(f[1])) };
-const tag = (f) => `[${f[10] === 'w' ? 'FAO' : 'USDA'} ${f[0]}]`;
+const tag = (f) => `[${{ u: 'UK', a: 'AU', r: 'MADE', n: 'NG' }[f[10]] ?? 'USDA'} ${f[0]}]`;
 for (const f of all) {
   if (f[10] !== 'r') continue;
   for (const [a, b, ok] of SWAPS) {

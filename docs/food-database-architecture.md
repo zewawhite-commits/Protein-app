@@ -52,7 +52,7 @@ Every food shows its source and how much to trust it (`dataQuality` / `sourceInf
 
 | Source | Shown as | Level |
 |---|---|---|
-| USDA SR Legacy, FNDDS, Foundation; FAO/INFOODS; UK CoFID; AFCD | official food composition table / lab-analysed | measured |
+| USDA SR Legacy, FNDDS, Foundation; UK CoFID; AFCD | official food composition table / lab-analysed | measured |
 | USDA Branded Foods, Open Food Facts | from the manufacturer's / pack label — check it matches yours | label |
 | Nutivili standard recipes and versions | calculated from a standard recipe of measured ingredients | calculated |
 | User entries | your own numbers | yours |
@@ -80,7 +80,7 @@ The brief asked for this evaluation before anything large is inserted. Conclusio
 |---|---|---|---|
 | USDA FoodData Central | Public domain (CC0) | No conditions; citing is good practice. Keys found in public code are deactivated. | Key only in Vercel's `USDA_API_KEY` (never in the repo); credited in results, the barcode page and the Legal page |
 | Open Food Facts | Open Database Licence (ODbL); contents under DbCL | Credit Open Food Facts. Share any *derived database* under ODbL. Send a User-Agent naming the app. Respect rate limits. | Credit line under every result list, on the barcode page and on Legal. `User-Agent: NutiviliAI/1.0`. Their products live only in our cache tables, never merged into the curated database. If those tables are ever offered publicly, they must be ODbL. |
-| FAO/INFOODS West Africa 2019 (1,018 foods) | CC BY-NC-SA: **non-commercial only** | Credit FAO. **Commercial use needs FAO's permission first** (www.fao.org/contact-us/licence-request). | Credited per food. Permission is still to be asked for: see docs/launch-steps.md. |
+| FAO/INFOODS West Africa 2019 | CC BY-NC-SA: **non-commercial only** | Cannot be used in a paid app without FAO's permission. | **Removed.** Its foods and the 817 dishes made with them now use USDA, UK and Australian records (`scripts/free-ingredients.json`). Do not load it again. |
 | UK CoFID | Open Government Licence v3.0 | Credit | Credited per food and on Legal |
 | Australia AFCD | FSANZ data user licence, CC BY-SA 3.0 Australia; the Release 3 report says CC BY 3.0 Australia | Credit FSANZ and say the data is Australian and may not suit other countries | Credited per food; the statement is on Legal |
 | FatSecret Platform API | proprietary; Basic / Premier editions | Basic: attribution required, 5,000 calls/day. Most data may not be kept longer than 24 hours (only fields marked "storable"). Barcode and higher volumes need Premier, priced by quote per market and volume (start-up/non-profit discounts exist). | **Not integrated.** Its no-caching rule conflicts with tiers 3 and 1 (keeping foods for offline use). Its extra value is mainly restaurant and regional-brand coverage. Worth a quote only if user data shows the two open sources miss many searches. Any integration would need a separate, non-cached code path and a signed agreement. |

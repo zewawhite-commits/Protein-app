@@ -1,6 +1,6 @@
 /**
  * International dishes, one serving each (Nov 2026 global expansion: the app had too few
- * non-Nigerian dishes). Same rules: every ingredient is an exact USDA / FAO / UK / AU record;
+ * non-Nigerian dishes). Same rules: every ingredient is an exact USDA / UK / AU record;
  * a dish's weight is what goes in (cooked components), so its values are a plain weighted sum.
  * Recipes follow common home / restaurant versions and are shown on every dish to check.
  * Dishes are generated from named families (curries, stir-fries, tacos…) with the protein
