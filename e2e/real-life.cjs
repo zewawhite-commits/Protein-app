@@ -3,7 +3,7 @@
 const { chromium, devices } = require('playwright'); const U = process.env.APP_URL || 'http://127.0.0.1:4173', SH = process.env.SHOTS;
 let bad = 0; const check = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : String(x).slice(0, 320)); };
 const text = async (p) => (await p.locator('body').innerText()).replace(/\s+/g, ' ');
-const seed = { profile: { name: 'Sam', bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', goals: ['maintain'], goalMode: 'perKg', gramsPerKg: 1.6, diet: 'all', termsAcceptedAt: 1, createdAt: 1 }, settings: {}, serverTier: 'plus' };
+const seed = { profile: { name: 'Sam', bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', goals: ['maintain'], goalMode: 'perKg', gramsPerKg: 1.6, diet: 'all', termsAcceptedAt: 1, createdAt: 1 }, settings: { aiOkAt: 1 }, serverTier: 'plus' };
 const entries = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('protein-app')).state.entries);
 (async () => {
   const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(process.env.PHOTO ? ['--use-file-for-fake-video-capture=' + process.env.PHOTO] : [])] });

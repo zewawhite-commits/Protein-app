@@ -6,7 +6,7 @@ let pass = 0, fail = 0;
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const per100 = { kcal: 200, protein: 10, carbs: 20, fat: 8, fiber: 4, iron: 2, calcium: 100, sodium: 300 };
 const test = { id: 'custom:qa', name: 'Qa test food', per100, protein: 10, category: 'My foods', createdAt: 1, updatedAt: 1 };
-const base = { profile: { name: 'A', bodyWeightKg: 70, goalMode: 'fixed', gramsPerKg: 1.6, goalGrams: 120, createdAt: 1, termsAcceptedAt: 1, age: 30, sex: 'female', heightCm: 168, activity: 'light', calorieGoal: 2000 }, settings: { theme: 'light' }, entries: [], customFoods: [], savedMeals: [] };
+const base = { profile: { name: 'A', bodyWeightKg: 70, goalMode: 'fixed', gramsPerKg: 1.6, goalGrams: 120, createdAt: 1, termsAcceptedAt: 1, age: 30, sex: 'female', heightCm: 168, activity: 'light', calorieGoal: 2000 }, settings: { aiOkAt: 1, theme: 'light' }, entries: [], customFoods: [], savedMeals: [] };
 const entry = (id, name, kcal, grams, date, meal = 'lunch') => ({ id, foodId: id, food: { name, per100: { ...per100, kcal }, category: 'Food' }, grams, meal, date, loggedAt: 1700000000000 });
 const TECH = /undefined|NaN|\[object|error \d|\bHTTP|status|fetch|exception|timeout|null/i;
 (async () => {

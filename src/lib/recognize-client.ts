@@ -1,3 +1,4 @@
+import { aiAllowed } from './aiOk';
 import { aiHeaders } from './premium';
 import type { LabelRead } from './label';
 import type { WebFood } from './webFood';
@@ -92,6 +93,8 @@ export async function searchWebFood(name: string, country?: string): Promise<Web
 
 async function send(payload: { web?: string; country?: string; image?: string; mediaType?: string; text?: string; label?: boolean; menu?: boolean; menuUrl?: string; leftovers?: string[]; followup?: { items: string[]; text: string } }, premiumToken?: string): Promise<RecognitionResult> {
   void premiumToken;
+  // Looking a food up by its name sends nothing about the person.
+  if (!payload.web) await aiAllowed();
   let res: Response;
   try {
     res = await fetch('/api/recognize', {

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRight, Loader2 } from 'lucide-react';
+import { useStore } from '@/store/useStore';
 import { goBack } from '@/lib/back';
 import { useMe } from '@/lib/me';
 import { blockedList, getPrivacy, restrict, restrictedList, savePrivacy, unblock, type Audience, type DmFrom, type Privacy } from '@/lib/dm';
@@ -26,6 +27,7 @@ type Choice = { key: 'dm_from' | 'posts_to' | 'progress_to' | 'activity_to'; tit
 /** Who can contact me and what others see. The database enforces every choice here. */
 export default function PrivacySettings() {
   const nav = useNavigate(), { session, rich } = useMe();
+  const aiOk = useStore((s) => !!s.settings.aiOkAt), updateSettings = useStore((s) => s.updateSettings);
   const [mine, setMine] = useState(false);
   const [p, setP] = useState<Privacy | null>(null), [failed, setFailed] = useState('');
   const [blocked, setBlocked] = useState<Person[] | null>(null), [limited, setLimited] = useState<Person[] | null>(null);
@@ -75,6 +77,9 @@ export default function PrivacySettings() {
           </Group>
         </div>
       )}
+      <div className="mt-7"><Group title="AI">
+        <Toggle on={aiOk} label="Let AI use my details" sub="For scans, Coach and plans. Sent to Anthropic, who make the AI" onChange={(v) => updateSettings({ aiOkAt: v ? Date.now() : undefined })} testId="privacy-ai" />
+      </Group></div>
       <Sheet open={!!choice} onClose={() => setChoice(null)} title={choice?.title}>
         {choice && p && <div className="divide-y divide-line" role="radiogroup" aria-label={choice.title}>{options.map(([v, l, sub]) => {
           const on = l === shown(choice.key);

@@ -1,3 +1,4 @@
+import { aiAllowed } from '@/lib/aiOk';
 import { here } from '@/lib/sayWhereSaved';
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
@@ -73,6 +74,7 @@ export function WorkoutView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
     haptic();
     setState({ busy: true });
     try {
+      await aiAllowed();
       const res = await fetch('/api/workout', { method: 'POST', headers: await aiHeaders(), body: JSON.stringify({ context, request: { ...r, recent: recentTraining(), avoid: avoidedExercises(useStore.getState().settings, todayKey()) } }) });
       const isJson = res.headers.get('content-type')?.includes('application/json');
       if (!isJson || res.status === 404 || res.status === 501) throw new Error('Workout guides aren’t switched on yet. They work once the AI key is added on the server.');

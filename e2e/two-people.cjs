@@ -12,7 +12,7 @@ const until = async (p, re, ms = 18000) => { const t = Date.now(); while (Date.n
   async function phone(who, fresh) {
     const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' }); const p = await c.newPage(); p.setDefaultTimeout(9000);
     p.on('pageerror', (e) => errs.push(who + ': ' + e.message)); p.on('dialog', (d) => d.accept());
-    await p.addInitScript(([who, fresh]) => { sessionStorage.setItem('nutivili-in-app', '1'); if (!fresh && !localStorage.getItem('protein-app')) localStorage.setItem('protein-app', JSON.stringify({ state: { profile: { name: who, bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', goals: ['maintain'], goalMode: 'perKg', gramsPerKg: 1.6, diet: 'all', termsAcceptedAt: 1, createdAt: 1 }, settings: {} }, version: 2 })); }, [who, fresh]);
+    await p.addInitScript(([who, fresh]) => { sessionStorage.setItem('nutivili-in-app', '1'); if (!fresh && !localStorage.getItem('protein-app')) localStorage.setItem('protein-app', JSON.stringify({ state: { profile: { name: who, bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', goals: ['maintain'], goalMode: 'perKg', gramsPerKg: 1.6, diet: 'all', termsAcceptedAt: 1, createdAt: 1 }, settings: { aiOkAt: 1 } }, version: 2 })); }, [who, fresh]);
     p.go = async (u) => { await p.goto(U + u); await p.waitForTimeout(900); }; return p;
   }
   const signIn = async (p, email) => {

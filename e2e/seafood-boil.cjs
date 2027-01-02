@@ -13,7 +13,7 @@ run('seafood-boil', ({ check, seed, st, shot }) => {
   return [
     ['full list', async (p) => {
       const c = await open(p, SAID); await c.scrollIntoViewIfNeeded(); await shot(p, 'boil');
-      check('six foods, each with its own calories', (await c.getByTestId('coach-row').count()) === 6 && ((await c.innerText()).match(/kcal ·/g) ?? []).length === 6, await c.innerText());
+      check('six foods, each with its own calories', (await c.getByTestId('coach-row').count()) === 6 && ((await c.innerText()).match(/kcal\s+Carbs/g) ?? []).length === 6, await c.innerText());
       const total = await kcal(c); check('the total is the sum of its parts (about 886)', total >= 880 && total <= 892, String(total));
       check('says what is a usual size and what is worked out', /Usual size, not weighed/.test(await c.getByTestId('coach-notes').innerText()) && /Worked out from a recipe: garlic butter sauce/.test(await c.getByTestId('coach-notes').innerText()), await c.getByTestId('coach-notes').innerText());
       await c.getByRole('button', { name: 'Weighed with shells?' }).first().click(); check('shell choices open when wanted', await c.getByRole('button', { name: 'Heads and shells' }).isVisible());

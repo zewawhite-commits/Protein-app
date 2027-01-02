@@ -1,3 +1,4 @@
+import { aiAllowed } from '@/lib/aiOk';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronDown, Loader2, Minus, Plus, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
@@ -87,6 +88,7 @@ export function AiList({ list, draft, onSkip, onDone }: {
     if (busy) return;
     setConfirm(false); setBusy(true); setErr(null); haptic();
     try {
+      await aiAllowed();
       const r = await fetch('/api/plan', {
         method: 'POST', headers: await aiHeaders(), signal: AbortSignal.timeout(90_000),
         body: JSON.stringify({ context, grocery: { request: text.trim(), goal, people, days, budget: budget.trim() || undefined, diet: diet ? [diet] : [], exclude: exclude.trim() || undefined, current: list?.items.map((x) => x.name) } }),

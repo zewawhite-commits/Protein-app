@@ -1,3 +1,4 @@
+import { MacroSplit } from './MacroSplit';
 import { energy, energyNum, energyUnit } from '@/lib/show';
 import { NumField } from './NumField';
 import { useMemo, useState } from 'react';
@@ -124,7 +125,8 @@ function Row({ r, onChange }: { r: MealRow; onChange: (next: Partial<MealRow> | 
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold leading-snug">{rowName(r)}{r.food && r.without && `, no ${r.without.join(' or ')}`}</span>
-          {ready && <span className="num block text-[13px] text-silver">{energy(((per!.kcal ?? 0) * g) / 100)} · {fmt(((per!.protein ?? 0) * g) / 100)} g protein{g !== r.grams && ` · ${fmt(g)} g eaten`}</span>}
+          {ready && <span className="num block text-[13px] text-silver">{energy(((per!.kcal ?? 0) * g) / 100)}{g !== r.grams && ` · ${fmt(g)} g eaten`}</span>}
+          {ready && <MacroSplit r={{ food: r.food!, grams: g }} />}
           {r.food && r.without && <span className="block text-[13px] text-silver">{withoutNote(r.food, r.grams, r.without)}</span>}
           {!r.food && !r.options && <span className="block text-[13px] text-warn">Not found. Take it out, or add it from food search.</span>}
         </span>

@@ -1,3 +1,4 @@
+import { aiAllowed } from '@/lib/aiOk';
 import { AllergyTextBanner } from './Allergy';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -57,6 +58,7 @@ export function RecipeView({ aiOnly = false }: { aiOnly?: boolean } = {}) {
     haptic();
     setState({ busy: true });
     try {
+      await aiAllowed();
       const res = await fetch('/api/recipe', { method: 'POST', headers: await aiHeaders(), body: JSON.stringify({ context, request: filters.length ? `${text || 'Any recipe'}. Must be: ${filters.join(', ')}.` : text }), signal: AbortSignal.timeout(75_000) });
       const isJson = res.headers.get('content-type')?.includes('application/json');
       if (!isJson || res.status === 404 || res.status === 501) throw new Error('Recipes aren’t switched on yet. They work once the AI key is added on the server.');

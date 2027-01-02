@@ -1,3 +1,4 @@
+import { aiAllowed } from '@/lib/aiOk';
 import { energy, energyNum } from '@/lib/show';
 import { activeOf, daysOf, planDayOn } from '@/lib/planShelf';
 import { planFood } from '@/lib/planPlaces';
@@ -41,6 +42,7 @@ import { haptic, tappedTwice, toast } from './fx';
  * Used by "New idea" on a meal and by the coach chat. Throws with `premium`/`signIn` set when relevant.
  */
 export async function editPlanAI(context: CoachContext, current: DayPlan, ask: string, only?: number): Promise<DayPlan> {
+  await aiAllowed();
   const res = await fetch('/api/plan', { method: 'POST', headers: await aiHeaders(), signal: AbortSignal.timeout(90_000), body: JSON.stringify({ context, current, request: ask, only }) });
   const isJson = res.headers.get('content-type')?.includes('application/json');
   if (!isJson || res.status === 404 || res.status === 501) throw new Error('Plan changes aren’t switched on yet.');
@@ -97,6 +99,7 @@ export function PlanView() {
     setState({ busy: true });
     const days = Array.from({ length: n }, (_, i) => addDays(todayKey(), i));
     const THEMES = ['a familiar favourite', 'something from a different cuisine', 'quick and simple', 'a hearty one', 'light and fresh', 'a weekend treat that still fits', 'batch-cook friendly'];
+    try { await aiAllowed(); } catch (e) { return setState({ busy: false, error: (e as Error).message }); }
     const headers = await aiHeaders(), tastes = context.cuisines ?? [];
     const results = await Promise.allSettled(days.map((d, i) => fetch('/api/plan', {
       method: 'POST', headers, signal: AbortSignal.timeout(90_000),
@@ -127,6 +130,7 @@ export function PlanView() {
     haptic(); setRenewDay(true);
     try {
       const others = week.flatMap((d) => d.meals.map((m) => m.title));
+      await aiAllowed();
       const res = await fetch('/api/plan', { method: 'POST', headers: await aiHeaders(), signal: AbortSignal.timeout(90_000), body: JSON.stringify({ context, request: withBudget(ask, [...new Set(others)]) }) });
       const d = (await res.json().catch(() => ({}))) as DayPlan & { error?: string };
       if (!res.ok || !Array.isArray(d.meals)) throw new Error(d.error || 'Could not make that day.');
@@ -140,6 +144,7 @@ export function PlanView() {
     haptic();
     setState({ busy: true });
     try {
+      await aiAllowed();
       const res = await fetch('/api/plan', {
         method: 'POST',
         headers: await aiHeaders(),

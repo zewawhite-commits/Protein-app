@@ -6,7 +6,7 @@ let fails = 0; const check = (n, ok, x = '') => { if (!ok) fails++; console.log(
 (async () => {
   const b = await chromium.launch(), errs = [];
   const phone = async () => { const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })).newPage(); p.setDefaultTimeout(6000); p.on('pageerror', (e) => errs.push(e.message)); await p.addInitScript(() => { try { sessionStorage.setItem('nutivili-in-app', '1'); } catch { /* blocked */ } }); await p.route('**/api/**', (r) => r.fulfill({ json: { foods: [], hasMore: false, unavailable: [] } })); return p; };
-  const base = { profile: { bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'] }, settings: { theme: 'light', onboarded: true }, entries: [], exercises: [], scheduledWorkouts: [], workoutLogs: [], water: {}, sleep: {}, steps: {}, groceryLists: [], pantry: [] };
+  const base = { profile: { bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'] }, settings: { aiOkAt: 1, theme: 'light', onboarded: true }, entries: [], exercises: [], scheduledWorkouts: [], workoutLogs: [], water: {}, sleep: {}, steps: {}, groceryLists: [], pantry: [] };
   const seed = async (p, o = {}) => { await p.goto(U); await p.evaluate((s) => localStorage.setItem('protein-app', JSON.stringify({ state: s, version: 2 })), { ...base, ...o }); };
   const st = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('protein-app')).state), text = (p) => p.evaluate(() => document.body.innerText);
   const job = async (name, f) => { const p = await phone(); try { await f(p); } catch (e) { check(`${name}: finished`, false, `${e.message.split('\n').slice(0, 3).join(' ')} · ${await text(p).catch(() => '')}`); } };
@@ -41,7 +41,7 @@ let fails = 0; const check = (n, ok, x = '') => { if (!ok) fails++; console.log(
     job('home nutrients', async (p) => {
       await seed(p); await p.goto(U); await p.waitForTimeout(800); const t = await text(p); check('Home starts with protein, carbs, iron and fibre', /protein/i.test(t) && /carb/i.test(t) && /iron/i.test(t) && /fibre/i.test(t), t);
       await p.goto(`${U}/nutrients`); await p.locator('[data-testid="nutrient-calcium"]').first().waitFor(); check('All nutrients lists vitamins and minerals', /calcium/i.test(await text(p)) && /vitamin c/i.test(await text(p)), await text(p));
-      await seed(p, { settings: { theme: 'light', onboarded: true, homeNutrients: ['protein', 'carbs', 'calcium', 'fiber'] } }); await p.goto(U); await p.waitForTimeout(800); check('a changed Home nutrient shows', /calcium/i.test(await text(p)), await text(p));
+      await seed(p, { settings: { aiOkAt: 1, theme: 'light', onboarded: true, homeNutrients: ['protein', 'carbs', 'calcium', 'fiber'] } }); await p.goto(U); await p.waitForTimeout(800); check('a changed Home nutrient shows', /calcium/i.test(await text(p)), await text(p));
     }),
     job('lists', async (p) => {
       const now = Date.now(); await seed(p, { groceryLists: [{ id: 'l1', name: 'Weekly shop', createdAt: now, updatedAt: now, source: 'manual', status: 'active', items: [{ id: 'i1', name: 'Rice', qty: 1, unit: 'kg', aisle: 'Pantry & Grains', done: false }] }] });

@@ -288,6 +288,8 @@ export interface Settings {
   currency?: string;
   /** When the person confirmed they understand that shop prices are estimates. Until then none are shown. */
   priceNoteAt?: number;
+  /** When the person allowed their details to go to the outside AI (see lib/aiOk). Unset: ask first. */
+  aiOkAt?: number;
   /** When a setting was last changed here (so syncing keeps the latest choice, e.g. the colour). */
   updatedAt?: number;
   /** Personal goals that are switched on (see lib/myGoals). */

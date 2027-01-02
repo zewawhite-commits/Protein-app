@@ -11,7 +11,7 @@ const answer = (p) => {
   return p.get('count') ? { total: l.length, more: false } : { recipes: l.slice(at, at + 20), hasMore: l.length > at + 20 };
 };
 let bad = 0; const check = (n, ok, d = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${ok ? '' : ` ${d}`}`); };
-const profile = (x = {}) => JSON.stringify({ state: { profile: { bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'], diet: 'all', ...x }, settings: {} }, version: 0 });
+const profile = (x = {}) => JSON.stringify({ state: { profile: { bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'], diet: 'all', ...x }, settings: { aiOkAt: 1 } }, version: 0 });
 (async () => {
   const b = await chromium.launch(), errs = [], asked = [];
   const open = async (width, x, path = '/recipes') => {

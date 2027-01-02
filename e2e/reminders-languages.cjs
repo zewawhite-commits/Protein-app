@@ -8,7 +8,7 @@ const food = (code, name, kcal, fat) => ({ id: `off:${code}`, ref: code, barcode
 const inApp = (p) => p.addInitScript(() => { try { sessionStorage.setItem('nutivili-in-app', '1'); } catch { /* blocked */ } });
 (async () => {
   const b = await chromium.launch(), T = key(), errs = [];
-  const base = { profile: { bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'] }, settings: { theme: 'light', onboarded: true }, exercises: [], workoutLogs: [], water: {}, sleep: {}, steps: {} };
+  const base = { profile: { bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'] }, settings: { aiOkAt: 1, theme: 'light', onboarded: true }, exercises: [], workoutLogs: [], water: {}, sleep: {}, steps: {} };
   const run = { id: 'w1', date: T, name: 'Morning run', minutes: 45, time: '12:00', createdAt: 1 }, rest = { id: 'w2', date: T, name: 'Stretching', kind: 'recovery', createdAt: 2 };
   const rice = { id: 'r1', foodId: 'x1', date: T, meal: 'lunch', time: '12:15', grams: 200, planned: true, loggedAt: 1, food: { name: 'Rice', state: 'cooked', per100: { kcal: 130, protein: 2.7, carbs: 28, fat: 0.3 }, source: 'usda' } };
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block', acceptDownloads: true, permissions: ['notifications'] });

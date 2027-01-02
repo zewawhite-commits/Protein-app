@@ -6,7 +6,7 @@ const key = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); retur
 const food = (name) => ({ id: name, name, per100: { kcal: 130, protein: 3, carbs: 28, fat: 0.3 } });
 const item = (name, qty, x = {}) => ({ id: name, name, qty, unit: 'g', aisle: 'Grains & pasta', bought: false, ...x });
 const list = (x = {}) => ({ id: 'L', name: 'Weekly shop', createdAt: 1, updatedAt: 1, source: 'manual', status: 'active', items: [item('Rice', 500, { bought: true }), item('Oats', 300)], ...x });
-const state = (x = {}) => JSON.stringify({ state: { profile: { bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'], diet: 'all', country: 'United States' }, settings: {}, entries: [{ id: 'e1', date: key(-3), meal: 'lunch', foodId: 'Jasmine rice', food: food('Jasmine rice'), grams: 150, loggedAt: 1 }], groceryLists: [list()], ...x }, version: 0 });
+const state = (x = {}) => JSON.stringify({ state: { profile: { bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'], diet: 'all', country: 'United States' }, settings: { aiOkAt: 1 }, entries: [{ id: 'e1', date: key(-3), meal: 'lunch', foodId: 'Jasmine rice', food: food('Jasmine rice'), grams: 150, loggedAt: 1 }], groceryLists: [list()], ...x }, version: 0 });
 (async () => {
   const b = await chromium.launch(), errs = [];
   const open = async (path, x, o = {}) => {

@@ -1,3 +1,4 @@
+import { AiPermission } from '@/components/AiPermission';
 import { useKeyboard } from '@/lib/keyboard';
 import { backupToday } from './lib/backups';
 import { lazy, Suspense, useEffect } from 'react';
@@ -123,6 +124,7 @@ export default function App() {
       <Toaster />
       <UpdateBanner />
       <Confetti />
+      <AiPermission />
       <VerifyGate />
       <NetStatus />
       <ResumeRoute />

@@ -81,7 +81,7 @@ export function dailyGoal(p: Pick<Profile, 'goalMode' | 'goalGrams' | 'gramsPerK
   if (p.goalMode === 'perKg' && p.bodyWeightKg && p.gramsPerKg > 0) {
     return Math.round(p.bodyWeightKg * p.gramsPerKg);
   }
-  return Math.max(0, Math.round(p.goalGrams));
+  return Math.max(0, Math.round(p.goalGrams || 0));
 }
 
 /** Grams of a food needed to supply `proteinG` grams of protein. */

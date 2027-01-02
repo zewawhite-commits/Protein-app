@@ -24,6 +24,8 @@ const ALSO: Record<string, string> = {
   'roasted potatoes': 'Potato, roasted, NFS', 'roasted baby potatoes': 'Potato, roasted, NFS', 'roasted potato': 'Potato, roasted, NFS', 'mixed vegetable': 'Vegetables, stew type, cooked, no added fat', 
   'roasted potato and sweet potato': 'Potato, roasted, NFS', 'cheese pizza square': 'Pizza, cheese, from restaurant or fast food, NS as to type of crust', 'cheese pizza': 'Pizza, cheese, from restaurant or fast food, NS as to type of crust',
   'breaded chicken cutlet': 'Chicken breast tenders, breaded, cooked, microwaved', 'baked breaded chicken cutlet': 'Chicken breast tenders, breaded, cooked, microwaved',
+  // Eggs scrambled into a tomato and pepper base: an egg dish, not a sauce.
+  'egg sauce': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'nigerian egg sauce': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'egg stew': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'nigerian egg stew': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'tomato egg sauce': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'tomato egg stew': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'egg and tomato sauce': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'fried egg sauce': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'scrambled egg and tomato': 'Egg omelet or scrambled egg, with tomatoes, fat added', 'scrambled egg with tomato and pepper': 'Egg omelet or scrambled egg, with tomatoes, fat added',
   'hash brown': 'Potatoes, hash brown, refrigerated, prepared, pan-fried in canola oil',
 };
 const key = (s: string) => words(s.replace(/\([^)]*\)/g, ' ')).join(' ');
@@ -67,6 +69,10 @@ export const fitsExtra = (extra: string, f: Food): boolean => {
 
 export interface Seen { name: string; state: 'raw' | 'cooked' | 'dry' | 'na'; method?: CookingMethod; /** What this food usually has per 100 g: only used to notice a record that can't be it, never shown. */ kcalCheck?: number }
 
+/** The food that gives a dish its protein: a record without it is another dish ("egg sauce" isn't barbecue sauce, or garden egg sauce). */
+const HEART = [/\beggs?\b|\bomelett?e?s?\b|\bshakshuka\b/, /\bchicken\b|\bhen\b|\bnuggets?\b/, /\bturkey\b/, /\bshrimps?\b|\bprawns?\b/, /\btofu\b|\bbean curd\b/];
+const noGardenEgg = (s: string) => s.replace(/\bgarden[- ]eggs?\b|\begg ?plants?\b|\begg (?:noodles?|rolls?|pasta)\b/g, ' ');
+
 /** How badly a record fits what was seen (0 = exactly it). */
 export function misfit(seen: Seen, f: Food): number {
   const said = seen.name.toLowerCase(), name = f.name.toLowerCase();
@@ -75,6 +81,8 @@ export function misfit(seen: Seen, f: Food): number {
   // "Mixed salad with croutons" is a salad, "chicken breast pieces" is chicken breast.
   const head = words(mainFood(said)).pop();
   if (head && f.source !== 'custom' && !words(name.split(',').slice(0, 3).join(' ')).some((w) => same(w, head))) n += 4;
+  const saidMain = noGardenEgg(mainFood(said)), plainName = noGardenEgg(name);
+  if (f.source !== 'custom') for (const h of HEART) if (h.test(saidMain) && !h.test(plainName)) n += 5;
   for (const w of name.match(VERSION) ?? []) if (!said.includes(w)) n += 4;
   for (const w of name.match(MADE) ?? []) if (!said.includes(w.replace(/s$/, ''))) n += 5;
   if (f.source !== 'custom') {

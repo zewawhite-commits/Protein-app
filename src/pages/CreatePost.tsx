@@ -24,6 +24,7 @@ import { VoiceNote } from '@/components/social/PostMedia';
 import { Recorder } from '@/components/social/Recorder';
 import { Sheet, cx, fmt } from '@/components/ui';
 import { haptic, toast } from '@/components/fx';
+import { aiAllowed } from '@/lib/aiOk';
 import { haveChecked } from '@/lib/phoneAlerts';
 
 const KIND_ICON: Record<PostKind, typeof Mic> = { journey: TrendingUp, meal: Utensils, workout: Dumbbell, tip: Lightbulb, question: CircleHelp, general: PenLine };
@@ -115,6 +116,8 @@ function Composer({ old, rich, groupId, from }: { old?: Post; rich: boolean; gro
       const said = splitPost(title, text, guide && !items.length && !eaten.length && !rec ? guide.title : spare);
       // A guide travels as its link, at the end of the words.
       if (guide) said.caption = `${said.caption.slice(0, MAX_TEXT - 120)}\n\n${guideLink(guide.id)}`.trim();
+      // An AI looks at every post for nudity, violence and scams, so posting needs the same yes.
+      await aiAllowed('Posts are checked by AI to keep people safe, so posting needs your OK. Your post is still here.');
       const id = await savePost({
         groupId, ...said, kind, tags, media,
         ...(eaten.length ? { meal: feedMeal(meal!), kcal: total.kcal, protein: total.protein, carbs: total.carbs, fat: total.fat } : {}),

@@ -1,3 +1,4 @@
+import { aiAllowed } from '@/lib/aiOk';
 import { useRef, useState } from 'react';
 import { BookOpen, Camera, FileText, Link2, Loader2, TextQuote } from 'lucide-react';
 import { docKind, documentText } from '@/lib/docText';
@@ -32,6 +33,7 @@ export function RecipeImport({ onImported }: { onImported: (r: ImportResult) => 
   async function run(input: Record<string, unknown>) {
     setErr(''); setBusy(true);
     try {
+      await aiAllowed();
       const res = await fetch('/api/recipe', { method: 'POST', headers: await aiHeaders(), body: JSON.stringify({ import: input }) });
       const isJson = res.headers.get('content-type')?.includes('json');
       if (!isJson || res.status === 404 || res.status === 501) throw new Error('Recipe import isn’t switched on yet.');

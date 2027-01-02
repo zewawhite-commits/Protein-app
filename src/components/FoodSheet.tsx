@@ -12,6 +12,8 @@ import { VeganCheck } from './VeganCheck';
 import { CreateFood } from './CreateFood';
 import { NO_MEAL, mealTime, useMealOptions } from '@/lib/meals';
 import { MealPicker } from './MealPicker';
+import { AddExtras } from './AddExtras';
+import { extraAmount, extraGrams, type Extra } from '@/lib/extras';
 import { DiaryOrPlan, planDay } from './DiaryOrPlan';
 import { rememberMeal } from '@/lib/meals';
 import { Link, useNavigate } from 'react-router-dom';
@@ -174,6 +176,13 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
   const measure = unit.key === 'g' || !(qty > 0) ? undefined : { qty: Math.round(qty * 1000) / 1000, unit: unit.label, key: unit.key, each: unit.grams };
   const rememberUnit = () => { const { settings, updateSettings } = useStore.getState(); const last = settings.lastUnits ?? {}; if (last[food.id] !== unit.key) updateSettings({ lastUnits: Object.fromEntries([...Object.entries(last).filter(([k]) => k !== food.id), [food.id, unit.key] as const].slice(-400)) }); };
   const n = nutrientsFor(per100, g);
+  /** Oil, sauce, sugar… had with it: each goes in the diary as its own line, and the numbers at the top include it. */
+  const [extras, setExtras] = useState<Extra[]>([]);
+  const withIt = extras.filter((x) => extraGrams(x) > 0);
+  const plus = (k: 'kcal' | 'protein' | 'carbs' | 'fat') => (n[k] == null ? null : n[k]! + withIt.reduce((a, x) => a + ((x.food.per100[k] ?? 0) * extraGrams(x)) / 100, 0));
+  const all = { kcal: plus('kcal'), protein: plus('protein') ?? 0, carbs: plus('carbs'), fat: plus('fat') };
+  /** Saves the extras next to the food; gives back their ids, so Undo takes them out too. */
+  const addExtras = (m: Meal, planned: boolean, on = date) => withIt.map((x) => addEntry({ date: on, meal: m, food: x.food, grams: extraGrams(x), note: `Added by you to ${splitName(food.name).title}`, ...(planned ? { planned: true } : {}), ...(time ? { time } : {}) }).id);
   const original = Math.abs(g - serving.grams) < 0.6;
   // Back at the original, the next unit picked starts from one of it (one bowl), not from the weight typed before.
   const [fresh, setFresh] = useState(0);
@@ -256,6 +265,7 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
     savedRef.current = true;
     const m = meal ?? NO_MEAL;
     addEntry({ date, meal: m, food: adjPer100 ? { ...food, name: `${food.name} (my amounts)`, per100: adjPer100 } : food, grams: round1(g), photoId, planned: true, measure, ...(time ? { time } : {}) });
+    addExtras(m, true);
     rememberUnit();
     haptic(12);
     toast(`Planned for ${planDay(date)}. It counts once you’ve eaten it.`);
@@ -277,17 +287,19 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
       const was = { grams: entry.grams, measure: entry.measure, meal: entry.meal, photoId: entry.photoId, date: entry.date, planned: entry.planned, note: entry.note };
       toast('Changes saved', { action: { label: 'Undo', run: () => useStore.getState().updateEntry(entry.id, was) } });
     }
+    if (entry) addExtras(meal, !!entry.planned && isFuture, moveTo || entry.date);
     if (entry) updateEntry(entry.id, { grams: round1(g), measure, meal, photoId, time: time || undefined, ...(entry.planned && !isFuture ? { planned: false } : {}), ...(moveTo && moveTo !== entry.date ? { date: moveTo } : {}), ...(entry.note?.startsWith('Portion estimated') && round1(g) !== entry.grams ? { note: 'Weight set by you' } : {}) });
     else {
       // Same food on the same day in the last 2 minutes: probably a double tap, so say so and offer undo.
       const dup = useStore.getState().entries.some((e) => e.date === date && e.foodId === food.id && Date.now() - e.loggedAt < 120_000);
       const added = addEntry({ date, meal, food: adjPer100 ? { ...food, name: `${food.name} (my amounts)`, per100: adjPer100 } : food, grams: round1(g), photoId, measure, ...(time ? { time } : {}) });
+      const ids = [added.id, ...addExtras(meal, false)], undo = () => ids.forEach((id) => useStore.getState().removeEntry(id));
       rememberMeal(meal);
       rememberUnit();
       haptic(12);
-      if (dup) toast('You logged this a moment ago too — tap Undo if it was a mistake', { action: { label: 'Undo', run: () => useStore.getState().removeEntry(added.id) }, ms: 6000 });
+      if (dup) toast('You logged this a moment ago too — tap Undo if it was a mistake', { action: { label: 'Undo', run: undo }, ms: 6000 });
       else if (!crossesGoal)
-        toast(n.kcal != null ? `Added ${energy(n.kcal)} · ${fmt(n.protein)} g protein` : `Added ${fmt(n.protein, 1)} g protein`, { action: { label: 'Undo', run: () => useStore.getState().removeEntry(added.id) } });
+        toast(all.kcal != null ? `Added ${energy(all.kcal)} · ${fmt(all.protein)} g protein` : `Added ${fmt(all.protein, 1)} g protein`, { action: { label: 'Undo', run: undo } });
     }
     if (crossesGoal) {
       haptic([20, 60, 20]);
@@ -341,11 +353,11 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
       {/* Calories and macros for the amount chosen, right at the top so nobody has to scroll for them. */}
       <div className="rounded-2xl bg-surface px-4 py-3" style={{ boxShadow: 'var(--shadow)' }} data-testid="sheet-summary">
         <div className="flex items-baseline justify-between gap-2">
-          <p className="num text-[28px] font-extrabold leading-none">{n.kcal == null ? '—' : fmt(energyNum(n.kcal))}<span className="ml-1 text-[15px] font-semibold text-silver">{energyUnit()}</span></p>
-          <p className="num text-right text-[13px] font-medium text-silver">for {(measure && measureText({ grams: g, measure })) || `${fmt(g, g < 10 ? 1 : 0)} g`}{measure && !/^(ml|L|kg|mg|oz|lb)$/.test(unit.key) && ` (${fmt(g, g < 10 ? 1 : 0)} g)`}</p>
+          <p className="num text-[28px] font-extrabold leading-none">{all.kcal == null ? '—' : fmt(energyNum(all.kcal))}<span className="ml-1 text-[15px] font-semibold text-silver">{energyUnit()}</span></p>
+          <p className="num text-right text-[13px] font-medium text-silver">for {(measure && measureText({ grams: g, measure })) || `${fmt(g, g < 10 ? 1 : 0)} g`}{measure && !/^(ml|L|kg|mg|oz|lb)$/.test(unit.key) && ` (${fmt(g, g < 10 ? 1 : 0)} g)`}{withIt.length > 0 && ` + ${withIt.length === 1 ? `${extraAmount(withIt[0])} ${withIt[0].name.toLowerCase()}` : `${withIt.length} extras`}`}</p>
         </div>
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[14px]">
-          {([['Protein', n.protein, 'protein'], ['Carbs', n.carbs, 'carbs'], ['Fat', n.fat, 'fat']] as const).map(([l, v, c]) => (
+          {([['Protein', all.protein, 'protein'], ['Carbs', all.carbs, 'carbs'], ['Fat', all.fat, 'fat']] as const).map(([l, v, c]) => (
             <span key={l} className="flex items-center gap-1.5"><span className={cx('h-2 w-2 rounded-full', MACRO_COLOR[c])} /><b className="num whitespace-nowrap">{v == null ? '—' : fmt(v, v < 10 ? 1 : 0)} g</b><span className="text-silver">{l.toLowerCase()}</span></span>
           ))}
         </div>
@@ -439,8 +451,9 @@ function Body({ food, date: startDate, entry, onClose, onSaved, onSwitchFood, pr
         </label>
       )}
       </div>
+      <AddExtras value={extras} onChange={setExtras} foods={[food]} />
       {inside && (
-        <Link to={inside.to} onClick={(e) => { if (inside.hand) { e.preventDefault(); nav(inside.hand()); } onClose(); }} className="flex min-h-12 items-center gap-3 rounded-2xl bg-accent/10 px-4 py-3 text-[14px]" data-testid="open-as-plate">
+        <Link to={inside.to} onClick={(e) => { if (withIt.length && !entry) { e.preventDefault(); nav(handOver([{ food, grams: g > 0 ? g : 100 }, ...withIt.map((x) => ({ food: x.food, grams: extraGrams(x) }))], { photoId: preset?.photoId, name: title, date, meal, plan: preset?.plan }) + '&open=1'); } else if (inside.hand) { e.preventDefault(); nav(inside.hand()); } onClose(); }} className="flex min-h-12 items-center gap-3 rounded-2xl bg-accent/10 px-4 py-3 text-[14px]" data-testid="open-as-plate">
           <Layers size={18} className="shrink-0 text-accent" /><span className="min-w-0 flex-1"><b>{inside.title}</b> {inside.text}</span>
         </Link>
       )}

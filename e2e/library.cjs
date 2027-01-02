@@ -18,7 +18,7 @@ const check = (n, ok, x = '') => { if (ok) good++; else bad++; console.log(ok ? 
       sessionStorage.setItem('nutivili-in-app', '1'); if (localStorage.getItem('protein-app')) return;
       if (s) localStorage.setItem('sb-127-auth-token', JSON.stringify(s));
       const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      localStorage.setItem('protein-app', JSON.stringify({ state: { profile: { name, bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'], country: 'United States' }, settings: { theme, adminMode, onboarded: true }, entries: [{ id: 'e1', foodId: 'x', date: day, meal: 'lunch', grams: 200, loggedAt: Date.now(), food: { name: 'Lentils', state: 'cooked', per100: { kcal: 116, protein: 9, carbs: 20, fat: 0.4, fiber: 7.9, iron: 3.3, zinc: 1.3 }, source: 'usda' } }] }, version: 2 }));
+      localStorage.setItem('protein-app', JSON.stringify({ state: { profile: { name, bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'], country: 'United States' }, settings: { aiOkAt: 1, theme, adminMode, onboarded: true }, entries: [{ id: 'e1', foodId: 'x', date: day, meal: 'lunch', grams: 200, loggedAt: Date.now(), food: { name: 'Lentils', state: 'cooked', per100: { kcal: 116, protein: 9, carbs: 20, fat: 0.4, fiber: 7.9, iron: 3.3, zinc: 1.3 }, source: 'usda' } }] }, version: 2 }));
     }, [s, name, THEME, !!owner]);
     const p = await c.newPage(); p.setDefaultTimeout(7000); p.on('pageerror', (e) => errs.push(`${name}: ${e.message}`)); p.on('dialog', (d) => d.accept());
     return Object.assign(p, { id, go: async (u) => { await p.goto(U + u); await p.waitForTimeout(600); } });

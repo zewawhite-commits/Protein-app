@@ -1,3 +1,4 @@
+import { MacroSplit, together } from './MacroSplit';
 import { energy } from '@/lib/show';
 import { NumField } from './NumField';
 import { wantsNigerian } from '@/lib/tastes';
@@ -31,7 +32,8 @@ export const canUseVoice = !!SR;
 /** How long a pause means "I've finished": long enough to think of the next food. */
 const PAUSE = { meal: 2400, answer: 1600 };
 const BARS = [4, 8, 14, 22, 14, 7, 5, 9, 20, 34, 46, 34, 20, 9, 5, 7, 14, 22, 14, 8, 4];
-const totals = (lines: VoiceLine[]) => lines.flatMap((l) => partsSaid(l) ?? (l.food && l.grams ? [{ food: l.food, grams: l.grams }] : [])).reduce((a, x) => ({ kcal: a.kcal + ((x.food.per100.kcal ?? 0) * x.grams) / 100, protein: a.protein + (x.food.per100.protein * x.grams) / 100 }), { kcal: 0, protein: 0 });
+const partsOf = (l: VoiceLine) => partsSaid(l) ?? (l.food && l.grams ? [{ food: l.food, grams: l.grams }] : []);
+const totals = (lines: VoiceLine[]) => lines.flatMap(partsOf).reduce((a, x) => ({ kcal: a.kcal + ((x.food.per100.kcal ?? 0) * x.grams) / 100, protein: a.protein + (x.food.per100.protein * x.grams) / 100 }), { kcal: 0, protein: 0 });
 
 /**
  * Log food with voice, on the phone (free: the phone's own speech recognition).
@@ -347,7 +349,7 @@ function EditHeard({ text, onSave, onCancel }: { text: string; onSave: (t: strin
 /** One food: what it is, how much, and − / +. Tap it to change the food, the serving or the grams. */
 function FoodRow({ line: l, open, onOpen, onChange, custom }: { line: VoiceLine; open: boolean; onOpen: () => void; onChange: (to: (l: VoiceLine) => VoiceLine | null) => void; custom: ReturnType<typeof useStore.getState>['customFoods'] }) {
   const name = l.food && !l.unsure ? showName(l.food, l.said.text) : l.said.text.charAt(0).toUpperCase() + l.said.text.slice(1);
-  const { kcal, protein } = totals([l]);
+  const { kcal } = totals([l]);
   return (
     <div className="py-3">
       <div className="flex items-center gap-3">
@@ -357,7 +359,8 @@ function FoodRow({ line: l, open, onOpen, onChange, custom }: { line: VoiceLine;
             <span className="line-clamp-2 text-[15px] font-bold leading-tight">{name}<ChevronDown size={14} className={cx('ml-1 inline text-silver transition', open && 'rotate-180')} /></span>
             {l.grams && !l.unsure ? <>
               <span className="num block text-[13px] leading-snug text-silver">{amountText(l)}</span>
-              <span className="num block text-[13px] font-semibold leading-snug text-accent">{energy(kcal)} · {fmt(protein, 1)} g protein</span>
+              <span className="num block text-[13px] font-semibold leading-snug text-accent">{energy(kcal)}</span>
+              <MacroSplit r={together(partsOf(l))} />
             </> : <span className="block text-[13px] font-semibold text-warn">{!l.food ? 'Not found yet' : l.unsure ? 'Check which one' : 'How much?'}</span>}
             {l.includes && <span className="block text-[13px] text-silver">{l.includes.join(', ')} already counted in it</span>}
             {l.said.without && l.food && l.grams && !l.unsure && <span className="block text-[13px] text-silver">{withoutNote(l.food, l.grams, l.said.without)}</span>}

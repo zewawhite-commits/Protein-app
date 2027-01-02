@@ -83,3 +83,10 @@ it('names seen in the second weighed test get a record of that food, not a coate
   expect(top('Breaded fried chicken with crumb coating', 'fried')).toMatch(/^Chicken(?!.*meatless).*breaded/i);
   expect(top('Baked breaded chicken cutlet with sauce', 'baked')).toMatch(/^Chicken.*breaded/i);
 });
+
+it('a dish named for its egg, chicken or shrimp never becomes a plain sauce, or garden egg', () => {
+  const top = (n: string, q: string[], k?: number) => matchItem({ ...see(n, 'cooked', 'fried', q), kcalCheck: k } as RecognizedItem, []).candidates[0];
+  for (const n of ['Nigerian egg sauce (scrambled eggs in tomato-pepper stew)', 'Egg stew', 'Egg sauce']) { const f = top(n, [n.toLowerCase().split(' (')[0]], 160); expect(f.name).toMatch(/\begg (?!sauce|stew)/i); expect(f.per100.protein).toBeGreaterThan(9); }
+  expect(top('Garden egg sauce', ['garden egg sauce']).name).toMatch(/garden egg/i);
+  expect(top('Chicken stew', ['chicken stew']).name).toMatch(/chicken/i);
+});

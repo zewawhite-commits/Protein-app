@@ -1,3 +1,4 @@
+import { MacroSplit } from './MacroSplit';
 import { energy } from '@/lib/show';
 import { useMemo } from 'react';
 import { ChevronRight, MessageCircle, Utensils } from 'lucide-react';
@@ -48,7 +49,8 @@ export function MenuFits({ matches, date, onPick }: { matches: MatchedItem[]; da
               <span className="num grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent/15 text-[14px] font-bold text-accent">{k + 1}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{r.name}</span>
-                <span className="num block text-[13px] text-silver">~{energy(r.kcal)} · {fmt(r.protein)} g protein{r.fits ? '' : ' · more than you have left'}</span>
+                <span className="num block text-[13px] text-silver">~{energy(r.kcal)} {r.fits ? '' : ' · more than you have left'}</span>
+                <MacroSplit r={{ food: matches[r.index].candidates[0], grams: matches[r.index].item.estimatedGrams }} />
               </span>
               <ChevronRight size={16} className="shrink-0 text-dim" />
             </button>

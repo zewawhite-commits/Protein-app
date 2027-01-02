@@ -14,7 +14,7 @@ const text = (p) => p.evaluate(() => document.body.innerText);
     const ec = crypto.createECDH('prime256v1'); ec.generateKeys();
     await p.addInitScript(([who, k]) => {
       sessionStorage.setItem('nutivili-in-app', '1');
-      if (!localStorage.getItem('protein-app')) localStorage.setItem('protein-app', JSON.stringify({ state: { profile: { name: who, bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', goals: ['maintain'], termsAcceptedAt: 1, createdAt: 1 }, settings: { onboarded: true } }, version: 2 }));
+      if (!localStorage.getItem('protein-app')) localStorage.setItem('protein-app', JSON.stringify({ state: { profile: { name: who, bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', goals: ['maintain'], termsAcceptedAt: 1, createdAt: 1 }, settings: { aiOkAt: 1, onboarded: true } }, version: 2 }));
       const kept = () => JSON.parse(localStorage.getItem('test-sub') ?? 'null'), sub = (o) => o && { ...o, toJSON: () => o, unsubscribe: async () => { localStorage.removeItem('test-sub'); return true; } };
       PushManager.prototype.subscribe = async function (o) { if (!o.userVisibleOnly || o.applicationServerKey.length !== 65) throw new Error('bad key'); localStorage.setItem('test-sub', JSON.stringify(k)); return sub(k); };
       PushManager.prototype.getSubscription = async () => sub(kept());

@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const U = process.env.APP_URL || 'http://127.0.0.1:4173', SHOT = process.env.SHOT;
 const key = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const base = { profile: { bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'], country: 'United States' }, settings: { theme: 'light', onboarded: true }, entries: [], exercises: [], scheduledWorkouts: [], workoutLogs: [], water: {}, sleep: {}, steps: {}, groceryLists: [], pantry: [], recipeCollections: [], savedCooks: [], savedMeals: [] };
+const base = { profile: { bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'], country: 'United States' }, settings: { theme: 'light', onboarded: true, aiOkAt: 1 }, entries: [], exercises: [], scheduledWorkouts: [], workoutLogs: [], water: {}, sleep: {}, steps: {}, groceryLists: [], pantry: [], recipeCollections: [], savedCooks: [], savedMeals: [] };
 const food = (name, kcal = 130, protein = 3) => ({ name, state: 'cooked', per100: { kcal, protein, carbs: 28, fat: 0.3 }, source: 'usda' });
 const entry = (o = {}) => ({ id: 'e1', foodId: 'x1', date: key(), meal: 'lunch', grams: 200, loggedAt: 1, food: food('Rice'), ...o });
 async function run(name, jobs, { at = 2 } = {}) {

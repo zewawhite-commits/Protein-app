@@ -1,3 +1,4 @@
+import { aiAllowed } from '@/lib/aiOk';
 import { energy } from '@/lib/show';
 import { EXERCISES, activityName, burnedKcal, completedActivities, type SaidExercise } from '@/lib/exercise';
 import { dietForAi } from '@/lib/goals';
@@ -339,6 +340,7 @@ function Chat({ header }: { header: HTMLElement | null }) {
     }
     setBusy(true);
     try {
+      await aiAllowed();
       const res = await fetch('/api/chat?stream=1', {
         method: 'POST',
         headers: await aiHeaders(),

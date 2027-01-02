@@ -6,7 +6,7 @@ let fails = 0; const check = (n, ok, x = '') => { if (!ok) fails++; console.log(
 (async () => {
   const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, serviceWorkers: 'block' })).newPage(), errs = [];
   p.on('pageerror', (e) => errs.push(e.message)); p.setDefaultTimeout(7000);
-  const T = key(), base = { profile: { bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'] }, settings: { theme: 'light', onboarded: true }, entries: [], exercises: [], scheduledWorkouts: [], workoutLogs: [], water: {}, sleep: {}, steps: {} };
+  const T = key(), base = { profile: { bodyWeightKg: 70, heightCm: 170, age: 30, sex: 'female', activity: 'moderate', goals: ['maintain'] }, settings: { aiOkAt: 1, theme: 'light', onboarded: true }, entries: [], exercises: [], scheduledWorkouts: [], workoutLogs: [], water: {}, sleep: {}, steps: {} };
   const rice = { id: 'r1', foodId: 'x1', date: T, meal: 'dinner', grams: 200, planned: true, loggedAt: 1, food: { name: 'Rice', state: 'cooked', per100: { kcal: 130, protein: 2.7, carbs: 28, fat: 0.3 }, source: 'usda' } };
   await p.goto(U); await p.evaluate((s) => localStorage.setItem('protein-app', JSON.stringify({ state: s, version: 2 })), { ...base, entries: [rice, { ...rice, id: 'r2', meal: 'lunch', planned: false }] });
   const st = () => p.evaluate(() => JSON.parse(localStorage.getItem('protein-app')).state);
